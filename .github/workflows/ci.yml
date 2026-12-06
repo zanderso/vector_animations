@@ -119,9 +119,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            cd vector_animations/examples/gallery
-            flutter test integration_test/device_pixel_comparison_test.dart -d emulator-5554
+          script: cd vector_animations/examples/gallery && flutter test integration_test/device_pixel_comparison_test.dart -d emulator-5554
 
   benchmarks-android:
     name: Run Android Benchmarks (${{ matrix.mode }})
@@ -162,8 +160,4 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            dart run vector_animations_benchmarks:bench android \
-              --mode=${{ matrix.mode }} \
-              --runs=1 \
-              --pf-runs=0
+          script: dart run vector_animations_benchmarks:bench android --mode=${{ matrix.mode }} --runs=1 --pf-runs=0
