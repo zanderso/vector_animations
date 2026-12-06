@@ -84,8 +84,8 @@ jobs:
             --runs=1 \
             --pf-runs=0
 
-  android-build-examples:
-    name: Build Android Example APKs
+  android-build-gallery:
+    name: Build Android Gallery APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -105,10 +105,6 @@ jobs:
 
       - name: Gradle Cache
         uses: gradle/actions/setup-gradle@v5
-
-      - name: Build Android Basic Example APK (arm64)
-        working-directory: vector_animations/examples/basic
-        run: flutter build apk --release --target-platform android-arm64
 
       - name: Build Android Gallery APK (arm64)
         working-directory: vector_animations/examples/gallery
