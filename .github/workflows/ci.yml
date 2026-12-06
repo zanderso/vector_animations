@@ -25,13 +25,13 @@ jobs:
           dart run melos bootstrap
 
       - name: Analyze Pure-Dart Packages
-        run: dart run melos run analyze:dart
+        run: dart run melos run dart-analyze
 
       - name: Test Pure-Dart Packages
-        run: dart run melos run test:dart
+        run: dart run melos run dart-test
 
       - name: Audit Compiled VANIM/VGPU/GLSL Asset Sizes
-        run: dart run melos run audit:sizes
+        run: dart run melos run audit-sizes
 
   flutter-packages:
     name: Analyze & Test All Flutter Packages, Examples & Benchmarks
@@ -48,18 +48,14 @@ jobs:
           flutter pub get
           dart run melos bootstrap
 
-      - name: Setup Rive Native Binaries (macOS)
-        working-directory: vector_animations/examples/gallery
-        run: dart run rive_native:setup --verbose --clean --platform macos
-
       - name: Analyze All Flutter Packages, Examples & Benchmarks
-        run: dart run melos run analyze:flutter
+        run: dart run melos run flutter-analyze
 
       - name: Test Standard Flutter Packages & Examples
-        run: dart run melos run test:flutter
+        run: dart run melos run flutter-test
 
       - name: Test Flutter GPU & Gallery Suites
-        run: dart run melos run test:flutter:gpu
+        run: dart run melos run flutter-test-gpu
 
   benchmarks-macos:
     name: Run macOS Benchmarks (${{ matrix.mode }})
@@ -79,11 +75,6 @@ jobs:
         run: |
           flutter pub get
           dart run melos bootstrap
-
-      - name: Setup Rive Native Binaries (macOS)
-        if: matrix.mode == 'canonical'
-        working-directory: vector_animations/benchmarks/rive_canonical_flutter
-        run: dart run rive_native:setup --verbose --clean --platform macos
 
       - name: Build & Run macOS Benchmarks (${{ matrix.mode }})
         timeout-minutes: 25

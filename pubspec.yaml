@@ -44,52 +44,62 @@ dev_dependencies:
   melos: ^7.0.0
 
 melos:
+  command:
+    bootstrap:
+      hooks:
+        post: dart run melos run setup-rive
+
+  # Note: keep "flutter" as a prefix (never followed by a colon anywhere in
+  # this root pubspec) so rive_native:setup does not misidentify the workspace
+  # root as a Flutter app root.
   scripts:
-    analyze:dart:
+    setup-rive:
+      description: Ensure rive_native macOS binaries are installed for gallery tests.
+      run: |
+        if [ "$(uname -s)" = "Darwin" ] && [ ! -f vector_animations/examples/gallery/build/rive_native/native/build/macosx/bin/debug_shared/librive_native.dylib ]; then
+          (cd vector_animations/examples/gallery && dart run rive_native:setup --verbose --clean --platform macos)
+        fi
+
+    dart-analyze:
       description: Run `dart analyze --fatal-infos` across all pure-Dart packages.
       run: dart run melos exec --no-flutter --fail-fast -- dart analyze --fatal-infos
 
-    analyze:flutter:
+    flutter-analyze:
       description: Run `flutter analyze --fatal-infos` across all Flutter packages, examples, and benchmarks.
       run: dart run melos exec --flutter --concurrency=1 --fail-fast -- flutter analyze --fatal-infos
 
     analyze:
       description: Run static analysis across every package in the workspace.
-      steps:
-        - analyze:dart
-        - analyze:flutter
+      run: dart run melos run dart-analyze && dart run melos run flutter-analyze
 
-    test:dart:
+    dart-test:
       description: Run `dart test` across all pure-Dart packages.
       run: dart run melos exec --no-flutter --dir-exists=test --concurrency=1 --fail-fast -- dart test
 
-    test:flutter:
+    flutter-test:
       description: Run `flutter test --enable-impeller` across standard Flutter packages and examples.
       run: dart run melos exec --flutter --dir-exists=test --ignore=vector_animations_gpu --ignore=vector_animations_example --concurrency=1 --fail-fast -- flutter test --enable-impeller
 
-    test:flutter:gpu:
+    flutter-test-gpu:
       description: Run `flutter test --enable-impeller --enable-flutter-gpu` for Flutter GPU and gallery suites.
-      run: dart run melos exec --scope=vector_animations_gpu --scope=vector_animations_example --concurrency=1 --fail-fast -- flutter test --enable-impeller --enable-flutter-gpu
+      run: dart run melos run setup-rive && dart run melos exec --scope=vector_animations_gpu --scope=vector_animations_example --concurrency=1 --fail-fast -- flutter test --enable-impeller --enable-flutter-gpu
 
     test:
       description: Run all Dart and Flutter test suites across the workspace.
-      steps:
-        - test:dart
-        - test:flutter
-        - test:flutter:gpu
+      run: dart run melos run dart-test && dart run melos run flutter-test && dart run melos run flutter-test-gpu
 
-    audit:sizes:
+    audit-sizes:
       description: Audit compiled VANIM/VGPU/GLSL asset sizes in the gallery corpus.
       run: dart run melos exec --scope=vector_animations_compiler -- dart run tool/audit_sizes.dart --assets-dir=../vector_animations/examples/gallery/assets
 
-    bench:list:
+    bench-list:
       description: List available standalone benchmark targets.
       run: dart run vector_animations_benchmarks:bench list --mode=all
 
-    bench:macos:
+    bench-macos:
       description: Run macOS release benchmarks (baseline set by default).
       run: dart run vector_animations_benchmarks:bench macos
 
-    bench:android:
+    bench-android:
       description: Run Android arm64 release benchmarks on a connected device.
       run: dart run vector_animations_benchmarks:bench android
