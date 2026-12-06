@@ -157,7 +157,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-build: 16970787
-          emulator-options: -no-snapshot-save -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -feature -Vulkan
           disable-animations: true
           script: cd vector_animations/examples/gallery && flutter drive --profile --driver=test_driver/integration_test.dart --target=integration_test/device_pixel_comparison_test.dart --dart-define=SKIP_SWIFTSHADER_GLSL=true -d emulator-5554
 
@@ -235,6 +235,6 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-build: 16970787
-          emulator-options: -no-snapshot-save -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -feature -Vulkan
           disable-animations: true
           script: dart run vector_animations_benchmarks:bench android --mode=${{ matrix.mode }} --skip-build --runs=1 --pf-runs=0
