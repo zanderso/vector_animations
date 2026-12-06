@@ -1,0 +1,24 @@
+name: bench_svga_glsl
+description: "Apples-to-apples benchmark app (SVGA GLSL FragmentShader)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  vector_animations_glsl: ^0.1.0
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - shaders/complex_svga.frag
+    - shaders/svga_empty_state.frag
+    - shaders/svga_pin_jump.frag
+    - shaders/svga_posche.frag
+    - shaders/svga_angel.frag
+    - shaders/svga_heartbeat.frag

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#090D16"/>
+    </radialGradient>
+    <linearGradient id="sweepGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#F472B6"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="4"/></filter>
+    <path id="flightPath" d="M 96 256 C 96 193.87 167.63 143.5 256 143.5 C 344.37 143.5 416 193.87 416 256 C 416 318.13 344.37 368.5 256 368.5 C 167.63 368.5 96 318.13 96 256 Z"/>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="36" fill="url(#bgGrad)"/>
+  <g id="editorGuides" visibility="hidden">
+    <rect x="10" y="10" width="492" height="492" stroke="#FF00FF" fill="none"/>
+  </g>
+  <g id="staticRadarBackdrop">
+    <circle cx="256" cy="256" r="56" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="256" cy="256" r="98" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="256" cy="256" r="140" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="256" cy="256" r="182" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="256" cy="256" r="224" fill="none" stroke="#334155" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="480.0" y2="256.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="450.0" y2="368.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="368.0" y2="450.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="256.0" y2="480.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="144.0" y2="450.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="62.0" y2="368.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="32.0" y2="256.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="62.0" y2="144.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="144.0" y2="62.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="256.0" y2="32.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="368.0" y2="62.0" stroke="#1E293B" stroke-width="1.5"/>
+    <line x1="256" y1="256" x2="450.0" y2="144.0" stroke="#1E293B" stroke-width="1.5"/>
+  </g>
+  <path d="M 96 256 C 96 193.87 167.63 143.5 256 143.5 C 344.37 143.5 416 193.87 416 256 C 416 318.13 344.37 368.5 256 368.5 C 167.63 368.5 96 318.13 96 256 Z" fill="none" stroke="url(#sweepGrad)" stroke-width="4" opacity="0.85"/>
+  <path d="M 64 446 L 448 446" fill="none" stroke="url(#sweepGrad)" stroke-width="4" stroke-dasharray="16 8">
+    <animate attributeName="stroke-dashoffset" from="0" to="96" dur="3s" repeatCount="indefinite"/>
+  </path>
+  <g id="sweepArm">
+    <animateTransform attributeName="transform" type="rotate" from="0 256 256" to="360 256 256" dur="3s" repeatCount="indefinite"/>
+    <path d="M 256 256 L 256 44 A 212 212 0 0 1 362 72 Z" fill="#38BDF8" opacity="0.28"/>
+    <line x1="256" y1="256" x2="256" y2="44" stroke="#7DD3FC" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <path fill="#818CF8" opacity="0.88" d="M 256 186 L 316 256 L 256 326 L 196 256 Z">
+    <animate attributeName="d" dur="3s" repeatCount="indefinite" values="M 256 186 L 316 256 L 256 326 L 196 256 Z;M 256 166 L 346 256 L 256 346 L 166 256 Z;M 256 186 L 316 256 L 256 326 L 196 256 Z" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>
+    <animate attributeName="fill" dur="3s" repeatCount="indefinite" values="#818CF8;#F472B6;#38BDF8;#818CF8"/>
+  </path>
+  <circle cx="256" cy="256" r="24" fill="#38BDF8" filter="url(#glow)">
+    <animate attributeName="r" values="20;36;20" dur="1.5s" repeatCount="indefinite" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>
+  </circle>
+  <g>
+    <animateMotion dur="3s" repeatCount="indefinite" rotate="auto">
+      <mpath href="#flightPath"/>
+    </animateMotion>
+    <polygon points="18,0 -12,-10 -6,0 -12,10" fill="#FDE047" stroke="#FFFFFF" stroke-width="1.5"/>
+  </g>
+</svg>

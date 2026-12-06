@@ -1,0 +1,24 @@
+name: bench_lottie_glsl
+description: "Apples-to-apples benchmark app (Lottie GLSL FragmentShader)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  vector_animations_glsl: ^0.1.0
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - shaders/complex_lottie.frag
+    - shaders/lottie_pin_jump.frag
+    - shaders/lottie_logo1.frag
+    - shaders/lottie_twitter_heart.frag
+    - shaders/lottie_happy2016.frag
+    - shaders/lottie_merge_paths_battery.frag

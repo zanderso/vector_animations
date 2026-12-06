@@ -1,0 +1,97 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IDE & Editor files
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.sublime-workspace
+
+# Dart & Pub
+.dart_tool/
+.packages
+pubspec.lock
+doc/api/
+coverage/
+*.g.dart.tmp
+
+# Flutter
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+**/build/
+**/generated_plugin_registrant.dart
+
+# Android
+**/android/.gradle/
+**/android/gradlew
+**/android/gradlew.bat
+**/android/local.properties
+**/android/**/GeneratedPluginRegistrant.java
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jks
+*.keystore
+
+# iOS & macOS
+**/ios/.symlinks/
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/ServiceDefinitions.json
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/ios/Pods/
+**/macos/Flutter/ephemeral/
+**/macos/Flutter/GeneratedPluginRegistrant.swift
+**/macos/Pods/
+**/xcuserdata/
+**/DerivedData/
+*.ipa
+*.app
+*.dSYM/
+*.mode1v3
+*.mode2v3
+*.moved-aside
+*.pbxuser
+*.perspectivev3
+!default.mode1v3
+!default.mode2v3
+!default.pbxuser
+!default.perspectivev3
+
+# Linux & Windows
+**/linux/flutter/ephemeral/
+**/windows/flutter/ephemeral/
+
+# Working docs, scratch files, and local benchmark/test outputs
+/working_docs/
+/scratch/
+vector_animations/benchmarks/results/
+vector_animations/benchmarks/results_macos/
+vector_animations/examples/gallery/test/comparison_screenshots/
+*.pftrace

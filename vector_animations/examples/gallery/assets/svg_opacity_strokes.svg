@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect x="0" y="0" width="512" height="512" fill="#0B1120"/>
+  <!-- Three linecap comparisons -->
+  <line x1="76" y1="88" x2="436" y2="88" stroke="#38BDF8" stroke-width="22" stroke-linecap="butt"/>
+  <line x1="76" y1="140" x2="436" y2="140" stroke="#A78BFA" stroke-width="22" stroke-linecap="round"/>
+  <line x1="76" y1="192" x2="436" y2="192" stroke="#FB7185" stroke-width="22" stroke-linecap="square"/>
+  <!-- Animated stroke-width & color on dashed ring -->
+  <circle cx="164" cy="356" r="88" fill="#1E293B" fill-opacity="0.85" stroke="#34D399" stroke-width="10" stroke-dasharray="26 14">
+    <animate attributeName="stroke-width" values="6;16;6" dur="2s" repeatCount="indefinite"/>
+    <animate attributeName="stroke" values="#34D399;#38BDF8;#34D399" dur="2s" repeatCount="indefinite"/>
+  </circle>
+  <!-- Group animated opacity with nested shapes -->
+  <g opacity="1">
+    <animate attributeName="opacity" values="0.25;1;0.25" dur="2s" repeatCount="indefinite"/>
+    <rect x="292" y="276" width="152" height="152" rx="26" fill="#F59E0B" stroke="#FEF3C7" stroke-width="8" stroke-linejoin="bevel"/>
+    <circle cx="368" cy="352" r="38" fill="#1E293B"/>
+  </g>
+</svg>

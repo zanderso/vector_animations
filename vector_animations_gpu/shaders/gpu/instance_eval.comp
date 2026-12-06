@@ -1,0 +1,516 @@
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 0) uniform FrameParams {
+  vec4 viewport; // (scaleX, scaleY, offsetX, offsetY)
+  vec4 info;     // (frame, nodeCount, instanceCount, morphVertCount)
+  vec4 clip0;    // (clipIdx, clipFrame, weight, clipCount)
+  vec4 clip1;    // (clipIdx, clipFrame, weight, clipTrackStride)
+  vec4 clip2;    // (clipIdx, clipFrame, weight, skinVertCount)
+  vec4 clip3;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip4;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip5;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip6;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip7;    // (clipIdx, clipFrame, weight, 0.0)
+}
+u_frame;
+
+layout(std430, binding = 1) readonly buffer TrackHeaders {
+  uvec4 headers[];
+}
+b_tracks;
+
+layout(std430, binding = 2) readonly buffer KeyframeFloats {
+  float data[];
+}
+b_kf;
+
+layout(std430, binding = 3) readonly buffer NodeStatics {
+  vec4 data[];
+}
+b_nodes;
+
+layout(std430, binding = 4) readonly buffer NodeLocals {
+  vec4 data[];
+}
+b_node_locals;
+
+// 9 vec4s per draw instance
+layout(std430, binding = 5) readonly buffer DrawDefs {
+  vec4 data[];
+}
+b_draws;
+
+// 4 vec4s per repeater
+layout(std430, binding = 6) readonly buffer RepeaterDefs {
+  vec4 data[];
+}
+b_repeaters;
+
+// 6 vec4s = 96 bytes per instance (bound directly as VertexStepMode.instance!)
+layout(std430, binding = 7) writeonly buffer InstanceOut {
+  vec4 data[];
+}
+b_inst;
+
+float solveCubicEase(float x, float x1, float y1, float x2, float y2) {
+  if (x <= 0.0) return 0.0;
+  if (x >= 1.0) return 1.0;
+  if (abs(x1 - y1) < 1e-5 && abs(x2 - y2) < 1e-5) return x;
+  float ax = 3.0 * x1 - 3.0 * x2 + 1.0;
+  float bx = 3.0 * x2 - 6.0 * x1;
+  float cx = 3.0 * x1;
+  float t = x;
+  bool converged = false;
+  for (int i = 0; i < 6; i++) {
+    float xt = ((ax * t + bx) * t + cx) * t - x;
+    if (abs(xt) < 1e-5) {
+      converged = true;
+      break;
+    }
+    float dxt = (3.0 * ax * t + 2.0 * bx) * t + cx;
+    if (abs(dxt) < 1e-6) break;
+    t = clamp(t - xt / dxt, 0.0, 1.0);
+  }
+  if (!converged) {
+    float lo = 0.0;
+    float hi = 1.0;
+    for (int i = 0; i < 16; i++) {
+      t = 0.5 * (lo + hi);
+      float xt = ((ax * t + bx) * t + cx) * t;
+      if (xt < x) {
+        lo = t;
+      } else {
+        hi = t;
+      }
+    }
+    t = 0.5 * (lo + hi);
+  }
+  float mt = 1.0 - t;
+  return 3.0 * mt * mt * t * y1 + 3.0 * mt * t * t * y2 + t * t * t;
+}
+
+void findKeyframeSpan(uint trackIdx, float frame, out uint k0, out uint k1, out float u) {
+  uvec4 h = b_tracks.headers[trackIdx];
+  uint base = h.x;
+  uint cnt = h.y;
+  uint stride = h.w;
+  if (cnt <= 1u) {
+    k0 = base;
+    k1 = base;
+    u = 0.0;
+    return;
+  }
+  if (frame <= b_kf.data[base]) {
+    k0 = base;
+    k1 = base;
+    u = 0.0;
+    return;
+  }
+  uint last = base + (cnt - 1u) * stride;
+  if (frame >= b_kf.data[last]) {
+    k0 = last;
+    k1 = last;
+    u = 0.0;
+    return;
+  }
+  uint lo = 0u;
+  uint hi = cnt - 1u;
+  for (int iter = 0; iter < 16; iter++) {
+    if (lo + 1u >= hi) break;
+    uint mid = (lo + hi) >> 1u;
+    if (b_kf.data[base + mid * stride] <= frame) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  k0 = base + lo * stride;
+  k1 = base + hi * stride;
+  float mode = b_kf.data[k0 + 1u];
+  if (mode < 0.5) {
+    u = 0.0;
+    return;
+  }
+  float t0 = b_kf.data[k0];
+  float t1 = b_kf.data[k1];
+  float raw = (t1 > t0) ? clamp((frame - t0) / (t1 - t0), 0.0, 1.0) : 0.0;
+  if (mode > 1.5) {
+    u = solveCubicEase(
+        raw,
+        b_kf.data[k0 + 2u],
+        b_kf.data[k0 + 3u],
+        b_kf.data[k0 + 4u],
+        b_kf.data[k0 + 5u]);
+  } else {
+    u = raw;
+  }
+}
+
+float evalScalarSingle(int trackIdx, float frame, float fallback) {
+  if (trackIdx < 0) return fallback;
+  if (b_tracks.headers[uint(trackIdx)].y == 0u) return fallback;
+  uint k0, k1;
+  float u;
+  findKeyframeSpan(uint(trackIdx), frame, k0, k1, u);
+  return mix(b_kf.data[k0 + 6u], b_kf.data[k1 + 6u], u);
+}
+
+float evalScalar(int trackIdx, float frame, float fallback) {
+  if (trackIdx < 0) return fallback;
+  int stride = int(u_frame.clip1.w + 0.5);
+  if (u_frame.clip0.w <= 0.5 || trackIdx >= stride) {
+    return evalScalarSingle(trackIdx, frame, fallback);
+  }
+  float val = fallback;
+  vec4 clips[8] = vec4[8](
+      u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
+      u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
+  for (int i = 0; i < 8; i++) {
+    float w = clips[i].z;
+    if (w <= 1e-4) continue;
+    int cid = int(clips[i].x + 0.5);
+    int ti = cid * stride + trackIdx;
+    if (b_tracks.headers[uint(ti)].y > 0u) {
+      float cv = evalScalarSingle(ti, clips[i].y, fallback);
+      val = mix(val, cv, clamp(w, 0.0, 1.0));
+    }
+  }
+  return val;
+}
+
+vec2 evalVec2Single(int trackIdx, float frame, vec2 fallback) {
+  if (trackIdx < 0) return fallback;
+  if (b_tracks.headers[uint(trackIdx)].y == 0u) return fallback;
+  uint k0, k1;
+  float u;
+  findKeyframeSpan(uint(trackIdx), frame, k0, k1, u);
+  return mix(
+      vec2(b_kf.data[k0 + 6u], b_kf.data[k0 + 7u]),
+      vec2(b_kf.data[k1 + 6u], b_kf.data[k1 + 7u]),
+      u);
+}
+
+vec2 evalVec2(int trackIdx, float frame, vec2 fallback) {
+  if (trackIdx < 0) return fallback;
+  int stride = int(u_frame.clip1.w + 0.5);
+  if (u_frame.clip0.w <= 0.5 || trackIdx >= stride) {
+    return evalVec2Single(trackIdx, frame, fallback);
+  }
+  vec2 val = fallback;
+  vec4 clips[8] = vec4[8](
+      u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
+      u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
+  for (int i = 0; i < 8; i++) {
+    float w = clips[i].z;
+    if (w <= 1e-4) continue;
+    int cid = int(clips[i].x + 0.5);
+    int ti = cid * stride + trackIdx;
+    if (b_tracks.headers[uint(ti)].y > 0u) {
+      vec2 cv = evalVec2Single(ti, clips[i].y, fallback);
+      val = mix(val, cv, clamp(w, 0.0, 1.0));
+    }
+  }
+  return val;
+}
+
+vec4 evalColorSingle(int trackIdx, float frame, vec4 fallback) {
+  if (trackIdx < 0) return fallback;
+  if (b_tracks.headers[uint(trackIdx)].y == 0u) return fallback;
+  uint k0, k1;
+  float u;
+  findKeyframeSpan(uint(trackIdx), frame, k0, k1, u);
+  vec4 c0 = vec4(b_kf.data[k0 + 6u], b_kf.data[k0 + 7u], b_kf.data[k0 + 8u], b_kf.data[k0 + 9u]);
+  vec4 c1 = vec4(b_kf.data[k1 + 6u], b_kf.data[k1 + 7u], b_kf.data[k1 + 8u], b_kf.data[k1 + 9u]);
+  return mix(c0, c1, u);
+}
+
+vec4 evalColor(int trackIdx, float frame, vec4 fallback) {
+  if (trackIdx < 0) return fallback;
+  int stride = int(u_frame.clip1.w + 0.5);
+  if (u_frame.clip0.w <= 0.5 || trackIdx >= stride) {
+    return evalColorSingle(trackIdx, frame, fallback);
+  }
+  vec4 val = fallback;
+  vec4 clips[8] = vec4[8](
+      u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
+      u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
+  for (int i = 0; i < 8; i++) {
+    float w = clips[i].z;
+    if (w <= 1e-4) continue;
+    int cid = int(clips[i].x + 0.5);
+    int ti = cid * stride + trackIdx;
+    if (b_tracks.headers[uint(ti)].y > 0u) {
+      vec4 cv = evalColorSingle(ti, clips[i].y, fallback);
+      val = mix(val, cv, clamp(w, 0.0, 1.0));
+    }
+  }
+  return val;
+}
+
+void mulAffine(vec3 a0, vec3 a1, vec3 b0, vec3 b1, out vec3 r0, out vec3 r1) {
+  r0 = vec3(
+      a0.x * b0.x + a0.y * b1.x,
+      a0.x * b0.y + a0.y * b1.y,
+      a0.x * b0.z + a0.y * b1.z + a0.z);
+  r1 = vec3(
+      a1.x * b0.x + a1.y * b1.x,
+      a1.x * b0.y + a1.y * b1.y,
+      a1.x * b0.z + a1.y * b1.z + a1.z);
+}
+
+void main() {
+  uint di = gl_GlobalInvocationID.x;
+  uint instCount = uint(u_frame.info.z + 0.5);
+  if (di >= instCount) return;
+
+  uint outBase = di * 6u;
+
+  // Instance 0 is reserved as the identity viewport transform (for merged static batches)
+  if (di == 0u) {
+    vec4 vp = u_frame.viewport;
+    b_inst.data[0u] = vec4(vp.x, 0.0, vp.z, 1.0);
+    b_inst.data[1u] = vec4(0.0, vp.y, vp.w, 1.0);
+    b_inst.data[2u] = vec4(1.0, 1.0, 1.0, 1.0);
+    b_inst.data[3u] = vec4(0.0);
+    b_inst.data[4u] = vec4(0.0, 1.0, 0.0, 0.0);
+    b_inst.data[5u] = vec4(-1.0, 0.0, 0.0, 0.0);
+    return;
+  }
+
+  uint base = di * 9u;
+  vec4 d0 = b_draws.data[base + 0u]; // baseColor RGBA
+  vec4 d1 = b_draws.data[base + 1u]; // grad (sx, sy, ex, ey)
+  vec4 d2 = b_draws.data[base + 2u]; // (paintOpacity, baseStrokeW, baseDashOff, gradRadius)
+  vec4 d3 = b_draws.data[base + 3u]; // (trimStart, trimEnd, trimOffset, dashPeriod)
+  vec4 d4 = b_draws.data[base + 4u]; // int: (nodeIdx, repeaterIdx, copyIdx, packedMeta)
+  vec4 d5 = b_draws.data[base + 5u]; // int: (trColor, trPaintOp, trStrokeW, trDashOff)
+  vec4 d6 = b_draws.data[base + 6u]; // int: (trGradStart, trGradEnd, trTrimStart, trTrimEnd)
+  vec4 d7 = b_draws.data[base + 7u]; // (int trTrimOff, dashOn, gradRowV, trimFlags)
+  vec4 d8 = b_draws.data[base + 8u]; // (int trDashArray, int trGradRowV, 0, 0)
+
+  int nodeIdx = floatBitsToInt(d4.x);
+  int repIdx = floatBitsToInt(d4.y);
+  int copyIdx = floatBitsToInt(d4.z);
+  int packedMeta = floatBitsToInt(d4.w);
+
+  // Compose node world transform by walking parent chain (depth <= 24)
+  vec3 w0 = vec3(1.0, 0.0, 0.0);
+  vec3 w1 = vec3(0.0, 1.0, 0.0);
+  float alpha = 1.0;
+  bool visible = true;
+  float frame = u_frame.info.x;
+
+  // Apply repeater copy local transform first (innermost)
+  if (repIdx >= 0) {
+    uint rb = uint(repIdx) * 4u;
+    vec4 r0v = b_repeaters.data[rb + 0u]; // (baseCopies, baseOffset, startOp, endOp)
+    vec4 r1v = b_repeaters.data[rb + 1u]; // (ax, ay, px, py)
+    vec4 r2v = b_repeaters.data[rb + 2u]; // (sx, sy, rot, trCopies)
+    vec4 r3v = b_repeaters.data[rb + 3u]; // (trOffset, maxCopies, 0, 0)
+    int trCopies = floatBitsToInt(r2v.w);
+    int trOffset = floatBitsToInt(r3v.x);
+    float copies = floor(evalScalar(trCopies, frame, r0v.x) + 0.5);
+    float off = evalScalar(trOffset, frame, r0v.y);
+    if (float(copyIdx) >= copies || copies <= 0.0) {
+      visible = false;
+    } else {
+      float k = float(copyIdx) + off;
+      float frac = float(copyIdx) / max(copies, 1.0);
+      alpha *= mix(r0v.z, r0v.w, frac);
+      float sx = (abs(r2v.x - 1.0) > 1e-6) ? pow(max(r2v.x, 1e-5), k) : 1.0;
+      float sy = (abs(r2v.y - 1.0) > 1e-6) ? pow(max(r2v.y, 1e-5), k) : 1.0;
+      float rot = r2v.z * k;
+      float cr = cos(rot);
+      float sr = sin(rot);
+      // T(p*k + a) * R(rot*k) * S(sx, sy) * T(-a)
+      vec3 m0 = vec3(cr * sx, -sr * sy, r1v.z * k + r1v.x - (cr * sx * r1v.x - sr * sy * r1v.y));
+      vec3 m1 = vec3(sr * sx, cr * sy, r1v.w * k + r1v.y - (sr * sx * r1v.x + cr * sy * r1v.y));
+      w0 = m0;
+      w1 = m1;
+    }
+  }
+
+  // Check if draw's node belongs to a time-remapped precomp
+  if (nodeIdx >= 0) {
+    vec4 nsTime = b_nodes.data[uint(nodeIdx) * 10u + 4u];
+    int trTimeRemap = floatBitsToInt(b_nodes.data[uint(nodeIdx) * 10u + 9u].w);
+    if (trTimeRemap >= 0) {
+      frame = evalScalar(trTimeRemap, u_frame.info.x, 0.0) * nsTime.z;
+      float nearInt = round(frame);
+      if (abs(frame - nearInt) < 1e-3) frame = nearInt;
+    } else {
+      frame = frame - nsTime.z;
+    }
+  }
+
+  // Walk parent chain from leaf node up to root
+  int cur = nodeIdx;
+  int childOrdinal = -1;
+  bool childNeedsSoloCheck = false;
+  for (int depth = 0; depth < 24; depth++) {
+    if (cur < 0) break;
+    uint ci = uint(cur);
+    vec4 loc0 = b_node_locals.data[ci * 2u + 0u];
+    vec4 loc1 = b_node_locals.data[ci * 2u + 1u];
+    int lflags = floatBitsToInt(loc1.w);
+    if ((lflags & 1) == 0) {
+      visible = false;
+      break;
+    }
+    if (childNeedsSoloCheck) {
+      int activeSolo = (lflags >> 1) & 0x7FFF;
+      if (childOrdinal != activeSolo) {
+        visible = false;
+        break;
+      }
+    }
+    alpha *= loc0.w;
+    vec3 o0, o1;
+    mulAffine(loc0.xyz, loc1.xyz, w0, w1, o0, o1);
+    w0 = o0;
+    w1 = o1;
+
+    vec4 ns5 = b_nodes.data[ci * 10u + 5u];
+    int nflags = floatBitsToInt(ns5.y);
+    childNeedsSoloCheck = ((nflags & 16) != 0);
+    childOrdinal = floatBitsToInt(ns5.w);
+    cur = floatBitsToInt(ns5.x);
+  }
+
+  int trColor = floatBitsToInt(d5.x);
+  int trPaintOp = floatBitsToInt(d5.y);
+  int trStrokeW = floatBitsToInt(d5.z);
+  int trDashOff = floatBitsToInt(d5.w);
+  int trGradStart = floatBitsToInt(d6.x);
+  int trGradEnd = floatBitsToInt(d6.y);
+  int trTrimStart = floatBitsToInt(d6.z);
+  int trTrimEnd = floatBitsToInt(d6.w);
+  int trTrimOff = floatBitsToInt(d7.x);
+
+  float paintOp = clamp(evalScalar(trPaintOp, frame, d2.x), 0.0, 1.0);
+  alpha *= paintOp;
+
+  float strokeW = evalScalar(trStrokeW, frame, d2.y);
+  float strokeScale = (d2.y > 1e-5) ? (strokeW / d2.y) : 1.0;
+  if (d2.y > 0.0 && strokeW <= 1e-4) {
+    visible = false;
+  }
+
+  if (!visible || alpha <= 1e-4) {
+    b_inst.data[outBase + 0u] = vec4(0.0, 0.0, 2.0, -1.0);
+    b_inst.data[outBase + 1u] = vec4(0.0, 0.0, 2.0, 0.0);
+    b_inst.data[outBase + 2u] = vec4(0.0);
+    b_inst.data[outBase + 3u] = vec4(0.0);
+    b_inst.data[outBase + 4u] = vec4(0.0);
+    b_inst.data[outBase + 5u] = vec4(-1.0, 0.0, 0.0, 0.0);
+    return;
+  }
+
+  // Compose viewport (world -> NDC)
+  vec4 vp = u_frame.viewport;
+  vec3 ndc0 = vec3(w0.x * vp.x, w0.y * vp.x, w0.z * vp.x + vp.z);
+  vec3 ndc1 = vec3(w1.x * vp.y, w1.y * vp.y, w1.z * vp.y + vp.w);
+
+  vec4 col = evalColor(trColor, frame, d0);
+  vec2 gStart = evalVec2(trGradStart, frame, d1.xy);
+  vec2 gEnd = evalVec2(trGradEnd, frame, d1.zw);
+  float gRad = d2.w;
+  int gradKind = (packedMeta >> 12) & 7;
+  if (gradKind == 1 && (trGradStart >= 0 || trGradEnd >= 0)) {
+    gRad = length(gEnd - gStart);
+  }
+  vec2 focalOff = d8.zw;
+  vec4 gradOut = (gradKind == 1)
+      ? vec4(gStart.x, gStart.y, gRad, focalOff.x)
+      : vec4(gStart.x, gStart.y, gEnd.x, gEnd.y);
+
+  // TrimPath evaluation
+  float trimS = evalScalar(trTrimStart, frame, d3.x);
+  float trimE = evalScalar(trTrimEnd, frame, d3.y);
+  float trimO = evalScalar(trTrimOff, frame, d3.z);
+  float tMin = clamp(min(trimS, trimE), 0.0, 1.0);
+  float tMax = clamp(max(trimS, trimE), 0.0, 1.0);
+  float trimSpan = tMax - tMin;
+  float outTrimS = 0.0;
+  float outTrimE = 1.0;
+  if ((packedMeta & (1 << 18)) != 0) {
+    if (trimSpan <= 1e-4) {
+      outTrimS = 1.0;
+      outTrimE = 0.0;
+    } else if (trimSpan >= 0.9999) {
+      outTrimS = 0.0;
+      outTrimE = 1.0;
+    } else {
+      // Normalize [tMin + trimO, tMax + trimO] so ns is in [0, 1) without
+      // wrapping ne == 1.0 to 0.0 (which would spuriously enable wrap-around
+      // and light up the start cap at normArc == 0.0).
+      float ns = tMin + trimO;
+      float ne = tMax + trimO;
+      float shift = floor(ns);
+      ns -= shift;
+      ne -= shift;
+      if (ne <= 1.00001) {
+        outTrimS = ns;
+        outTrimE = min(ne, 1.0);
+      } else {
+        outTrimS = ns;
+        outTrimE = ne - 1.0;
+      }
+    }
+  }
+
+  int trDashArray = floatBitsToInt(d8.x);
+  int trGradRowV = floatBitsToInt(d8.y);
+  float dashOff = evalScalar(trDashOff, frame, d2.z);
+  vec2 dashPair = evalVec2(trDashArray, frame, vec2(d7.y, d3.w));
+  float dashOn = max(dashPair.x, 0.0);
+  float dashPeriod = max(dashPair.y, 0.0);
+  float gradRowV = d7.z;
+  if (d7.z >= 0.0) {
+    int stride = int(u_frame.clip1.w + 0.5);
+    if (trGradRowV >= 0 && u_frame.clip0.w > 0.5 && trGradRowV < stride) {
+      float rowA = d7.z;
+      float rowB = -1.0;
+      float mixW = 0.0;
+      vec4 clips[8] = vec4[8](
+          u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
+          u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
+      for (int i = 0; i < 8; i++) {
+        float w = clips[i].z;
+        if (w <= 1e-4) continue;
+        int cid = int(clips[i].x + 0.5);
+        int ti = cid * stride + trGradRowV;
+        if (b_tracks.headers[uint(ti)].y > 0u) {
+          float cv = evalScalarSingle(ti, clips[i].y, d7.z);
+          if (w >= 0.9999) {
+            rowA = cv;
+            rowB = -1.0;
+            mixW = 0.0;
+          } else {
+            rowB = cv;
+            mixW = clamp(w, 0.0, 1.0);
+          }
+        }
+      }
+      gradRowV = rowA;
+      col = vec4(rowA, rowB, mixW, (gradKind == 1) ? focalOff.y : 0.0);
+    } else {
+      gradRowV = evalScalar(trGradRowV, frame, d7.z);
+      col = vec4(gradRowV, -1.0, 0.0, (gradKind == 1) ? focalOff.y : 0.0);
+    }
+  }
+  float tileMode = float((packedMeta >> 15) & 3);
+  float gradKindAndTile = float(gradKind) + tileMode * 8.0;
+  // Pass signed cap halfWidth in i_meta.w:
+  // > 0 = round cap, < 0 = square cap, 0 = butt cap.
+  float capSignedHalfW = (d7.w > 0.5)
+      ? (strokeW * 0.5)
+      : ((d7.w < -0.5) ? (-strokeW * 0.5) : 0.0);
+
+  b_inst.data[outBase + 0u] = vec4(ndc0, alpha);
+  b_inst.data[outBase + 1u] = vec4(ndc1, strokeScale);
+  b_inst.data[outBase + 2u] = col;
+  b_inst.data[outBase + 3u] = gradOut;
+  b_inst.data[outBase + 4u] = vec4(outTrimS, outTrimE, dashOff, dashPeriod);
+  b_inst.data[outBase + 5u] = vec4(gradRowV, gradKindAndTile, dashOn, capSignedHalfW);
+}

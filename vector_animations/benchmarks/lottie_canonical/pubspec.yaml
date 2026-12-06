@@ -1,0 +1,19 @@
+name: bench_lottie_canonical
+description: "Apples-to-apples benchmark app (Lottie canonical: dotlottie_flutter)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dotlottie_flutter: ^0.3.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/canonical/

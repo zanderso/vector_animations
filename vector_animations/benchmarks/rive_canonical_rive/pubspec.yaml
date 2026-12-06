@@ -1,0 +1,19 @@
+name: bench_rive_canonical_rive
+description: "Apples-to-apples benchmark app (Rive canonical: package:rive Factory.rive)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  rive: ^0.14.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/canonical/

@@ -1,0 +1,165 @@
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 0) uniform FrameParams {
+  vec4 viewport; // (scaleX, scaleY, offsetX, offsetY)
+  vec4 info;     // (frame, nodeCount, instanceCount, morphVertMapCount)
+  vec4 clip0;    // (clipIdx, clipFrame, weight, clipCount)
+  vec4 clip1;    // (clipIdx, clipFrame, weight, clipTrackStride)
+  vec4 clip2;    // (clipIdx, clipFrame, weight, skinVertCount)
+  vec4 clip3;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip4;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip5;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip6;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip7;    // (clipIdx, clipFrame, weight, 0.0)
+}
+u_frame;
+
+// 10 vec4s per node (parentIndex in floatBitsToInt(d5.x))
+layout(std430, binding = 1) readonly buffer NodeStatics {
+  vec4 data[];
+}
+b_nodes;
+
+// 2 vec4s per node computed by NodeEval:
+// [0] = (m00, m01, tx, opacity), [1] = (m10, m11, ty, packedFlags)
+layout(std430, binding = 2) readonly buffer NodeLocals {
+  vec4 data[];
+}
+b_node_locals;
+
+// 1 uvec4 per skin group: uvec4(shapeNodeIdx, tendonOffset, tendonCount, outBase)
+layout(std430, binding = 3) readonly buffer SkinGroups {
+  uvec4 groups[];
+}
+b_skin_groups;
+
+// 2 vec4s per tendon:
+// [0] = vec4(ib00, ib01, ibTx, intBitsToFloat(boneNodeIdx))
+// [1] = vec4(ib10, ib11, ibTy, 0.0)
+layout(std430, binding = 4) readonly buffer SkinTendons {
+  vec4 data[];
+}
+b_skin_tendons;
+
+// 1 vec4 per skinned vertex:
+// vec4(baseX, baseY, uintBitsToFloat(packedBoneIdxs), uintBitsToFloat(packedWeights))
+layout(std430, binding = 5) readonly buffer SkinVertices {
+  vec4 verts[];
+}
+b_skin_verts;
+
+// 1 uvec2 per skinned vertex: uvec2(skinGroupIdx, localVertIdx)
+layout(std430, binding = 6) readonly buffer SkinVertMap {
+  uvec2 map[];
+}
+b_skin_vmap;
+
+// Shared DynamicVertices output buffer (bound directly as VertexBuffer slot 0!)
+layout(std430, binding = 7) writeonly buffer DynamicVertices {
+  vec2 verts[];
+}
+b_out;
+
+void mulAffine(vec3 a0, vec3 a1, vec3 b0, vec3 b1, out vec3 r0, out vec3 r1) {
+  r0 = vec3(
+      a0.x * b0.x + a0.y * b1.x,
+      a0.x * b0.y + a0.y * b1.y,
+      a0.x * b0.z + a0.y * b1.z + a0.z);
+  r1 = vec3(
+      a1.x * b0.x + a1.y * b1.x,
+      a1.x * b0.y + a1.y * b1.y,
+      a1.x * b0.z + a1.y * b1.z + a1.z);
+}
+
+void computeNodeWorld(int nodeIdx, out vec3 w0, out vec3 w1) {
+  w0 = vec3(1.0, 0.0, 0.0);
+  w1 = vec3(0.0, 1.0, 0.0);
+  int cur = nodeIdx;
+  for (int depth = 0; depth < 24; depth++) {
+    if (cur < 0) break;
+    uint ci = uint(cur);
+    vec4 loc0 = b_node_locals.data[ci * 2u + 0u];
+    vec4 loc1 = b_node_locals.data[ci * 2u + 1u];
+    vec3 o0, o1;
+    mulAffine(loc0.xyz, loc1.xyz, w0, w1, o0, o1);
+    w0 = o0;
+    w1 = o1;
+    cur = floatBitsToInt(b_nodes.data[ci * 10u + 5u].x);
+  }
+}
+
+void main() {
+  uint si = gl_GlobalInvocationID.x;
+  uint totalSkinVerts = uint(u_frame.clip2.w + 0.5);
+  if (si >= totalSkinVerts) return;
+
+  uvec2 vm = b_skin_vmap.map[si];
+  uvec4 grp = b_skin_groups.groups[vm.x];
+  int shapeNodeIdx = int(grp.x);
+  uint tendonOff = grp.y;
+  uint tendonCnt = grp.z;
+  uint outIdx = grp.w + vm.y;
+
+  vec4 sv = b_skin_verts.verts[si];
+  vec2 baseP = sv.xy;
+  uint pIdxs = floatBitsToUint(sv.z);
+  uint pVals = floatBitsToUint(sv.w);
+
+  // Invert shape world transform to map world-space skinned point back into
+  // shape-local coordinates (matching `InstanceEval`'s shape world matrix).
+  vec3 is0 = vec3(1.0, 0.0, 0.0);
+  vec3 is1 = vec3(0.0, 1.0, 0.0);
+  if (shapeNodeIdx >= 0) {
+    vec3 sw0, sw1;
+    computeNodeWorld(shapeNodeIdx, sw0, sw1);
+    float det = sw0.x * sw1.y - sw0.y * sw1.x;
+    if (abs(det) > 1e-12) {
+      float invDet = 1.0 / det;
+      float ia = sw1.y * invDet;
+      float ic = -sw0.y * invDet;
+      float ib = -sw1.x * invDet;
+      float id = sw0.x * invDet;
+      is0 = vec3(ia, ic, -(ia * sw0.z + ic * sw1.z));
+      is1 = vec3(ib, id, -(ib * sw0.z + id * sw1.z));
+    }
+  }
+
+  vec3 acc0 = vec3(0.0);
+  vec3 acc1 = vec3(0.0);
+  float wSum = 0.0;
+  for (uint k = 0u; k < 4u; k++) {
+    uint shift = k * 8u;
+    uint wByte = (pVals >> shift) & 0xFFu;
+    if (wByte == 0u) continue;
+    uint bIdx = (pIdxs >> shift) & 0xFFu;
+    if (bIdx >= tendonCnt) continue;
+    float w = float(wByte) * (1.0 / 255.0);
+    uint tb = (tendonOff + bIdx) * 2u;
+    vec4 t0 = b_skin_tendons.data[tb + 0u];
+    vec4 t1 = b_skin_tendons.data[tb + 1u];
+    int boneNode = floatBitsToInt(t0.w);
+    vec3 bm0 = t0.xyz;
+    vec3 bm1 = t1.xyz;
+    if (boneNode >= 0) {
+      vec3 bw0, bw1;
+      computeNodeWorld(boneNode, bw0, bw1);
+      vec3 r0, r1;
+      mulAffine(bw0, bw1, t0.xyz, t1.xyz, r0, r1);
+      bm0 = r0;
+      bm1 = r1;
+    }
+    acc0 += bm0 * w;
+    acc1 += bm1 * w;
+    wSum += w;
+  }
+
+  if (wSum < 1e-4) {
+    b_out.verts[outIdx] = baseP;
+  } else {
+    float wx = acc0.x * baseP.x + acc0.y * baseP.y + acc0.z;
+    float wy = acc1.x * baseP.x + acc1.y * baseP.y + acc1.z;
+    b_out.verts[outIdx] = vec2(
+        is0.x * wx + is0.y * wy + is0.z,
+        is1.x * wx + is1.y * wy + is1.z);
+  }
+}

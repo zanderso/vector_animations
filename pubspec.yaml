@@ -1,0 +1,95 @@
+name: vector_animations_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+workspace:
+  - vector_animations_codec
+  - vector_animations_compiler
+  - vector_animations
+  - vector_animations_gpu
+  - vector_animations_glsl
+  - vector_animations/examples/basic
+  - vector_animations/examples/gallery
+  - vector_animations/benchmarks
+  - vector_animations/benchmarks/dotlottie_canonical
+  - vector_animations/benchmarks/dotlottie_glsl
+  - vector_animations/benchmarks/dotlottie_vanim_size
+  - vector_animations/benchmarks/dotlottie_vanim_speed
+  - vector_animations/benchmarks/dotlottie_vgpu
+  - vector_animations/benchmarks/lottie_canonical
+  - vector_animations/benchmarks/lottie_glsl
+  - vector_animations/benchmarks/lottie_vanim_size
+  - vector_animations/benchmarks/lottie_vanim_speed
+  - vector_animations/benchmarks/lottie_vgpu
+  - vector_animations/benchmarks/rive_canonical_flutter
+  - vector_animations/benchmarks/rive_canonical_rive
+  - vector_animations/benchmarks/rive_glsl
+  - vector_animations/benchmarks/rive_vanim_size
+  - vector_animations/benchmarks/rive_vanim_speed
+  - vector_animations/benchmarks/rive_vgpu
+  - vector_animations/benchmarks/svg_canonical
+  - vector_animations/benchmarks/svg_glsl
+  - vector_animations/benchmarks/svg_vanim_size
+  - vector_animations/benchmarks/svg_vanim_speed
+  - vector_animations/benchmarks/svg_vgpu
+  - vector_animations/benchmarks/svga_canonical
+  - vector_animations/benchmarks/svga_glsl
+  - vector_animations/benchmarks/svga_vanim_size
+  - vector_animations/benchmarks/svga_vanim_speed
+  - vector_animations/benchmarks/svga_vgpu
+
+dev_dependencies:
+  melos: ^7.0.0
+
+melos:
+  scripts:
+    analyze:dart:
+      description: Run `dart analyze --fatal-infos` across all pure-Dart packages.
+      run: dart run melos exec --no-flutter --fail-fast -- dart analyze --fatal-infos
+
+    analyze:flutter:
+      description: Run `flutter analyze --fatal-infos` across all Flutter packages, examples, and benchmarks.
+      run: dart run melos exec --flutter --concurrency=1 --fail-fast -- flutter analyze --fatal-infos
+
+    analyze:
+      description: Run static analysis across every package in the workspace.
+      steps:
+        - analyze:dart
+        - analyze:flutter
+
+    test:dart:
+      description: Run `dart test` across all pure-Dart packages.
+      run: dart run melos exec --no-flutter --dir-exists=test --concurrency=1 --fail-fast -- dart test
+
+    test:flutter:
+      description: Run `flutter test --enable-impeller` across standard Flutter packages and examples.
+      run: dart run melos exec --flutter --dir-exists=test --ignore=vector_animations_gpu --ignore=vector_animations_example --concurrency=1 --fail-fast -- flutter test --enable-impeller
+
+    test:flutter:gpu:
+      description: Run `flutter test --enable-impeller --enable-flutter-gpu` for Flutter GPU and gallery suites.
+      run: dart run melos exec --scope=vector_animations_gpu --scope=vector_animations_example --concurrency=1 --fail-fast -- flutter test --enable-impeller --enable-flutter-gpu
+
+    test:
+      description: Run all Dart and Flutter test suites across the workspace.
+      steps:
+        - test:dart
+        - test:flutter
+        - test:flutter:gpu
+
+    audit:sizes:
+      description: Audit compiled VANIM/VGPU/GLSL asset sizes in the gallery corpus.
+      run: dart run melos exec --scope=vector_animations_compiler -- dart run tool/audit_sizes.dart --assets-dir=../vector_animations/examples/gallery/assets
+
+    bench:list:
+      description: List available standalone benchmark targets.
+      run: dart run vector_animations_benchmarks:bench list --mode=all
+
+    bench:macos:
+      description: Run macOS release benchmarks (baseline set by default).
+      run: dart run vector_animations_benchmarks:bench macos
+
+    bench:android:
+      description: Run Android arm64 release benchmarks on a connected device.
+      run: dart run vector_animations_benchmarks:bench android

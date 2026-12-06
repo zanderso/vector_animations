@@ -1,0 +1,25 @@
+name: bench_lottie_vgpu
+description: "Apples-to-apples benchmark app (Lottie Flutter GPU .vgpu)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  vector_animations_gpu: ^0.1.0
+
+dev_dependencies:
+  vector_animations_compiler: ^0.1.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - path: assets/animations/
+      transformers:
+        - package: vector_animations_compiler
+          args: ['--output-format=flutter_gpu']

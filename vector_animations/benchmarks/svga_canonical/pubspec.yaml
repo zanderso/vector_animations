@@ -1,0 +1,19 @@
+name: bench_svga_canonical
+description: "Apples-to-apples benchmark app (SVGA canonical: package:flutter_svga)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svga: ^0.0.14
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/canonical/

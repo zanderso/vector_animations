@@ -1,0 +1,24 @@
+name: bench_dotlottie_glsl
+description: "Apples-to-apples benchmark app (dotLottie GLSL FragmentShader)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  vector_animations_glsl: ^0.1.0
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - shaders/dotlottie_cat.frag
+    - shaders/dotlottie_v2_multi_themes.frag
+    - shaders/dotlottie_v2_pigeon.frag
+    - shaders/dotlottie_v1_traffic_lights.frag
+    - shaders/dotlottie_lf_vector.frag
+    - shaders/dotlottie_lf_image.frag

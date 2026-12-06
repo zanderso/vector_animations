@@ -1,0 +1,97 @@
+name: vector_animations_example
+description: >-
+  Desktop example and benchmark suite comparing vector_animations against
+  pre-existing Flutter implementations (dotlottie_flutter, rive, flutter_svga, and XML SMIL SVG).
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.14.0 <4.0.0'
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dotlottie_flutter: ^0.3.0
+  flutter_svga: ^0.0.14
+  rive: ^0.14.0
+  vector_animations: ^0.1.0
+  vector_animations_compiler: ^0.1.0
+  vector_animations_glsl: ^0.1.0
+  vector_animations_gpu: ^0.1.0
+  vector_graphics: ^1.1.19
+  vector_graphics_compiler: ^1.1.19
+  xml: ^6.5.0
+
+dev_dependencies:
+  build_runner: ^2.4.15
+  dotdart: ^0.12.2
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  # Legacy pure-Dart Lottie renderer kept in dev_dependencies solely for
+  # headless `flutter_tester` pixel tests where native PlatformViews cannot run.
+  # Production app, benchmarks, and AOT probes use `package:dotlottie_flutter`.
+  lottie: ^3.1.0
+
+dotdart:
+  output: lib/gen/
+  lottie:
+    - assets/dotdart_lotties/
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+  shaders:
+    - shaders/complex_lottie.frag
+    - shaders/complex_svga.frag
+    - shaders/complex_svg.frag
+    - shaders/rive_rocket.frag
+    - shaders/rive_rating.frag
+    - shaders/rive_solo.frag
+    - shaders/rive_little_machine.frag
+    - shaders/lottie_pin_jump.frag
+    - shaders/svga_pin_jump.frag
+    - shaders/svg_ball_triangle.frag
+    - shaders/svg_clock.frag
+    - shaders/lottie_strokes_dashes.frag
+    - shaders/lottie_adversarial_edge_cases.frag
+    - shaders/lottie_nested_paints.frag
+    - shaders/lottie_ellipse_direction.frag
+    - shaders/svg_additive_clips_begin.frag
+    - shaders/svg_hearts.frag
+    - shaders/svg_spinner_12dots.frag
+    - shaders/svg_spinner_bounce.frag
+    - shaders/lottie_primitives_morph.frag
+    - shaders/lottie_animated_trim.frag
+    - shaders/lottie_twitter_heart.frag
+    - shaders/svga_clips_dashes.frag
+    - shaders/svga_topology_count_morph.frag
+    - shaders/svga_hamburger_arrow.frag
+    - shaders/svga_paths_keep.frag
+    - shaders/svg_opacity_strokes.frag
+    - shaders/svg_defs_clips_set.frag
+    - shaders/svg_transforms_shapes.frag
+    - shaders/lottie_grad_color_kf.frag
+    - shaders/lottie_animated_dash.frag
+    - shaders/lottie_blend_darken.frag
+    - shaders/lottie_blend_lighten.frag
+    - shaders/lottie_blend_color_dodge.frag
+    - shaders/lottie_blend_color_burn.frag
+    - shaders/lottie_blend_hard_light.frag
+    - shaders/lottie_blend_difference.frag
+    - shaders/lottie_blend_exclusion.frag
+    - shaders/lottie_blend_hue.frag
+    - shaders/lottie_blend_saturation.frag
+    - shaders/lottie_blend_color.frag
+    - shaders/lottie_blend_luminosity.frag
+    - shaders/rive_additive_blend.frag
+    - shaders/lottie_diff_points_morph.frag
+    - shaders/lottie_auto_orient.frag
+    - shaders/lottie_fractional_fps.frag
+    - shaders/lottie_star_skew.frag
+    - shaders/svg_smil_events_and_calc.frag

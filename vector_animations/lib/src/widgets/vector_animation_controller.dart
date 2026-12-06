@@ -1,0 +1,861 @@
+// Copyright 2026 The Flutter Authors.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+/// @docImport 'vector_animation_widget.dart';
+/// Playback and interactive state-machine controller for [VectorAnimation].
+library;
+
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:vector_animations_codec/vector_animations_codec.dart';
+
+import '../runtime/animation_evaluator.dart';
+import '../runtime/animation_renderer.dart';
+import '../runtime/compiled_animation.dart';
+import '../runtime/view_model_runtime.dart';
+
+/// Controls playback, scrubbing, timeline selection, and interactive state
+/// machine inputs for a [VectorAnimation] widget.
+///
+/// Attach a single [VectorAnimationController] to a [VectorAnimation] widget
+/// to play, pause, seek, adjust speed/looping, switch named timeline clips, or
+/// drive Rive-compatible state machine inputs (`setBoolInput`,
+/// `setNumberInput`, `fireTrigger`).
+final class VectorAnimationController extends ChangeNotifier {
+  /// Creates a [VectorAnimationController].
+  VectorAnimationController({
+    bool autoPlay = true,
+    double speed = 1.0,
+    AnimationLoopMode? loopMode,
+    String? initialAnimationName,
+    String? initialStateMachineName,
+    this.onComplete,
+    this.onLoop,
+    this.onStateChanged,
+    this.onEvent,
+  })  : _isPlaying = autoPlay,
+        _speed = speed,
+        _loopModeOverride = loopMode,
+        _requestedAnimationName = initialAnimationName,
+        _requestedStateMachineName = initialStateMachineName;
+
+  /// Callback invoked when a [AnimationLoopMode.oneShot] clip finishes.
+  VoidCallback? onComplete;
+
+  /// Callback invoked each time a [AnimationLoopMode.loop] clip wraps or a
+  /// [AnimationLoopMode.pingPong] clip bounces at a boundary.
+  VoidCallback? onLoop;
+
+  /// Callback invoked whenever the active state machine state names change.
+  void Function(List<String> activeStates)? onStateChanged;
+
+  /// Callback invoked when the active state machine fires a named Rive event.
+  void Function(String eventName)? onEvent;
+
+  CompiledAnimation? _animation;
+  AnimationEvaluator? _evaluator;
+  bool _isPlaying;
+  double _speed;
+  AnimationLoopMode? _loopModeOverride;
+  String? _requestedAnimationName;
+  String? _requestedStateMachineName;
+  double? _segmentStartFrame;
+  double? _segmentEndFrame;
+  List<String> _lastReportedStates = const <String>[];
+
+  int _activeCompositionIndex = 0;
+  int _activeAnimationIndex = 0;
+  int _activeStateMachineIndex = 0;
+  double _currentFrame = 0.0;
+  bool _pingPongReverse = false;
+  bool _usingStateMachine = false;
+  int _triggerSequence = 0;
+  String? _lastFiredTrigger;
+  int _advanceSequence = 0;
+  double _lastAdvanceDt = 0.0;
+  int _resetSequence = 0;
+  final Map<String, ui.Image> _imageOverrides = <String, ui.Image>{};
+  final Set<String> _hiddenNodeNames = <String>{};
+
+  /// Runtime bitmap sprite overrides keyed by node/entity name (e.g., SVGA `imageKey`).
+  Map<String, ui.Image> get imageOverrides => _imageOverrides;
+
+  /// Runtime hidden node names keyed by node/entity name (e.g., SVGA `imageKey`).
+  Set<String> get hiddenNodeNames => _hiddenNodeNames;
+
+  /// Replaces the raster image drawn by nodes named [key] (such as SVGA
+  /// `imageKey` sprites). Pass `null` to restore the embedded image.
+  void setImage(String key, ui.Image? image) {
+    if (image == null) {
+      if (_imageOverrides.remove(key) != null) notifyListeners();
+    } else {
+      _imageOverrides[key] = image;
+      notifyListeners();
+    }
+  }
+
+  /// Clears all runtime image overrides.
+  void clearImageOverrides() {
+    if (_imageOverrides.isNotEmpty) {
+      _imageOverrides.clear();
+      notifyListeners();
+    }
+  }
+
+  /// Dynamically hides or shows nodes named [key] (such as SVGA `imageKey` sprites).
+  void setHidden(String key, bool hidden) {
+    final bool changed =
+        hidden ? _hiddenNodeNames.add(key) : _hiddenNodeNames.remove(key);
+    if (changed) notifyListeners();
+  }
+
+  /// Clears all runtime hidden-node overrides.
+  void clearHiddenOverrides() {
+    if (_hiddenNodeNames.isNotEmpty) {
+      _hiddenNodeNames.clear();
+      notifyListeners();
+    }
+  }
+
+  /// Whether an animation asset has been decoded and attached.
+  bool get isLoaded => _animation != null;
+
+  /// Attached [CompiledAnimation], or `null` while loading.
+  CompiledAnimation? get animation => _animation;
+
+  /// Active [AnimationEvaluator], or `null` while loading.
+  AnimationEvaluator? get evaluator => _evaluator;
+
+  /// Whether playback is currently advancing.
+  bool get isPlaying => _isPlaying;
+
+  /// Playback speed multiplier (`1.0` = normal speed, negative = reverse).
+  double get speed => _speed;
+  set speed(double value) {
+    if (_speed == value) return;
+    _speed = value;
+    notifyListeners();
+  }
+
+  /// Active playback loop mode.
+  AnimationLoopMode get loopMode {
+    if (_loopModeOverride != null) return _loopModeOverride!;
+    final AnimationClipData? clip = _activeClip;
+    return clip?.loopMode ?? AnimationLoopMode.loop;
+  }
+
+  set loopMode(AnimationLoopMode mode) {
+    if (_loopModeOverride == mode) return;
+    _loopModeOverride = mode;
+    notifyListeners();
+  }
+
+  /// Clears any explicit [loopMode] override so playback reverts to the active
+  /// clip's authored loop mode.
+  void clearLoopModeOverride() {
+    if (_loopModeOverride == null) return;
+    _loopModeOverride = null;
+    notifyListeners();
+  }
+
+  /// Restricts linear timeline playback to `[startFrame, endFrame]` (clamped
+  /// to the active clip's authored `[inPoint, outPoint]`).
+  void setSegment(double startFrame, double endFrame) {
+    final double clipIn = _activeClip?.inPoint ?? _animation?.data.inPoint ?? 0.0;
+    final double clipOut =
+        _activeClip?.outPoint ?? _animation?.data.outPoint ?? 60.0;
+    final double lo = startFrame.clamp(clipIn, clipOut);
+    final double hi = endFrame.clamp(lo, clipOut);
+    _segmentStartFrame = lo;
+    _segmentEndFrame = hi;
+    _currentFrame = _currentFrame.clamp(lo, hi);
+    if (!_usingStateMachine) {
+      _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+    }
+    notifyListeners();
+  }
+
+  /// Clears any active playback segment set by [setSegment].
+  void clearSegment() {
+    if (_segmentStartFrame == null && _segmentEndFrame == null) return;
+    _segmentStartFrame = null;
+    _segmentEndFrame = null;
+    notifyListeners();
+  }
+
+  /// Whether an interactive state machine is currently driving playback.
+  bool get isStateMachineActive => _usingStateMachine;
+
+  /// Index of the active composition / artboard being rendered.
+  int get activeCompositionIndex => _activeCompositionIndex;
+
+  /// Index of the active timeline clip when not using a state machine.
+  int get activeAnimationIndex => _activeAnimationIndex;
+
+  /// Index of the active state machine when [isStateMachineActive] is true.
+  int get activeStateMachineIndex => _activeStateMachineIndex;
+
+  /// Most recent `(clipIndex, frame, weight)` blend tuples emitted by the
+  /// active state machine (empty when in timeline mode).
+  List<(int clipIdx, double frame, double weight)>
+      get activeStateMachineSamples => _usingStateMachine
+          ? (_evaluator?.stateMachine?.lastSamples ??
+              const <(int, double, double)>[])
+          : const <(int, double, double)>[];
+
+  /// Current frame position within the active clip.
+  double get currentFrame => _currentFrame;
+
+  /// Frames per second of the active clip (or global default).
+  double get fps => _activeClip?.fps ?? _animation?.data.fps ?? 60.0;
+
+  /// Start frame of the active clip (or active playback segment).
+  double get inPoint {
+    final double clipIn =
+        _activeClip?.inPoint ?? _animation?.data.inPoint ?? 0.0;
+    return _segmentStartFrame ?? clipIn;
+  }
+
+  /// End frame of the active clip (or active playback segment).
+  double get outPoint {
+    final double clipOut =
+        _activeClip?.outPoint ?? _animation?.data.outPoint ?? 60.0;
+    return _segmentEndFrame ?? clipOut;
+  }
+
+  /// Total duration in frames.
+  double get totalFrames => (outPoint - inPoint).clamp(0.0, double.infinity);
+
+  /// Total playback duration as a [Duration].
+  Duration get duration {
+    if (fps <= 0.0) return Duration.zero;
+    return Duration(microseconds: (totalFrames / fps * 1e6).round());
+  }
+
+  /// Normalized playback progress in `[0.0, 1.0]`.
+  double get progress {
+    final double total = totalFrames;
+    if (total <= 1e-6) return 0.0;
+    return ((_currentFrame - inPoint) / total).clamp(0.0, 1.0);
+  }
+
+  /// Name of the active state machine state on layer 0, if a state machine is
+  /// running.
+  String? get activeStateName => _evaluator?.stateMachine?.activeStateName;
+
+  /// Active state names across all layers of the running state machine.
+  List<String> get activeStateNames =>
+      _evaluator?.stateMachine?.activeStateNames ?? const <String>[];
+
+  /// Monotonic counter incremented on every [advance] tick so synced companion
+  /// renderers (e.g., Canonical `package:rive` previews) can advance in exact
+  /// deterministic lockstep with VANIM.
+  int get advanceSequence => _advanceSequence;
+
+  /// Time step (in seconds, scaled by [speed]) applied by the most recent
+  /// [advance] call.
+  double get lastAdvanceDt => _lastAdvanceDt;
+
+  /// Monotonic counter incremented whenever [reset] is called.
+  int get resetSequence => _resetSequence;
+
+  /// Available composition / artboard names on the attached asset.
+  List<String> get compositionNames {
+    final VectorAnimationData? data = _animation?.data;
+    if (data == null) return const <String>[];
+    return List<String>.generate(
+      data.compositions.length,
+      (int i) {
+        final String? nm = data.stringAt(data.compositions[i].nameId);
+        return (nm != null && nm.isNotEmpty) ? nm : 'Artboard $i';
+      },
+      growable: false,
+    );
+  }
+
+  /// Available animation names on the attached asset.
+  List<String> get animationNames =>
+      _animation?.animationNames ?? const <String>[];
+
+  /// Available state machine names on the attached asset.
+  List<String> get stateMachineNames {
+    final VectorAnimationData? data = _animation?.data;
+    if (data == null) return const <String>[];
+    return List<String>.generate(
+      data.stateMachines.length,
+      (int i) {
+        final String? nm = data.stringAt(data.stateMachines[i].nameId);
+        return (nm != null && nm.isNotEmpty) ? nm : 'StateMachine $i';
+      },
+      growable: false,
+    );
+  }
+
+  /// Available state machine input names, if a state machine is active.
+  List<String> get stateMachineInputNames =>
+      _evaluator?.stateMachine?.inputNames ?? const <String>[];
+
+  AnimationClipData? get _activeClip {
+    final CompiledAnimation? anim = _animation;
+    if (anim == null ||
+        _activeAnimationIndex < 0 ||
+        _activeAnimationIndex >= anim.data.animations.length) {
+      return null;
+    }
+    return anim.data.animations[_activeAnimationIndex];
+  }
+
+  /// Binds a decoded [CompiledAnimation] to this controller.
+  ///
+  /// Called internally by the widget when loading completes.
+  void attach(CompiledAnimation compiled) {
+    _animation = compiled;
+    _evaluator = AnimationEvaluator(compiled);
+
+    // Resolve requested state machine
+    if (compiled.data.stateMachines.isNotEmpty &&
+        (_requestedStateMachineName != null ||
+            compiled.data.animations.isEmpty)) {
+      int smIdx = 0;
+      if (_requestedStateMachineName != null) {
+        for (int i = 0; i < compiled.data.stateMachines.length; i++) {
+          if (compiled.data.stringAt(compiled.data.stateMachines[i].nameId) ==
+              _requestedStateMachineName) {
+            smIdx = i;
+            break;
+          }
+        }
+      }
+      final int compIdx = _compositionIndexForStateMachine(
+        compiled.data,
+        compiled.data.stateMachines[smIdx],
+      );
+      _evaluator!.stateMachine = _evaluator!.createStateMachineRunner(smIdx);
+      _activeStateMachineIndex = smIdx;
+      _activeCompositionIndex = compIdx;
+      _usingStateMachine = true;
+      _evaluator!.advanceStateMachine(0.0);
+      _dispatchStateMachineCallbacks();
+    } else {
+      _usingStateMachine = false;
+      _activeAnimationIndex = compiled.data.defaultAnimationIndex.clamp(
+        0,
+        compiled.data.animations.isEmpty ? 0 : compiled.data.animations.length - 1,
+      );
+      if (_requestedAnimationName != null) {
+        for (int i = 0; i < compiled.data.animations.length; i++) {
+          if (compiled.data.stringAt(compiled.data.animations[i].nameId) ==
+              _requestedAnimationName) {
+            _activeAnimationIndex = i;
+            break;
+          }
+        }
+      }
+      _activeCompositionIndex = _activeClip?.compositionIndex ??
+          compiled.data.defaultCompositionIndex;
+      _currentFrame = inPoint;
+      _evaluator!.evaluateClip(_activeAnimationIndex, _currentFrame);
+    }
+
+    notifyListeners();
+  }
+
+  /// Detaches the currently bound animation when the owning widget disposes.
+  void detach() {
+    _animation = null;
+    _evaluator = null;
+    _usingStateMachine = false;
+    _lastReportedStates = const <String>[];
+  }
+
+  @override
+  void dispose() {
+    detach();
+    _imageOverrides.clear();
+    _hiddenNodeNames.clear();
+    onComplete = null;
+    onLoop = null;
+    onStateChanged = null;
+    onEvent = null;
+    super.dispose();
+  }
+
+  /// Starts or resumes playback.
+  void play() {
+    if (_isPlaying) return;
+    _isPlaying = true;
+    notifyListeners();
+  }
+
+  /// Pauses playback at the current frame.
+  void pause() {
+    if (!_isPlaying) return;
+    _isPlaying = false;
+    notifyListeners();
+  }
+
+  /// Stops playback and rewinds to [inPoint] (or resets the active state
+  /// machine back to its entry state when in state-machine mode).
+  void stop() {
+    _isPlaying = false;
+    _pingPongReverse = false;
+    if (_usingStateMachine) {
+      reset();
+      return;
+    }
+    seekToFrame(inPoint);
+  }
+
+  /// Rewinds playback to [inPoint] without changing play/pause state.
+  ///
+  /// When a state machine is active, resets the state machine back to its
+  /// initial entry state and default input values.
+  void reset() {
+    _pingPongReverse = false;
+    _resetSequence++;
+    if (_usingStateMachine) {
+      final CompiledAnimation? anim = _animation;
+      if (anim != null &&
+          _activeStateMachineIndex >= 0 &&
+          _activeStateMachineIndex < anim.data.stateMachines.length) {
+        _evaluator?.stateMachine =
+            _evaluator?.createStateMachineRunner(_activeStateMachineIndex);
+        _evaluator?.advanceStateMachine(0.0);
+        _dispatchStateMachineCallbacks();
+      }
+      notifyListeners();
+      return;
+    }
+    seekToFrame(inPoint);
+  }
+
+  /// Seeks to normalized [progress] in `[0.0, 1.0]`.
+  void seek(double progress) {
+    final double clamped = progress.clamp(0.0, 1.0);
+    seekToFrame(inPoint + totalFrames * clamped);
+  }
+
+  /// Seeks directly to [frame] and evaluates the scene immediately.
+  void seekToFrame(double frame) {
+    _currentFrame = frame.clamp(inPoint, outPoint);
+    if (!_usingStateMachine) {
+      _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+    }
+    notifyListeners();
+  }
+
+  /// Selects a composition / artboard by [index] and switches to its first
+  /// associated state machine (if currently in state-machine mode and one
+  /// exists for [index]) or its first timeline clip.
+  void selectComposition(int index) {
+    final CompiledAnimation? anim = _animation;
+    if (anim == null || index < 0 || index >= anim.data.compositions.length) {
+      return;
+    }
+    if (_usingStateMachine) {
+      for (int i = 0; i < anim.data.stateMachines.length; i++) {
+        if (_compositionIndexForStateMachine(
+              anim.data,
+              anim.data.stateMachines[i],
+            ) ==
+            index) {
+          activateStateMachineByIndex(i);
+          return;
+        }
+      }
+    }
+    _usingStateMachine = false;
+    _activeCompositionIndex = index;
+    int firstClip = -1;
+    for (int i = 0; i < anim.data.animations.length; i++) {
+      if (anim.data.animations[i].compositionIndex == index) {
+        firstClip = i;
+        break;
+      }
+    }
+    if (firstClip >= 0) {
+      _activeAnimationIndex = firstClip;
+      _currentFrame = inPoint;
+      _pingPongReverse = false;
+      _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+    } else {
+      _evaluator?.resetToStatic();
+    }
+    notifyListeners();
+  }
+
+  /// Selects a timeline clip by [index] and switches out of state-machine mode.
+  void selectAnimation(int index) {
+    final CompiledAnimation? anim = _animation;
+    if (anim == null || index < 0 || index >= anim.data.animations.length) {
+      return;
+    }
+    _usingStateMachine = false;
+    _segmentStartFrame = null;
+    _segmentEndFrame = null;
+    _activeAnimationIndex = index;
+    _activeCompositionIndex = anim.data.animations[index].compositionIndex;
+    _currentFrame = inPoint;
+    _pingPongReverse = false;
+    _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+    notifyListeners();
+  }
+
+  /// Selects a timeline clip by [name].
+  bool selectAnimationByName(String name) {
+    final CompiledAnimation? anim = _animation;
+    if (anim == null) {
+      _requestedAnimationName = name;
+      return false;
+    }
+    for (int i = 0; i < anim.data.animations.length; i++) {
+      if (anim.data.stringAt(anim.data.animations[i].nameId) == name) {
+        selectAnimation(i);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Activates a state machine by [name] (or index `0` if omitted).
+  bool activateStateMachine([String? name]) {
+    final CompiledAnimation? anim = _animation;
+    if (anim == null || anim.data.stateMachines.isEmpty) {
+      _requestedStateMachineName = name;
+      return false;
+    }
+    int idx = 0;
+    if (name != null) {
+      idx = -1;
+      for (int i = 0; i < anim.data.stateMachines.length; i++) {
+        if (anim.data.stringAt(anim.data.stateMachines[i].nameId) == name) {
+          idx = i;
+          break;
+        }
+      }
+      if (idx < 0) return false;
+    }
+    return activateStateMachineByIndex(idx);
+  }
+
+  /// Activates a state machine by [index].
+  bool activateStateMachineByIndex(int index) {
+    final CompiledAnimation? anim = _animation;
+    if (anim == null ||
+        index < 0 ||
+        index >= anim.data.stateMachines.length) {
+      return false;
+    }
+    final StateMachineData sm = anim.data.stateMachines[index];
+    final int compIdx = _compositionIndexForStateMachine(anim.data, sm);
+    _evaluator?.stateMachine = _evaluator?.createStateMachineRunner(index);
+    _activeStateMachineIndex = index;
+    _activeCompositionIndex = compIdx;
+    _usingStateMachine = true;
+    _lastReportedStates = const <String>[];
+    _evaluator?.advanceStateMachine(0.0);
+    _dispatchStateMachineCallbacks();
+    notifyListeners();
+    return true;
+  }
+
+  /// Exits state-machine mode and returns to linear timeline clip playback.
+  void deactivateStateMachine() {
+    if (!_usingStateMachine) return;
+    _usingStateMachine = false;
+    _evaluator?.stateMachine = null;
+    if (_animation != null && _animation!.data.animations.isNotEmpty) {
+      _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+    }
+    notifyListeners();
+  }
+
+  /// Sets a 2D joystick state-machine input (`${name}_x`, `${name}_y`).
+  void setJoystickInput(String name, double x, double y) {
+    _evaluator?.stateMachine?.setJoystick(name, x, y);
+    if (_usingStateMachine) {
+      _evaluator?.advanceStateMachine(0.0);
+      notifyListeners();
+    }
+  }
+
+  /// Whether any 2D joystick input has been interactively modified since the
+  /// current state machine was activated or reset.
+  bool get isJoystickUserControlled =>
+      _evaluator?.stateMachine?.hasUserControlledJoystick ?? false;
+
+  static int _compositionIndexForStateMachine(
+    VectorAnimationData data,
+    StateMachineData sm,
+  ) {
+    if (sm.compositionIndex >= 0 &&
+        sm.compositionIndex < data.compositions.length) {
+      return sm.compositionIndex;
+    }
+    for (final StateMachineLayerData layer in sm.layers) {
+      for (final StateData st in layer.states) {
+        if (st.kind == StateKind.animation &&
+            st.animationIndex < data.animations.length) {
+          return data.animations[st.animationIndex].compositionIndex;
+        }
+        for (final Blend1DChildData child in st.blendChildren) {
+          if (child.animationIndex < data.animations.length) {
+            return data.animations[child.animationIndex].compositionIndex;
+          }
+        }
+      }
+    }
+    return data.defaultCompositionIndex;
+  }
+
+  /// Sets a boolean state machine input by [name].
+  void setBoolInput(String name, bool value) {
+    _evaluator?.stateMachine?.setBool(name, value);
+    if (_usingStateMachine) {
+      _evaluator?.advanceStateMachine(0.0);
+      _dispatchStateMachineCallbacks();
+      notifyListeners();
+    }
+  }
+
+  /// Gets the current boolean value of state machine input [name].
+  bool? getBoolInput(String name) => _evaluator?.stateMachine?.getBool(name);
+
+  /// Sets a numeric state machine input by [name].
+  void setNumberInput(String name, double value) {
+    _evaluator?.stateMachine?.setNumber(name, value);
+    if (_usingStateMachine) {
+      _evaluator?.advanceStateMachine(0.0);
+      _dispatchStateMachineCallbacks();
+      notifyListeners();
+    }
+  }
+
+  /// Gets the current numeric value of state machine input [name].
+  double? getNumberInput(String name) =>
+      _evaluator?.stateMachine?.getNumber(name);
+
+  /// Monotonically increasing sequence counter incremented each time
+  /// [fireTrigger] is called, allowing synced companion renderers to mirror
+  /// one-shot triggers.
+  int get triggerSequence => _triggerSequence;
+
+  /// Name of the most recently fired state-machine trigger, if any.
+  String? get lastFiredTrigger => _lastFiredTrigger;
+
+  /// Fires a one-shot trigger state machine input by [name].
+  void fireTrigger(String name) {
+    _evaluator?.stateMachine?.fireTrigger(name);
+    if (_usingStateMachine) {
+      _triggerSequence++;
+      _lastFiredTrigger = name;
+      _evaluator?.advanceStateMachine(0.0);
+      _dispatchStateMachineCallbacks();
+      notifyListeners();
+    }
+  }
+
+  /// Live ViewModel runtime for Rive Data-Binding animations, if present.
+  ViewModelRuntime? get viewModelRuntime => _evaluator?.viewModelRuntime;
+
+  /// Reads a ViewModel property by dot-delimited [dotPath] relative to the
+  /// active composition's default ViewModel, or returns `null` if unavailable.
+  Object? getViewModelProperty(String dotPath) {
+    final ViewModelRuntime? vm = _evaluator?.viewModelRuntime;
+    if (vm == null) return null;
+    final (LiveViewModelInstance inst, int pi, ViewModelPropertyData prop)? r =
+        vm.resolveNamedPath(_activeCompositionIndex, dotPath);
+    if (r == null) return null;
+    return switch (r.$3.kind) {
+      ViewModelPropertyKind.number => r.$1.numbers[r.$2],
+      ViewModelPropertyKind.string => r.$1.strings[r.$2],
+      ViewModelPropertyKind.boolean => r.$1.bools[r.$2],
+      ViewModelPropertyKind.color => r.$1.colors[r.$2],
+      ViewModelPropertyKind.enumVal => r.$1.enums[r.$2],
+      ViewModelPropertyKind.trigger => r.$1.triggers[r.$2],
+      ViewModelPropertyKind.viewModel => r.$1.nestedInstances[r.$2],
+      ViewModelPropertyKind.list => r.$1.numbers[r.$2].round(),
+    };
+  }
+
+  /// Sets a ViewModel property by dot-delimited [dotPath] relative to the
+  /// active composition's default ViewModel, re-evaluating and notifying
+  /// listeners when updated.
+  bool setViewModelProperty(String dotPath, Object value) {
+    final ViewModelRuntime? vm = _evaluator?.viewModelRuntime;
+    if (vm == null) return false;
+    if (!vm.setPropertyByName(_activeCompositionIndex, dotPath, value)) {
+      return false;
+    }
+    notifyViewModelChanged();
+    return true;
+  }
+
+  /// Fires a ViewModel trigger by dot-delimited [dotPath] relative to the
+  /// active composition's default ViewModel.
+  bool fireViewModelTrigger(String dotPath) {
+    final ViewModelRuntime? vm = _evaluator?.viewModelRuntime;
+    if (vm == null) return false;
+    if (!vm.fireTriggerByName(_activeCompositionIndex, dotPath)) return false;
+    notifyViewModelChanged();
+    return true;
+  }
+
+  /// Re-evaluates the current state machine or timeline frame after external
+  /// mutations to [viewModelRuntime] and notifies listeners.
+  void notifyViewModelChanged() {
+    if (_evaluator == null) return;
+    if (_usingStateMachine) {
+      _evaluator!.advanceStateMachine(0.0);
+      _dispatchStateMachineCallbacks();
+    } else if (_animation != null && _animation!.data.animations.isNotEmpty) {
+      _evaluator!.evaluateClip(_activeAnimationIndex, _currentFrame);
+    }
+    notifyListeners();
+  }
+
+  /// Forwards a pointer listener hit on [nodeIndex] to the active state
+  /// machine.
+  void handlePointerEvent(PointerListenerEvent event, int nodeIndex) {
+    if (!_usingStateMachine) return;
+    _evaluator?.stateMachine?.handlePointerEvent(event, nodeIndex);
+    _evaluator?.advanceStateMachine(0.0);
+    _dispatchStateMachineCallbacks();
+    notifyListeners();
+  }
+
+  /// Dispatches a pointer event at composition-space [localPos] through
+  /// [renderer] to the active state machine and any live nested precomp state
+  /// machines.
+  bool dispatchPointerEvent(
+    PointerListenerEvent event,
+    ui.Offset localPos,
+    AnimationRenderer renderer,
+  ) {
+    if (!_usingStateMachine) return false;
+    final StateMachineRunner? sm = _evaluator?.stateMachine;
+    if (sm == null) return false;
+    final bool handled = renderer.dispatchPointerEvent(
+      event,
+      localPos,
+      sm,
+      compositionIndex: _activeCompositionIndex,
+    );
+    if (handled) {
+      _evaluator?.advanceStateMachine(0.0);
+      _dispatchStateMachineCallbacks();
+      notifyListeners();
+    }
+    return handled;
+  }
+
+  void _dispatchStateMachineCallbacks() {
+    final StateMachineRunner? sm = _evaluator?.stateMachine;
+    if (sm == null) return;
+    if (sm.hasPendingFiredEvents) {
+      final List<String> events = sm.drainFiredEvents();
+      final void Function(String)? eventCb = onEvent;
+      if (eventCb != null) {
+        for (final String ev in events) {
+          eventCb(ev);
+        }
+      }
+    }
+    final List<String> curr = sm.activeStateNames;
+    bool changed = curr.length != _lastReportedStates.length;
+    if (!changed) {
+      for (int i = 0; i < curr.length; i++) {
+        if (curr[i] != _lastReportedStates[i]) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (changed) {
+      _lastReportedStates = List<String>.of(curr, growable: false);
+      onStateChanged?.call(_lastReportedStates);
+    }
+  }
+
+  /// Advances the animation by [dtSeconds].
+  ///
+  /// Invoked automatically on every frame tick by the widget's `Ticker`, or
+  /// manually in deterministic benchmarks and tests.
+  void advance(double dtSeconds) {
+    if (!_isPlaying || _animation == null || _evaluator == null) return;
+    final double clipSpeed = _activeClip?.speed ?? 1.0;
+    final double scaledDt = dtSeconds * _speed;
+
+    if (_usingStateMachine) {
+      final double smDt = scaledDt.abs();
+      _lastAdvanceDt = smDt;
+      _advanceSequence++;
+      _evaluator!.advanceStateMachine(smDt);
+      _dispatchStateMachineCallbacks();
+      notifyListeners();
+      return;
+    }
+
+    final double total = totalFrames;
+    if (total <= 1e-6) return;
+
+    final double effectiveSpeed = _speed * clipSpeed;
+    final double deltaFrames =
+        dtSeconds * effectiveSpeed * fps * (_pingPongReverse ? -1.0 : 1.0);
+    double next = _currentFrame + deltaFrames;
+    bool didComplete = false;
+    bool didLoop = false;
+
+    switch (loopMode) {
+      case AnimationLoopMode.oneShot:
+        if (deltaFrames >= 0.0 && next >= outPoint) {
+          next = outPoint;
+          _isPlaying = false;
+          didComplete = true;
+        } else if (deltaFrames < 0.0 && next <= inPoint) {
+          next = inPoint;
+          _isPlaying = false;
+          didComplete = true;
+        }
+      case AnimationLoopMode.loop:
+        if (next >= outPoint || next < inPoint) {
+          didLoop = true;
+        }
+        next = inPoint + ((next - inPoint) % total);
+        if (next < inPoint) next += total;
+      case AnimationLoopMode.pingPong:
+        // Fold arbitrarily large dt cleanly over the 2*total ping-pong period,
+        // supporting both positive and negative playback speeds without sticking.
+        if (next > outPoint || next < inPoint) {
+          didLoop = true;
+          final double period = 2.0 * total;
+          double phase = (next - inPoint) % period;
+          if (phase < 0.0) phase += period;
+          // Determine how many boundary reflections occurred to flip direction accurately.
+          final int bounces = next > outPoint
+              ? ((next - inPoint) / total).floor()
+              : (((inPoint - next) / total).floor() + 1);
+          if (phase <= total) {
+            next = inPoint + phase;
+          } else {
+            next = outPoint - (phase - total);
+          }
+          if (bounces.isOdd) {
+            _pingPongReverse = !_pingPongReverse;
+          }
+        }
+    }
+
+    _currentFrame = next;
+    _evaluator!.evaluateClip(
+      _activeAnimationIndex,
+      _currentFrame,
+      nestedDtSeconds: (dtSeconds * effectiveSpeed).abs(),
+    );
+    notifyListeners();
+    if (didLoop) onLoop?.call();
+    if (didComplete) onComplete?.call();
+  }
+}

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    .accent { fill: #ff6b35; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .css-anim { animation: spin 2s linear infinite; }
+  </style>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="4" fill="#3a86ff"/>
+    </pattern>
+    <mask id="fadeMask">
+      <rect width="256" height="256" fill="white"/>
+      <circle cx="128" cy="128" r="48" fill="black"/>
+    </mask>
+    <filter id="multiFilter">
+      <feOffset dx="6" dy="6" in="SourceAlpha" result="off"/>
+      <feGaussianBlur stdDeviation="4" in="off" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect x="20" y="20" width="216" height="216" fill="url(#dots)" mask="url(#fadeMask)"/>
+  <circle class="accent css-anim" cx="128" cy="128" r="32" filter="url(#multiFilter)"/>
+  <text x="128" y="230" text-anchor="middle" font-size="22" fill="#ffffff">SVG Text Gap</text>
+</svg>

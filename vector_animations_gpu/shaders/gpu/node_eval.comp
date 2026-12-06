@@ -1,0 +1,409 @@
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 0) uniform FrameParams {
+  vec4 viewport; // (scaleX, scaleY, offsetX, offsetY)
+  vec4 info;     // (frame, nodeCount, instanceCount, morphVertCount)
+  vec4 clip0;    // (clipIdx, clipFrame, weight, clipCount)
+  vec4 clip1;    // (clipIdx, clipFrame, weight, clipTrackStride)
+  vec4 clip2;    // (clipIdx, clipFrame, weight, skinVertCount)
+  vec4 clip3;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip4;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip5;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip6;    // (clipIdx, clipFrame, weight, 0.0)
+  vec4 clip7;    // (clipIdx, clipFrame, weight, 0.0)
+}
+u_frame;
+
+// uvec4(kfOffset, kfCount, valueType, strideFloats)
+layout(std430, binding = 1) readonly buffer TrackHeaders {
+  uvec4 headers[];
+}
+b_tracks;
+
+layout(std430, binding = 2) readonly buffer KeyframeFloats {
+  float data[];
+}
+b_kf;
+
+// vec4(x, y, angle, 0.0)
+layout(std430, binding = 3) readonly buffer MotionSamples {
+  vec4 samples[];
+}
+b_motion;
+
+// 10 vec4s per node
+layout(std430, binding = 4) readonly buffer NodeStatics {
+  vec4 data[];
+}
+b_nodes;
+
+// 2 vec4s per node:
+// [0] = (m00, m01, tx, opacity)
+// [1] = (m10, m11, ty, packedFlags)
+layout(std430, binding = 5) writeonly buffer NodeLocals {
+  vec4 data[];
+}
+b_out;
+
+float solveCubicEase(float x, float x1, float y1, float x2, float y2) {
+  if (x <= 0.0) return 0.0;
+  if (x >= 1.0) return 1.0;
+  if (abs(x1 - y1) < 1e-5 && abs(x2 - y2) < 1e-5) return x;
+  float ax = 3.0 * x1 - 3.0 * x2 + 1.0;
+  float bx = 3.0 * x2 - 6.0 * x1;
+  float cx = 3.0 * x1;
+  float t = x;
+  bool converged = false;
+  for (int i = 0; i < 6; i++) {
+    float xt = ((ax * t + bx) * t + cx) * t - x;
+    if (abs(xt) < 1e-5) {
+      converged = true;
+      break;
+    }
+    float dxt = (3.0 * ax * t + 2.0 * bx) * t + cx;
+    if (abs(dxt) < 1e-6) break;
+    t = clamp(t - xt / dxt, 0.0, 1.0);
+  }
+  if (!converged) {
+    float lo = 0.0;
+    float hi = 1.0;
+    for (int i = 0; i < 16; i++) {
+      t = 0.5 * (lo + hi);
+      float xt = ((ax * t + bx) * t + cx) * t;
+      if (xt < x) {
+        lo = t;
+      } else {
+        hi = t;
+      }
+    }
+    t = 0.5 * (lo + hi);
+  }
+  float mt = 1.0 - t;
+  return 3.0 * mt * mt * t * y1 + 3.0 * mt * t * t * y2 + t * t * t;
+}
+
+void findKeyframeSpan(uint trackIdx, float frame, out uint k0, out uint k1, out float u) {
+  uvec4 h = b_tracks.headers[trackIdx];
+  uint base = h.x;
+  uint cnt = h.y;
+  uint stride = h.w;
+  if (cnt <= 1u) {
+    k0 = base;
+    k1 = base;
+    u = 0.0;
+    return;
+  }
+  float f0 = b_kf.data[base];
+  if (frame <= f0) {
+    k0 = base;
+    k1 = base;
+    u = 0.0;
+    return;
+  }
+  uint last = base + (cnt - 1u) * stride;
+  if (frame >= b_kf.data[last]) {
+    k0 = last;
+    k1 = last;
+    u = 0.0;
+    return;
+  }
+  uint lo = 0u;
+  uint hi = cnt - 1u;
+  for (int iter = 0; iter < 16; iter++) {
+    if (lo + 1u >= hi) break;
+    uint mid = (lo + hi) >> 1u;
+    if (b_kf.data[base + mid * stride] <= frame) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  k0 = base + lo * stride;
+  k1 = base + hi * stride;
+  float mode = b_kf.data[k0 + 1u];
+  if (mode < 0.5) {
+    u = 0.0;
+    return;
+  }
+  float t0 = b_kf.data[k0];
+  float t1 = b_kf.data[k1];
+  float raw = (t1 > t0) ? clamp((frame - t0) / (t1 - t0), 0.0, 1.0) : 0.0;
+  if (mode > 1.5) {
+    u = solveCubicEase(
+        raw,
+        b_kf.data[k0 + 2u],
+        b_kf.data[k0 + 3u],
+        b_kf.data[k0 + 4u],
+        b_kf.data[k0 + 5u]);
+  } else {
+    u = raw;
+  }
+}
+
+float evalScalarSingle(int trackIdx, float frame, float fallback) {
+  if (trackIdx < 0) return fallback;
+  if (b_tracks.headers[uint(trackIdx)].y == 0u) return fallback;
+  uint k0, k1;
+  float u;
+  findKeyframeSpan(uint(trackIdx), frame, k0, k1, u);
+  return mix(b_kf.data[k0 + 6u], b_kf.data[k1 + 6u], u);
+}
+
+float evalScalar(int trackIdx, float frame, float fallback) {
+  if (trackIdx < 0) return fallback;
+  int stride = int(u_frame.clip1.w + 0.5);
+  if (u_frame.clip0.w <= 0.5 || trackIdx >= stride) {
+    return evalScalarSingle(trackIdx, frame, fallback);
+  }
+  float val = fallback;
+  vec4 clips[8] = vec4[8](
+      u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
+      u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
+  for (int i = 0; i < 8; i++) {
+    float w = clips[i].z;
+    if (w <= 1e-4) continue;
+    int cid = int(clips[i].x + 0.5);
+    int ti = cid * stride + trackIdx;
+    if (b_tracks.headers[uint(ti)].y > 0u) {
+      float cv = evalScalarSingle(ti, clips[i].y, fallback);
+      val = mix(val, cv, clamp(w, 0.0, 1.0));
+    }
+  }
+  return val;
+}
+
+vec2 evalVec2Single(int trackIdx, float frame, vec2 fallback) {
+  if (trackIdx < 0) return fallback;
+  uint ti = uint(trackIdx);
+  if (b_tracks.headers[ti].y == 0u) return fallback;
+  uint k0, k1;
+  float u;
+  findKeyframeSpan(ti, frame, k0, k1, u);
+  vec2 p0 = vec2(b_kf.data[k0 + 6u], b_kf.data[k0 + 7u]);
+  vec2 p1 = vec2(b_kf.data[k1 + 6u], b_kf.data[k1 + 7u]);
+  if (k0 == k1) return p0;
+  uint vtype = b_tracks.headers[ti].z;
+  if (vtype == 5u) {
+    // Spatial cubic Bezier (both outTan and inTan are stored on keyframe k0)
+    vec2 outTan = vec2(b_kf.data[k0 + 8u], b_kf.data[k0 + 9u]);
+    vec2 inTan = vec2(b_kf.data[k0 + 10u], b_kf.data[k0 + 11u]);
+    if (dot(outTan, outTan) + dot(inTan, inTan) > 1e-8) {
+      float su = clamp(u, 0.0, 1.0);
+      vec2 c1 = p0 + outTan;
+      vec2 c2 = p1 + inTan;
+      float mu = 1.0 - su;
+      return mu * mu * mu * p0 + 3.0 * mu * mu * su * c1 +
+             3.0 * mu * su * su * c2 + su * su * su * p1;
+    }
+  }
+  return mix(p0, p1, u);
+}
+
+vec2 evalVec2(int trackIdx, float frame, vec2 fallback) {
+  if (trackIdx < 0) return fallback;
+  int stride = int(u_frame.clip1.w + 0.5);
+  if (u_frame.clip0.w <= 0.5 || trackIdx >= stride) {
+    return evalVec2Single(trackIdx, frame, fallback);
+  }
+  vec2 val = fallback;
+  vec4 clips[8] = vec4[8](
+      u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
+      u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
+  for (int i = 0; i < 8; i++) {
+    float w = clips[i].z;
+    if (w <= 1e-4) continue;
+    int cid = int(clips[i].x + 0.5);
+    int ti = cid * stride + trackIdx;
+    if (b_tracks.headers[uint(ti)].y > 0u) {
+      vec2 cv = evalVec2Single(ti, clips[i].y, fallback);
+      val = mix(val, cv, clamp(w, 0.0, 1.0));
+    }
+  }
+  return val;
+}
+
+// Multiply 2D affine matrices stored as (m00, m01, tx) & (m10, m11, ty).
+void mulAffine(vec3 a0, vec3 a1, vec3 b0, vec3 b1, out vec3 r0, out vec3 r1) {
+  r0 = vec3(
+      a0.x * b0.x + a0.y * b1.x,
+      a0.x * b0.y + a0.y * b1.y,
+      a0.x * b0.z + a0.y * b1.z + a0.z);
+  r1 = vec3(
+      a1.x * b0.x + a1.y * b1.x,
+      a1.x * b0.y + a1.y * b1.y,
+      a1.x * b0.z + a1.y * b1.z + a1.z);
+}
+
+void main() {
+  uint ni = gl_GlobalInvocationID.x;
+  uint nodeCount = uint(u_frame.info.y + 0.5);
+  if (ni >= nodeCount) return;
+
+  uint base = ni * 10u;
+  vec4 d0 = b_nodes.data[base + 0u];
+  vec4 d1 = b_nodes.data[base + 1u];
+  vec4 d2 = b_nodes.data[base + 2u];
+  vec4 d3 = b_nodes.data[base + 3u];
+  vec4 d4 = b_nodes.data[base + 4u];
+  vec4 d5 = b_nodes.data[base + 5u];
+  vec4 d6 = b_nodes.data[base + 6u];
+  vec4 d7 = b_nodes.data[base + 7u];
+  vec4 d8 = b_nodes.data[base + 8u];
+  vec4 d9 = b_nodes.data[base + 9u];
+
+  int flags = floatBitsToInt(d5.y);
+  int motionCount = floatBitsToInt(d5.z);
+
+  int trPos = floatBitsToInt(d6.x);
+  int trPosX = floatBitsToInt(d6.y);
+  int trPosY = floatBitsToInt(d6.z);
+  int trAnchor = floatBitsToInt(d6.w);
+  int trScale = floatBitsToInt(d7.x);
+  int trScaleX = floatBitsToInt(d7.y);
+  int trScaleY = floatBitsToInt(d7.z);
+  int trRot = floatBitsToInt(d7.w);
+  int trSkew = floatBitsToInt(d8.x);
+  int trSkewAxis = floatBitsToInt(d8.y);
+  int trOpacity = floatBitsToInt(d8.z);
+  int trVisible = floatBitsToInt(d8.w);
+  int trAffine = floatBitsToInt(d9.x);
+  int trMotion = floatBitsToInt(d9.y);
+  int trSolo = floatBitsToInt(d9.z);
+  int trTimeRemap = floatBitsToInt(d9.w);
+
+  float frame = u_frame.info.x;
+  if (trTimeRemap >= 0) {
+    // d4.z stores precomp fps when trTimeRemap >= 0
+    frame = evalScalar(trTimeRemap, u_frame.info.x, 0.0) * d4.z;
+    float nearInt = round(frame);
+    if (abs(frame - nearInt) < 1e-3) frame = nearInt;
+  } else {
+    frame = frame - d4.z;
+  }
+
+  float inFrame = d2.z;
+  float outFrame = d2.w;
+  float defaultVis = ((flags & 1) != 0) ? 1.0 : 0.0;
+  bool baseVis = (trVisible >= 0)
+      ? (evalScalar(trVisible, frame, defaultVis) >= 0.5)
+      : ((flags & 1) != 0);
+  bool vis = baseVis && (frame >= inFrame) && (frame < outFrame);
+
+  float opacity = clamp(evalScalar(trOpacity, frame, d2.y), 0.0, 1.0);
+  int soloChild = floatBitsToInt(d5.w);
+  if (trSolo >= 0) {
+    soloChild = int(floor(evalScalar(trSolo, frame, float(soloChild)) + 0.5));
+  }
+
+  vec3 r0 = vec3(1.0, 0.0, 0.0);
+  vec3 r1 = vec3(0.0, 1.0, 0.0);
+
+  // Motion path prepended if active
+  if (motionCount > 0 && trMotion >= 0) {
+    float mp = clamp(evalScalar(trMotion, frame, 0.0), 0.0, 1.0);
+    float fIdx = mp * float(motionCount - 1);
+    uint i0 = uint(floor(fIdx));
+    uint i1 = min(i0 + 1u, uint(motionCount - 1));
+    float frac = fIdx - float(i0);
+    uint mBase = uint(d4.w + 0.5);
+    vec4 s0 = b_motion.samples[mBase + i0];
+    vec4 s1 = b_motion.samples[mBase + i1];
+    vec2 mpos = mix(s0.xy, s1.xy, frac);
+    vec3 mt0 = vec3(1.0, 0.0, mpos.x);
+    vec3 mt1 = vec3(0.0, 1.0, mpos.y);
+    if ((flags & 4) != 0) {
+      float a0 = s0.z;
+      float da = s1.z - a0;
+      if (da > 3.14159265) da -= 6.2831853;
+      if (da < -3.14159265) da += 6.2831853;
+      float ang = -(a0 + da * frac);
+      float c = cos(ang);
+      float s = sin(ang);
+      mt0 = vec3(c, -s, mpos.x);
+      mt1 = vec3(s, c, mpos.y);
+    }
+    r0 = mt0;
+    r1 = mt1;
+  }
+
+  bool hasAffine = ((flags & 2) != 0) || (trAffine >= 0);
+  if (hasAffine) {
+    float a = d3.x;
+    float b = d3.y;
+    float c = d3.z;
+    float d = d3.w;
+    float tx = d4.x;
+    float ty = d4.y;
+    if (trAffine >= 0) {
+      uint k0, k1;
+      float u;
+      findKeyframeSpan(uint(trAffine), frame, k0, k1, u);
+      a = mix(b_kf.data[k0 + 6u], b_kf.data[k1 + 6u], u);
+      b = mix(b_kf.data[k0 + 7u], b_kf.data[k1 + 7u], u);
+      c = mix(b_kf.data[k0 + 8u], b_kf.data[k1 + 8u], u);
+      d = mix(b_kf.data[k0 + 9u], b_kf.data[k1 + 9u], u);
+      tx = mix(b_kf.data[k0 + 10u], b_kf.data[k1 + 10u], u);
+      ty = mix(b_kf.data[k0 + 11u], b_kf.data[k1 + 11u], u);
+    }
+    // Canvas column-major [a, b, c, d, tx, ty] -> row0=(a,c,tx), row1=(b,d,ty)
+    vec3 af0 = vec3(a, c, tx);
+    vec3 af1 = vec3(b, d, ty);
+    vec3 o0, o1;
+    mulAffine(r0, r1, af0, af1, o0, o1);
+    r0 = o0;
+    r1 = o1;
+  } else {
+    vec2 pos = evalVec2(trPos, frame, d0.xy);
+    if (trPosX >= 0) pos.x = evalScalar(trPosX, frame, pos.x);
+    if (trPosY >= 0) pos.y = evalScalar(trPosY, frame, pos.y);
+    vec2 anc = evalVec2(trAnchor, frame, d0.zw);
+    vec2 scl = evalVec2(trScale, frame, d1.xy);
+    if (trScaleX >= 0) scl.x = evalScalar(trScaleX, frame, scl.x);
+    if (trScaleY >= 0) scl.y = evalScalar(trScaleY, frame, scl.y);
+    float rot = evalScalar(trRot, frame, d1.z);
+    float skw = evalScalar(trSkew, frame, d1.w);
+    float skwAx = evalScalar(trSkewAxis, frame, d2.x);
+
+    // T(pos) * R(rot) * [skew] * S(scl) * T(-anc)
+    float cr = cos(rot);
+    float sr = sin(rot);
+    vec3 m0 = vec3(cr, -sr, pos.x);
+    vec3 m1 = vec3(sr, cr, pos.y);
+
+    if (abs(skw) > 1e-6) {
+      float ang = skwAx;
+      float ca = cos(ang);
+      float sa = sin(ang);
+      float t = tan(skw);
+      // R(ang) * SkewX(t) * R(-ang)
+      float s00 = ca * ca - ca * sa * t + sa * sa;
+      float s01 = ca * sa + ca * ca * t - ca * sa;
+      float s10 = sa * ca - sa * sa * t - sa * ca;
+      float s11 = sa * sa + sa * ca * t + ca * ca;
+      // Simplified exact:
+      // R(a) * [1 t; 0 1] * R(-a) = [1 - ca*sa*t, ca*ca*t; -sa*sa*t, 1 + ca*sa*t]
+      s00 = 1.0 - ca * sa * t;
+      s01 = ca * ca * t;
+      s10 = -sa * sa * t;
+      s11 = 1.0 + ca * sa * t;
+      vec3 o0, o1;
+      mulAffine(m0, m1, vec3(s00, s01, 0.0), vec3(s10, s11, 0.0), o0, o1);
+      m0 = o0;
+      m1 = o1;
+    }
+
+    // * S(scl) * T(-anc)
+    vec3 sa0 = vec3(scl.x, 0.0, -scl.x * anc.x);
+    vec3 sa1 = vec3(0.0, scl.y, -scl.y * anc.y);
+    vec3 o0, o1;
+    mulAffine(m0, m1, sa0, sa1, o0, o1);
+    vec3 f0, f1;
+    mulAffine(r0, r1, o0, o1, f0, f1);
+    r0 = f0;
+    r1 = f1;
+  }
+
+  int packedFlags = (vis ? 1 : 0) | ((soloChild & 0x7FFF) << 1);
+  b_out.data[ni * 2u + 0u] = vec4(r0, opacity);
+  b_out.data[ni * 2u + 1u] = vec4(r1, intBitsToFloat(packedFlags));
+}

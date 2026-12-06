@@ -1,0 +1,59 @@
+# `vector_animations` Standalone Benchmark Apps & CLI Driver
+
+Each subdirectory under `vector_animations/benchmarks/` is a self-contained Flutter app for a single **(format × implementation)** combination (all members of the root Dart Pub Workspace), paired with the unified Dart CLI driver (`bin/bench.dart`, `lib/`, `test/`).
+
+- **`*_vanim_size`, `*_vanim_speed`, `*_vgpu` (15 apps)**: Store raw canonical source assets under `assets/animations/` and compile them automatically at build time using `vector_animations_compiler` configured as a `dev_dependencies` Flutter asset transformer (`flutter: assets: transformers:`). Release builds bundle only the compiled `.vanim` / `.vgpu` bytes with zero compiler code overhead.
+- **`*_canonical*` (6 apps)**: Load raw canonical source assets with third-party runtimes (`dotlottie_flutter`, `rive`, `flutter_svga`, `vector_graphics`).
+- **`*_glsl` (5 apps)**: Ship pre-compiled `.frag` shaders under `shaders/` (Flutter compiles `flutter: shaders:` directly via `impellerc`, which does not support asset transformers).
+
+## Apps
+
+| Format | Canonical | VANIM (size) | VANIM (speed) | Flutter GPU (`.vgpu`) | GLSL (`.frag`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Lottie** | `lottie_canonical` | `lottie_vanim_size` | `lottie_vanim_speed` | `lottie_vgpu` | `lottie_glsl` |
+| **dotLottie** | `dotlottie_canonical` | `dotlottie_vanim_size` | `dotlottie_vanim_speed` | `dotlottie_vgpu` | `dotlottie_glsl` |
+| **Rive** | `rive_canonical_rive`, `rive_canonical_flutter` | `rive_vanim_size` | `rive_vanim_speed` | `rive_vgpu` | `rive_glsl` |
+| **SVGA** | `svga_canonical` | `svga_vanim_size` | `svga_vanim_speed` | `svga_vgpu` | `svga_glsl` |
+| **SVG** | `svg_canonical` | `svg_vanim_size` | `svg_vanim_speed` | `svg_vgpu` | `svg_glsl` |
+
+## Running the Unified Dart Benchmark CLI
+
+From the repository root (or inside `vector_animations/benchmarks/`):
+
+```sh
+# List matching benchmark targets (default = canonical + vanim_size baseline)
+dart run vector_animations_benchmarks:bench list
+dart run vector_animations_benchmarks:bench list --mode=all
+
+# Run macOS release benchmarks (bundle size, cold load, FPS, CPU/RSS, M1 GPU)
+dart run vector_animations_benchmarks:bench macos
+dart run vector_animations_benchmarks:bench macos --mode=vanim_speed --runs=1 lottie_vanim_speed
+
+# Run Android arm64 release benchmarks on a connected device (APK breakdown,
+# cold start, Perfetto trace -> SQLite analysis via package:sqlite3, dumpsys)
+dart run vector_animations_benchmarks:bench android
+dart run vector_animations_benchmarks:bench android --runs=1 lottie_vanim_size
+dart run vector_animations_benchmarks:bench android --runs=1 --thermal-soak=180 rive_vanim_size
+
+# Re-analyze any captured Perfetto .pftrace directly with package:sqlite3
+dart run vector_animations_benchmarks:bench analyze-trace \
+  --package=com.example.bench_lottie_vanim_size \
+  vector_animations/benchmarks/results/traces/lottie_vanim_size.pftrace
+```
+
+## Running a Single Benchmark App Directly
+
+```sh
+cd vector_animations/benchmarks/lottie_vanim_size
+flutter run -d macos --release
+# or:
+flutter build apk --release --target-platform android-arm64
+```
+
+## Unit Tests
+
+```sh
+cd vector_animations/benchmarks
+dart analyze --fatal-infos bin lib test
+dart test
+```

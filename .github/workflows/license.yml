@@ -1,0 +1,18 @@
+name: License Headers
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  license-headers:
+    name: Check Dart License Headers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: hawkeye@7
+      - name: Check License Headers
+        run: hawkeye check

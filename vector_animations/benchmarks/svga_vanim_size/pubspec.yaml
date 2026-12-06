@@ -1,0 +1,25 @@
+name: bench_svga_vanim_size
+description: "Apples-to-apples benchmark app (SVGA size-optimized VANIM)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  vector_animations: ^0.1.0
+
+dev_dependencies:
+  vector_animations_compiler: ^0.1.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - path: assets/animations/
+      transformers:
+        - package: vector_animations_compiler
+          args: ['--optimize=size']

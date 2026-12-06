@@ -1,0 +1,14 @@
+[files]
+includes = ["**/*.dart"]
+excludes = [".agents/**"]
+
+[header]
+text = """
+Copyright 2026 The Flutter Authors.
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+"""
+
+[[rules]]
+extensions = ["dart"]
+style_out = "doubleslash"

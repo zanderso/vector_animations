@@ -1,0 +1,310 @@
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(binding = 0) uniform FrameParams {
+  vec4 viewport;
+  vec4 info; // (frame, nodeCount, instanceCount, morphVertCount)
+  vec4 clip0;
+  vec4 clip1;
+  vec4 clip2;
+  vec4 clip3;
+  vec4 clip4;
+  vec4 clip5;
+  vec4 clip6;
+  vec4 clip7;
+}
+u_frame;
+
+// uvec4(kfOffset, kfCount, valueType, strideFloats)
+layout(std430, binding = 1) readonly buffer TrackHeaders {
+  uvec4 headers[];
+}
+b_tracks;
+
+layout(std430, binding = 2) readonly buffer KeyframeFloats {
+  float data[];
+}
+b_kf;
+
+// Per-morph-group metadata (2 uvec4s per group):
+// [0] = uvec4(trackIdx, poseVertexCount, poseBaseVec2Offset, outVertexOffset)
+// [1] = uvec4(uint(timeRemapTrack), floatBitsToUint(timeSlot), restPoseIdx, ownerClipIdx)
+layout(std430, binding = 3) readonly buffer MorphGroups {
+  uvec4 groups[];
+}
+b_groups;
+
+// Per-vertex dispatch map: uvec2(groupIdx, localVertIdx)
+layout(std430, binding = 4) readonly buffer MorphVertMap {
+  uvec2 map[];
+}
+b_vmap;
+
+// Packed poses: vec2 positions
+layout(std430, binding = 5) readonly buffer MorphPoses {
+  vec2 poses[];
+}
+b_poses;
+
+// Output vertex buffer (bound directly as VertexBuffer slot 0 in RenderPass!)
+layout(std430, binding = 6) writeonly buffer DynamicVertices {
+  vec2 verts[];
+}
+b_out;
+
+// Per-(morphGroup, clipIdx) descriptor table: uvec2(trackIdx, poseBaseVec2Offset)
+// trackIdx == 0xFFFFFFFFu means clip does not animate this morph group.
+layout(std430, binding = 7) readonly buffer MorphClips {
+  uvec2 entries[];
+}
+b_mclips;
+
+float solveCubicEase(float x, float x1, float y1, float x2, float y2) {
+  if (x <= 0.0) return 0.0;
+  if (x >= 1.0) return 1.0;
+  if (abs(x1 - y1) < 1e-5 && abs(x2 - y2) < 1e-5) return x;
+  float ax = 3.0 * x1 - 3.0 * x2 + 1.0;
+  float bx = 3.0 * x2 - 6.0 * x1;
+  float cx = 3.0 * x1;
+  float t = x;
+  bool converged = false;
+  for (int i = 0; i < 6; i++) {
+    float xt = ((ax * t + bx) * t + cx) * t - x;
+    if (abs(xt) < 1e-5) {
+      converged = true;
+      break;
+    }
+    float dxt = (3.0 * ax * t + 2.0 * bx) * t + cx;
+    if (abs(dxt) < 1e-6) break;
+    t = clamp(t - xt / dxt, 0.0, 1.0);
+  }
+  if (!converged) {
+    float lo = 0.0;
+    float hi = 1.0;
+    for (int i = 0; i < 16; i++) {
+      t = 0.5 * (lo + hi);
+      float xt = ((ax * t + bx) * t + cx) * t;
+      if (xt < x) {
+        lo = t;
+      } else {
+        hi = t;
+      }
+    }
+    t = 0.5 * (lo + hi);
+  }
+  float mt = 1.0 - t;
+  return 3.0 * mt * mt * t * y1 + 3.0 * mt * t * t * y2 + t * t * t;
+}
+
+float evalScalar(int trackIdx, float frame, float fallback) {
+  if (trackIdx < 0) return fallback;
+  uvec4 h = b_tracks.headers[uint(trackIdx)];
+  uint base = h.x;
+  uint cnt = h.y;
+  uint stride = h.w;
+  if (cnt <= 1u) {
+    return b_kf.data[base + 6u];
+  }
+  if (frame <= b_kf.data[base]) {
+    return b_kf.data[base + 6u];
+  }
+  uint last = base + (cnt - 1u) * stride;
+  if (frame >= b_kf.data[last]) {
+    return b_kf.data[last + 6u];
+  }
+  uint lo = 0u;
+  uint hi = cnt - 1u;
+  for (int iter = 0; iter < 16; iter++) {
+    if (lo + 1u >= hi) break;
+    uint mid = (lo + hi) >> 1u;
+    if (b_kf.data[base + mid * stride] <= frame) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  uint k0 = base + lo * stride;
+  uint k1 = base + hi * stride;
+  float mode = b_kf.data[k0 + 1u];
+  float u = 0.0;
+  if (mode >= 0.5) {
+    float t0 = b_kf.data[k0];
+    float t1 = b_kf.data[k1];
+    float raw = (t1 > t0) ? clamp((frame - t0) / (t1 - t0), 0.0, 1.0) : 0.0;
+    if (mode > 1.5) {
+      u = solveCubicEase(
+          raw,
+          b_kf.data[k0 + 2u],
+          b_kf.data[k0 + 3u],
+          b_kf.data[k0 + 4u],
+          b_kf.data[k0 + 5u]);
+    } else {
+      u = raw;
+    }
+  }
+  return mix(b_kf.data[k0 + 6u], b_kf.data[k1 + 6u], u);
+}
+
+vec2 evalMorphPose(
+    uint trackIdx,
+    uint poseBase,
+    uint poseVertCount,
+    uint localV,
+    float frame) {
+  uvec4 h = b_tracks.headers[trackIdx];
+  uint kfBase = h.x;
+  uint cnt = h.y;
+  uint stride = h.w;
+
+  uint idx0 = 0u;
+  uint idx1 = 0u;
+  float u = 0.0;
+
+  if (cnt > 1u) {
+    if (frame <= b_kf.data[kfBase]) {
+      idx0 = 0u;
+      idx1 = 0u;
+    } else if (frame >= b_kf.data[kfBase + (cnt - 1u) * stride]) {
+      idx0 = cnt - 1u;
+      idx1 = cnt - 1u;
+    } else {
+      uint lo = 0u;
+      uint hi = cnt - 1u;
+      for (int iter = 0; iter < 16; iter++) {
+        if (lo + 1u >= hi) break;
+        uint mid = (lo + hi) >> 1u;
+        if (b_kf.data[kfBase + mid * stride] <= frame) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      idx0 = lo;
+      idx1 = hi;
+      uint k0 = kfBase + lo * stride;
+      uint k1 = kfBase + hi * stride;
+      float mode = b_kf.data[k0 + 1u];
+      if (mode >= 0.5) {
+        float t0 = b_kf.data[k0];
+        float t1 = b_kf.data[k1];
+        float raw = (t1 > t0) ? clamp((frame - t0) / (t1 - t0), 0.0, 1.0) : 0.0;
+        if (mode > 1.5) {
+          u = solveCubicEase(
+              raw,
+              b_kf.data[k0 + 2u],
+              b_kf.data[k0 + 3u],
+              b_kf.data[k0 + 4u],
+              b_kf.data[k0 + 5u]);
+        } else {
+          u = raw;
+        }
+      }
+    }
+  }
+
+  vec2 p0 = b_poses.poses[poseBase + idx0 * poseVertCount + localV];
+  vec2 p1 = b_poses.poses[poseBase + idx1 * poseVertCount + localV];
+  return mix(p0, p1, u);
+}
+
+void main() {
+  uint gi = gl_GlobalInvocationID.x;
+  uint totalVerts = uint(u_frame.info.w + 0.5);
+  if (gi >= totalVerts) return;
+
+  uvec2 vm = b_vmap.map[gi];
+  uvec4 grp = b_groups.groups[vm.x * 2u + 0u];
+  uvec4 grpTime = b_groups.groups[vm.x * 2u + 1u];
+  uint trackIdx = grp.x;
+  uint poseVertCount = grp.y;
+  uint poseBase = grp.z;
+  uint outBase = grp.w;
+  uint localV = vm.y;
+
+  // Unified multi-clip StateMachine morph evaluation:
+  // When `grpTime.w == 0xFFFFFFFEu`, `poseBase` points to the static rest pose
+  // and `grpTime.z` indexes `b_mclips.entries[clipEntryBase + cid] = (trackIdx, poseBase)`.
+  if (grpTime.w == 0xFFFFFFFEu) {
+    uint clipEntryBase = grpTime.z;
+    vec2 restP = b_poses.poses[poseBase + localV];
+    if (u_frame.clip0.w > 1.5) {
+      uint clipCount = uint(u_frame.clip0.w + 0.5);
+      vec2 pos = restP;
+      vec4 clips[8] = vec4[8](
+          u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
+          u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
+      for (int ci = 0; ci < 8; ci++) {
+        float cw = clips[ci].z;
+        if (cw <= 1e-4) continue;
+        uint cid = uint(clips[ci].x + 0.5);
+        if (cid >= clipCount) continue;
+        uvec2 ce = b_mclips.entries[clipEntryBase + cid];
+        if (ce.x != 0xFFFFFFFFu) {
+          vec2 mp = evalMorphPose(ce.x, ce.y, poseVertCount, localV, clips[ci].y);
+          pos = mix(pos, mp, clamp(cw, 0.0, 1.0));
+        }
+      }
+      b_out.verts[outBase + localV] = pos;
+      return;
+    }
+    // Single-clip / Timeline mode fallback: evaluate clip 0's entry if present.
+    uvec2 ce0 = b_mclips.entries[clipEntryBase];
+    if (ce0.x == 0xFFFFFFFFu) {
+      b_out.verts[outBase + localV] = restP;
+      return;
+    }
+    int trTimeRemap0 = int(grpTime.x);
+    float timeSlot0 = uintBitsToFloat(grpTime.y);
+    float f0 = u_frame.info.x;
+    if (trTimeRemap0 >= 0) {
+      f0 = evalScalar(trTimeRemap0, u_frame.info.x, 0.0) * timeSlot0;
+      float nearInt = round(f0);
+      if (abs(f0 - nearInt) < 1e-3) f0 = nearInt;
+    } else {
+      f0 = f0 - timeSlot0;
+    }
+    b_out.verts[outBase + localV] =
+        evalMorphPose(ce0.x, ce0.y, poseVertCount, localV, f0);
+    return;
+  }
+
+  // Legacy single-clip rest-pose morph fallback (grpTime.z = restPoseIdx > 0)
+  uint restPoseIdx = grpTime.z;
+  uint ownerClip = grpTime.w;
+  if (restPoseIdx > 0u) {
+    if (u_frame.clip0.w > 1.5) {
+      vec2 pos = b_poses.poses[poseBase + restPoseIdx * poseVertCount + localV];
+      vec4 clips[8] = vec4[8](
+          u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
+          u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
+      for (int ci = 0; ci < 8; ci++) {
+        float cw = clips[ci].z;
+        if (cw <= 1e-4) continue;
+        if (uint(clips[ci].x + 0.5) == ownerClip) {
+          vec2 morphP = evalMorphPose(trackIdx, poseBase, poseVertCount, localV, clips[ci].y);
+          pos = mix(pos, morphP, clamp(cw, 0.0, 1.0));
+        }
+      }
+      b_out.verts[outBase + localV] = pos;
+      return;
+    } else if (ownerClip > 0u) {
+      // Single-clip / Timeline mode plays clip 0; morph belongs to a different clip.
+      b_out.verts[outBase + localV] =
+          b_poses.poses[poseBase + restPoseIdx * poseVertCount + localV];
+      return;
+    }
+  }
+
+  int trTimeRemap = int(grpTime.x);
+  float timeSlot = uintBitsToFloat(grpTime.y);
+  float frame = u_frame.info.x;
+  if (trTimeRemap >= 0) {
+    frame = evalScalar(trTimeRemap, u_frame.info.x, 0.0) * timeSlot;
+    float nearInt = round(frame);
+    if (abs(frame - nearInt) < 1e-3) frame = nearInt;
+  } else {
+    frame = frame - timeSlot;
+  }
+
+  b_out.verts[outBase + localV] = evalMorphPose(
+      trackIdx, poseBase, poseVertCount, localV, frame);
+}

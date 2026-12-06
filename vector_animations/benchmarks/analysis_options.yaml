@@ -1,0 +1,10 @@
+# Shared analysis options for the benchmark CLI driver (bin/, lib/, test/) and
+# the standalone benchmark Flutter sub-apps under vector_animations/benchmarks/.
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - '**/build/**'
+    - '**/.dart_tool/**'
+  errors:
+    deprecated_member_use: ignore

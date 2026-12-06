@@ -1,0 +1,24 @@
+name: bench_rive_glsl
+description: "Apples-to-apples benchmark app (Rive GLSL FragmentShader)."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  vector_animations_glsl: ^0.1.0
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - shaders/vehicles.frag
+    - shaders/rive_little_machine.frag
+    - shaders/rive_off_road_car.frag
+    - shaders/rive_rating.frag
+    - shaders/rive_rocket.frag
+    - shaders/rive_bone_length_skills.frag

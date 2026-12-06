@@ -1,0 +1,30 @@
+name: vector_animations_gpu
+description: >-
+  Flutter GPU compute and render pipeline runtime, shader bundle, and widgets
+  for rendering `.vgpu` compiled vector animations via `package:flutter_gpu`.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+  flutter: '>=3.24.0'
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_gpu:
+    sdk: flutter
+  vector_animations: ^0.1.0
+  vector_animations_codec: ^0.1.0
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+  vector_animations_compiler: ^0.1.0
+
+flutter:
+  assets:
+    - assets/vector_gpu.shaderbundle

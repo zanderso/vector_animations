@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes drawPath {
+      0% { stroke-dashoffset: 320; }
+      100% { stroke-dashoffset: 0; }
+    }
+    @keyframes morphDash {
+      0% { stroke-dasharray: 10 90; stroke-dashoffset: 0; }
+      50% { stroke-dasharray: 80 20; stroke-dashoffset: -40; }
+      100% { stroke-dasharray: 10 90; stroke-dashoffset: -100; }
+    }
+    .draw {
+      fill: none;
+      stroke: #e63946;
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 320;
+      animation: drawPath 2s linear infinite;
+    }
+    .dash {
+      fill: none;
+      stroke: #3a86ff;
+      stroke-width: 12;
+      stroke-linecap: round;
+      animation: morphDash 2s linear infinite;
+    }
+  </style>
+  <!-- Top zigzag line drawing via stroke-dashoffset -->
+  <path class="draw" d="M 28 84 L 78 34 L 128 84 L 178 34 L 228 84"/>
+  <!-- Bottom ring animating both stroke-dasharray and stroke-dashoffset -->
+  <circle class="dash" cx="128" cy="172" r="52"/>
+</svg>

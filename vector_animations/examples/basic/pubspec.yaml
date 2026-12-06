@@ -1,0 +1,42 @@
+name: vector_animations_basic_example
+description: >-
+  Minimal Flutter example demonstrating build-time asset transformation using
+  vector_animations_compiler across SVG, Lottie, dotLottie, SVGA, and Rive.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  vector_animations: ^0.1.0
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+  vector_animations_compiler: ^0.1.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # Default balanced VANIM compilation across all 5 source formats:
+    - path: assets/animations/
+      transformers:
+        - package: vector_animations_compiler
+
+    # Custom optimizer arguments (size-optimized VANIM):
+    - path: assets/size_optimized/
+      transformers:
+        - package: vector_animations_compiler
+          args: ['--optimize=size']
+
+    # Flutter GPU (.vgpu) build-time compilation:
+    - path: assets/gpu_animations/
+      transformers:
+        - package: vector_animations_compiler
+          args: ['--output-format=flutter_gpu']

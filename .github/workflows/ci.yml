@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  dart-packages:
+    name: Analyze & Test Pure-Dart Packages & Benchmark CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Bootstrap Melos Workspace
+        run: |
+          flutter pub get
+          dart run melos bootstrap
+
+      - name: Analyze Pure-Dart Packages
+        run: dart run melos run analyze:dart
+
+      - name: Test Pure-Dart Packages
+        run: dart run melos run test:dart
+
+      - name: Audit Compiled VANIM/VGPU/GLSL Asset Sizes
+        run: dart run melos run audit:sizes
+
+  flutter-packages:
+    name: Analyze & Test All Flutter Packages, Examples & Benchmarks
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Bootstrap Melos Workspace
+        run: |
+          flutter pub get
+          dart run melos bootstrap
+
+      - name: Analyze All Flutter Packages, Examples & Benchmarks
+        run: dart run melos run analyze:flutter
+
+      - name: Test Standard Flutter Packages & Examples
+        run: dart run melos run test:flutter
+
+      - name: Test Flutter GPU & Gallery Suites
+        run: dart run melos run test:flutter:gpu
+
+  benchmarks-macos:
+    name: Run macOS Benchmarks (${{ matrix.mode }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [canonical, vanim_size, vanim_speed, vgpu, glsl]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Bootstrap Melos Workspace
+        run: |
+          flutter pub get
+          dart run melos bootstrap
+
+      - name: Build & Run macOS Benchmarks (${{ matrix.mode }})
+        timeout-minutes: 25
+        run: |
+          dart run vector_animations_benchmarks:bench macos \
+            --mode=${{ matrix.mode }} \
+            --runs=1 \
+            --pf-runs=0
