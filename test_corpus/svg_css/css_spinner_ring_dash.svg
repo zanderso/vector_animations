@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes ringRotate {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes ringDash {
+      0% { stroke-dasharray: 20 357; stroke-dashoffset: 0; }
+      50% { stroke-dasharray: 260 117; stroke-dashoffset: -90; }
+      100% { stroke-dasharray: 20 357; stroke-dashoffset: -377; }
+    }
+    .spinner-track {
+      fill: none;
+      stroke: #dbeafe;
+      stroke-width: 18;
+    }
+    .spinner-wrap {
+      transform-origin: 128px 128px;
+      animation: ringRotate 2s linear infinite;
+    }
+    .spinner-arc {
+      fill: none;
+      stroke: #2563eb;
+      stroke-width: 18;
+      stroke-linecap: round;
+      animation: ringDash 2s ease-in-out infinite;
+    }
+  </style>
+  <circle class="spinner-track" cx="128" cy="128" r="60"/>
+  <g class="spinner-wrap">
+    <circle class="spinner-arc" cx="128" cy="128" r="60"/>
+  </g>
+</svg>

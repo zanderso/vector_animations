@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes fade {
+      0% { opacity: 1; }
+      50% { opacity: 0.15; }
+      100% { opacity: 1; }
+    }
+    @keyframes recolor {
+      0% { fill: #e63946; stroke: #1d3557; stroke-width: 2px; }
+      50% { fill: #2a9d8f; stroke: #f4a261; stroke-width: 14px; }
+      100% { fill: #e63946; stroke: #1d3557; stroke-width: 2px; }
+    }
+    @keyframes paintOp {
+      0% { fill-opacity: 1; stroke-opacity: 0.2; }
+      50% { fill-opacity: 0.2; stroke-opacity: 1; }
+      100% { fill-opacity: 1; stroke-opacity: 0.2; }
+    }
+    /* Implicit 0% and 100% stops synthesized from base style */
+    @keyframes midOnly {
+      50% { fill: #ffbe0b; opacity: 0.35; }
+    }
+    .a1 { animation: fade 2s linear infinite; }
+    .a2 { animation: recolor 2s linear infinite; }
+    .a3 { animation: paintOp 2s linear infinite; }
+    .a4 { fill: #8338ec; opacity: 1; animation: midOnly 2s linear infinite; }
+  </style>
+  <rect class="a1" x="24" y="24" width="88" height="88" rx="12" fill="#3a86ff"/>
+  <circle class="a2" cx="188" cy="68" r="40" fill="#e63946" stroke="#1d3557" stroke-width="2"/>
+  <rect class="a3" x="24" y="144" width="88" height="88" rx="12" fill="#fb5607" stroke="#023047" stroke-width="10"/>
+  <circle class="a4" cx="188" cy="188" r="40"/>
+</svg>

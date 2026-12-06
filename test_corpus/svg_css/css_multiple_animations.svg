@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes orbitX {
+      0% { transform: translateX(0px); }
+      50% { transform: translateX(140px); }
+      100% { transform: translateX(0px); }
+    }
+    @keyframes blink {
+      0% { opacity: 1; }
+      50% { opacity: 0.25; }
+      100% { opacity: 1; }
+    }
+    @keyframes colorCycle {
+      0% { fill: #e63946; }
+      50% { fill: #2a9d8f; }
+      100% { fill: #e63946; }
+    }
+    /* Two simultaneous animations on one element with different periods (2s and 1s) */
+    .multi {
+      animation: orbitX 2s linear infinite, blink 1s linear infinite;
+    }
+    /* Separate element with 1s period alongside 2s period element */
+    .fast {
+      animation: colorCycle 1s linear infinite;
+    }
+  </style>
+  <rect class="multi" x="32" y="44" width="52" height="52" rx="10" fill="#3a86ff"/>
+  <circle class="fast" cx="128" cy="180" r="44"/>
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes moveAcross {
+      from { transform: translateX(0px); }
+      to { transform: translateX(176px); }
+    }
+    @keyframes perKeyTiming {
+      0% { transform: translateX(0px); animation-timing-function: ease-in; }
+      50% { transform: translateX(88px); animation-timing-function: ease-out; }
+      100% { transform: translateX(176px); }
+    }
+    /* Default timing function (omitted) must be CSS 'ease', NOT linear */
+    .t-default { animation: moveAcross 2s infinite; }
+    .t-linear { animation: moveAcross 2s linear infinite; }
+    .t-easein { animation: moveAcross 2s ease-in infinite; }
+    .t-easeout { animation: moveAcross 2s ease-out infinite; }
+    .t-cubic { animation: moveAcross 2s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite; }
+    .t-perkey { animation: perKeyTiming 2s linear infinite; }
+  </style>
+  <rect class="t-default" x="20" y="16" width="32" height="24" rx="4" fill="#e63946"/>
+  <rect class="t-linear" x="20" y="56" width="32" height="24" rx="4" fill="#f4a261"/>
+  <rect class="t-easein" x="20" y="96" width="32" height="24" rx="4" fill="#2a9d8f"/>
+  <rect class="t-easeout" x="20" y="136" width="32" height="24" rx="4" fill="#457b9d"/>
+  <rect class="t-cubic" x="20" y="176" width="32" height="24" rx="4" fill="#9b5de5"/>
+  <rect class="t-perkey" x="20" y="216" width="32" height="24" rx="4" fill="#ffbe0b"/>
+</svg>

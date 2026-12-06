@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes drop {
+      0% { transform: translateY(0px); opacity: 0.3; }
+      50% { transform: translateY(96px); opacity: 1; }
+      100% { transform: translateY(0px); opacity: 0.3; }
+    }
+    /* Descendant selector + animation shorthand */
+    #row .pill {
+      fill: #3a86ff;
+      animation: drop 2s linear infinite;
+    }
+    /* Child combinator + :nth-child longhand overrides on top of shorthand */
+    #row > rect:nth-child(2) {
+      fill: #ff006e;
+      animation-delay: -0.5s;
+    }
+    #row > rect:nth-child(3) {
+      fill: #8338ec;
+      animation-delay: -1.0s;
+    }
+    #row > rect:nth-child(4) {
+      fill: #fb5607;
+      animation-delay: -1.5s;
+    }
+  </style>
+  <g id="row">
+    <rect class="pill" x="24" y="40" width="36" height="64" rx="10"/>
+    <rect class="pill" x="80" y="40" width="36" height="64" rx="10"/>
+    <rect class="pill" x="136" y="40" width="36" height="64" rx="10"/>
+    <rect class="pill" x="192" y="40" width="36" height="64" rx="10"/>
+  </g>
+</svg>

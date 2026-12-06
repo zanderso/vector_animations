@@ -1,0 +1,16 @@
+{
+  "cycleMs": 2000,
+  "sampleTimesMs": [
+    0,
+    400,
+    1000,
+    1400
+  ],
+  "features": [
+    "css-direction-normal",
+    "css-direction-reverse",
+    "css-direction-alternate",
+    "css-direction-alternate-reverse"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

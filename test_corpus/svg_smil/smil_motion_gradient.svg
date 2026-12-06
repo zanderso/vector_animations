@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="orb" cx="40%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#FFF176"/>
+      <stop offset="100%" stop-color="#E65100"/>
+    </radialGradient>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A237E"/>
+      <stop offset="100%" stop-color="#006064"/>
+    </linearGradient>
+    <path id="track" d="M 48 180 C 48 48 208 48 208 180"/>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="24" fill="url(#bg)"/>
+  <path d="M 48 180 C 48 48 208 48 208 180" fill="none" stroke="#80DEEA" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="0" cy="0" r="24" fill="url(#orb)">
+    <animateMotion dur="2s" repeatCount="indefinite" rotate="auto">
+      <mpath href="#track"/>
+    </animateMotion>
+  </circle>
+</svg>

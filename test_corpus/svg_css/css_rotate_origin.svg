@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes spinFull {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spinHalf {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(180deg); }
+    }
+    /* Explicit user-coordinate transform-origin */
+    .arm-px {
+      transform-origin: 64px 64px;
+      animation: spinFull 2s linear infinite;
+    }
+    /* Element-bbox transform-origin using transform-box: fill-box */
+    .box-fill {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: spinFull 2s linear infinite;
+    }
+    /* Group-level transform-origin (no direct geometry on group element) */
+    .group-spin {
+      transform-origin: 64px 192px;
+      animation: spinHalf 2s linear infinite;
+    }
+    /* Bottom-right corner pivot using transform-box: fill-box */
+    .corner-pivot {
+      transform-box: fill-box;
+      transform-origin: 0% 50%;
+      animation: spinFull 2s linear infinite;
+    }
+  </style>
+  <!-- Top-left: explicit px pivot at (64, 64) -->
+  <rect class="arm-px" x="56" y="24" width="16" height="44" rx="4" fill="#e63946"/>
+  <circle cx="64" cy="64" r="5" fill="#1d3557"/>
+
+  <!-- Top-right: fill-box center pivot -->
+  <rect class="box-fill" x="164" y="44" width="56" height="40" rx="6" fill="#2a9d8f"/>
+
+  <!-- Bottom-left: <g> rotation around (64, 192) -->
+  <g class="group-spin">
+    <rect x="44" y="184" width="40" height="16" rx="4" fill="#457b9d"/>
+    <circle cx="84" cy="192" r="8" fill="#f4a261"/>
+  </g>
+
+  <!-- Bottom-right: fill-box 0% 50% pivot -->
+  <rect class="corner-pivot" x="192" y="182" width="44" height="20" rx="4" fill="#9b5de5"/>
+</svg>

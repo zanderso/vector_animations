@@ -1,0 +1,17 @@
+{
+  "cycleMs": 2000,
+  "sampleTimesMs": [
+    0,
+    400,
+    1000,
+    1600
+  ],
+  "features": [
+    "css-timing-default-ease",
+    "css-timing-linear",
+    "css-timing-ease-in-out",
+    "css-timing-cubic-bezier",
+    "css-timing-per-keyframe"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

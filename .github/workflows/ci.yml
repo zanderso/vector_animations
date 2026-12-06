@@ -16,19 +16,22 @@ jobs:
           channel: beta
           cache: true
 
+      - name: Install WebP Tools
+        run: sudo apt-get update && sudo apt-get install -y webp
+
       - name: Bootstrap Melos Workspace
         run: |
           flutter pub get
           dart run melos bootstrap
 
       - name: Analyze Pure-Dart Packages
-        run: dart run melos run analyze:dart
+        run: dart run melos run dart-analyze
 
       - name: Test Pure-Dart Packages
-        run: dart run melos run test:dart
+        run: dart run melos run dart-test
 
       - name: Audit Compiled VANIM/VGPU/GLSL Asset Sizes
-        run: dart run melos run audit:sizes
+        run: dart run melos run audit-sizes
 
   flutter-packages:
     name: Analyze & Test All Flutter Packages, Examples & Benchmarks
@@ -46,13 +49,13 @@ jobs:
           dart run melos bootstrap
 
       - name: Analyze All Flutter Packages, Examples & Benchmarks
-        run: dart run melos run analyze:flutter
+        run: dart run melos run flutter-analyze
 
       - name: Test Standard Flutter Packages & Examples
-        run: dart run melos run test:flutter
+        run: dart run melos run flutter-test
 
       - name: Test Flutter GPU & Gallery Suites
-        run: dart run melos run test:flutter:gpu
+        run: dart run melos run flutter-test-gpu
 
   benchmarks-macos:
     name: Run macOS Benchmarks (${{ matrix.mode }})

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <path d="M 48 188 L 128 56 L 208 188 Z" fill="#26A69A">
+    <animate attributeName="d" values="M 48 188 L 128 56 L 208 188 Z;M 64 196 L 128 96 L 192 196 Z;M 48 188 L 128 56 L 208 188 Z" dur="2s" repeatCount="indefinite"/>
+    <animate attributeName="fill" values="#26A69A;#AB47BC;#FF7043" calcMode="discrete" dur="2s" repeatCount="indefinite"/>
+  </path>
+</svg>

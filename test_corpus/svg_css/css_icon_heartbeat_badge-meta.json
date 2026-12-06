@@ -1,0 +1,16 @@
+{
+  "cycleMs": 1600,
+  "sampleTimesMs": [
+    0,
+    400,
+    800,
+    1200
+  ],
+  "features": [
+    "real-world-icon-animation",
+    "css-ripple-scale-opacity-stroke-width",
+    "css-multi-stop-scale-color",
+    "css-negative-delay-override"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

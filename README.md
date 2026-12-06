@@ -100,6 +100,6 @@ dart run melos run analyze
 dart run melos run test
 
 # Audit compiled gallery asset sizes or run macOS/Android benchmarks
-dart run melos run audit:sizes
-dart run melos run bench:macos
+dart run melos run audit-sizes
+dart run melos run bench-macos
 ```

@@ -1,0 +1,16 @@
+{
+  "cycleMs": 2000,
+  "sampleTimesMs": [
+    0,
+    500,
+    1000,
+    1500
+  ],
+  "features": [
+    "real-world-material-spinner",
+    "css-group-rotate",
+    "css-stroke-dasharray-dashoffset",
+    "css-ease-in-out"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes slideX {
+      0% { transform: translateX(0px); }
+      50% { transform: translateX(120px); }
+      100% { transform: translateX(0px); }
+    }
+    @keyframes slideXY {
+      0% { transform: translate(0px, 0px); }
+      50% { transform: translate(80px, 40px); }
+      100% { transform: translate(0px, 0px); }
+    }
+    @keyframes pulseScale {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.6, 0.7); }
+      100% { transform: scale(1); }
+    }
+    @keyframes combo {
+      0% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+      50% { transform: translate(60px, -20px) rotate(90deg) scale(1.4); }
+      100% { transform: translate(0px, 0px) rotate(180deg) scale(1); }
+    }
+    .r1 { animation: slideX 2s linear infinite; }
+    .r2 { animation: slideXY 2s linear infinite; }
+    .r3 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseScale 2s linear infinite;
+    }
+    .r4 {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: combo 2s linear infinite;
+    }
+  </style>
+  <rect class="r1" x="24" y="24" width="48" height="28" rx="6" fill="#ff595e"/>
+  <circle class="r2" cx="48" cy="100" r="20" fill="#ffca3a"/>
+  <rect class="r3" x="150" y="90" width="48" height="48" rx="8" fill="#8ac926"/>
+  <rect class="r4" x="48" y="186" width="44" height="32" rx="6" fill="#1982c4"/>
+</svg>
