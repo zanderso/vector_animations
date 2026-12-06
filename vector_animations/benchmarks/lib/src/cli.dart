@@ -218,6 +218,13 @@ final class _AndroidCommand extends Command<int> {
         'thermal-soak',
         defaultsTo: '0',
         help: 'Optional sustained thermal soak duration in seconds (0 = off).',
+      )
+      ..addOption(
+        'target-platform',
+        allowed: const <String>['auto', 'android-arm64', 'android-x64', 'android-arm'],
+        defaultsTo: 'auto',
+        help:
+            'Flutter Android target platform ABI (defaults to auto-detecting from adb).',
       );
   }
 
@@ -232,7 +239,7 @@ final class _AndroidCommand extends Command<int> {
 
   @override
   String get description =>
-      'Build, install, and profile Android arm64 release benchmarks with Perfetto.';
+      'Build, install, and profile Android release benchmarks with Perfetto.';
 
   @override
   String get invocation => 'bench android [options] [filter]';
@@ -247,6 +254,9 @@ final class _AndroidCommand extends Command<int> {
       results.option('thermal-soak')!,
       'thermal-soak',
     );
+    final String rawTargetPlatform = results.option('target-platform')!;
+    final String? targetPlatform =
+        rawTargetPlatform == 'auto' ? null : rawTargetPlatform;
     final String? filter = results.rest.isNotEmpty ? results.rest.first : null;
 
     final AndroidBenchmarkRunner runner = AndroidBenchmarkRunner(
@@ -260,6 +270,7 @@ final class _AndroidCommand extends Command<int> {
       AndroidBenchmarkOptions(
         modeFilter: mode,
         nameFilter: filter,
+        targetPlatform: targetPlatform,
         totalRuns: runs,
         pfRuns: pfRuns,
         thermalSoakSeconds: thermalSoak,

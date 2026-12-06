@@ -94,7 +94,7 @@ final class AndroidApkReport {
   /// Total `.apk` file size in bytes.
   final int apkBytes;
 
-  /// Native `lib/arm64-v8a/*.so` entries.
+  /// Native `lib/<abi>/*.so` entries.
   final List<SizedAssetEntry> nativeLibs;
 
   /// Bundled animation assets under `assets/flutter_assets/assets/`.
@@ -264,8 +264,8 @@ AndroidApkReport analyzeAndroidApk(File apkFile) {
     );
 
     switch (segments) {
-      case ['lib', 'arm64-v8a', final String libName]
-          when p.posix.extension(libName) == '.so':
+      case ['lib', final String abi, final String libName]
+          when abi.isNotEmpty && p.posix.extension(libName) == '.so':
         nativeLibs.add(entry);
       case ['assets', 'flutter_assets', 'assets', ...]:
         animAssets.add(entry);

@@ -374,5 +374,98 @@ void main() {
       expect(cfg, contains('atrace_apps: "com.example.bench_rive_vanim_size"'));
       expect(cfg, contains('android.surfaceflinger.frametimeline'));
     });
+
+    test('flutterTargetPlatformForAbi maps Android ABIs to Flutter target platforms', () {
+      expect(flutterTargetPlatformForAbi('arm64-v8a\n'), equals('android-arm64'));
+      expect(flutterTargetPlatformForAbi('x86_64\r\n'), equals('android-x64'));
+      expect(flutterTargetPlatformForAbi('armeabi-v7a'), equals('android-arm'));
+      expect(flutterTargetPlatformForAbi(''), equals('android-arm64'));
+    });
+
+    test('android runner auto-detects x86_64 emulator ABI and builds android-x64 APK', () async {
+      final Directory tmp =
+          Directory.systemTemp.createTempSync('vanim_android_abi_test_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      final String appDir = p.join(tmp.path, 'lottie_vanim_size');
+      Directory(appDir).createSync(recursive: true);
+
+      List<String>? flutterBuildArgs;
+      final _RecordingProcessRunner runner = _RecordingProcessRunner(
+        onRun: (
+          String exe,
+          List<String> args,
+          String? cwd,
+          Map<String, String>? env,
+        ) async {
+          if (args.length >= 3 &&
+              args[0] == 'shell' &&
+              args[1] == 'getprop' &&
+              args[2] == 'ro.product.cpu.abi') {
+            return const ProcessRunResult(exitCode: 0, stdout: 'x86_64\n', stderr: '');
+          }
+          if (exe == 'flutter' &&
+              args.length >= 2 &&
+              args[0] == 'build' &&
+              args[1] == 'apk') {
+            flutterBuildArgs = List<String>.of(args);
+            final File apk = File(
+              p.join(
+                appDir,
+                'build',
+                'app',
+                'outputs',
+                'flutter-apk',
+                'app-release.apk',
+              ),
+            )..parent.createSync(recursive: true);
+            // Minimal valid empty ZIP archive (End of Central Directory record).
+            apk.writeAsBytesSync(
+              Uint8List.fromList(const <int>[
+                0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+              ]),
+            );
+            return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+          }
+          if (args.length >= 2 && args[0] == 'logcat' && args[1] == '-d') {
+            return const ProcessRunResult(
+              exitCode: 0,
+              stdout: 'I flutter : A2A_LOAD {"app":"Lottie"}\n'
+                  'I flutter : A2A_FRAMES {"fps":60.0}\n',
+              stderr: '',
+            );
+          }
+          return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+        },
+      );
+
+      final StringBuffer out = StringBuffer();
+      final StringBuffer err = StringBuffer();
+      final int code = await AndroidBenchmarkRunner(
+        benchmarksDir: tmp.path,
+        processRunner: runner,
+        adbExecutable: 'adb',
+        outSink: out,
+        errSink: err,
+      ).run(
+        const AndroidBenchmarkOptions(
+          modeFilter: 'vanim_size',
+          nameFilter: 'lottie_vanim_size',
+          totalRuns: 1,
+          pfRuns: 0,
+          betweenRunsDelay: Duration.zero,
+          logcatPollInterval: Duration.zero,
+        ),
+      );
+      expect(code, equals(0), reason: err.toString());
+      expect(
+        flutterBuildArgs,
+        equals(<String>['build', 'apk', '--release', '--target-platform', 'android-x64']),
+      );
+      expect(out.toString(), contains('Android target platform: android-x64'));
+    });
   });
 }

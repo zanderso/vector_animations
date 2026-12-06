@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-/// Android arm64 release benchmark builder, runner, and Perfetto SQLite pipeline.
+/// Android release benchmark builder, runner, and Perfetto SQLite pipeline.
 library;
 
 import 'dart:async';
@@ -15,19 +15,28 @@ import 'perfetto_analyzer.dart';
 import 'process_runner.dart';
 import 'targets.dart';
 
+/// Maps an Android `ro.product.cpu.abi` value to a Flutter `--target-platform`.
+String flutterTargetPlatformForAbi(String abi) => switch (abi.trim()) {
+      'x86_64' => 'android-x64',
+      'armeabi-v7a' => 'android-arm',
+      'arm64-v8a' || '' => 'android-arm64',
+      _ => 'android-arm64',
+    };
+
 /// Configuration options for an Android benchmark run.
 final class AndroidBenchmarkOptions {
   /// Creates an [AndroidBenchmarkOptions].
   const AndroidBenchmarkOptions({
     this.modeFilter,
     this.nameFilter,
+    this.targetPlatform,
     this.totalRuns = 3,
     this.pfRuns = 1,
     this.thermalSoakSeconds = 0,
     this.perfettoDurationMs = 11500,
     this.betweenRunsDelay = const Duration(seconds: 1),
     this.logcatPollInterval = const Duration(milliseconds: 500),
-    this.logcatMaxPolls = 50,
+    this.logcatMaxPolls = 120,
     this.thermalSampleInterval = const Duration(seconds: 15),
   });
 
@@ -36,6 +45,11 @@ final class AndroidBenchmarkOptions {
 
   /// Optional substring filter matched against `BenchmarkTarget.appDir`.
   final String? nameFilter;
+
+  /// Optional Flutter `--target-platform` override (`android-arm64`,
+  /// `android-x64`, or `android-arm`). When `null`, auto-detected from
+  /// `adb shell getprop ro.product.cpu.abi`.
+  final String? targetPlatform;
 
   /// Number of cold launches per benchmark target.
   final int totalRuns;
@@ -117,6 +131,15 @@ List<String> extractAndroidLogcatMetrics(
 /// Resolves the `adb` binary path, checking Android SDK platform-tools on macOS/Linux.
 String resolveAdbExecutable({Map<String, String>? environment}) {
   final Map<String, String> env = environment ?? Platform.environment;
+  for (final String sdkVar in const <String>['ANDROID_HOME', 'ANDROID_SDK_ROOT']) {
+    final String? sdkRoot = env[sdkVar];
+    if (sdkRoot != null && sdkRoot.isNotEmpty) {
+      final File sdkAdb = File(p.join(sdkRoot, 'platform-tools', 'adb'));
+      if (sdkAdb.existsSync()) {
+        return sdkAdb.path;
+      }
+    }
+  }
   final String? home = env['HOME'];
   if (home != null && home.isNotEmpty) {
     final File macSdkAdb = File(
@@ -135,7 +158,7 @@ String resolveAdbExecutable({Map<String, String>? environment}) {
   return 'adb';
 }
 
-/// Builds and executes standalone Android arm64 release benchmark apps on a connected device.
+/// Builds and executes standalone Android release benchmark apps on a connected device or emulator.
 final class AndroidBenchmarkRunner {
   /// Creates an [AndroidBenchmarkRunner].
   AndroidBenchmarkRunner({
@@ -203,6 +226,9 @@ final class AndroidBenchmarkRunner {
     await _runAdbBestEffort(const <String>['shell', 'wm', 'dismiss-keyguard']);
     await _runAdbBestEffort(const <String>['shell', 'svc', 'power', 'stayon', 'usb']);
 
+    final String targetPlatform = await _resolveTargetPlatform(options.targetPlatform);
+    outSink.writeln('Android target platform: $targetPlatform');
+
     for (final BenchmarkTarget target in targets) {
       final String appDir = p.join(benchmarksDir, target.appDir);
       final String pkg = target.androidPackageId;
@@ -214,7 +240,7 @@ final class AndroidBenchmarkRunner {
         )
         ..writeln(
           'BENCHMARKING: ${target.appDir} '
-          '(${target.mode.cliName} / $pkg / PF_RUNS=${options.pfRuns})',
+          '(${target.mode.cliName} / $pkg / $targetPlatform / PF_RUNS=${options.pfRuns})',
         )
         ..writeln(
           '==================================================================',
@@ -222,7 +248,7 @@ final class AndroidBenchmarkRunner {
 
       final ProcessRunResult buildRes = await processRunner.run(
         'flutter',
-        <String>['build', 'apk', '--release', '--target-platform', 'android-arm64'],
+        <String>['build', 'apk', '--release', '--target-platform', targetPlatform],
         workingDirectory: appDir,
       );
       if (buildRes.stdout.isNotEmpty) {
@@ -481,6 +507,24 @@ final class AndroidBenchmarkRunner {
         'All requested Android benchmarks completed! Results in ${resultsDir.path}',
       );
     return 0;
+  }
+
+  Future<String> _resolveTargetPlatform(String? override) async {
+    if (override != null && override.isNotEmpty) {
+      return override;
+    }
+    try {
+      final ProcessRunResult res = await processRunner.run(
+        adbExecutable,
+        const <String>['shell', 'getprop', 'ro.product.cpu.abi'],
+      );
+      if (res.exitCode == 0) {
+        return flutterTargetPlatformForAbi(res.stdout);
+      }
+    } on ProcessException {
+      // Fall back to default arm64 target.
+    }
+    return 'android-arm64';
   }
 
   Future<void> _runAdbBestEffort(List<String> args) async {
