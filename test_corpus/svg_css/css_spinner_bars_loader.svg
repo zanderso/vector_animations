@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes barWave {
+      0%, 100% { transform: scaleY(0.35); opacity: 0.45; }
+      50% { transform: scaleY(1.0); opacity: 1.0; }
+    }
+    .bar {
+      fill: #3a86ff;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: barWave 1.2s ease-in-out infinite;
+    }
+    .bar:nth-child(2) { fill: #4ea8de; animation-delay: -0.96s; }
+    .bar:nth-child(3) { fill: #48bfe3; animation-delay: -0.72s; }
+    .bar:nth-child(4) { fill: #56cfe1; animation-delay: -0.48s; }
+    .bar:nth-child(5) { fill: #64dfdf; animation-delay: -0.24s; }
+  </style>
+  <g>
+    <rect class="bar" x="34" y="56" width="26" height="144" rx="13"/>
+    <rect class="bar" x="74" y="56" width="26" height="144" rx="13"/>
+    <rect class="bar" x="115" y="56" width="26" height="144" rx="13"/>
+    <rect class="bar" x="156" y="56" width="26" height="144" rx="13"/>
+    <rect class="bar" x="196" y="56" width="26" height="144" rx="13"/>
+  </g>
+</svg>

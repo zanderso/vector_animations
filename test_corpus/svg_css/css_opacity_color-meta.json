@@ -1,0 +1,17 @@
+{
+  "cycleMs": 2000,
+  "sampleTimesMs": [
+    0,
+    500,
+    1000,
+    1500
+  ],
+  "features": [
+    "css-keyframes-opacity",
+    "css-keyframes-fill-stroke-color",
+    "css-keyframes-fill-stroke-opacity",
+    "css-keyframes-stroke-width",
+    "css-keyframes-implicit-endpoints"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

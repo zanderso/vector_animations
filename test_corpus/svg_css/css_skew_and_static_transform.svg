@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes shearX {
+      0% { transform: skewX(0deg); }
+      50% { transform: skewX(25deg); }
+      100% { transform: skewX(0deg); }
+    }
+    @keyframes shearY {
+      0% { transform: skewY(0deg); }
+      50% { transform: skewY(-20deg); }
+      100% { transform: skewY(0deg); }
+    }
+    @keyframes bob {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(32px); }
+      100% { transform: translateY(0px); }
+    }
+    .sx {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: shearX 2s linear infinite;
+    }
+    .sy {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: shearY 2s linear infinite;
+    }
+    /* Static CSS transform (not in @keyframes) */
+    .static-css-xform {
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: rotate(30deg) scale(1.15);
+    }
+    /* Animated child inside a parent group with static transform */
+    .child-bob {
+      animation: bob 2s linear infinite;
+    }
+  </style>
+  <rect class="sx" x="32" y="36" width="68" height="44" rx="6" fill="#ff595e"/>
+  <rect class="sy" x="152" y="36" width="68" height="44" rx="6" fill="#1982c4"/>
+  <rect class="static-css-xform" x="44" y="156" width="56" height="56" rx="8" fill="#8ac926"/>
+  <g transform="translate(156, 140) rotate(15)">
+    <rect class="child-bob" x="0" y="0" width="52" height="36" rx="6" fill="#ffca3a"/>
+  </g>
+</svg>

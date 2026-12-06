@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes ripple {
+      0% { transform: scale(0.5); opacity: 0.9; stroke-width: 12px; }
+      100% { transform: scale(1.45); opacity: 0.0; stroke-width: 2px; }
+    }
+    @keyframes beat {
+      0% { transform: scale(1.0); fill: #e63946; }
+      25% { transform: scale(1.22); fill: #ff4d6d; }
+      50% { transform: scale(1.0); fill: #e63946; }
+      75% { transform: scale(1.14); fill: #ff4d6d; }
+      100% { transform: scale(1.0); fill: #e63946; }
+    }
+    .ring {
+      fill: none;
+      stroke: #ff4d6d;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ripple 1.6s ease-out infinite;
+    }
+    .ring-2 {
+      animation-delay: -0.8s;
+    }
+    .heart {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: beat 1.6s ease-in-out infinite;
+    }
+  </style>
+  <circle class="ring" cx="128" cy="128" r="68"/>
+  <circle class="ring ring-2" cx="128" cy="128" r="68"/>
+  <path class="heart" d="M 128 166 C 128 166 80 136 80 104 C 80 88 92 76 108 76 C 118 76 125 82 128 88 C 131 82 138 76 148 76 C 164 76 176 88 176 104 C 176 136 128 166 128 166 Z"/>
+</svg>

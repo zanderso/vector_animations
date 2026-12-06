@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <circle id="c1" cx="48" cy="80" r="20" fill="#4cc9f0">
+    <animate id="step1" attributeName="cx" from="48" to="208" begin="0s" dur="1s" fill="freeze"/>
+    <animate attributeName="r" values="20;34;12" calcMode="paced" begin="step1.end+0.2s" dur="1s" repeatCount="2" accumulate="sum"/>
+  </circle>
+  <rect x="32" y="150" width="192" height="24" fill="none" stroke="#f72585" stroke-width="6" stroke-dasharray="10 10">
+    <animate attributeName="stroke-dasharray" values="10 10;40 5;10 10" dur="2s" repeatCount="indefinite"/>
+  </rect>
+</svg>

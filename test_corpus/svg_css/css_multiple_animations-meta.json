@@ -1,0 +1,15 @@
+{
+  "cycleMs": 2000,
+  "sampleTimesMs": [
+    0,
+    250,
+    500,
+    1000,
+    1500
+  ],
+  "features": [
+    "css-multiple-comma-animations",
+    "css-mixed-periods"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

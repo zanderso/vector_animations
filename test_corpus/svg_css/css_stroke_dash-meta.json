@@ -1,0 +1,14 @@
+{
+  "cycleMs": 2000,
+  "sampleTimesMs": [
+    0,
+    500,
+    1000,
+    1500
+  ],
+  "features": [
+    "css-keyframes-stroke-dashoffset",
+    "css-keyframes-stroke-dasharray"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

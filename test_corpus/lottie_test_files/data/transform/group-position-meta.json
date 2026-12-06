@@ -1,0 +1,7 @@
+{
+    "features": [
+        "shapes/group",
+        "transform/position",
+        "shape-style/fill/opacity"
+    ]
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes shift {
+      from { transform: translateX(40px); fill: #ffbe0b; }
+      to { transform: translateX(160px); fill: #3a86ff; }
+    }
+    /* Positive delay, fill-mode: none -> base state before 0.5s and after 1.5s */
+    .f-none { fill: #e63946; animation: shift 1s linear 0.5s 1 none; }
+    /* Positive delay, fill-mode: forwards -> base before 0.5s, holds 'to' after 1.5s */
+    .f-fwd { fill: #e63946; animation: shift 1s linear 0.5s 1 forwards; }
+    /* Positive delay, fill-mode: backwards -> holds 'from' before 0.5s, reverts after 1.5s */
+    .f-bwd { fill: #e63946; animation: shift 1s linear 0.5s 1 backwards; }
+    /* Positive delay, fill-mode: both -> holds 'from' before 0.5s, holds 'to' after 1.5s */
+    .f-both { fill: #e63946; animation: shift 1s linear 0.5s 1 both; }
+    /* Negative delay (-0.5s) on infinite loop -> starts mid-cycle at t=0 */
+    .f-neg { fill: #e63946; animation: shift 2s linear -0.5s infinite; }
+  </style>
+  <rect class="f-none" x="20" y="18" width="36" height="32" rx="6"/>
+  <rect class="f-fwd" x="20" y="64" width="36" height="32" rx="6"/>
+  <rect class="f-bwd" x="20" y="110" width="36" height="32" rx="6"/>
+  <rect class="f-both" x="20" y="156" width="36" height="32" rx="6"/>
+  <rect class="f-neg" x="20" y="202" width="36" height="32" rx="6"/>
+</svg>

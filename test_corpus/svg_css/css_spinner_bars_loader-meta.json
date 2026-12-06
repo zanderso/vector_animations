@@ -1,0 +1,16 @@
+{
+  "cycleMs": 1200,
+  "sampleTimesMs": [
+    0,
+    300,
+    600,
+    900
+  ],
+  "features": [
+    "real-world-css-loader",
+    "css-shorthand-nth-child-delay",
+    "transform-origin-center-bottom",
+    "css-ease-in-out"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

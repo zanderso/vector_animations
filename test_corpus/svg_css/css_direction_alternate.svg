@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <style>
+    @keyframes glide {
+      from { transform: translateX(0px); fill: #e63946; }
+      to { transform: translateX(160px); fill: #2a9d8f; }
+    }
+    .d-normal { animation: glide 1s linear infinite normal; }
+    .d-reverse { animation: glide 1s linear infinite reverse; }
+    .d-alt { animation: glide 1s linear infinite alternate; }
+    .d-altrev { animation: glide 1s linear infinite alternate-reverse; }
+  </style>
+  <rect class="d-normal" x="24" y="24" width="40" height="36" rx="6"/>
+  <rect class="d-reverse" x="24" y="80" width="40" height="36" rx="6"/>
+  <rect class="d-alt" x="24" y="136" width="40" height="36" rx="6"/>
+  <rect class="d-altrev" x="24" y="192" width="40" height="36" rx="6"/>
+</svg>

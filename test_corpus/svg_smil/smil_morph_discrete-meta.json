@@ -1,0 +1,14 @@
+{
+  "cycleMs": 2000,
+  "sampleTimesMs": [
+    0,
+    400,
+    1000,
+    1600
+  ],
+  "features": [
+    "morphPath",
+    "discreteFill"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <pattern id="stripes" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="32" height="32" fill="#1565C0"/>
+      <rect x="0" y="0" width="16" height="32" fill="#42A5F5"/>
+    </pattern>
+    <mask id="cutout">
+      <rect x="0" y="0" width="256" height="256" fill="#FFFFFF"/>
+      <circle cx="128" cy="128" r="44" fill="#000000"/>
+    </mask>
+  </defs>
+  <rect x="28" y="28" width="200" height="200" rx="28" fill="url(#stripes)" mask="url(#cutout)">
+    <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+  </rect>
+</svg>

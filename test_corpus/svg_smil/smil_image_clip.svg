@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <clipPath id="badgeClip">
+      <circle cx="128" cy="128" r="96"/>
+    </clipPath>
+  </defs>
+  <rect x="0" y="0" width="256" height="256" fill="#263238"/>
+  <g clip-path="url(#badgeClip)">
+    <image x="32" y="32" width="192" height="192" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGYktHRAD/AP8A/6C9p5MAAAAHdElNRQfqCx0EBToS2qk8AAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTExLTI5VDA0OjA1OjU4KzAwOjAwmDD4pAAAACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMS0yOVQwNDowNTo1OCswMDowMOltQBgAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTEtMjlUMDQ6MDU6NTgrMDA6MDC+eGHHAAAAMUlEQVQ4y2P8HxT0nwEP0EpZgk+agYmBQjBqwGAwgPH/VX+86SD9mfQg98KoAVQwAACjNwh994dUogAAAABJRU5ErkJggg==">
+      <animateTransform attributeName="transform" type="rotate" from="0 128 128" to="180 128 128" dur="2s" repeatCount="indefinite"/>
+    </image>
+  </g>
+</svg>

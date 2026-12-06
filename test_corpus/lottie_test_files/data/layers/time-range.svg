@@ -1,0 +1,20 @@
+<svg version="1.1" xmlns:svg="http://www.w3.org/2000/svg" xmlns:cc="http://creativecommons.org/ns#" xmlns:xlink="http://www.w3.org/1999/xlink" height="80" xmlns:osb="http://www.openswatchbook.org/uri/2009/osb" xmlns:dc="http://purl.org/dc/elements/1.1/" inkscape:export-xdpi="96" xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" style="fill:none;stroke:none;" inkscape:export-ydpi="96" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" width="80" viewBox="0 0 80 80" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd">
+    <title>Comp 1</title>
+    <defs/>
+    <sodipodi:namedview bordercolor="#666666" pagecolor="#ffffff" borderlayer="true" inkscape:pagecheckerboard="true" inkscape:document-units="px"/>
+    <metadata>
+        <rdf:RDF>
+            <cc:Work>
+                <dc:format>image/svg+xml</dc:format>
+                <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+                <dc:title>Comp 1</dc:title>
+            </cc:Work>
+        </rdf:RDF>
+    </metadata>
+    <g inkscape:groupmode="layer" id="Composition_38b18da4e6b440348f7c87c4a39cf604" inkscape:label="Comp 1">
+        <g inkscape:groupmode="layer" transform="matrix(1, 0, 0, 1, 40, 40)" fill="#a100ff" opacity="1" id="Fill_b3d0338eaeeb4f60b82f349afd04e580" fill-opacity="1" inkscape:label="Shape Layer 1">
+            <animate calcMode="discrete" values="none;inline;none;" attributeName="display" dur="2.000000" begin="0.000000" keyTimes="0;0.083333;0.416667;" repeatCount="indefinite"/>
+            <ellipse cx="0" ry="20" rx="20" cy="0" style=""/>
+        </g>
+    </g>
+</svg>

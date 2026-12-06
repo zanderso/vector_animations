@@ -1,0 +1,17 @@
+{
+  "cycleMs": 2000,
+  "sampleTimesMs": [
+    200,
+    1000,
+    1750
+  ],
+  "features": [
+    "css-delay-positive",
+    "css-delay-negative",
+    "css-fill-mode-none",
+    "css-fill-mode-forwards",
+    "css-fill-mode-backwards",
+    "css-fill-mode-both"
+  ],
+  "chromeVersion": "Chrome/158.0.8127.37"
+}
