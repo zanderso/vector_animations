@@ -21,9 +21,10 @@ float applyTileMode(float t, int tileMode) {
 void main() {
   vec4 col = v_color;
   if (v_meta.x >= 0.0) {
-    int kt = int(v_meta.y + 0.5);
-    int gKind = kt & 7;
-    int tileMode = (kt >> 3) & 3;
+    float kt = floor(v_meta.y + 0.5);
+    float q8 = floor(kt / 8.0);
+    int gKind = int(kt - q8 * 8.0 + 0.5);
+    int tileMode = int(q8 - floor(q8 / 4.0) * 4.0 + 0.5);
     float t = 0.0;
     if (gKind == 0) {
       // Linear gradient
