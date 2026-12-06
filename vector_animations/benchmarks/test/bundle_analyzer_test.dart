@@ -18,6 +18,8 @@ final class _FakeZipRunner implements ProcessRunner {
     String? workingDirectory,
     Map<String, String>? environment,
     Duration? timeout,
+    StringSink? stdoutSink,
+    StringSink? stderrSink,
   }) async {
     if (executable == 'zip' && arguments.length >= 4) {
       // Write a deterministic dummy archive file at arguments[3].

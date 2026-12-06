@@ -16,9 +16,5 @@ dependencies:
 flutter:
   uses-material-design: true
   shaders:
-    - shaders/dotlottie_cat.frag
     - shaders/dotlottie_v2_multi_themes.frag
-    - shaders/dotlottie_v2_pigeon.frag
-    - shaders/dotlottie_v1_traffic_lights.frag
-    - shaders/dotlottie_lf_vector.frag
     - shaders/dotlottie_lf_image.frag

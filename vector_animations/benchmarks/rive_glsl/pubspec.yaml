@@ -16,9 +16,5 @@ dependencies:
 flutter:
   uses-material-design: true
   shaders:
-    - shaders/vehicles.frag
-    - shaders/rive_little_machine.frag
-    - shaders/rive_off_road_car.frag
     - shaders/rive_rating.frag
     - shaders/rive_rocket.frag
-    - shaders/rive_bone_length_skills.frag

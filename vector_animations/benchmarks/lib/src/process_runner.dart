@@ -32,6 +32,8 @@ final class ProcessRunResult {
 abstract interface class ProcessRunner {
   /// Runs [executable] with [arguments] to completion and returns its output.
   ///
+  /// When [stdoutSink] or [stderrSink] are provided, output is streamed live
+  /// as it arrives while still being captured in the returned [ProcessRunResult].
   /// When [timeout] is provided and exceeded, the child process is terminated
   /// and a [TimeoutException] is thrown.
   Future<ProcessRunResult> run(
@@ -40,6 +42,8 @@ abstract interface class ProcessRunner {
     String? workingDirectory,
     Map<String, String>? environment,
     Duration? timeout,
+    StringSink? stdoutSink,
+    StringSink? stderrSink,
   });
 
   /// Starts [executable] with [arguments] for interactive streaming I/O.
@@ -63,8 +67,10 @@ final class SystemProcessRunner implements ProcessRunner {
     String? workingDirectory,
     Map<String, String>? environment,
     Duration? timeout,
+    StringSink? stdoutSink,
+    StringSink? stderrSink,
   }) async {
-    if (timeout == null) {
+    if (timeout == null && stdoutSink == null && stderrSink == null) {
       final ProcessResult res = await Process.run(
         executable,
         arguments,
@@ -84,18 +90,35 @@ final class SystemProcessRunner implements ProcessRunner {
       workingDirectory: workingDirectory,
       environment: environment,
     );
-    final Future<String> stdoutFuture =
-        proc.stdout.transform(const Utf8Decoder(allowMalformed: true)).join();
-    final Future<String> stderrFuture =
-        proc.stderr.transform(const Utf8Decoder(allowMalformed: true)).join();
+    final StringBuffer outBuf = StringBuffer();
+    final StringBuffer errBuf = StringBuffer();
+    final Future<void> stdoutDone = proc.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .forEach((String chunk) {
+      outBuf.write(chunk);
+      stdoutSink?.write(chunk);
+    });
+    final Future<void> stderrDone = proc.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .forEach((String chunk) {
+      errBuf.write(chunk);
+      stderrSink?.write(chunk);
+    });
     try {
-      final int code = await proc.exitCode.timeout(timeout);
-      final (String out, String err) = await (stdoutFuture, stderrFuture).wait;
-      return ProcessRunResult(exitCode: code, stdout: out, stderr: err);
+      final Future<int> exitFuture = proc.exitCode;
+      final int code = timeout == null
+          ? await exitFuture
+          : await exitFuture.timeout(timeout);
+      await (stdoutDone, stderrDone).wait;
+      return ProcessRunResult(
+        exitCode: code,
+        stdout: outBuf.toString(),
+        stderr: errBuf.toString(),
+      );
     } on TimeoutException {
       proc.kill(ProcessSignal.sigkill);
-      unawaited(stdoutFuture.catchError((_) => ''));
-      unawaited(stderrFuture.catchError((_) => ''));
+      unawaited(stdoutDone.catchError((_) {}));
+      unawaited(stderrDone.catchError((_) {}));
       rethrow;
     }
   }

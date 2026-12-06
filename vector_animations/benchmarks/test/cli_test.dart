@@ -32,6 +32,8 @@ final class _RecordingProcessRunner implements ProcessRunner {
     String? workingDirectory,
     Map<String, String>? environment,
     Duration? timeout,
+    StringSink? stdoutSink,
+    StringSink? stderrSink,
   }) {
     calls.add((executable: executable, arguments: arguments));
     return onRun(executable, arguments, workingDirectory, environment);

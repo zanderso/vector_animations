@@ -137,4 +137,5 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
 
       - name: Build Android Benchmark APKs (${{ matrix.mode }})
+        timeout-minutes: 30
         run: dart run vector_animations_benchmarks:bench android --mode=${{ matrix.mode }} --target-platform=android-arm64 --build-only
