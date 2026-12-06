@@ -128,9 +128,9 @@ const List<_MpAssetSpec> _allMarketplaceAssets = <_MpAssetSpec>[
     shortName: 'aquarium',
     hasLuau: true,
     t0MaxRms: 0.075,
-    maxRms: 0.082,
+    maxRms: 0.090,
     maxLivenessFails: 30,
-    notes: 'Luau scriptAquarium/scriptBubbles fish & food; non-Luau 6-bone fern/coral/sunbeams/helmet match',
+    notes: 'Luau scriptAquarium/scriptBubbles random fish & food (non-deterministic RNG variance up to ~0.085); non-Luau 6-bone fern/coral/sunbeams/helmet match',
   ),
   _MpAssetSpec(
     key: 'rive_mp_kuzu_kuzu_mee',
