@@ -16,6 +16,9 @@ jobs:
           channel: beta
           cache: true
 
+      - name: Install WebP Tools
+        run: sudo apt-get update && sudo apt-get install -y webp
+
       - name: Bootstrap Melos Workspace
         run: |
           flutter pub get
@@ -45,6 +48,10 @@ jobs:
           flutter pub get
           dart run melos bootstrap
 
+      - name: Setup Rive Native Binaries (macOS)
+        working-directory: vector_animations/examples/gallery
+        run: dart run rive_native:setup --verbose --clean --platform macos
+
       - name: Analyze All Flutter Packages, Examples & Benchmarks
         run: dart run melos run analyze:flutter
 
@@ -72,6 +79,11 @@ jobs:
         run: |
           flutter pub get
           dart run melos bootstrap
+
+      - name: Setup Rive Native Binaries (macOS)
+        if: matrix.mode == 'canonical'
+        working-directory: vector_animations/benchmarks/rive_canonical_flutter
+        run: dart run rive_native:setup --verbose --clean --platform macos
 
       - name: Build & Run macOS Benchmarks (${{ matrix.mode }})
         timeout-minutes: 25
