@@ -30,6 +30,8 @@ final class AndroidBenchmarkOptions {
     this.modeFilter,
     this.nameFilter,
     this.targetPlatform,
+    this.buildOnly = false,
+    this.skipBuild = false,
     this.totalRuns = 3,
     this.pfRuns = 1,
     this.thermalSoakSeconds = 0,
@@ -37,6 +39,7 @@ final class AndroidBenchmarkOptions {
     this.betweenRunsDelay = const Duration(seconds: 1),
     this.logcatPollInterval = const Duration(milliseconds: 500),
     this.logcatMaxPolls = 120,
+    this.adbCommandTimeout = const Duration(seconds: 45),
     this.thermalSampleInterval = const Duration(seconds: 15),
   });
 
@@ -50,6 +53,14 @@ final class AndroidBenchmarkOptions {
   /// `android-x64`, or `android-arm`). When `null`, auto-detected from
   /// `adb shell getprop ro.product.cpu.abi`.
   final String? targetPlatform;
+
+  /// When `true`, only builds release APKs and writes size reports without
+  /// touching `adb` or launching apps on a device/emulator.
+  final bool buildOnly;
+
+  /// When `true`, skips `flutter build apk` and installs/runs pre-built APKs
+  /// from `results/<appDir>.apk` (or `<appDir>/build/app/outputs/flutter-apk/`).
+  final bool skipBuild;
 
   /// Number of cold launches per benchmark target.
   final int totalRuns;
@@ -71,6 +82,10 @@ final class AndroidBenchmarkOptions {
 
   /// Maximum number of `adb logcat -d` polls per cold launch.
   final int logcatMaxPolls;
+
+  /// Per-command timeout for `adb` subprocess calls so a wedged emulator fails
+  /// fast instead of hanging indefinitely.
+  final Duration adbCommandTimeout;
 
   /// Sampling interval during optional thermal soak.
   final Duration thermalSampleInterval;
@@ -192,6 +207,11 @@ final class AndroidBenchmarkRunner {
 
   /// Runs all targets matching [options] on the connected Android device.
   Future<int> run(AndroidBenchmarkOptions options) async {
+    if (options.buildOnly && options.skipBuild) {
+      errSink.writeln('Cannot specify both --build-only and --skip-build.');
+      return 64;
+    }
+
     final List<BenchmarkTarget> targets = filterTargets(
       kBenchmarkTargets,
       modeFilter: options.modeFilter,
@@ -213,7 +233,7 @@ final class AndroidBenchmarkRunner {
     );
 
     String? traceProcessorPath;
-    if (options.pfRuns > 0) {
+    if (!options.buildOnly && options.pfRuns > 0) {
       traceProcessorPath = await perfettoAnalyzer.ensureTraceProcessor(
         cacheDir: tpCacheDir,
         processRunner: processRunner,
@@ -221,302 +241,351 @@ final class AndroidBenchmarkRunner {
       );
     }
 
-    // Ensure device screen stays awake during benchmarking.
-    await _runAdbBestEffort(const <String>['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP']);
-    await _runAdbBestEffort(const <String>['shell', 'wm', 'dismiss-keyguard']);
-    await _runAdbBestEffort(const <String>['shell', 'svc', 'power', 'stayon', 'usb']);
+    final Duration adbTimeout = options.adbCommandTimeout;
 
-    final String targetPlatform = await _resolveTargetPlatform(options.targetPlatform);
-    outSink.writeln('Android target platform: $targetPlatform');
-
-    for (final BenchmarkTarget target in targets) {
-      final String appDir = p.join(benchmarksDir, target.appDir);
-      final String pkg = target.androidPackageId;
-
-      outSink
-        ..writeln()
-        ..writeln(
-          '==================================================================',
-        )
-        ..writeln(
-          'BENCHMARKING: ${target.appDir} '
-          '(${target.mode.cliName} / $pkg / $targetPlatform / PF_RUNS=${options.pfRuns})',
-        )
-        ..writeln(
-          '==================================================================',
+    try {
+      if (!options.buildOnly) {
+        // Ensure device screen stays awake during benchmarking.
+        await _runAdbBestEffort(
+          const <String>['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'],
+          timeout: adbTimeout,
         );
-
-      final ProcessRunResult buildRes = await processRunner.run(
-        'flutter',
-        <String>['build', 'apk', '--release', '--target-platform', targetPlatform],
-        workingDirectory: appDir,
-      );
-      if (buildRes.stdout.isNotEmpty) {
-        outSink.write(buildRes.stdout);
-      }
-      if (buildRes.exitCode != 0) {
-        if (buildRes.stderr.isNotEmpty) {
-          errSink.write(buildRes.stderr);
-        }
-        errSink.writeln('flutter build apk failed for ${target.appDir}');
-        return buildRes.exitCode;
+        await _runAdbBestEffort(
+          const <String>['shell', 'wm', 'dismiss-keyguard'],
+          timeout: adbTimeout,
+        );
+        await _runAdbBestEffort(
+          const <String>['shell', 'svc', 'power', 'stayon', 'usb'],
+          timeout: adbTimeout,
+        );
       }
 
-      final File builtApk = File(
-        p.join(
-          appDir,
-          'build',
-          'app',
-          'outputs',
-          'flutter-apk',
-          'app-release.apk',
-        ),
-      );
-      final File savedApk = File(p.join(resultsDir.path, '${target.appDir}.apk'));
-      builtApk.copySync(savedApk.path);
-
-      final AndroidApkReport apkReport = analyzeAndroidApk(savedApk);
-      File(p.join(resultsDir.path, '${target.appDir}_apk.txt'))
-          .writeAsStringSync(apkReport.formatReport());
-      outSink.writeln('APK size: ${apkReport.apkBytes} bytes');
-
-      // Uninstall old version first so disk/shader caches start completely fresh.
-      await _runAdbBestEffort(<String>['uninstall', pkg]);
-      final ProcessRunResult installRes = await processRunner.run(
-        adbExecutable,
-        <String>['install', '-r', savedApk.path],
-      );
-      if (installRes.exitCode != 0) {
-        errSink.writeln('adb install failed for ${target.appDir}: ${installRes.stderr}');
-        return installRes.exitCode;
-      }
-
-      final StringBuffer runLog = StringBuffer();
-      final int pfStart = options.totalRuns - options.pfRuns + 1;
-
-      for (int runIdx = 1; runIdx <= options.totalRuns; runIdx++) {
-        final String header =
-            '--- ${target.appDir} cold start run $runIdx/${options.totalRuns} ---';
-        outSink.writeln(header);
-        runLog.writeln(header);
-
-        await processRunner.run(adbExecutable, <String>['shell', 'am', 'force-stop', pkg]);
-        await processRunner.run(adbExecutable, const <String>['logcat', '-c']);
-        if (options.betweenRunsDelay > Duration.zero) {
-          await Future<void>.delayed(options.betweenRunsDelay);
-        }
-
-        Process? pfProcess;
-        final bool recordPf = runIdx >= pfStart && traceProcessorPath != null;
-        if (recordPf) {
-          await processRunner.run(
-            adbExecutable,
-            const <String>['shell', 'rm', '-f', '/data/misc/perfetto-traces/a2a.pftrace'],
-          );
-          pfProcess = await processRunner.start(
-            adbExecutable,
-            const <String>[
-              'shell',
-              'perfetto',
-              '--txt',
-              '-c',
-              '-',
-              '-o',
-              '/data/misc/perfetto-traces/a2a.pftrace',
-            ],
-          );
-          pfProcess.stdin.write(
-            buildPerfettoConfig(
-              packageName: pkg,
-              durationMs: options.perfettoDurationMs,
-            ),
-          );
-          await pfProcess.stdin.close();
-          // Drain stdout/stderr so Perfetto never blocks on a full pipe.
-          unawaited(pfProcess.stdout.drain<void>());
-          unawaited(pfProcess.stderr.drain<void>());
-          await Future<void>.delayed(const Duration(milliseconds: 500));
-        }
-
-        final ProcessRunResult startRes = await processRunner.run(
-          adbExecutable,
-          <String>['shell', 'am', 'start', '-W', '-n', '$pkg/.MainActivity'],
-        );
-        if (startRes.stdout.isNotEmpty) {
-          outSink.write(startRes.stdout);
-          runLog.write(startRes.stdout);
-        }
-
-        // Poll logcat until A2A_FRAMES arrives (up to logcatMaxPolls).
-        String logcatText = '';
-        for (int poll = 0; poll < options.logcatMaxPolls; poll++) {
-          final ProcessRunResult logRes = await processRunner.run(
-            adbExecutable,
-            const <String>['logcat', '-d'],
-          );
-          logcatText = logRes.stdout;
-          if (logcatText.contains('A2A_FRAMES ')) {
-            break;
-          }
-          await Future<void>.delayed(options.logcatPollInterval);
-        }
-
-        final List<String> metricLines =
-            extractAndroidLogcatMetrics(logcatText, pkg);
-        for (final String line in metricLines) {
-          outSink.writeln(line);
-          runLog.writeln(line);
-        }
-        final List<String> a2aErrors = metricLines
-            .where((String l) => l.contains('A2A_ERROR '))
-            .toList();
-        if (a2aErrors.isNotEmpty) {
-          await processRunner.run(
-            adbExecutable,
-            <String>['shell', 'am', 'force-stop', pkg],
-          );
-          File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
-              .writeAsStringSync(runLog.toString());
-          errSink.writeln(
-            'Benchmark ${target.appDir} (run $runIdx) reported errors:\n'
-            '${a2aErrors.join('\n')}',
-          );
-          return 1;
-        }
-        if (!metricLines.any((String l) => l.contains('A2A_FRAMES '))) {
-          await processRunner.run(
-            adbExecutable,
-            <String>['shell', 'am', 'force-stop', pkg],
-          );
-          File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
-              .writeAsStringSync(runLog.toString());
-          errSink.writeln(
-            'Benchmark ${target.appDir} (run $runIdx) timed out waiting for A2A_FRAMES.',
-          );
-          return 1;
-        }
-
-        if (recordPf && pfProcess != null) {
-          final ProcessRunResult memRes = await processRunner.run(
-            adbExecutable,
-            <String>['shell', 'dumpsys', 'meminfo', pkg],
-          );
-          final File memFile = File(
-            p.join(resultsDir.path, '${target.appDir}_run${runIdx}_meminfo.txt'),
-          )..writeAsStringSync(memRes.stdout);
-
-          final ProcessRunResult gfxRes = await processRunner.run(
-            adbExecutable,
-            <String>['shell', 'dumpsys', 'gfxinfo', pkg],
-          );
-          final File gfxFile = File(
-            p.join(resultsDir.path, '${target.appDir}_run${runIdx}_gfxinfo.txt'),
-          )..writeAsStringSync(gfxRes.stdout);
-
-          await pfProcess.exitCode;
-
-          final File runTrace = File(
-            p.join(tracesDir.path, '${target.appDir}_run$runIdx.pftrace'),
-          );
-          await processRunner.run(
-            adbExecutable,
-            <String>['pull', '/data/misc/perfetto-traces/a2a.pftrace', runTrace.path],
-          );
-
-          final PerfettoReport report = await perfettoAnalyzer.analyzeTraceFile(
-            runTrace,
-            packageName: pkg,
-            traceProcessorPath: traceProcessorPath,
-            processRunner: processRunner,
-          );
-          final File runQuery = File(
-            p.join(resultsDir.path, '${target.appDir}_run${runIdx}_perfetto.txt'),
-          )..writeAsStringSync(report.formatReport());
-
-          if (runIdx == options.totalRuns) {
-            runTrace.copySync(p.join(tracesDir.path, '${target.appDir}.pftrace'));
-            runQuery.copySync(p.join(resultsDir.path, '${target.appDir}_perfetto.txt'));
-            memFile.copySync(p.join(resultsDir.path, '${target.appDir}_meminfo.txt'));
-            gfxFile.copySync(p.join(resultsDir.path, '${target.appDir}_gfxinfo.txt'));
-          }
-          outSink.writeln(
-            'Perfetto trace saved: ${runTrace.path} (${runTrace.lengthSync()} bytes)',
-          );
-        }
-
-        await processRunner.run(adbExecutable, <String>['shell', 'am', 'force-stop', pkg]);
-      }
-
-      if (options.thermalSoakSeconds > 0) {
-        final String soakHeader =
-            '--- ${target.appDir} thermal soak (${options.thermalSoakSeconds}s) ---';
-        outSink.writeln(soakHeader);
-        runLog.writeln(soakHeader);
-
-        final File soakLog = File(
-          p.join(resultsDir.path, '${target.appDir}_thermal_soak.txt'),
-        );
-        final StringBuffer soakBuf = StringBuffer();
-        await processRunner.run(
-          adbExecutable,
-          <String>['shell', 'am', 'start', '-W', '-n', '$pkg/.MainActivity'],
-        );
-        final DateTime soakEnd = DateTime.now().add(
-          Duration(seconds: options.thermalSoakSeconds),
-        );
-        while (DateTime.now().isBefore(soakEnd)) {
-          soakBuf.writeln(DateTime.now().toUtc().toIso8601String());
-          for (final String cpuPath in const <String>[
-            '/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq',
-            '/sys/devices/system/cpu/cpu6/cpufreq/scaling_cur_freq',
-          ]) {
-            final ProcessRunResult freqRes = await processRunner.run(
-              adbExecutable,
-              <String>['shell', 'cat', cpuPath],
+      final String targetPlatform = options.buildOnly
+          ? (options.targetPlatform ?? 'android-arm64')
+          : await _resolveTargetPlatform(
+              options.targetPlatform,
+              timeout: adbTimeout,
             );
-            if (freqRes.exitCode == 0 && freqRes.stdout.trim().isNotEmpty) {
-              soakBuf.writeln(freqRes.stdout.trim());
-            }
-          }
-          final ProcessRunResult gfxRes = await processRunner.run(
-            adbExecutable,
-            <String>['shell', 'dumpsys', 'gfxinfo', pkg],
-          );
-          final RegExp gfxPat = RegExp(
-            'Total frames rendered|Janky frames|95th percentile',
-          );
-          for (final String line in gfxRes.stdout.split(RegExp(r'\r?\n'))) {
-            if (gfxPat.hasMatch(line)) {
-              soakBuf.writeln(line);
-            }
-          }
-          await Future<void>.delayed(options.thermalSampleInterval);
-        }
-        soakLog.writeAsStringSync(soakBuf.toString());
-        await processRunner.run(adbExecutable, <String>['shell', 'am', 'force-stop', pkg]);
-        outSink.writeln('Thermal soak log saved: ${soakLog.path}');
-      }
+      outSink.writeln('Android target platform: $targetPlatform');
 
-      File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
-          .writeAsStringSync(runLog.toString());
+      for (final BenchmarkTarget target in targets) {
+        final String appDir = p.join(benchmarksDir, target.appDir);
+        final String pkg = target.androidPackageId;
+
+        outSink
+          ..writeln()
+          ..writeln(
+            '==================================================================',
+          )
+          ..writeln(
+            'BENCHMARKING: ${target.appDir} '
+            '(${target.mode.cliName} / $pkg / $targetPlatform / PF_RUNS=${options.pfRuns})',
+          )
+          ..writeln(
+            '==================================================================',
+          );
+
+        final File builtApk = File(
+          p.join(
+            appDir,
+            'build',
+            'app',
+            'outputs',
+            'flutter-apk',
+            'app-release.apk',
+          ),
+        );
+        final File savedApk = File(p.join(resultsDir.path, '${target.appDir}.apk'));
+
+        if (!options.skipBuild) {
+          final ProcessRunResult buildRes = await processRunner.run(
+            'flutter',
+            <String>['build', 'apk', '--release', '--target-platform', targetPlatform],
+            workingDirectory: appDir,
+          );
+          if (buildRes.stdout.isNotEmpty) {
+            outSink.write(buildRes.stdout);
+          }
+          if (buildRes.exitCode != 0) {
+            if (buildRes.stderr.isNotEmpty) {
+              errSink.write(buildRes.stderr);
+            }
+            errSink.writeln('flutter build apk failed for ${target.appDir}');
+            return buildRes.exitCode;
+          }
+          builtApk.copySync(savedApk.path);
+        } else if (!savedApk.existsSync()) {
+          if (!builtApk.existsSync()) {
+            errSink.writeln(
+              'Pre-built APK not found for ${target.appDir} at '
+              '${savedApk.path} or ${builtApk.path}. Run with --build-only first.',
+            );
+            return 1;
+          }
+          builtApk.copySync(savedApk.path);
+        }
+
+        final AndroidApkReport apkReport = analyzeAndroidApk(savedApk);
+        File(p.join(resultsDir.path, '${target.appDir}_apk.txt'))
+            .writeAsStringSync(apkReport.formatReport());
+        outSink.writeln('APK size: ${apkReport.apkBytes} bytes');
+
+        if (options.buildOnly) {
+          continue;
+        }
+
+        // Uninstall old version first so disk/shader caches start completely fresh.
+        await _runAdbBestEffort(<String>['uninstall', pkg], timeout: adbTimeout);
+        final ProcessRunResult installRes = await _runAdb(
+          <String>['install', '-r', savedApk.path],
+          timeout: adbTimeout,
+        );
+        if (installRes.exitCode != 0) {
+          errSink.writeln('adb install failed for ${target.appDir}: ${installRes.stderr}');
+          return installRes.exitCode;
+        }
+
+        final StringBuffer runLog = StringBuffer();
+        final int pfStart = options.totalRuns - options.pfRuns + 1;
+
+        for (int runIdx = 1; runIdx <= options.totalRuns; runIdx++) {
+          final String header =
+              '--- ${target.appDir} cold start run $runIdx/${options.totalRuns} ---';
+          outSink.writeln(header);
+          runLog.writeln(header);
+
+          await _runAdb(<String>['shell', 'am', 'force-stop', pkg], timeout: adbTimeout);
+          await _runAdb(const <String>['logcat', '-c'], timeout: adbTimeout);
+          if (options.betweenRunsDelay > Duration.zero) {
+            await Future<void>.delayed(options.betweenRunsDelay);
+          }
+
+          Process? pfProcess;
+          final bool recordPf = runIdx >= pfStart && traceProcessorPath != null;
+          if (recordPf) {
+            await _runAdb(
+              const <String>['shell', 'rm', '-f', '/data/misc/perfetto-traces/a2a.pftrace'],
+              timeout: adbTimeout,
+            );
+            pfProcess = await processRunner.start(
+              adbExecutable,
+              const <String>[
+                'shell',
+                'perfetto',
+                '--txt',
+                '-c',
+                '-',
+                '-o',
+                '/data/misc/perfetto-traces/a2a.pftrace',
+              ],
+            );
+            pfProcess.stdin.write(
+              buildPerfettoConfig(
+                packageName: pkg,
+                durationMs: options.perfettoDurationMs,
+              ),
+            );
+            await pfProcess.stdin.close();
+            // Drain stdout/stderr so Perfetto never blocks on a full pipe.
+            unawaited(pfProcess.stdout.drain<void>());
+            unawaited(pfProcess.stderr.drain<void>());
+            await Future<void>.delayed(const Duration(milliseconds: 500));
+          }
+
+          final ProcessRunResult startRes = await _runAdb(
+            <String>['shell', 'am', 'start', '-W', '-n', '$pkg/.MainActivity'],
+            timeout: adbTimeout,
+          );
+          if (startRes.stdout.isNotEmpty) {
+            outSink.write(startRes.stdout);
+            runLog.write(startRes.stdout);
+          }
+
+          // Poll logcat until A2A_FRAMES arrives (up to logcatMaxPolls).
+          String logcatText = '';
+          for (int poll = 0; poll < options.logcatMaxPolls; poll++) {
+            final ProcessRunResult logRes = await _runAdb(
+              const <String>['logcat', '-d'],
+              timeout: adbTimeout,
+            );
+            logcatText = logRes.stdout;
+            if (logcatText.contains('A2A_FRAMES ')) {
+              break;
+            }
+            await Future<void>.delayed(options.logcatPollInterval);
+          }
+
+          final List<String> metricLines =
+              extractAndroidLogcatMetrics(logcatText, pkg);
+          for (final String line in metricLines) {
+            outSink.writeln(line);
+            runLog.writeln(line);
+          }
+          final List<String> a2aErrors = metricLines
+              .where((String l) => l.contains('A2A_ERROR '))
+              .toList();
+          if (a2aErrors.isNotEmpty) {
+            await _runAdbBestEffort(
+              <String>['shell', 'am', 'force-stop', pkg],
+              timeout: adbTimeout,
+            );
+            File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
+                .writeAsStringSync(runLog.toString());
+            errSink.writeln(
+              'Benchmark ${target.appDir} (run $runIdx) reported errors:\n'
+              '${a2aErrors.join('\n')}',
+            );
+            return 1;
+          }
+          if (!metricLines.any((String l) => l.contains('A2A_FRAMES '))) {
+            await _runAdbBestEffort(
+              <String>['shell', 'am', 'force-stop', pkg],
+              timeout: adbTimeout,
+            );
+            File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
+                .writeAsStringSync(runLog.toString());
+            errSink.writeln(
+              'Benchmark ${target.appDir} (run $runIdx) timed out waiting for A2A_FRAMES.',
+            );
+            return 1;
+          }
+
+          if (recordPf && pfProcess != null) {
+            final ProcessRunResult memRes = await _runAdb(
+              <String>['shell', 'dumpsys', 'meminfo', pkg],
+              timeout: adbTimeout,
+            );
+            final File memFile = File(
+              p.join(resultsDir.path, '${target.appDir}_run${runIdx}_meminfo.txt'),
+            )..writeAsStringSync(memRes.stdout);
+
+            final ProcessRunResult gfxRes = await _runAdb(
+              <String>['shell', 'dumpsys', 'gfxinfo', pkg],
+              timeout: adbTimeout,
+            );
+            final File gfxFile = File(
+              p.join(resultsDir.path, '${target.appDir}_run${runIdx}_gfxinfo.txt'),
+            )..writeAsStringSync(gfxRes.stdout);
+
+            await pfProcess.exitCode;
+
+            final File runTrace = File(
+              p.join(tracesDir.path, '${target.appDir}_run$runIdx.pftrace'),
+            );
+            await _runAdb(
+              <String>['pull', '/data/misc/perfetto-traces/a2a.pftrace', runTrace.path],
+              timeout: adbTimeout,
+            );
+
+            final PerfettoReport report = await perfettoAnalyzer.analyzeTraceFile(
+              runTrace,
+              packageName: pkg,
+              traceProcessorPath: traceProcessorPath,
+              processRunner: processRunner,
+            );
+            final File runQuery = File(
+              p.join(resultsDir.path, '${target.appDir}_run${runIdx}_perfetto.txt'),
+            )..writeAsStringSync(report.formatReport());
+
+            if (runIdx == options.totalRuns) {
+              runTrace.copySync(p.join(tracesDir.path, '${target.appDir}.pftrace'));
+              runQuery.copySync(p.join(resultsDir.path, '${target.appDir}_perfetto.txt'));
+              memFile.copySync(p.join(resultsDir.path, '${target.appDir}_meminfo.txt'));
+              gfxFile.copySync(p.join(resultsDir.path, '${target.appDir}_gfxinfo.txt'));
+            }
+            outSink.writeln(
+              'Perfetto trace saved: ${runTrace.path} (${runTrace.lengthSync()} bytes)',
+            );
+          }
+
+          await _runAdb(<String>['shell', 'am', 'force-stop', pkg], timeout: adbTimeout);
+        }
+
+        if (options.thermalSoakSeconds > 0) {
+          final String soakHeader =
+              '--- ${target.appDir} thermal soak (${options.thermalSoakSeconds}s) ---';
+          outSink.writeln(soakHeader);
+          runLog.writeln(soakHeader);
+
+          final File soakLog = File(
+            p.join(resultsDir.path, '${target.appDir}_thermal_soak.txt'),
+          );
+          final StringBuffer soakBuf = StringBuffer();
+          await _runAdb(
+            <String>['shell', 'am', 'start', '-W', '-n', '$pkg/.MainActivity'],
+            timeout: adbTimeout,
+          );
+          final DateTime soakEnd = DateTime.now().add(
+            Duration(seconds: options.thermalSoakSeconds),
+          );
+          while (DateTime.now().isBefore(soakEnd)) {
+            soakBuf.writeln(DateTime.now().toUtc().toIso8601String());
+            for (final String cpuPath in const <String>[
+              '/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq',
+              '/sys/devices/system/cpu/cpu6/cpufreq/scaling_cur_freq',
+            ]) {
+              final ProcessRunResult freqRes = await _runAdb(
+                <String>['shell', 'cat', cpuPath],
+                timeout: adbTimeout,
+              );
+              if (freqRes.exitCode == 0 && freqRes.stdout.trim().isNotEmpty) {
+                soakBuf.writeln(freqRes.stdout.trim());
+              }
+            }
+            final ProcessRunResult gfxRes = await _runAdb(
+              <String>['shell', 'dumpsys', 'gfxinfo', pkg],
+              timeout: adbTimeout,
+            );
+            final RegExp gfxPat = RegExp(
+              'Total frames rendered|Janky frames|95th percentile',
+            );
+            for (final String line in gfxRes.stdout.split(RegExp(r'\r?\n'))) {
+              if (gfxPat.hasMatch(line)) {
+                soakBuf.writeln(line);
+              }
+            }
+            await Future<void>.delayed(options.thermalSampleInterval);
+          }
+          soakLog.writeAsStringSync(soakBuf.toString());
+          await _runAdb(<String>['shell', 'am', 'force-stop', pkg], timeout: adbTimeout);
+          outSink.writeln('Thermal soak log saved: ${soakLog.path}');
+        }
+
+        File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
+            .writeAsStringSync(runLog.toString());
+      }
+    } on TimeoutException catch (e) {
+      errSink.writeln('Android benchmark timed out waiting for adb: $e');
+      return 1;
     }
 
     outSink
       ..writeln()
       ..writeln(
-        'All requested Android benchmarks completed! Results in ${resultsDir.path}',
+        options.buildOnly
+            ? 'All requested Android benchmark APKs built! Results in ${resultsDir.path}'
+            : 'All requested Android benchmarks completed! Results in ${resultsDir.path}',
       );
     return 0;
   }
 
-  Future<String> _resolveTargetPlatform(String? override) async {
+  Future<ProcessRunResult> _runAdb(
+    List<String> args, {
+    required Duration timeout,
+  }) =>
+      processRunner.run(adbExecutable, args, timeout: timeout);
+
+  Future<String> _resolveTargetPlatform(
+    String? override, {
+    required Duration timeout,
+  }) async {
     if (override != null && override.isNotEmpty) {
       return override;
     }
     try {
-      final ProcessRunResult res = await processRunner.run(
-        adbExecutable,
+      final ProcessRunResult res = await _runAdb(
         const <String>['shell', 'getprop', 'ro.product.cpu.abi'],
+        timeout: timeout,
       );
       if (res.exitCode == 0) {
         return flutterTargetPlatformForAbi(res.stdout);
@@ -527,10 +596,15 @@ final class AndroidBenchmarkRunner {
     return 'android-arm64';
   }
 
-  Future<void> _runAdbBestEffort(List<String> args) async {
+  Future<void> _runAdbBestEffort(
+    List<String> args, {
+    required Duration timeout,
+  }) async {
     try {
-      await processRunner.run(adbExecutable, args);
+      await _runAdb(args, timeout: timeout);
     } on ProcessException {
+      // Best-effort device setup command.
+    } on TimeoutException {
       // Best-effort device setup command.
     }
   }

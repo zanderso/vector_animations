@@ -103,6 +103,12 @@ jobs:
           flutter pub get
           dart run melos bootstrap
 
+      - name: Pre-build Android Gallery APK (Profile x86_64)
+        working-directory: vector_animations/examples/gallery
+        run: |
+          flutter build apk --profile --target-platform android-x64 --dart-define=SKIP_SWIFTSHADER_GLSL=true
+          ./android/gradlew -p android --stop || true
+
       - name: Enable KVM Group Permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -114,12 +120,13 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: aosp_atd
           arch: x86_64
           profile: pixel_6
+          ram-size: 2048M
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: cd vector_animations/examples/gallery && flutter test integration_test/device_pixel_comparison_test.dart -d emulator-5554
+          script: cd vector_animations/examples/gallery && flutter drive --profile --driver=test_driver/integration_test.dart --target=integration_test/device_pixel_comparison_test.dart --dart-define=SKIP_SWIFTSHADER_GLSL=true -d emulator-5554
 
   benchmarks-android:
     name: Run Android Benchmarks (${{ matrix.mode }})
@@ -144,20 +151,26 @@ jobs:
           flutter pub get
           dart run melos bootstrap
 
+      - name: Pre-build Android Benchmark APKs (${{ matrix.mode }})
+        run: |
+          dart run vector_animations_benchmarks:bench android --mode=${{ matrix.mode }} --target-platform=android-x64 --build-only
+          pkill -f GradleDaemon || true
+
       - name: Enable KVM Group Permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Build & Run Android Benchmarks (${{ matrix.mode }})
-        timeout-minutes: 30
+      - name: Run Android Benchmarks on Emulator (${{ matrix.mode }})
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: aosp_atd
           arch: x86_64
           profile: pixel_6
+          ram-size: 2048M
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: dart run vector_animations_benchmarks:bench android --mode=${{ matrix.mode }} --runs=1 --pf-runs=0
+          script: dart run vector_animations_benchmarks:bench android --mode=${{ matrix.mode }} --skip-build --runs=1 --pf-runs=0
