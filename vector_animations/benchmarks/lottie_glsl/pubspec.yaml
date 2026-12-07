@@ -16,9 +16,6 @@ dependencies:
 flutter:
   uses-material-design: true
   shaders:
-    - shaders/complex_lottie.frag
     - shaders/lottie_pin_jump.frag
     - shaders/lottie_logo1.frag
     - shaders/lottie_twitter_heart.frag
-    - shaders/lottie_happy2016.frag
-    - shaders/lottie_merge_paths_battery.frag

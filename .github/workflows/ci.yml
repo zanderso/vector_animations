@@ -83,3 +83,59 @@ jobs:
             --mode=${{ matrix.mode }} \
             --runs=1 \
             --pf-runs=0
+
+  android-build-gallery:
+    name: Build Android Gallery APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Bootstrap Melos Workspace
+        run: |
+          flutter pub get
+          dart run melos bootstrap
+
+      - name: Gradle Cache
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build Android Gallery APK (arm64)
+        working-directory: vector_animations/examples/gallery
+        run: flutter build apk --release --target-platform android-arm64
+
+  android-build-benchmarks:
+    name: Build Android Benchmark APKs (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [canonical, vanim_size, vanim_speed, vgpu, glsl]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Bootstrap Melos Workspace
+        run: |
+          flutter pub get
+          dart run melos bootstrap
+
+      - name: Gradle Cache
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build Android Benchmark APKs (${{ matrix.mode }})
+        timeout-minutes: 30
+        run: dart run vector_animations_benchmarks:bench android --mode=${{ matrix.mode }} --target-platform=android-arm64 --build-only

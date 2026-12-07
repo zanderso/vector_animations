@@ -10,12 +10,9 @@ import 'package:vector_animations_glsl/vector_animations_glsl.dart';
 import 'bench_harness.dart';
 
 const List<String> _kAssets = <String>[
-  'complex_lottie',
   'lottie_pin_jump',
   'lottie_logo1',
   'lottie_twitter_heart',
-  'lottie_happy2016',
-  'lottie_merge_paths_battery',
 ];
 
 void main() {

@@ -10,11 +10,7 @@ import 'package:vector_animations_glsl/vector_animations_glsl.dart';
 import 'bench_harness.dart';
 
 const List<String> _kAssets = <String>[
-  'dotlottie_cat',
   'dotlottie_v2_multi_themes',
-  'dotlottie_v2_pigeon',
-  'dotlottie_v1_traffic_lights',
-  'dotlottie_lf_vector',
   'dotlottie_lf_image',
 ];
 

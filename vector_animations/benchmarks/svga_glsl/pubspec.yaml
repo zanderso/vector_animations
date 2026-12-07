@@ -16,9 +16,4 @@ dependencies:
 flutter:
   uses-material-design: true
   shaders:
-    - shaders/complex_svga.frag
-    - shaders/svga_empty_state.frag
-    - shaders/svga_pin_jump.frag
-    - shaders/svga_posche.frag
-    - shaders/svga_angel.frag
     - shaders/svga_heartbeat.frag

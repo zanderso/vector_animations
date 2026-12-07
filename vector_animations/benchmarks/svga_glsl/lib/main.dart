@@ -10,11 +10,6 @@ import 'package:vector_animations_glsl/vector_animations_glsl.dart';
 import 'bench_harness.dart';
 
 const List<String> _kAssets = <String>[
-  'complex_svga',
-  'svga_empty_state',
-  'svga_pin_jump',
-  'svga_posche',
-  'svga_angel',
   'svga_heartbeat',
 ];
 

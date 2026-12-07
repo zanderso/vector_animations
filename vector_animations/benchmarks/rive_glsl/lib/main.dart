@@ -10,12 +10,8 @@ import 'package:vector_animations_glsl/vector_animations_glsl.dart';
 import 'bench_harness.dart';
 
 const List<String> _kAssets = <String>[
-  'vehicles',
-  'rive_little_machine',
-  'rive_off_road_car',
   'rive_rating',
   'rive_rocket',
-  'rive_bone_length_skills',
 ];
 
 void main() {

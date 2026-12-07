@@ -17,6 +17,9 @@ final class _FakeZipRunner implements ProcessRunner {
     List<String> arguments, {
     String? workingDirectory,
     Map<String, String>? environment,
+    Duration? timeout,
+    StringSink? stdoutSink,
+    StringSink? stderrSink,
   }) async {
     if (executable == 'zip' && arguments.length >= 4) {
       // Write a deterministic dummy archive file at arguments[3].
@@ -108,6 +111,21 @@ void main() {
       expect(text, contains('lib/arm64-v8a/libapp.so'));
       expect(text, contains('complex_lottie.json'));
       expect(text, contains('6 files'));
+    });
+
+    test('extracts x86_64 native libs for emulator APKs', () {
+      final Archive archive = Archive()
+        ..addFile(ArchiveFile('lib/x86_64/libapp.so', 300, Uint8List(300)))
+        ..addFile(ArchiveFile('lib/x86_64/librive_native.so', 500, Uint8List(500)));
+
+      final File apk = File(p.join(tmpDir.path, 'app-x64-release.apk'))
+        ..writeAsBytesSync(ZipEncoder().encode(archive));
+
+      final AndroidApkReport report = analyzeAndroidApk(apk);
+      expect(
+        report.nativeLibs.map((SizedAssetEntry e) => e.path),
+        equals(<String>['lib/x86_64/libapp.so', 'lib/x86_64/librive_native.so']),
+      );
     });
   });
 

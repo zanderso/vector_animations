@@ -163,14 +163,10 @@ final class MacosBenchmarkRunner {
         'flutter',
         <String>['build', 'macos', '--release'],
         workingDirectory: appDir,
+        stdoutSink: outSink,
+        stderrSink: errSink,
       );
-      if (buildRes.stdout.isNotEmpty) {
-        outSink.write(buildRes.stdout);
-      }
       if (buildRes.exitCode != 0) {
-        if (buildRes.stderr.isNotEmpty) {
-          errSink.write(buildRes.stderr);
-        }
         errSink.writeln('flutter build macos --release failed for ${target.appDir}');
         return buildRes.exitCode;
       }
