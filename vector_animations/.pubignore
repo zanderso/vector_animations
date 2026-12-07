@@ -1,0 +1,9 @@
+# Exclude workspace benchmarks, full example apps, and build/IDE artifacts from pub package.
+benchmarks/
+examples/
+**/build/
+**/.dart_tool/
+build/
+.dart_tool/
+*.iml
+.DS_Store

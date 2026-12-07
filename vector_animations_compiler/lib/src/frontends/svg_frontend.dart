@@ -619,13 +619,17 @@ final class SvgAnimationFrontend {
 
   void _parseCssText(String rawCss, _SvgContext ctx) {
     if (rawCss.trim().isEmpty) return;
-    final List<css_parser.Message> errors = <css_parser.Message>[];
-    final css.StyleSheet sheet = css_parser.parse(
-      rawCss,
-      errors: errors,
-      options: _cssOptions,
-    );
-    _SvgCssAstCollector(ctx).visitStyleSheet(sheet);
+    try {
+      final List<css_parser.Message> errors = <css_parser.Message>[];
+      final css.StyleSheet sheet = css_parser.parse(
+        rawCss,
+        errors: errors,
+        options: _cssOptions,
+      );
+      _SvgCssAstCollector(ctx).visitStyleSheet(sheet);
+    } on Object {
+      // Guard against unhandled csslib 1.0.2 parser errors on malformed CSS.
+    }
     // Extract inline `@font-face` blocks directly as well in case csslib
     // drops or splits long `data:font/...;base64,...` URIs inside `url(...)`.
     _extractInlineFontFacesFromRawCss(rawCss, ctx);
@@ -683,9 +687,14 @@ final class SvgAnimationFrontend {
   }
 
   static String _printCssNode(css.TreeNode node) {
-    final _IdentPreservingCssPrinter printer = _IdentPreservingCssPrinter();
-    node.visit(printer);
-    return printer.toString();
+    try {
+      final _IdentPreservingCssPrinter printer = _IdentPreservingCssPrinter();
+      node.visit(printer);
+      return printer.toString();
+    } on Object {
+      // Guard against csslib 1.0.2 CssPrinter null-derefs on malformed ASTs.
+      return '';
+    }
   }
 
   static List<_CssDecl> _extractCssDecls(css.DeclarationGroup group) {
@@ -8361,16 +8370,20 @@ final class SvgAnimationFrontend {
   static List<_CssDecl> _parseStyleAttrDecls(XmlElement el) {
     final String? style = el.getAttribute('style');
     if (style == null || style.trim().isEmpty) return const <_CssDecl>[];
-    final List<css_parser.Message> errors = <css_parser.Message>[];
-    final css.StyleSheet sheet = css_parser.parse(
-      '* { $style }',
-      errors: errors,
-      options: _cssOptions,
-    );
-    for (final css.TreeNode node in sheet.topLevels) {
-      if (node is css.RuleSet) {
-        return _extractCssDecls(node.declarationGroup);
+    try {
+      final List<css_parser.Message> errors = <css_parser.Message>[];
+      final css.StyleSheet sheet = css_parser.parse(
+        '* { $style }',
+        errors: errors,
+        options: _cssOptions,
+      );
+      for (final css.TreeNode node in sheet.topLevels) {
+        if (node is css.RuleSet) {
+          return _extractCssDecls(node.declarationGroup);
+        }
       }
+    } on Object {
+      // Guard against unhandled csslib 1.0.2 parser errors on malformed inline styles.
     }
     return const <_CssDecl>[];
   }
