@@ -535,8 +535,13 @@ final class _CssColorVisitor extends css.Visitor {
       if (allowTransparent) result = 0x00000000;
       return;
     }
+    // Work around csslib 1.0.2 named-color table gaps/typos.
     if (s == 'rebeccapurple') {
       result = 0xFF663399;
+      return;
+    }
+    if (s == 'aliceblue') {
+      result = 0xFFF0F8FF;
       return;
     }
     final Map<String, Object>? named = css_parser.TokenKind.matchColorName(s);
@@ -560,30 +565,37 @@ int? parseCssColor(String? raw, {bool allowTransparent = true}) {
   if (lower == 'none') return null;
   if (lower == 'transparent') return allowTransparent ? 0x00000000 : null;
 
-  // Fast path for standard CSS named colors via csslib's color table.
+  // Fast path for standard CSS named colors via csslib's color table
+  // (with workarounds for csslib 1.0.2: missing rebeccapurple, typoed aliceblue).
   if (lower == 'rebeccapurple') return 0xFF663399;
+  if (lower == 'aliceblue') return 0xFFF0F8FF;
   final Map<String, Object>? named = css_parser.TokenKind.matchColorName(lower);
   if (named != null) {
     return 0xFF000000 | css_parser.TokenKind.colorValue(named);
   }
 
-  final List<css_parser.Message> errors = <css_parser.Message>[];
-  final css.StyleSheet sheet = css_parser.parse(
-    '* { color: $s; }',
-    errors: errors,
-    options: _kCssColorOptions,
-  );
-  final _CssColorVisitor visitor =
-      _CssColorVisitor(allowTransparent: allowTransparent);
-  for (final css.TreeNode node in sheet.topLevels) {
-    if (node is css.RuleSet) {
-      for (final css.TreeNode d in node.declarationGroup.declarations) {
-        if (d is css.Declaration && d.expression != null) {
-          d.expression!.visit(visitor);
-          if (visitor.result != null) return visitor.result;
+  try {
+    final List<css_parser.Message> errors = <css_parser.Message>[];
+    final css.StyleSheet sheet = css_parser.parse(
+      '* { color: $s; }',
+      errors: errors,
+      options: _kCssColorOptions,
+    );
+    final _CssColorVisitor visitor =
+        _CssColorVisitor(allowTransparent: allowTransparent);
+    for (final css.TreeNode node in sheet.topLevels) {
+      if (node is css.RuleSet) {
+        for (final css.TreeNode d in node.declarationGroup.declarations) {
+          if (d is css.Declaration && d.expression != null) {
+            d.expression!.visit(visitor);
+            if (visitor.result != null) return visitor.result;
+          }
         }
       }
     }
+  } on Object {
+    // Guard against unhandled csslib 1.0.2 parser errors on malformed colors.
+    return null;
   }
   return null;
 }

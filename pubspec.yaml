@@ -44,6 +44,8 @@ dev_dependencies:
   melos: ^7.0.0
 
 melos:
+  repository: https://github.com/zanderso/vector_animations
+
   command:
     bootstrap:
       hooks:

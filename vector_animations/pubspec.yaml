@@ -3,7 +3,8 @@ description: >-
   High-performance Flutter runtime, controllers, and widgets for loading,
   decoding, controlling, and rendering compiled VANIM animated vector graphics.
 version: 0.1.0
-publish_to: none
+repository: https://github.com/zanderso/vector_animations/tree/main/vector_animations
+issue_tracker: https://github.com/zanderso/vector_animations/issues
 
 environment:
   sdk: ^3.6.0

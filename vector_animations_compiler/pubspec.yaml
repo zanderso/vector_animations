@@ -4,7 +4,8 @@ description: >-
   and Rive animations into a common IR, runs size or speed optimization passes,
   and emits VANIM binary streams.
 version: 0.1.0
-publish_to: none
+repository: https://github.com/zanderso/vector_animations/tree/main/vector_animations_compiler
+issue_tracker: https://github.com/zanderso/vector_animations/issues
 
 environment:
   sdk: ^3.6.0
@@ -14,11 +15,7 @@ resolution: workspace
 dependencies:
   archive: ^4.0.2
   args: ^2.6.0
-  csslib:
-    git:
-      url: https://github.com/dart-lang/tools.git
-      path: pkgs/csslib
-      ref: ac31e672c5478eb0baf92e2c5b445aa80ba1ad69
+  csslib: ^1.0.2
   image_size_getter: ^2.4.1
   meta: ^1.15.0
   path_parsing: ^1.1.0

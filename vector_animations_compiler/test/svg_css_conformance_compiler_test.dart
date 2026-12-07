@@ -135,11 +135,29 @@ void main() {
       expect(parseCssColor('hsl(120deg, 100%, 50%)'), equals(0xFF00FF00));
       expect(parseCssColor('hsla(240, 100%, 50%, 0.5)'), equals(0x800000FF));
       expect(parseCssColor('rebeccapurple'), equals(0xFF663399));
+      expect(parseCssColor('aliceblue'), equals(0xFFF0F8FF));
       expect(parseCssColor('cornflowerblue'), equals(0xFF6495ED));
       expect(parseCssColor('papayawhip'), equals(0xFFFFEFD5));
       expect(parseCssColor('transparent'), equals(0x00000000));
       expect(parseCssColor('transparent', allowTransparent: false), isNull);
       expect(parseCssColor('none'), isNull);
+      // Malformed CSS color strings degrade to null instead of throwing.
+      expect(parseCssColor('@import ;;; {{{'), isNull);
+
+      // Malformed CSS inside `<style>` or `style="..."` does not crash compilation
+      // (e.g. `@import ;` and `@stylet { }` throw TypeError in csslib 1.0.2).
+      const String malformedCssSvg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <style>@import ; @supports () { } @stylet { }</style>
+  <rect x="0" y="0" width="32" height="32" fill="aliceblue" style="@import ; @stylet { }"/>
+</svg>
+''';
+      final IrDocument malformedIr =
+          const SvgAnimationFrontend().compile(malformedCssSvg);
+      expect(
+        malformedIr.paints.any((IrPaint p) => p.color == 0xFFF0F8FF),
+        isTrue,
+      );
 
       // package:image_size_getter — probes PNG format & dimensions from header bytes
       final Uint8List png256 =
