@@ -7,6 +7,20 @@ version: 0.1.0
 repository: https://github.com/zanderso/vector_animations/tree/main/vector_animations_compiler
 issue_tracker: https://github.com/zanderso/vector_animations/issues
 
+topics:
+  - animation
+  - vector-graphics
+  - lottie
+  - rive
+  - svg
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  windows:
+
 environment:
   sdk: ^3.6.0
 
