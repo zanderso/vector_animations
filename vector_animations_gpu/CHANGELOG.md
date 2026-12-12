@@ -1,4 +1,4 @@
 ## 0.1.0
 
-- Initial release of opt-in `vector_animations_gpu` package split from `vector_animations`.
-- Added `FlutterGpuAnimationWidget.asset`/`.memory`, `BoxFit`/`Alignment`/`pingPong` parity, deterministic `dispose()`, CPU compute fallback, and cross-platform `build_shader_bundle.dart`.
+- Initial release of `vector_animations_gpu` with `FlutterGpuAnimation`, `FlutterGpuRenderer`, `FlutterGpuPipelineCache`, and `FlutterGpuAnimationWidget.asset`/`.memory`.
+- Includes `assets/vector_gpu.shaderbundle` (Metal, Vulkan, OpenGL ES, OpenGL Desktop), `BoxFit`/`Alignment`/`pingPong` support, explicit `dispose()`, CPU compute fallback, and `tool/build_shader_bundle.dart`.

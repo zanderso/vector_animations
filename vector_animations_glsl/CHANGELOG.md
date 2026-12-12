@@ -1,4 +1,4 @@
 ## 0.1.0
 
-- Initial release of opt-in `vector_animations_glsl` package split from `vector_animations`.
-- Added cached/disposed `FragmentShader` management, load-generation guards, `VectorAnimationShader.program`, `BoxFit`/`Alignment`, `placeholderBuilder`, and `errorBuilder`.
+- Initial release of `vector_animations_glsl` with `VectorAnimationShader.asset`/`.program` and `VectorAnimationShaderPainter`.
+- Supports cached and deterministically disposed `ui.FragmentShader` instances, load-generation guards, external `VectorAnimationController` synchronization, `BoxFit`/`Alignment`, `placeholderBuilder`, and `errorBuilder`.
