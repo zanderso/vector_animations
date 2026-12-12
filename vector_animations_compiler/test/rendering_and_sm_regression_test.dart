@@ -62,8 +62,10 @@ void main() {
                 nameId: 2,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 3, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 4, animationIndex: 0),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(
@@ -109,7 +111,9 @@ void main() {
   });
 
   group('Lottie outer-paint subgroup baking', () {
-    test('bakes transformed static sh subgroup into morphPath for outer stroke/gradient', () {
+    test(
+        'bakes transformed static sh subgroup into morphPath for outer stroke/gradient',
+        () {
       final Map<String, Object?> lottieJson = <String, Object?>{
         'v': '5.7.4',
         'fr': 60,
@@ -128,9 +132,18 @@ void main() {
             'ks': <String, Object?>{
               'o': <String, Object?>{'a': 0, 'k': 100},
               'r': <String, Object?>{'a': 0, 'k': 0},
-              'p': <String, Object?>{'a': 0, 'k': <num>[100, 100, 0]},
-              'a': <String, Object?>{'a': 0, 'k': <num>[0, 0, 0]},
-              's': <String, Object?>{'a': 0, 'k': <num>[100, 100, 100]},
+              'p': <String, Object?>{
+                'a': 0,
+                'k': <num>[100, 100, 0]
+              },
+              'a': <String, Object?>{
+                'a': 0,
+                'k': <num>[0, 0, 0]
+              },
+              's': <String, Object?>{
+                'a': 0,
+                'k': <num>[100, 100, 100]
+              },
             },
             'shapes': <Object?>[
               <String, Object?>{
@@ -170,8 +183,14 @@ void main() {
                       },
                       <String, Object?>{
                         'ty': 'tr',
-                        'p': <String, Object?>{'a': 0, 'k': <num>[0, 0]},
-                        'a': <String, Object?>{'a': 0, 'k': <num>[0, 0]},
+                        'p': <String, Object?>{
+                          'a': 0,
+                          'k': <num>[0, 0]
+                        },
+                        'a': <String, Object?>{
+                          'a': 0,
+                          'k': <num>[0, 0]
+                        },
                         's': <String, Object?>{
                           'a': 1,
                           'k': <Object?>[
@@ -192,15 +211,27 @@ void main() {
                   },
                   <String, Object?>{
                     'ty': 'st',
-                    'c': <String, Object?>{'a': 0, 'k': <num>[0.2, 0.1, 0.0, 1.0]},
+                    'c': <String, Object?>{
+                      'a': 0,
+                      'k': <num>[0.2, 0.1, 0.0, 1.0]
+                    },
                     'o': <String, Object?>{'a': 0, 'k': 100},
                     'w': <String, Object?>{'a': 0, 'k': 10},
                   },
                   <String, Object?>{
                     'ty': 'tr',
-                    'p': <String, Object?>{'a': 0, 'k': <num>[0, 0]},
-                    'a': <String, Object?>{'a': 0, 'k': <num>[0, 0]},
-                    's': <String, Object?>{'a': 0, 'k': <num>[100, 100]},
+                    'p': <String, Object?>{
+                      'a': 0,
+                      'k': <num>[0, 0]
+                    },
+                    'a': <String, Object?>{
+                      'a': 0,
+                      'k': <num>[0, 0]
+                    },
+                    's': <String, Object?>{
+                      'a': 0,
+                      'k': <num>[100, 100]
+                    },
                     'r': <String, Object?>{'a': 0, 'k': 0},
                     'o': <String, Object?>{'a': 0, 'k': 100},
                   },
@@ -211,16 +242,19 @@ void main() {
         ],
       };
 
-      final Uint8List bytes = Uint8List.fromList(utf8.encode(jsonEncode(lottieJson)));
+      final Uint8List bytes =
+          Uint8List.fromList(utf8.encode(jsonEncode(lottieJson)));
       final CompilationResult out = compiler.compileBytes(
         bytes,
         format: InputAnimationFormat.lottieJson,
       );
       final VectorAnimationData data = codec.decode(out.bytes);
       expect(
-        data.geometries.any((GeometryData g) => g.kind == GeometryKind.morphPath),
+        data.geometries
+            .any((GeometryData g) => g.kind == GeometryKind.morphPath),
         isTrue,
-        reason: 'Inner scaled sh with outer stroke should bake into morphPath in outer space',
+        reason:
+            'Inner scaled sh with outer stroke should bake into morphPath in outer space',
       );
       expect(
         data.animations.first.tracks.any(
@@ -232,9 +266,12 @@ void main() {
   });
 
   group('Rive compiler SM & rigging regressions', () {
-    final Directory exAssets = Directory('../vector_animations/examples/gallery/assets');
+    final Directory exAssets =
+        Directory('../vector_animations/examples/gallery/assets');
 
-    test('parses cubic transition easing & animated GradientStops on rive_url_event_button', () {
+    test(
+        'parses cubic transition easing & animated GradientStops on rive_url_event_button',
+        () {
       final File f = File('${exAssets.path}/rive_url_event_button.riv');
       if (!f.existsSync()) return;
       final CompilationResult out = compiler.compileBytes(
@@ -247,7 +284,8 @@ void main() {
       expect(
         trs.any((StateTransitionData tr) => tr.hasCubicEasing),
         isTrue,
-        reason: 'press -> base transition should preserve Rive CubicInterpolator',
+        reason:
+            'press -> base transition should preserve Rive CubicInterpolator',
       );
       expect(
         data.animations.any(
@@ -259,7 +297,9 @@ void main() {
       );
     });
 
-    test('parses BlendAnimation IDs & BlendStateTransition exitTime on rive_liquid_download', () {
+    test(
+        'parses BlendAnimation IDs & BlendStateTransition exitTime on rive_liquid_download',
+        () {
       final File f = File('${exAssets.path}/rive_liquid_download.riv');
       if (!f.existsSync()) return;
       final CompilationResult out = compiler.compileBytes(
@@ -274,9 +314,13 @@ void main() {
       );
       expect(blend.blendChildren, isNotEmpty);
       expect(
-        blend.blendChildren.map((Blend1DChildData c) => c.animationIndex).toSet().length,
+        blend.blendChildren
+            .map((Blend1DChildData c) => c.animationIndex)
+            .toSet()
+            .length,
         greaterThan(1),
-        reason: 'BlendAnimation children should resolve distinct animationId (165) targets',
+        reason:
+            'BlendAnimation children should resolve distinct animationId (165) targets',
       );
     });
 
@@ -292,13 +336,17 @@ void main() {
         (AnimationClipData a) => data.stringAt(a.nameId) == 'Press',
       );
       expect(
-        press.tracks.any((TrackData t) => t.property == AnimatedProperty.affineMatrix),
+        press.tracks
+            .any((TrackData t) => t.property == AnimatedProperty.affineMatrix),
         isTrue,
-        reason: 'Moving parent of clipped shape should emit inverse clip-space affine track',
+        reason:
+            'Moving parent of clipped shape should emit inverse clip-space affine track',
       );
     });
 
-    test('propagates animated boneLength onto child bone positionX on rive_bone_length_skills', () {
+    test(
+        'propagates animated boneLength onto child bone positionX on rive_bone_length_skills',
+        () {
       final File f = File('${exAssets.path}/rive_bone_length_skills.riv');
       if (!f.existsSync()) return;
       final CompilationResult out = compiler.compileBytes(
@@ -329,12 +377,15 @@ void main() {
         (StateMachineData s) => data.stringAt(s.nameId) == 'Coyote',
       );
       expect(
-        sm.inputs.any((StateMachineInputData i) => (data.stringAt(i.nameId) ?? '').endsWith('_x')),
+        sm.inputs.any((StateMachineInputData i) =>
+            (data.stringAt(i.nameId) ?? '').endsWith('_x')),
         isTrue,
       );
     });
 
-    test('emits native skins and distinct Walk & WalkBack bone tracks for IK legs on rive_centaur', () {
+    test(
+        'emits native skins and distinct Walk & WalkBack bone tracks for IK legs on rive_centaur',
+        () {
       final File f = File('${exAssets.path}/rive_centaur.riv');
       if (!f.existsSync()) return;
       final CompilationResult out = compiler.compileBytes(
@@ -398,14 +449,17 @@ void main() {
             : bt.keyframes.length;
         for (int ki = 0; ki < n; ki++) {
           final double d =
-              (wt.keyframes[ki].scalarValue - bt.keyframes[ki].scalarValue).abs();
+              (wt.keyframes[ki].scalarValue - bt.keyframes[ki].scalarValue)
+                  .abs();
           if (d > maxBetweenClips) maxBetweenClips = d;
         }
       }
       expect(maxBetweenClips, greaterThan(0.3));
     });
 
-    test('does not emit no-op skin morphs on opacity/root-scale layers in rive_skins_demo', () {
+    test(
+        'does not emit no-op skin morphs on opacity/root-scale layers in rive_skins_demo',
+        () {
       final File f = File('${exAssets.path}/rive_skins_demo.riv');
       if (!f.existsSync()) return;
       final CompilationResult out = compiler.compileBytes(
@@ -427,9 +481,11 @@ void main() {
           (AnimationClipData a) => data.stringAt(a.nameId) == nonRigClip,
         );
         expect(
-          clip.tracks.where((TrackData t) => t.property == AnimatedProperty.pathVertices),
+          clip.tracks.where(
+              (TrackData t) => t.property == AnimatedProperty.pathVertices),
           isEmpty,
-          reason: '$nonRigClip only keys opacity/root scale and must not clobber Layer 0 Idle/Run morphs',
+          reason:
+              '$nonRigClip only keys opacity/root scale and must not clobber Layer 0 Idle/Run morphs',
         );
       }
       final AnimationClipData idle = data.animations.firstWhere(
@@ -439,16 +495,22 @@ void main() {
         (AnimationClipData a) => data.stringAt(a.nameId) == 'Run',
       );
       expect(
-        idle.tracks.where((TrackData t) => t.targetKind == TrackTargetKind.node).length,
+        idle.tracks
+            .where((TrackData t) => t.targetKind == TrackTargetKind.node)
+            .length,
         greaterThan(10),
       );
       expect(
-        run.tracks.where((TrackData t) => t.targetKind == TrackTargetKind.node).length,
+        run.tracks
+            .where((TrackData t) => t.targetKind == TrackTargetKind.node)
+            .length,
         greaterThan(10),
       );
     });
 
-    test('compiles deformable UV triangle mesh, out-of-band images, and ElasticInterpolator on rive_mesh_ball_elements', () {
+    test(
+        'compiles deformable UV triangle mesh, out-of-band images, and ElasticInterpolator on rive_mesh_ball_elements',
+        () {
       final File f = File('${exAssets.path}/rive_mesh_ball_elements.riv');
       if (!f.existsSync()) return;
       final CompilationResult out = compiler.compileBytes(
@@ -482,11 +544,15 @@ void main() {
       );
       final int maxBoneKfs = pressed.tracks
           .where((TrackData t) => t.targetKind == TrackTargetKind.node)
-          .fold<int>(0, (int m, TrackData t) => t.keyframes.length > m ? t.keyframes.length : m);
+          .fold<int>(
+              0,
+              (int m, TrackData t) =>
+                  t.keyframes.length > m ? t.keyframes.length : m);
       expect(
         maxBoneKfs,
         greaterThan(10),
-        reason: 'ElasticInterpolator (tk=174) bounce must preserve non-linear bone oscillation keyframes',
+        reason:
+            'ElasticInterpolator (tk=174) bounce must preserve non-linear bone oscillation keyframes',
       );
 
       final FlutterGpuCompilationResult gpu = compiler.compileBytesToFlutterGpu(
@@ -501,7 +567,8 @@ void main() {
       bool foundMorphedImageDraw = false;
       for (int i = 0; i < vgpu.commandCount; i++) {
         final int off = i * kVgpuCommandStride;
-        if (vgpu.commands[off] == VgpuCmdOp.drawImage && vgpu.commands[off + 8] == 1) {
+        if (vgpu.commands[off] == VgpuCmdOp.drawImage &&
+            vgpu.commands[off + 8] == 1) {
           foundMorphedImageDraw = true;
           expect(vgpu.commands[off + 2], 529 * 3);
         }
@@ -509,14 +576,18 @@ void main() {
       expect(foundMorphedImageDraw, isTrue);
     });
 
-    test('preserves DrawableAsset declared 500x500 dimensions on out-of-band image and decodes embedded PNG', () {
+    test(
+        'preserves DrawableAsset declared 500x500 dimensions on out-of-band image and decodes embedded PNG',
+        () {
       final File oobFile = File('${exAssets.path}/rive_out_of_band_image.riv');
       if (oobFile.existsSync()) {
         final VectorAnimationData oobData = codec.decode(
-          compiler.compileBytes(
-            oobFile.readAsBytesSync(),
-            format: InputAnimationFormat.rive,
-          ).bytes,
+          compiler
+              .compileBytes(
+                oobFile.readAsBytesSync(),
+                format: InputAnimationFormat.rive,
+              )
+              .bytes,
         );
         final NodeData imgNode = oobData.compositions.first.nodes.firstWhere(
           (NodeData n) => n.kind == NodeKind.image,
@@ -530,10 +601,12 @@ void main() {
       final File embFile = File('${exAssets.path}/rive_embedded_image.riv');
       if (embFile.existsSync()) {
         final VectorAnimationData embData = codec.decode(
-          compiler.compileBytes(
-            embFile.readAsBytesSync(),
-            format: InputAnimationFormat.rive,
-          ).bytes,
+          compiler
+              .compileBytes(
+                embFile.readAsBytesSync(),
+                format: InputAnimationFormat.rive,
+              )
+              .bytes,
         );
         expect(embData.images, hasLength(1));
         expect(embData.images.single.format, CodecImageFormat.png);
@@ -543,14 +616,19 @@ void main() {
       }
     });
 
-    test('Rive Rewards (LayoutComponent, NSlicer, Feather, ViewModel SM) compiles all artboards', () {
-      final File rewardsFile = File('${exAssets.path}/rive_joystick_rewards.riv');
+    test(
+        'Rive Rewards (LayoutComponent, NSlicer, Feather, ViewModel SM) compiles all artboards',
+        () {
+      final File rewardsFile =
+          File('${exAssets.path}/rive_joystick_rewards.riv');
       if (!rewardsFile.existsSync()) return;
       final VectorAnimationData data = codec.decode(
-        compiler.compileBytes(
-          rewardsFile.readAsBytesSync(),
-          format: InputAnimationFormat.rive,
-        ).bytes,
+        compiler
+            .compileBytes(
+              rewardsFile.readAsBytesSync(),
+              format: InputAnimationFormat.rive,
+            )
+            .bytes,
       );
 
       CompositionData compNamed(String name) => data.compositions.firstWhere(
@@ -558,29 +636,34 @@ void main() {
           );
 
       final CompositionData mainComp = compNamed('Main');
-      final int mainPrecomps =
-          mainComp.nodes.where((NodeData n) => n.kind == NodeKind.precomp).length;
+      final int mainPrecomps = mainComp.nodes
+          .where((NodeData n) => n.kind == NodeKind.precomp)
+          .length;
       expect(mainPrecomps, greaterThanOrEqualTo(5));
 
       final CompositionData chestComp = compNamed('Chest');
-      final int chestShapes =
-          chestComp.nodes.where((NodeData n) => n.kind == NodeKind.shape).length;
+      final int chestShapes = chestComp.nodes
+          .where((NodeData n) => n.kind == NodeKind.shape)
+          .length;
       expect(chestShapes, greaterThan(40));
       final int chestIdx = data.compositions.indexOf(chestComp);
       final StateMachineData chestSm = data.stateMachines.firstWhere(
         (StateMachineData sm) => sm.compositionIndex == chestIdx,
       );
       final int chestSmIdx = data.stateMachines.indexOf(chestSm);
-      final List<VmTransitionConditionData> chestVmConds =
-          data.vmTransitionConditions
-              .where((VmTransitionConditionData c) => c.stateMachineIndex == chestSmIdx)
-              .toList();
+      final List<VmTransitionConditionData> chestVmConds = data
+          .vmTransitionConditions
+          .where((VmTransitionConditionData c) =>
+              c.stateMachineIndex == chestSmIdx)
+          .toList();
       expect(
-        chestVmConds.any((VmTransitionConditionData c) => c.kind == VmConditionKind.triggerFired),
+        chestVmConds.any((VmTransitionConditionData c) =>
+            c.kind == VmConditionKind.triggerFired),
         isTrue,
       );
       expect(
-        chestVmConds.any((VmTransitionConditionData c) => c.kind == VmConditionKind.enumCompare),
+        chestVmConds.any((VmTransitionConditionData c) =>
+            c.kind == VmConditionKind.enumCompare),
         isTrue,
       );
 
@@ -600,7 +683,8 @@ void main() {
       expect(
         livesComp.nodes.where((NodeData n) => n.kind == NodeKind.shape).length,
         greaterThanOrEqualTo(4),
-        reason: 'Lives 2 LayoutComponent (409) fills must emit energy bar shapes',
+        reason:
+            'Lives 2 LayoutComponent (409) fills must emit energy bar shapes',
       );
 
       // Feather (533) effects must lower to GaussianBlur effects
@@ -610,7 +694,8 @@ void main() {
       );
     });
 
-    test('preserves lineTo and omits degenerate fillets on morph/skinned paths', () {
+    test('preserves lineTo and omits degenerate fillets on morph/skinned paths',
+        () {
       final File f = File('${exAssets.path}/rive_skins_demo.riv');
       if (!f.existsSync()) return;
       final CompilationResult out = compiler.compileBytes(
@@ -632,7 +717,8 @@ void main() {
       expect(
         sawLineToInMorph,
         isTrue,
-        reason: 'Straight edges on skinned morph paths should emit PathVerb.lineTo',
+        reason:
+            'Straight edges on skinned morph paths should emit PathVerb.lineTo',
       );
       for (final AnimationClipData a in data.animations) {
         for (final TrackData t in a.tracks) {
@@ -646,7 +732,9 @@ void main() {
       }
     });
 
-    test('Task 4.1: pruneUnusedArtboards drops unused secondary artboards and unreferenced images on rive_joystick_coyote', () {
+    test(
+        'Task 4.1: pruneUnusedArtboards drops unused secondary artboards and unreferenced images on rive_joystick_coyote',
+        () {
       final File f = File('${exAssets.path}/rive_joystick_coyote.riv');
       if (!f.existsSync()) return;
       final Uint8List raw = f.readAsBytesSync();
@@ -681,7 +769,9 @@ void main() {
       expect(gpu.bytes.length, lessThan(150000));
     });
 
-    test('Task 4.1: pruneUnusedArtboards retains transitively nested artboards on rive_joystick_rewards', () {
+    test(
+        'Task 4.1: pruneUnusedArtboards retains transitively nested artboards on rive_joystick_rewards',
+        () {
       final File f = File('${exAssets.path}/rive_joystick_rewards.riv');
       if (!f.existsSync()) return;
       final CompilationResult pruned = compiler.compileBytes(
@@ -700,7 +790,9 @@ void main() {
       expect(data.compositions.length, greaterThanOrEqualTo(5));
     });
 
-    test('Task 4.1: artboardName selects a specific artboard and rejects unknown names', () {
+    test(
+        'Task 4.1: artboardName selects a specific artboard and rejects unknown names',
+        () {
       final File f = File('${exAssets.path}/vehicles.riv');
       if (!f.existsSync()) return;
       final Uint8List raw = f.readAsBytesSync();
@@ -724,7 +816,9 @@ void main() {
       );
     });
 
-    test('Task 4.2: opt-in WebP re-encoding and rawImageTrailer shrink image-bearing Rive assets cleanly', () {
+    test(
+        'Task 4.2: opt-in WebP re-encoding and rawImageTrailer shrink image-bearing Rive assets cleanly',
+        () {
       final File f = File('${exAssets.path}/rive_embedded_image.riv');
       if (!f.existsSync()) return;
       final Uint8List raw = f.readAsBytesSync();
@@ -753,19 +847,24 @@ void main() {
   });
 
   group('Flutter GPU & GLSL backend regressions', () {
-    final Directory exAssets = Directory('../vector_animations/examples/gallery/assets');
+    final Directory exAssets =
+        Directory('../vector_animations/examples/gallery/assets');
 
-    test('GLSL morph stroke deduplicates collapsed vertices before join disks', () {
+    test('GLSL morph stroke deduplicates collapsed vertices before join disks',
+        () {
       final File f = File('${exAssets.path}/lottie_diff_points_morph.json');
       if (!f.existsSync()) return;
       final GlslCompilationResult glsl = compiler.compileBytesToGlsl(
         f.readAsBytesSync(),
         format: InputAnimationFormat.lottieJson,
       );
-      expect(glsl.shader.glslSource, contains('dot(lastDir, firstDir) > -0.95'));
+      expect(
+          glsl.shader.glslSource, contains('dot(lastDir, firstDir) > -0.95'));
     });
 
-    test('Flutter GPU compiles dense morphed round strokes on tgs_lightning_bug', () {
+    test(
+        'Flutter GPU compiles dense morphed round strokes on tgs_lightning_bug',
+        () {
       final File f = File('${exAssets.path}/tgs_lightning_bug.tgs');
       if (!f.existsSync()) return;
       final FlutterGpuCompilationResult gpu = compiler.compileBytesToFlutterGpu(
@@ -778,10 +877,15 @@ void main() {
     });
   });
 
-  group('Phase 1 Rive clipping, mattes, paint order, clipToBounds & animated DrawRules regressions', () {
-    final Directory exAssets = Directory('../vector_animations/examples/gallery/assets');
+  group(
+      'Phase 1 Rive clipping, mattes, paint order, clipToBounds & animated DrawRules regressions',
+      () {
+    final Directory exAssets =
+        Directory('../vector_animations/examples/gallery/assets');
 
-    test('Task 1.1 & 1.6 (Issue 3): rive_rocket clip matte shares animated width geometry and swaps drawRulesTargetId at Press f=16', () {
+    test(
+        'Task 1.1 & 1.6 (Issue 3): rive_rocket clip matte shares animated width geometry and swaps drawRulesTargetId at Press f=16',
+        () {
       final File f = File('${exAssets.path}/rive_rocket.riv');
       if (!f.existsSync()) return;
       final CompilationResult res = compiler.compileBytes(
@@ -813,7 +917,8 @@ void main() {
           final List<int> matteGeoms = <int>[
             ...matte.geometryIds,
             for (final NodeData child in comp.nodes)
-              if (child.parentIndex == n.matteSourceNodeIndex) ...child.geometryIds,
+              if (child.parentIndex == n.matteSourceNodeIndex)
+                ...child.geometryIds,
           ];
           if (matteGeoms.any(animatedMatteCandidateGeoms.contains)) {
             foundAnimatedMatteGeom = true;
@@ -834,7 +939,8 @@ void main() {
       expect(
         drawRuleGates.length,
         greaterThanOrEqualTo(2),
-        reason: 'Rocket animated drawRulesTargetId must emit z-order gate slots',
+        reason:
+            'Rocket animated drawRulesTargetId must emit z-order gate slots',
       );
       final List<TrackData> gateVisTracks = <TrackData>[
         for (final TrackData t in press.tracks)
@@ -846,7 +952,9 @@ void main() {
       expect(gateVisTracks.length, greaterThanOrEqualTo(2));
     });
 
-    test('Task 1.1 (Issue 10b): rive_bone_length_skills multi-path Glasses matte animates child path scale to 0 in Beginner/Intermediate', () {
+    test(
+        'Task 1.1 (Issue 10b): rive_bone_length_skills multi-path Glasses matte animates child path scale to 0 in Beginner/Intermediate',
+        () {
       final File f = File('${exAssets.path}/rive_bone_length_skills.riv');
       if (!f.existsSync()) return;
       final CompilationResult res = compiler.compileBytes(
@@ -858,12 +966,14 @@ void main() {
 
       final List<NodeData> mattePathChildren = <NodeData>[
         for (final NodeData n in comp.nodes)
-          if ((data.stringAt(n.nameId) ?? '').startsWith('__clip_matte_path_')) n,
+          if ((data.stringAt(n.nameId) ?? '').startsWith('__clip_matte_path_'))
+            n,
       ];
       expect(
         mattePathChildren.length,
         greaterThanOrEqualTo(2),
-        reason: 'Multi-path Glasses clip matte must create child path nodes for both lenses',
+        reason:
+            'Multi-path Glasses clip matte must create child path nodes for both lenses',
       );
 
       final AnimationClipData beginner = data.animations.firstWhere(
@@ -880,11 +990,14 @@ void main() {
       expect(
         scaledMattePaths.length,
         greaterThanOrEqualTo(2),
-        reason: 'Both Glasses matte lens paths must receive Beginner scale=(0,0) tracks',
+        reason:
+            'Both Glasses matte lens paths must receive Beginner scale=(0,0) tracks',
       );
     });
 
-    test('Task 1.2 (Issue 4): rive_centaur Character belly clip-matte space nodes get post-IK affineMatrix tracks', () {
+    test(
+        'Task 1.2 (Issue 4): rive_centaur Character belly clip-matte space nodes get post-IK affineMatrix tracks',
+        () {
       final File f = File('${exAssets.path}/rive_centaur.riv');
       if (!f.existsSync()) return;
       final CompilationResult res = compiler.compileBytes(
@@ -900,7 +1013,8 @@ void main() {
 
       final List<NodeData> clipSpaces = <NodeData>[
         for (final NodeData n in charComp.nodes)
-          if ((data.stringAt(n.nameId) ?? '').startsWith('__clip_matte_space_')) n,
+          if ((data.stringAt(n.nameId) ?? '').startsWith('__clip_matte_space_'))
+            n,
       ];
       expect(clipSpaces, isNotEmpty);
 
@@ -919,11 +1033,14 @@ void main() {
       expect(
         affineTracksOnClipSpaces,
         greaterThanOrEqualTo(2),
-        reason: 'Centaur belly clip-matte space nodes must emit dynamic post-IK affineMatrix tracks in Walk',
+        reason:
+            'Centaur belly clip-matte space nodes must emit dynamic post-IK affineMatrix tracks in Walk',
       );
     });
 
-    test('Task 1.4 & 1.5 (Issue 9 RC4/RC6/RC11): Rewards preserves feathered fill order, animates featherStrength, honors clipToBounds, and skips hidden NestedArtboards', () {
+    test(
+        'Task 1.4 & 1.5 (Issue 9 RC4/RC6/RC11): Rewards preserves feathered fill order, animates featherStrength, honors clipToBounds, and skips hidden NestedArtboards',
+        () {
       final File f = File('${exAssets.path}/rive_joystick_rewards.riv');
       if (!f.existsSync()) return;
       final CompilationResult res = compiler.compileBytes(
@@ -957,7 +1074,8 @@ void main() {
       expect(
         visibleHeartPrecomps,
         equals(1),
-        reason: 'Lives 2 must skip statically hidden Heart NestedArtboard (drawableFlags & 1)',
+        reason:
+            'Lives 2 must skip statically hidden Heart NestedArtboard (drawableFlags & 1)',
       );
 
       // Task 1.4 (RC4): Heart feathered dark glow draws BEFORE bright pink base fill
@@ -990,10 +1108,15 @@ void main() {
     });
   });
 
-  group('Phase 2 Rive skeletal skinning, IK unwrapping, Joystick & FollowPathConstraint regressions', () {
-    final Directory exAssets = Directory('../vector_animations/examples/gallery/assets');
+  group(
+      'Phase 2 Rive skeletal skinning, IK unwrapping, Joystick & FollowPathConstraint regressions',
+      () {
+    final Directory exAssets =
+        Directory('../vector_animations/examples/gallery/assets');
 
-    test('Task 2.2 (Issue 1): vehicles Jeep fishing rod compiles as native GeometrySkinData and wiper clips emit zero pathVertices tracks', () {
+    test(
+        'Task 2.2 (Issue 1): vehicles Jeep fishing rod compiles as native GeometrySkinData and wiper clips emit zero pathVertices tracks',
+        () {
       final File f = File('${exAssets.path}/vehicles.riv');
       if (!f.existsSync()) return;
       final CompilationResult res = compiler.compileBytes(
@@ -1012,7 +1135,8 @@ void main() {
       expect(
         jeepSkinGeoms.length,
         greaterThanOrEqualTo(2),
-        reason: 'Both Jeep fishing line AND filleted fishing rod must compile as native skins',
+        reason:
+            'Both Jeep fishing line AND filleted fishing rod must compile as native skins',
       );
 
       for (final String wiperClip in const <String>[
@@ -1034,12 +1158,15 @@ void main() {
         expect(
           skinMorphTracks,
           equals(0),
-          reason: '$wiperClip must not emit frozen rest-pose pathVertices tracks on skinned fishing rod/line',
+          reason:
+              '$wiperClip must not emit frozen rest-pose pathVertices tracks on skinned fishing rod/line',
         );
       }
     });
 
-    test('Task 2.1 & 2.2 (Issue 5): rive_skins_demo unwraps IK rotations consistently across Idle/Run and compiles non-deforming skins natively', () {
+    test(
+        'Task 2.1 & 2.2 (Issue 5): rive_skins_demo unwraps IK rotations consistently across Idle/Run and compiles non-deforming skins natively',
+        () {
       final File f = File('${exAssets.path}/rive_skins_demo.riv');
       if (!f.existsSync()) return;
       final CompilationResult res = compiler.compileBytes(
@@ -1050,7 +1177,8 @@ void main() {
       expect(
         data.skins.length,
         greaterThanOrEqualTo(33),
-        reason: 'All rigid-corner & cubic skins must compile natively while multi-bone deforming fillets bake post-skinning corners accurately',
+        reason:
+            'All rigid-corner & cubic skins must compile natively while multi-bone deforming fillets bake post-skinning corners accurately',
       );
       final CompositionData comp = data.compositions.first;
       final AnimationClipData idle = data.animations.firstWhere(
@@ -1090,8 +1218,11 @@ void main() {
       expect(checkedBones, greaterThanOrEqualTo(4));
     });
 
-    test('Task 2.3 & 2.4 (Issue 9 RC3 & RC5): Rewards Item lowers BlendState1D joysticks cleanly, Chest/itemsList bake FollowPathConstraint, and Coyote joystick stays intact', () {
-      final File rewardsFile = File('${exAssets.path}/rive_joystick_rewards.riv');
+    test(
+        'Task 2.3 & 2.4 (Issue 9 RC3 & RC5): Rewards Item lowers BlendState1D joysticks cleanly, Chest/itemsList bake FollowPathConstraint, and Coyote joystick stays intact',
+        () {
+      final File rewardsFile =
+          File('${exAssets.path}/rive_joystick_rewards.riv');
       if (rewardsFile.existsSync()) {
         final CompilationResult res = compiler.compileBytes(
           rewardsFile.readAsBytesSync(),
@@ -1122,7 +1253,8 @@ void main() {
         expect(
           directJoyBlendStates.length,
           greaterThanOrEqualTo(2),
-          reason: 'Item Horizontal & Vertical BlendState1D must lower to direct joystick-axis timeline scrubbing',
+          reason:
+              'Item Horizontal & Vertical BlendState1D must lower to direct joystick-axis timeline scrubbing',
         );
 
         // Task 2.4: itemsList Animate clip must drive FollowPath motion (via
@@ -1144,7 +1276,8 @@ void main() {
                 (TrackData t) =>
                     t.property == AnimatedProperty.motionPathProgress &&
                     t.keyframes.length >= 2 &&
-                    (t.keyframes.first.scalarValue - t.keyframes.last.scalarValue)
+                    (t.keyframes.first.scalarValue -
+                                t.keyframes.last.scalarValue)
                             .abs() >
                         0.5,
               );
@@ -1185,10 +1318,15 @@ void main() {
     });
   });
 
-  group('Phase 4 Rive layout, listeners, animated layout/text & embedded fonts regressions', () {
-    final Directory exAssets = Directory('../vector_animations/examples/gallery/assets');
+  group(
+      'Phase 4 Rive layout, listeners, animated layout/text & embedded fonts regressions',
+      () {
+    final Directory exAssets =
+        Directory('../vector_animations/examples/gallery/assets');
 
-    test('Tasks 4.1–4.4 (Issue 9 RC2/RC7/RC8/RC9): Rewards Fit.layout, SMListener, KeyFrameUint/layout/TextModifierGroup, embedded fonts & multi-run text', () {
+    test(
+        'Tasks 4.1–4.4 (Issue 9 RC2/RC7/RC8/RC9): Rewards Fit.layout, SMListener, KeyFrameUint/layout/TextModifierGroup, embedded fonts & multi-run text',
+        () {
       final File f = File('${exAssets.path}/rive_joystick_rewards.riv');
       if (!f.existsSync()) return;
       final Uint8List raw = f.readAsBytesSync();
@@ -1245,7 +1383,8 @@ void main() {
         expect(
           clip.tracks,
           isNotEmpty,
-          reason: 'Button clip "$clipName" must compile with real animated layout/text tracks',
+          reason:
+              'Button clip "$clipName" must compile with real animated layout/text tracks',
         );
       }
 
@@ -1285,7 +1424,8 @@ void main() {
               t.property == AnimatedProperty.scaleY,
         ),
         isTrue,
-        reason: 'Item Value jump must animate Text node scaleY via TextModifierGroup',
+        reason:
+            'Item Value jump must animate Text node scaleY via TextModifierGroup',
       );
 
       // Chest Coin & Gem clips must animate layout positionX via positionRight (prop 517)
@@ -1301,7 +1441,8 @@ void main() {
         expect(
           clip.tracks,
           isNotEmpty,
-          reason: 'Chest clip "$clipName" must animate LayoutComponent positionX from prop 517',
+          reason:
+              'Chest clip "$clipName" must animate LayoutComponent positionX from prop 517',
         );
       }
 
@@ -1310,7 +1451,8 @@ void main() {
         for (final FontAssetData fa in data.fonts)
           data.stringAt(fa.nameId) ?? '',
       };
-      expect(fontNames, containsAll(<String>['Mochiy Pop One', 'Oxanium', 'Do Hyeon']));
+      expect(fontNames,
+          containsAll(<String>['Mochiy Pop One', 'Oxanium', 'Do Hyeon']));
 
       // Task 4.2 / Task 5.2: Button SM compiles real ViewModel pointer & event actions
       final StateMachineData buttonSm = data.stateMachines.firstWhere(
@@ -1324,11 +1466,14 @@ void main() {
                   a.stateMachineIndex == data.stateMachines.indexOf(buttonSm),
             ),
         isTrue,
-        reason: 'Button SM must emit pointer listener or VM pointer actions for click interaction',
+        reason:
+            'Button SM must emit pointer listener or VM pointer actions for click interaction',
       );
     });
 
-    test('Task 5.2 (Issue 9 RC1/RC10): Rewards lowers all 6 ViewModels, real VM conditions (0 fake triggers), live NestedStateMachines, DataBindings & ArtboardList', () {
+    test(
+        'Task 5.2 (Issue 9 RC1/RC10): Rewards lowers all 6 ViewModels, real VM conditions (0 fake triggers), live NestedStateMachines, DataBindings & ArtboardList',
+        () {
       final File f = File('${exAssets.path}/rive_joystick_rewards.riv');
       if (!f.existsSync()) return;
       final Uint8List raw = f.readAsBytesSync();
@@ -1364,14 +1509,16 @@ void main() {
           expect(
             sm.inputs,
             isEmpty,
-            reason: 'Artboard "$compName" must use real VM conditions instead of fake synthesized inputs',
+            reason:
+                'Artboard "$compName" must use real VM conditions instead of fake synthesized inputs',
           );
         } else {
           // Item has its 3 authored number inputs (numScale, Vertical, Horizontal) and 0 fake triggers
           expect(sm.inputs.length, equals(3));
           expect(
             sm.inputs.every(
-              (StateMachineInputData i) => i.kind == StateMachineInputKind.number,
+              (StateMachineInputData i) =>
+                  i.kind == StateMachineInputKind.number,
             ),
             isTrue,
           );
@@ -1386,14 +1533,16 @@ void main() {
       expect(data.artboardLists, hasLength(2));
       expect(
         data.artboardLists
-            .map((ArtboardListData al) =>
-                data.stringAt(data.compositions[al.itemCompositionIndex].nameId))
+            .map((ArtboardListData al) => data
+                .stringAt(data.compositions[al.itemCompositionIndex].nameId))
             .toList(),
         containsAll(<String>['itemsList', '__fit_itemsList_1252x2223']),
       );
     });
 
-    test('Rewards Phase 2 regressions (Tasks 2.1–2.7): Yoga auto-stretch, Fit.layout specialization, multi-layer flex non-clobbering, NestedInput tracks, Inner Feather complement & RootBone bindings', () {
+    test(
+        'Rewards Phase 2 regressions (Tasks 2.1–2.7): Yoga auto-stretch, Fit.layout specialization, multi-layer flex non-clobbering, NestedInput tracks, Inner Feather complement & RootBone bindings',
+        () {
       final File f = File('${exAssets.path}/rive_joystick_rewards.riv');
       if (!f.existsSync()) return;
       final Uint8List raw = f.readAsBytesSync();
@@ -1417,7 +1566,8 @@ void main() {
               (n.transform.posY - 367.0).abs() < 2.0,
         ),
         isTrue,
-        reason: 'Chest inner container must be centered via Yoga YGUnitAuto stretch',
+        reason:
+            'Chest inner container must be centered via Yoga YGUnitAuto stretch',
       );
 
       // Task 2.2: Main specializes Fit.layout Button (852x140) and Lives 2 (398x86)
@@ -1479,15 +1629,18 @@ void main() {
           .where((TrackData t) => t.targetKind == TrackTargetKind.nestedInput)
           .toList();
       expect(ivNestedTracks, isNotEmpty);
-      expect(ivNestedTracks.first.property, equals(AnimatedProperty.nestedInputValue));
-      expect(ivNestedTracks.first.keyframes.first.scalarValue, closeTo(100.0, 1e-3));
+      expect(ivNestedTracks.first.property,
+          equals(AnimatedProperty.nestedInputValue));
+      expect(ivNestedTracks.first.keyframes.first.scalarValue,
+          closeTo(100.0, 1e-3));
       final NestedStateMachineData ivNsm = data.nestedStateMachines.firstWhere(
         (NestedStateMachineData nsm) => nsm.compositionIndex == itemValIdx,
       );
       expect(
         ivNestedTracks.first.targetId >> 6,
         equals(ivNsm.precompNodeIndex),
-        reason: 'Optimizer dead-node pruning must remap packed nestedInput precompNodeIndex',
+        reason:
+            'Optimizer dead-node pruning must remap packed nestedInput precompNodeIndex',
       );
 
       // Task 2.5: Heart inner feather emits an evenOdd complement fill geometry
@@ -1497,9 +1650,11 @@ void main() {
       );
       final CompositionData heartComp = data.compositions[heartIdx];
       final NodeData heartInnerRim = heartComp.nodes.firstWhere(
-        (NodeData n) => (data.stringAt(n.nameId) ?? '').startsWith('__inner_feather_rim_'),
+        (NodeData n) =>
+            (data.stringAt(n.nameId) ?? '').startsWith('__inner_feather_rim_'),
       );
-      final GeometryData rimGeom = data.geometries[heartInnerRim.geometryIds.single];
+      final GeometryData rimGeom =
+          data.geometries[heartInnerRim.geometryIds.single];
       expect(rimGeom.kind, equals(GeometryKind.staticPath));
       expect(rimGeom.fillRule, equals(PathFillRule.evenOdd));
       final PaintData rimPaint = data.paints[heartInnerRim.paintIds.single];
@@ -1555,7 +1710,8 @@ void main() {
       expect(
         shapeOffsetX + fitPathCoords[fitPathCoords.length - 2],
         closeTo(1003.0, 10.0),
-        reason: '__fit_itemsList rest FollowPath must end at the Gem counter (~1003), not off-screen (1435)',
+        reason:
+            '__fit_itemsList rest FollowPath must end at the Gem counter (~1003), not off-screen (1435)',
       );
 
       // 4) Unresolved `[0, 127]` transition RHS on itemsList evaluates to 0.0
@@ -1595,7 +1751,8 @@ void main() {
       // 6) DataConverterInterpolator (`tk=534`, `prop 756 = duration`):
       //    Lives 2 `Energy_Bar` interpolates over 0.2s, and Item Value counter
       //    interpolates over 0.5s before formatting as integer string.
-      expect(livesWidthDb.converterKind, equals(DataBindConverterKind.interpolate));
+      expect(livesWidthDb.converterKind,
+          equals(DataBindConverterKind.interpolate));
       expect(livesWidthDb.converterParam, closeTo(0.2, 1e-3));
       final DataBindData itemValDb = data.dataBindings.firstWhere(
         (DataBindData db) =>
@@ -1603,11 +1760,11 @@ void main() {
             db.targetKind == DataBindTargetKind.textRun,
       );
       if (itemValDb.converterChain.isNotEmpty) {
-        final DataConverterStepData interpStep = itemValDb.converterChain
-            .firstWhere(
-              (DataConverterStepData s) =>
-                  s.kind == DataConverterStepKind.interpolate,
-            );
+        final DataConverterStepData interpStep =
+            itemValDb.converterChain.firstWhere(
+          (DataConverterStepData s) =>
+              s.kind == DataConverterStepKind.interpolate,
+        );
         expect(interpStep.p0, closeTo(0.5, 1e-3));
         expect(
           itemValDb.converterChain.any(
@@ -1635,7 +1792,8 @@ void main() {
               t.property == AnimatedProperty.positionY,
         ),
         isTrue,
-        reason: 'Button State_2 must target ONLY run 1 ("15") via TrackTargetKind.textRun',
+        reason:
+            'Button State_2 must target ONLY run 1 ("15") via TrackTargetKind.textRun',
       );
       expect(
         btnState2.tracks.any(
@@ -1650,7 +1808,8 @@ void main() {
       // 2) Button State_2 text container clip mask preserves its non-zero
       //    flex width (never collapsed to 0 x 75) and bouncing run 1 retains
       //    valid remapped `extraFillPaintIds` after optimization.
-      final CompositionData btnComp = data.compositions[btnState2.compositionIndex];
+      final CompositionData btnComp =
+          data.compositions[btnState2.compositionIndex];
       final NodeData winTextNode = btnComp.nodes.firstWhere(
         (NodeData n) =>
             n.kind == NodeKind.text &&
@@ -1674,7 +1833,8 @@ void main() {
         expect(
           epid,
           inInclusiveRange(0, data.paints.length - 1),
-          reason: 'extraFillPaintIds must be retained & remapped by IrOptimizer',
+          reason:
+              'extraFillPaintIds must be retained & remapped by IrOptimizer',
         );
       }
 
@@ -1693,7 +1853,8 @@ void main() {
               t.targetId == ((1 << 8) | 2),
         ),
         isTrue,
-        reason: 'Chest Items_Move must animate Rewards.Counter ([1, 2]) via viewModelProperty track',
+        reason:
+            'Chest Items_Move must animate Rewards.Counter ([1, 2]) via viewModelProperty track',
       );
       expect(
         data.dataBindings.any(
@@ -1704,7 +1865,8 @@ void main() {
               db.targetId == ((1 << 8) | 1),
         ),
         isTrue,
-        reason: 'Chest must derive Rewards.CounterToTotalNumber ([1, 1]) via rangeMapToVm DataBind',
+        reason:
+            'Chest must derive Rewards.CounterToTotalNumber ([1, 1]) via rangeMapToVm DataBind',
       );
 
       // 3) Coin mode parity:
@@ -1752,7 +1914,8 @@ void main() {
       );
       expect(coinChestIdx, greaterThanOrEqualTo(0));
       final List<FollowPathConstraintData> fitChestFps = data.followPaths
-          .where((FollowPathConstraintData fp) => fp.compositionIndex == coinChestIdx)
+          .where((FollowPathConstraintData fp) =>
+              fp.compositionIndex == coinChestIdx)
           .toList();
       expect(fitChestFps, hasLength(3));
       final List<DataBindData> fitChestLenBinds = data.dataBindings
@@ -1768,8 +1931,9 @@ void main() {
             a.compositionIndex == coinChestIdx &&
             data.stringAt(a.nameId) == 'Coin',
       );
-      final Set<int> fpOwners =
-          fitChestFps.map((FollowPathConstraintData fp) => fp.ownerNodeIndex).toSet();
+      final Set<int> fpOwners = fitChestFps
+          .map((FollowPathConstraintData fp) => fp.ownerNodeIndex)
+          .toSet();
       expect(
         fitCoinClip.tracks.any(
           (TrackData t) =>
@@ -1777,11 +1941,14 @@ void main() {
               fpOwners.contains(t.targetId),
         ),
         isFalse,
-        reason: 'Chest Coin clip must not emit clobbering tracks on live FollowPath item nodes',
+        reason:
+            'Chest Coin clip must not emit clobbering tracks on live FollowPath item nodes',
       );
     });
 
-    test('Task 4.2: SMListener compiles trigger, bool, and number pointer listeners on Rive corpus assets', () {
+    test(
+        'Task 4.2: SMListener compiles trigger, bool, and number pointer listeners on Rive corpus assets',
+        () {
       for (final (String file, int minListeners) in <(String, int)>[
         ('rive_url_event_button.riv', 1),
         ('rive_embedded_image.riv', 2),

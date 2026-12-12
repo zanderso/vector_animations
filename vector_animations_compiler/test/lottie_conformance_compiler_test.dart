@@ -36,13 +36,15 @@ void main() {
     expect(conformanceFiles.length, equals(80));
   });
 
-  group('LottieFiles/test-files compiler & codec conformance (all 80 files)', () {
+  group('LottieFiles/test-files compiler & codec conformance (all 80 files)',
+      () {
     for (final File file in conformanceFiles) {
       final List<String> parts = file.path.split('/');
       final String label =
           '${parts[parts.length - 2]}/${parts.last.replaceAll('.json', '')}';
 
-      test('$label compiles across all goals & Flutter GPU and round-trips', () {
+      test('$label compiles across all goals & Flutter GPU and round-trips',
+          () {
         final Uint8List bytes = file.readAsBytesSync();
         for (final OptimizationGoal goal in OptimizationGoal.values) {
           final CompilationResult result = compiler.compileBytes(

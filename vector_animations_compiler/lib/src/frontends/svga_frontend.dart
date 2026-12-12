@@ -44,8 +44,7 @@ final class SvgaFrontend {
     final double width = movie.viewBoxWidth > 0 ? movie.viewBoxWidth : 500.0;
     final double height = movie.viewBoxHeight > 0 ? movie.viewBoxHeight : 500.0;
     final double fps = movie.fps > 0 ? movie.fps.toDouble() : 20.0;
-    final double totalFrames =
-        movie.frames > 0 ? movie.frames.toDouble() : 1.0;
+    final double totalFrames = movie.frames > 0 ? movie.frames.toDouble() : 1.0;
 
     final IrDocument doc = IrDocument(
       width: width,
@@ -113,11 +112,13 @@ final class SvgaFrontend {
         if (f0.alpha <= 1e-4 || f1.alpha <= 1e-4) continue;
         final double dTx = (f1.transform[4] - f0.transform[4]).abs();
         final double dTy = (f1.transform[5] - f0.transform[5]).abs();
-        final double det0 =
-            f0.transform[0] * f0.transform[3] - f0.transform[1] * f0.transform[2];
-        final double det1 =
-            f1.transform[0] * f1.transform[3] - f1.transform[1] * f1.transform[2];
-        if (dTx > teleportThreshX || dTy > teleportThreshY || det0 * det1 < 0.0) {
+        final double det0 = f0.transform[0] * f0.transform[3] -
+            f0.transform[1] * f0.transform[2];
+        final double det1 = f1.transform[0] * f1.transform[3] -
+            f1.transform[1] * f1.transform[2];
+        if (dTx > teleportThreshX ||
+            dTy > teleportThreshY ||
+            det0 * det1 < 0.0) {
           globalTeleportCounts[fi]++;
         }
       }
@@ -184,9 +185,8 @@ final class SvgaFrontend {
       final _SvgaSprite sprite = movie.sprites[si];
       if (sprite.frames.isEmpty) continue;
 
-      final int? imgId = sprite.imageKey.isNotEmpty
-          ? imageIds[sprite.imageKey]
-          : null;
+      final int? imgId =
+          sprite.imageKey.isNotEmpty ? imageIds[sprite.imageKey] : null;
 
       // Resolve effective per-frame shapes (expanding ShapeType.KEEP == 3 even
       // in mixed frames like `[KEEP, extraShape]`).
@@ -348,8 +348,7 @@ final class SvgaFrontend {
           uniqueVisibleClips.add(frameClips[fi]);
         }
       }
-      final bool hasAnyClip =
-          frameClips.any((String c) => c.isNotEmpty);
+      final bool hasAnyClip = frameClips.any((String c) => c.isNotEmpty);
       final bool clipVaries = hasAnyClip && uniqueVisibleClips.length > 1;
       final bool hasBitmap = imgId != null || isDynamicPlaceholder;
       final bool isHybrid = hasBitmap && activeShapes.isNotEmpty;
@@ -895,8 +894,7 @@ final class SvgaFrontend {
       for (int fi = 0; fi < nFrames; fi++) {
         final _SvgaFrame fr = sprite.frames[fi];
         final bool visCur = fr.alpha > 1e-4;
-        final bool isCut =
-            !visCur || (fi < movieFrames && spriteCutFrame[fi]);
+        final bool isCut = !visCur || (fi < movieFrames && spriteCutFrame[fi]);
 
         alphaKfs.add(
           IrKeyframe(
@@ -1008,7 +1006,8 @@ final class SvgaFrontend {
     bool strokeWidthChanges = false;
     bool pathChanges = false;
     bool tfChanges = false;
-    final List<double> baseTf = base.transform ?? const <double>[1, 0, 0, 1, 0, 0];
+    final List<double> baseTf =
+        base.transform ?? const <double>[1, 0, 0, 1, 0, 0];
 
     InterpolationMode interpFor(int fi) =>
         (cutFrames != null && fi < cutFrames.length && cutFrames[fi])
@@ -1451,7 +1450,8 @@ final class SvgaFrontend {
     switch (s.type) {
       case 0: // SHAPE (SVG path)
         if (s.pathD.isEmpty) return null;
-        final (List<int> verbs, List<double> coords) = parseSvgPathData(s.pathD);
+        final (List<int> verbs, List<double> coords) =
+            parseSvgPathData(s.pathD);
         geom = IrGeometry(
           kind: GeometryKind.staticPath,
           verbs: verbs,
@@ -1488,11 +1488,32 @@ final class SvgaFrontend {
               PathVerb.close,
             ],
             coordinates: <double>[
-              cx + rx, cy,
-              cx + rx, cy + oy, cx + ox, cy + ry, cx, cy + ry,
-              cx - ox, cy + ry, cx - rx, cy + oy, cx - rx, cy,
-              cx - rx, cy - oy, cx - ox, cy - ry, cx, cy - ry,
-              cx + ox, cy - ry, cx + rx, cy - oy, cx + rx, cy,
+              cx + rx,
+              cy,
+              cx + rx,
+              cy + oy,
+              cx + ox,
+              cy + ry,
+              cx,
+              cy + ry,
+              cx - ox,
+              cy + ry,
+              cx - rx,
+              cy + oy,
+              cx - rx,
+              cy,
+              cx - rx,
+              cy - oy,
+              cx - ox,
+              cy - ry,
+              cx,
+              cy - ry,
+              cx + ox,
+              cy - ry,
+              cx + rx,
+              cy - oy,
+              cx + rx,
+              cy,
             ],
           );
         } else {
@@ -1554,7 +1575,8 @@ final class SvgaFrontend {
       throw FormatException('Malformed SVGA 1.x movie.spec JSON: $e');
     }
     if (decoded is! Map<String, Object?>) {
-      throw const FormatException('SVGA 1.x movie.spec root must be a JSON object.');
+      throw const FormatException(
+          'SVGA 1.x movie.spec root must be a JSON object.');
     }
     final Map<String, Object?> root = decoded;
 
@@ -1566,8 +1588,9 @@ final class SvgaFrontend {
       final int r = (jNum(v[0]) * 255.0).round().clamp(0, 255);
       final int g = (jNum(v[1]) * 255.0).round().clamp(0, 255);
       final int b = (jNum(v[2]) * 255.0).round().clamp(0, 255);
-      final int a =
-          (v.length >= 4 ? jNum(v[3], 1.0) * 255.0 : 255.0).round().clamp(0, 255);
+      final int a = (v.length >= 4 ? jNum(v[3], 1.0) * 255.0 : 255.0)
+          .round()
+          .clamp(0, 255);
       return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
@@ -1988,6 +2011,9 @@ final class SvgaFrontend {
 /// protobuf binary streams (compatible with both [SvgaFrontend] and
 /// `flutter_svga`).
 final class SvgaBinaryWriter {
+  /// Creates a [SvgaBinaryWriter].
+  const SvgaBinaryWriter();
+
   /// Encodes a simple multi-sprite SVGA 2.0 binary file.
   static Uint8List encodeMovie({
     required double width,
@@ -2311,7 +2337,8 @@ final class _ProtoReader {
     final int field = tag >>> 3;
     final int wire = tag & 0x07;
     if (field <= 0) {
-      throw const FormatException('Invalid SVGA protobuf tag (field number 0).');
+      throw const FormatException(
+          'Invalid SVGA protobuf tag (field number 0).');
     }
     return (field, wire);
   }

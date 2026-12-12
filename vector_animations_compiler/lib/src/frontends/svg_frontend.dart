@@ -127,11 +127,11 @@ final class SvgAnimationFrontend {
             root.getAttribute('preserveAspectRatio'),
           )
         : Affine2D.identity;
-    final Affine2D rootAttrTf = parseSvgTransform(root.getAttribute('transform'));
+    final Affine2D rootAttrTf =
+        parseSvgTransform(root.getAttribute('transform'));
     final Affine2D rootTf =
         _composeStaticCssTransform(rootAttrTf, rootOwnStyle, null, ctx);
-    final List<IrMask> rootMasks =
-        _resolveClipMasks(root, rootOwnStyle, ctx);
+    final List<IrMask> rootMasks = _resolveClipMasks(root, rootOwnStyle, ctx);
     final List<int> rootEffectIds = _resolveFilters(root, rootOwnStyle, ctx);
     final (MatteMode rootMatteMode, int rootMatteSource) =
         _resolveSvgMask(root, rootOwnStyle, -1, rootTf, ctx);
@@ -257,8 +257,8 @@ final class SvgAnimationFrontend {
       }
       if (track.keyframes.length < 2) continue;
       final double beginF = meta?.beginFrame ?? track.keyframes.first.frame;
-      final double durF =
-          meta?.durFrame ?? (track.keyframes.last.frame - track.keyframes.first.frame);
+      final double durF = meta?.durFrame ??
+          (track.keyframes.last.frame - track.keyframes.first.frame);
       if (durF <= 1e-3) continue;
 
       // Separate any leading hold keyframe at 0.0 (for positive `begin`) from
@@ -273,12 +273,12 @@ final class SvgAnimationFrontend {
         cycleBase = cycleBase.sublist(1);
       }
 
-      final int firstRep =
-          beginF < -1e-4 ? ((-beginF) / durF).floor() : 0;
+      final int firstRep = beginF < -1e-4 ? ((-beginF) / durF).floor() : 0;
       final int lastRep =
           ((finalOut - beginF) / durF).ceil().clamp(firstRep, firstRep + 64);
-      final bool needsTiling =
-          firstRep > 0 || lastRep > firstRep + 1 || (beginF + durF) < finalOut - 1e-3;
+      final bool needsTiling = firstRep > 0 ||
+          lastRep > firstRep + 1 ||
+          (beginF + durF) < finalOut - 1e-3;
       if (!needsTiling) continue;
 
       final List<IrKeyframe> tiled = <IrKeyframe>[];
@@ -333,7 +333,8 @@ final class SvgAnimationFrontend {
 
   static bool _keyframesDiffer(IrKeyframe a, IrKeyframe b) =>
       switch (b.valueType) {
-        KeyframeValueType.scalar => (a.scalarValue - b.scalarValue).abs() > 1e-3,
+        KeyframeValueType.scalar =>
+          (a.scalarValue - b.scalarValue).abs() > 1e-3,
         KeyframeValueType.vec2 =>
           (a.vec2X - b.vec2X).abs() > 1e-3 || (a.vec2Y - b.vec2Y).abs() > 1e-3,
         KeyframeValueType.color => a.colorValue != b.colorValue,
@@ -370,8 +371,9 @@ final class SvgAnimationFrontend {
         boolValue: k.boolValue,
         intValue: k.intValue,
         stringValue: k.stringValue,
-        floatListValue:
-            k.floatListValue != null ? List<double>.of(k.floatListValue!) : null,
+        floatListValue: k.floatListValue != null
+            ? List<double>.of(k.floatListValue!)
+            : null,
       );
 
   /// Interpolates between adjacent keyframes [a] and [b] at [targetFrame],
@@ -570,8 +572,9 @@ final class SvgAnimationFrontend {
 
     final double scaleX = vpW / vbW;
     final double scaleY = vpH / vbH;
-    final double s =
-        meetOrSlice == 'slice' ? math.max(scaleX, scaleY) : math.min(scaleX, scaleY);
+    final double s = meetOrSlice == 'slice'
+        ? math.max(scaleX, scaleY)
+        : math.min(scaleX, scaleY);
     final double extraX = vpW - vbW * s;
     final double extraY = vpH - vbH * s;
     final double ox = align.startsWith('xmin')
@@ -665,10 +668,8 @@ final class SvgAnimationFrontend {
     String rawSrc,
     _SvgContext ctx,
   ) {
-    final String family = rawFamily
-        .trim()
-        .replaceAll(RegExp('''^['"]|['"]\$'''), '')
-        .trim();
+    final String family =
+        rawFamily.trim().replaceAll(RegExp('''^['"]|['"]\$'''), '').trim();
     if (family.isEmpty) return;
     if (ctx.doc.fonts.any((IrFontAsset f) => f.name == family)) return;
     final RegExpMatch? dataM = RegExp(
@@ -983,8 +984,7 @@ final class SvgAnimationFrontend {
       }
     }
 
-    final double? finiteReps =
-        isIndefinite ? null : (activeDurSec! / durSec);
+    final double? finiteReps = isIndefinite ? null : (activeDurSec! / durSec);
     return _SmilTiming(
       beginSec: beginSec,
       durSec: durSec,
@@ -1106,14 +1106,10 @@ final class SvgAnimationFrontend {
     final double r = _parseGradientCoord(g.r, 0.5, refR, userSpace);
     final bool hasFocal = g.fx != null || g.fy != null;
     final double? fx = hasFocal
-        ? (g.fx != null
-            ? _parseGradientCoord(g.fx, 0.5, refW, userSpace)
-            : cx)
+        ? (g.fx != null ? _parseGradientCoord(g.fx, 0.5, refW, userSpace) : cx)
         : null;
     final double? fy = hasFocal
-        ? (g.fy != null
-            ? _parseGradientCoord(g.fy, 0.5, refH, userSpace)
-            : cy)
+        ? (g.fy != null ? _parseGradientCoord(g.fy, 0.5, refH, userSpace) : cy)
         : null;
     final double fr =
         g.fr != null ? _parseGradientCoord(g.fr, 0.0, refR, userSpace) : 0.0;
@@ -1161,8 +1157,8 @@ final class SvgAnimationFrontend {
               colorAttr.trim().toLowerCase() != 'currentcolor')
           ? (parseCssColor(colorAttr) ?? gradBase.color)
           : gradBase.color;
-      double offset =
-          _parsePercentOrNumber(stop.getAttribute('offset'), 0.0).clamp(0.0, 1.0);
+      double offset = _parsePercentOrNumber(stop.getAttribute('offset'), 0.0)
+          .clamp(0.0, 1.0);
       if (offset < maxOffset) offset = maxOffset;
       maxOffset = offset;
       final String? rawStopColor =
@@ -1172,7 +1168,8 @@ final class SvgAnimationFrontend {
       final String? rawStopOp =
           cascaded['stop-opacity'] ?? stop.getAttribute('stop-opacity');
       final double op = _parseOpacityValue(rawStopOp, 1.0);
-      final int alpha = (((baseColor >>> 24) & 0xFF) * op).round().clamp(0, 255);
+      final int alpha =
+          (((baseColor >>> 24) & 0xFF) * op).round().clamp(0, 255);
       colors.add((alpha << 24) | (baseColor & 0x00FFFFFF));
       stops.add(offset);
     }
@@ -1231,8 +1228,13 @@ final class SvgAnimationFrontend {
     // Walk backwards through a shadow branch (feGaussianBlur / feOffset /
     // feFlood / feColorMatrix / feComposite) to extract (dx, dy, sigma, color)
     // and verify it originates from SourceAlpha or flood+SourceAlpha.
-    ({double dx, double dy, double sigma, int color, Set<_FilterPrimNode> used})?
-        tryExtractShadowBranch(_FilterPrimNode start) {
+    ({
+      double dx,
+      double dy,
+      double sigma,
+      int color,
+      Set<_FilterPrimNode> used
+    })? tryExtractShadowBranch(_FilterPrimNode start) {
       double dx = 0.0, dy = 0.0, sigma = 0.0;
       int color = 0xFF000000;
       bool sawAlphaOrFlood = false;
@@ -1269,7 +1271,8 @@ final class SvgAnimationFrontend {
             sawAlphaOrFlood = true;
             cur = null;
           case 'feComposite':
-            final String op = (cur.el.getAttribute('operator') ?? 'over').toLowerCase();
+            final String op =
+                (cur.el.getAttribute('operator') ?? 'over').toLowerCase();
             if (op == 'in') {
               // Flood color masked by blurred alpha
               final _FilterPrimNode? aNode = resolveInput(cur.inName, cur.prev);
@@ -1387,7 +1390,8 @@ final class SvgAnimationFrontend {
         final _FilterPrimNode? flood = resolveInput(node.inName, node.prev);
         if (flood != null &&
             flood.tag == 'feFlood' &&
-            (node.in2Name == 'SourceGraphic' || node.in2Name == 'SourceAlpha')) {
+            (node.in2Name == 'SourceGraphic' ||
+                node.in2Name == 'SourceAlpha')) {
           final Map<String, String> st = _parseStyleAttr(flood.el);
           final int baseC = _resolveCssColorValue(
                 st['flood-color'] ?? flood.el.getAttribute('flood-color'),
@@ -1470,7 +1474,8 @@ final class SvgAnimationFrontend {
 
   static List<double>? _parseColorMatrixPrimitive(XmlElement prim) {
     final String type = (prim.getAttribute('type') ?? 'matrix').toLowerCase();
-    final List<double> vals = _parseNumberList(prim.getAttribute('values') ?? '');
+    final List<double> vals =
+        _parseNumberList(prim.getAttribute('values') ?? '');
     switch (type) {
       case 'matrix':
         return vals.length == 20 ? vals : null;
@@ -1478,10 +1483,26 @@ final class SvgAnimationFrontend {
         final double s = vals.isNotEmpty ? vals[0] : 1.0;
         final double inv = 1.0 - s;
         return <double>[
-          0.213 * inv + s, 0.715 * inv, 0.072 * inv, 0, 0,
-          0.213 * inv, 0.715 * inv + s, 0.072 * inv, 0, 0,
-          0.213 * inv, 0.715 * inv, 0.072 * inv + s, 0, 0,
-          0, 0, 0, 1, 0,
+          0.213 * inv + s,
+          0.715 * inv,
+          0.072 * inv,
+          0,
+          0,
+          0.213 * inv,
+          0.715 * inv + s,
+          0.072 * inv,
+          0,
+          0,
+          0.213 * inv,
+          0.715 * inv,
+          0.072 * inv + s,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
         ];
       case 'huerotate':
         final double deg = vals.isNotEmpty ? vals[0] : 0.0;
@@ -1489,17 +1510,49 @@ final class SvgAnimationFrontend {
         final double c = math.cos(rad);
         final double s = math.sin(rad);
         return <double>[
-          0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0, 0,
-          0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0, 0,
-          0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0, 0,
-          0, 0, 0, 1, 0,
+          0.213 + c * 0.787 - s * 0.213,
+          0.715 - c * 0.715 - s * 0.715,
+          0.072 - c * 0.072 + s * 0.928,
+          0,
+          0,
+          0.213 - c * 0.213 + s * 0.143,
+          0.715 + c * 0.285 + s * 0.140,
+          0.072 - c * 0.072 - s * 0.283,
+          0,
+          0,
+          0.213 - c * 0.213 - s * 0.787,
+          0.715 - c * 0.715 + s * 0.715,
+          0.072 + c * 0.928 + s * 0.072,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
         ];
       case 'luminancetoalpha':
         return <double>[
-          0, 0, 0, 0, 0,
-          0, 0, 0, 0, 0,
-          0, 0, 0, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.2126,
+          0.7152,
+          0.0722,
+          0,
+          0,
         ];
       default:
         return null;
@@ -1765,7 +1818,8 @@ final class SvgAnimationFrontend {
               _attachSmilAnimations(el, useGroup, null, null, null, ctx);
           _attachCssAnimations(el, style, useGroup, null, null, null, ctx);
           if (target.name.local == 'symbol') {
-            final (double, double, double, double)? symVb = _parseViewBox(target);
+            final (double, double, double, double)? symVb =
+                _parseViewBox(target);
             final double? useW = _parseCssLength(
               el.getAttribute('width'),
               fontSize: style.fontSize,
@@ -1778,7 +1832,11 @@ final class SvgAnimationFrontend {
               rootFontSize: ctx.rootFontSize,
               percentBase: ctx.viewportHeight,
             );
-            if (symVb != null && useW != null && useH != null && useW > 0 && useH > 0) {
+            if (symVb != null &&
+                useW != null &&
+                useH != null &&
+                useW > 0 &&
+                useH > 0) {
               final Affine2D symTf = _computeViewBoxTransform(
                 0.0,
                 0.0,
@@ -2000,11 +2058,10 @@ final class SvgAnimationFrontend {
     MatteMode leafMatteMode = matteMode;
     int leafMatteSource = matteSourceNodeId;
     if (needsOuterTfWrapper) {
-      final IrTransform outerTf = needsCssStaticWrap &&
-              animTfs.isEmpty &&
-              !hasSmilXY
-          ? IrTransform(affineMatrix: attrTf.toList())
-          : shapeNodeTransform;
+      final IrTransform outerTf =
+          needsCssStaticWrap && animTfs.isEmpty && !hasSmilXY
+              ? IrTransform(affineMatrix: attrTf.toList())
+              : shapeNodeTransform;
       final int outerId = ctx.comp.nodes.length;
       ctx.comp.nodes.add(
         IrNode(
@@ -2138,10 +2195,11 @@ final class SvgAnimationFrontend {
     }
 
     final Map<String, String> maskCss = _parseStyleAttr(maskEl);
-    final String maskType =
-        (maskCss['mask-type'] ?? maskEl.getAttribute('mask-type') ?? 'luminance')
-            .trim()
-            .toLowerCase();
+    final String maskType = (maskCss['mask-type'] ??
+            maskEl.getAttribute('mask-type') ??
+            'luminance')
+        .trim()
+        .toLowerCase();
     final MatteMode mode =
         maskType == 'alpha' ? MatteMode.alpha : MatteMode.luma;
 
@@ -2161,8 +2219,9 @@ final class SvgAnimationFrontend {
         maskEl.getAttribute('height') != null) {
       final double refX = maskUnitsUserSpace ? 0.0 : (bbox?.$1 ?? 0.0);
       final double refY = maskUnitsUserSpace ? 0.0 : (bbox?.$2 ?? 0.0);
-      final double refW =
-          maskUnitsUserSpace ? ctx.viewportWidth : (bbox?.$3 ?? ctx.viewportWidth);
+      final double refW = maskUnitsUserSpace
+          ? ctx.viewportWidth
+          : (bbox?.$3 ?? ctx.viewportWidth);
       final double refH = maskUnitsUserSpace
           ? ctx.viewportHeight
           : (bbox?.$4 ?? ctx.viewportHeight);
@@ -2371,8 +2430,8 @@ final class SvgAnimationFrontend {
       }
     }
 
-    final bool hasChildAnims = el.childElements.isNotEmpty ||
-        _parseCssAnimations(style).isNotEmpty;
+    final bool hasChildAnims =
+        el.childElements.isNotEmpty || _parseCssAnimations(style).isNotEmpty;
     if (hasChildAnims) {
       // Keep the element's `transform`, SMIL/CSS animations, opacity, masks,
       // and effects on an outer host group so `<animateTransform>` operates in
@@ -2464,22 +2523,23 @@ final class SvgAnimationFrontend {
     required _SvgContext ctx,
   }) {
     final (double bx, double by, double bw, double bh) =
-        _geometryBoundingBox(geom) ?? (0.0, 0.0, ctx.comp.width, ctx.comp.height);
+        _geometryBoundingBox(geom) ??
+            (0.0, 0.0, ctx.comp.width, ctx.comp.height);
     final bool userSpace =
         patternEl.getAttribute('patternUnits') == 'userSpaceOnUse';
     final double px = _parseGradientCoord(
-      patternEl.getAttribute('x'),
-      0.0,
-      userSpace ? ctx.comp.width : bw,
-      userSpace,
-    ) +
+          patternEl.getAttribute('x'),
+          0.0,
+          userSpace ? ctx.comp.width : bw,
+          userSpace,
+        ) +
         (userSpace ? 0.0 : bx);
     final double py = _parseGradientCoord(
-      patternEl.getAttribute('y'),
-      0.0,
-      userSpace ? ctx.comp.height : bh,
-      userSpace,
-    ) +
+          patternEl.getAttribute('y'),
+          0.0,
+          userSpace ? ctx.comp.height : bh,
+          userSpace,
+        ) +
         (userSpace ? 0.0 : by);
     final double pw = _parseGradientCoord(
       patternEl.getAttribute('width'),
@@ -2567,8 +2627,9 @@ final class SvgAnimationFrontend {
       // Validate ALL `<pattern>` children first before adding any shared
       // geometries or paints to `ctx.doc` so aborting `allSimpleShapes` never
       // leaks orphan resources.
-      final _InheritedStyle patStyle =
-          const _InheritedStyle(fill: 'black').merge(patternEl, ctx).forChildren();
+      final _InheritedStyle patStyle = const _InheritedStyle(fill: 'black')
+          .merge(patternEl, ctx)
+          .forChildren();
       final List<({IrGeometry geom, _InheritedStyle cs, Affine2D tf})>
           pendingSimple =
           <({IrGeometry geom, _InheritedStyle cs, Affine2D tf})>[];
@@ -2590,9 +2651,20 @@ final class SvgAnimationFrontend {
         ));
       }
 
-      final List<({int geomId, List<int> paintIds, Affine2D tf, double op, CodecBlendMode blend})>
-          fastShapes =
-          <({int geomId, List<int> paintIds, Affine2D tf, double op, CodecBlendMode blend})>[];
+      final List<
+          ({
+            int geomId,
+            List<int> paintIds,
+            Affine2D tf,
+            double op,
+            CodecBlendMode blend
+          })> fastShapes = <({
+        int geomId,
+        List<int> paintIds,
+        Affine2D tf,
+        double op,
+        CodecBlendMode blend
+      })>[];
       if (allSimpleShapes) {
         for (final item in pendingSimple) {
           final int cGid = ctx.doc.geometries.length;
@@ -2615,8 +2687,7 @@ final class SvgAnimationFrontend {
           final double tx = px + (ixStart + col) * pw;
           if (allSimpleShapes) {
             for (final s in fastShapes) {
-              final Affine2D cellTf =
-                  Affine2D.translate(tx, ty).multiply(s.tf);
+              final Affine2D cellTf = Affine2D.translate(tx, ty).multiply(s.tf);
               ctx.comp.nodes.add(
                 IrNode(
                   id: ctx.comp.nodes.length,
@@ -2669,7 +2740,8 @@ final class SvgAnimationFrontend {
     }
 
     _attachSmilAnimations(el, hostGroup, geomId, null, strokePaintId, ctx);
-    _attachCssAnimations(el, style, hostGroup, geomId, null, strokePaintId, ctx);
+    _attachCssAnimations(
+        el, style, hostGroup, geomId, null, strokePaintId, ctx);
   }
 
   static double _dominantBaselineOffsetY(
@@ -2760,8 +2832,8 @@ final class SvgAnimationFrontend {
           strokePaintId: strokeId,
         ),
       );
-      final double yAdj =
-          baseY + _dominantBaselineOffsetY(style.dominantBaseline, style.fontSize);
+      final double yAdj = baseY +
+          _dominantBaselineOffsetY(style.dominantBaseline, style.fontSize);
       final Affine2D textTf = tf.multiply(Affine2D.translate(baseX, yAdj));
       final int nodeId = ctx.comp.nodes.length;
       final IrNode node = IrNode(
@@ -2791,15 +2863,16 @@ final class SvgAnimationFrontend {
     // fold into a single `IrTextConfig` with styled `IrTextRun` entries; any
     // `<tspan>` with explicit `x`/`y`/`dx`/`dy` or its own SMIL/CSS animations
     // begins a new positioned chunk.
-    final List<({
-      double x,
-      double y,
-      _InheritedStyle baseStyle,
-      XmlElement? sourceEl,
-      List<IrTextRun> runs,
-      int? primaryFillId,
-      int? primaryStrokeId,
-    })> chunks = <({
+    final List<
+        ({
+          double x,
+          double y,
+          _InheritedStyle baseStyle,
+          XmlElement? sourceEl,
+          List<IrTextRun> runs,
+          int? primaryFillId,
+          int? primaryStrokeId,
+        })> chunks = <({
       double x,
       double y,
       _InheritedStyle baseStyle,
@@ -2856,13 +2929,16 @@ final class SvgAnimationFrontend {
       return false;
     }
 
-    void collectTextNodes(XmlElement container, _InheritedStyle containerStyle) {
+    void collectTextNodes(
+        XmlElement container, _InheritedStyle containerStyle) {
       for (final XmlNode child in container.nodes) {
         if (child is XmlText) {
           final String collapsed = child.value.replaceAll(RegExp(r'\s+'), ' ');
           if (collapsed.trim().isEmpty) {
             // Preserve a single inter-run space when inside an active chunk.
-            if (curRuns.isNotEmpty && collapsed.isNotEmpty && !curRuns.last.text.endsWith(' ')) {
+            if (curRuns.isNotEmpty &&
+                collapsed.isNotEmpty &&
+                !curRuns.last.text.endsWith(' ')) {
               curRuns.last.text = '${curRuns.last.text} ';
             }
             continue;
@@ -2943,8 +3019,7 @@ final class SvgAnimationFrontend {
     // `NodeKind.text` with multi-style `IrTextConfig.runs` directly.
     if (chunks.length == 1 && chunks.first.sourceEl == null) {
       final chunk = chunks.first;
-      final String combined =
-          chunk.runs.map((IrTextRun r) => r.text).join();
+      final String combined = chunk.runs.map((IrTextRun r) => r.text).join();
       final IrTextRun firstRun = chunk.runs.first;
       final int cfgId = ctx.doc.textConfigs.length;
       ctx.doc.textConfigs.add(
@@ -3135,11 +3210,32 @@ final class SvgAnimationFrontend {
         PathVerb.close,
       ],
       coordinates: <double>[
-        cx + rx, cy,
-        cx + rx, cy + my, cx + mx, cy + ry, cx, cy + ry,
-        cx - mx, cy + ry, cx - rx, cy + my, cx - rx, cy,
-        cx - rx, cy - my, cx - mx, cy - ry, cx, cy - ry,
-        cx + mx, cy - ry, cx + rx, cy - my, cx + rx, cy,
+        cx + rx,
+        cy,
+        cx + rx,
+        cy + my,
+        cx + mx,
+        cy + ry,
+        cx,
+        cy + ry,
+        cx - mx,
+        cy + ry,
+        cx - rx,
+        cy + my,
+        cx - rx,
+        cy,
+        cx - rx,
+        cy - my,
+        cx - mx,
+        cy - ry,
+        cx,
+        cy - ry,
+        cx + mx,
+        cy - ry,
+        cx + rx,
+        cy - my,
+        cx + rx,
+        cy,
       ],
     );
   }
@@ -3155,8 +3251,8 @@ final class SvgAnimationFrontend {
     final double rfs = ctx?.rootFontSize ?? 16.0;
     final double vpW = ctx?.viewportWidth ?? 300.0;
     final double vpH = ctx?.viewportHeight ?? 150.0;
-    final double vpDiag = ctx?.viewportDiag ??
-        (math.sqrt(vpW * vpW + vpH * vpH) / math.sqrt2);
+    final double vpDiag =
+        ctx?.viewportDiag ?? (math.sqrt(vpW * vpW + vpH * vpH) / math.sqrt2);
 
     double? lenX(String? raw) => _parseCssLength(
           raw,
@@ -3183,7 +3279,8 @@ final class SvgAnimationFrontend {
         final (List<int> verbs, List<double> coords) = parseSvgPathData(d);
         final bool hasMorph = el.childElements.any(
           (XmlElement c) =>
-              c.name.local == 'animate' && c.getAttribute('attributeName') == 'd',
+              c.name.local == 'animate' &&
+              c.getAttribute('attributeName') == 'd',
         );
         return IrGeometry(
           kind: hasMorph ? GeometryKind.morphPath : GeometryKind.staticPath,
@@ -3346,14 +3443,14 @@ final class SvgAnimationFrontend {
                 );
                 return id;
               }
-              final double x1 = bbox.$1 +
-                  _parseGradientCoord(g.x1, 0.0, bbox.$3, false);
-              final double y1 = bbox.$2 +
-                  _parseGradientCoord(g.y1, 0.0, bbox.$4, false);
-              final double x2 = bbox.$1 +
-                  _parseGradientCoord(g.x2, 1.0, bbox.$3, false);
-              final double y2 = bbox.$2 +
-                  _parseGradientCoord(g.y2, 0.0, bbox.$4, false);
+              final double x1 =
+                  bbox.$1 + _parseGradientCoord(g.x1, 0.0, bbox.$3, false);
+              final double y1 =
+                  bbox.$2 + _parseGradientCoord(g.y1, 0.0, bbox.$4, false);
+              final double x2 =
+                  bbox.$1 + _parseGradientCoord(g.x2, 1.0, bbox.$3, false);
+              final double y2 =
+                  bbox.$2 + _parseGradientCoord(g.y2, 0.0, bbox.$4, false);
               final int id = ctx.doc.shaders.length;
               ctx.doc.shaders.add(
                 IrShader(
@@ -3403,10 +3500,10 @@ final class SvgAnimationFrontend {
                 );
                 return id;
               }
-              final double cx = bbox.$1 +
-                  _parseGradientCoord(g.cx, 0.5, bbox.$3, false);
-              final double cy = bbox.$2 +
-                  _parseGradientCoord(g.cy, 0.5, bbox.$4, false);
+              final double cx =
+                  bbox.$1 + _parseGradientCoord(g.cx, 0.5, bbox.$3, false);
+              final double cy =
+                  bbox.$2 + _parseGradientCoord(g.cy, 0.5, bbox.$4, false);
               final double r = _parseGradientCoord(
                 g.r,
                 0.5,
@@ -3416,14 +3513,12 @@ final class SvgAnimationFrontend {
               final bool hasFocal = g.fx != null || g.fy != null;
               final double? fx = hasFocal
                   ? (g.fx != null
-                      ? bbox.$1 +
-                          _parseGradientCoord(g.fx, 0.5, bbox.$3, false)
+                      ? bbox.$1 + _parseGradientCoord(g.fx, 0.5, bbox.$3, false)
                       : cx)
                   : null;
               final double? fy = hasFocal
                   ? (g.fy != null
-                      ? bbox.$2 +
-                          _parseGradientCoord(g.fy, 0.5, bbox.$4, false)
+                      ? bbox.$2 + _parseGradientCoord(g.fy, 0.5, bbox.$4, false)
                       : cy)
                   : null;
               final double fr = g.fr != null
@@ -3686,10 +3781,10 @@ final class SvgAnimationFrontend {
       final double ry = g.params[3].abs();
       if ((rx - ry).abs() < 1e-6) return 2.0 * math.pi * rx;
     }
-    final IrGeometry pathG = (g.kind == GeometryKind.staticPath ||
-            g.kind == GeometryKind.morphPath)
-        ? g
-        : bakeParametricToPath(g);
+    final IrGeometry pathG =
+        (g.kind == GeometryKind.staticPath || g.kind == GeometryKind.morphPath)
+            ? g
+            : bakeParametricToPath(g);
 
     const List<double> glNodes = <double>[
       0.0469100770306680,
@@ -3807,8 +3902,9 @@ final class SvgAnimationFrontend {
     for (final XmlElement child in el.childElements) {
       final Map<String, String> cssMap =
           _computeElementCascadedCss(child, const <String, String>{}, ctx);
-      final String? disp =
-          (cssMap['display'] ?? child.getAttribute('display'))?.trim().toLowerCase();
+      final String? disp = (cssMap['display'] ?? child.getAttribute('display'))
+          ?.trim()
+          .toLowerCase();
       if (disp == 'none') continue;
       final String? vis =
           (cssMap['visibility'] ?? child.getAttribute('visibility'))
@@ -3839,8 +3935,7 @@ final class SvgAnimationFrontend {
     if (verts.isEmpty) return;
 
     for (final v in verts) {
-      final String? refId =
-          v.isStart ? startId : (v.isEnd ? endId : midId);
+      final String? refId = v.isStart ? startId : (v.isEnd ? endId : midId);
       if (refId == null) continue;
       if (ctx.activeUseIds.contains('marker:$refId')) continue;
       final XmlElement? markerEl = ctx.elementsById[refId];
@@ -3855,9 +3950,8 @@ final class SvgAnimationFrontend {
         orientRad = v.isStart ? v.angle + math.pi : v.angle;
       } else {
         final List<double> nums = _parseNumberList(orientRaw);
-        orientRad = nums.isNotEmpty
-            ? _parseAngleRad(orientRaw, nums.first)
-            : 0.0;
+        orientRad =
+            nums.isNotEmpty ? _parseAngleRad(orientRaw, nums.first) : 0.0;
       }
 
       final String markerUnits =
@@ -3935,8 +4029,9 @@ final class SvgAnimationFrontend {
 
       ctx.activeUseIds.add('marker:$refId');
       try {
-        final _InheritedStyle markerStyle =
-            const _InheritedStyle(fill: 'black').merge(markerEl, ctx).forChildren();
+        final _InheritedStyle markerStyle = const _InheritedStyle(fill: 'black')
+            .merge(markerEl, ctx)
+            .forChildren();
         for (final XmlElement child in markerEl.childElements) {
           _visitElement(child, markerGroupId, markerStyle, ctx);
         }
@@ -3954,10 +4049,42 @@ final class SvgAnimationFrontend {
             geom.kind == GeometryKind.morphPath)
         ? geom
         : bakeParametricToPath(geom);
-    final List<({double x, double y, double inAx, double inAy, double outAx, double outAy})>
-        pts = <({double x, double y, double inAx, double inAy, double outAx, double outAy})>[];
-    final List<({double sx, double sy, double ex, double ey, double tx0, double ty0, double tx1, double ty1})>
-        segs = <({double sx, double sy, double ex, double ey, double tx0, double ty0, double tx1, double ty1})>[];
+    final List<
+        ({
+          double x,
+          double y,
+          double inAx,
+          double inAy,
+          double outAx,
+          double outAy
+        })> pts = <({
+      double x,
+      double y,
+      double inAx,
+      double inAy,
+      double outAx,
+      double outAy
+    })>[];
+    final List<
+        ({
+          double sx,
+          double sy,
+          double ex,
+          double ey,
+          double tx0,
+          double ty0,
+          double tx1,
+          double ty1
+        })> segs = <({
+      double sx,
+      double sy,
+      double ex,
+      double ey,
+      double tx0,
+      double ty0,
+      double tx1,
+      double ty1
+    })>[];
 
     (double, double) unit(double dx, double dy) {
       final double l = math.sqrt(dx * dx + dy * dy);
@@ -3979,7 +4106,16 @@ final class SvgAnimationFrontend {
             final double nx = pathG.coordinates[ci];
             final double ny = pathG.coordinates[ci + 1];
             final (double tx, double ty) = unit(nx - cx, ny - cy);
-            segs.add((sx: cx, sy: cy, ex: nx, ey: ny, tx0: tx, ty0: ty, tx1: tx, ty1: ty));
+            segs.add((
+              sx: cx,
+              sy: cy,
+              ex: nx,
+              ey: ny,
+              tx0: tx,
+              ty0: ty,
+              tx1: tx,
+              ty1: ty
+            ));
             cx = nx;
             cy = ny;
           }
@@ -3991,14 +4127,31 @@ final class SvgAnimationFrontend {
             final double nx = pathG.coordinates[ci + 2];
             final double ny = pathG.coordinates[ci + 3];
             final (double tx0, double ty0) = unit(
-              (qx - cx).abs() > 1e-5 || (qy - cy).abs() > 1e-5 ? qx - cx : nx - cx,
-              (qx - cx).abs() > 1e-5 || (qy - cy).abs() > 1e-5 ? qy - cy : ny - cy,
+              (qx - cx).abs() > 1e-5 || (qy - cy).abs() > 1e-5
+                  ? qx - cx
+                  : nx - cx,
+              (qx - cx).abs() > 1e-5 || (qy - cy).abs() > 1e-5
+                  ? qy - cy
+                  : ny - cy,
             );
             final (double tx1, double ty1) = unit(
-              (nx - qx).abs() > 1e-5 || (ny - qy).abs() > 1e-5 ? nx - qx : nx - cx,
-              (nx - qx).abs() > 1e-5 || (ny - qy).abs() > 1e-5 ? ny - qy : ny - cy,
+              (nx - qx).abs() > 1e-5 || (ny - qy).abs() > 1e-5
+                  ? nx - qx
+                  : nx - cx,
+              (nx - qx).abs() > 1e-5 || (ny - qy).abs() > 1e-5
+                  ? ny - qy
+                  : ny - cy,
             );
-            segs.add((sx: cx, sy: cy, ex: nx, ey: ny, tx0: tx0, ty0: ty0, tx1: tx1, ty1: ty1));
+            segs.add((
+              sx: cx,
+              sy: cy,
+              ex: nx,
+              ey: ny,
+              tx0: tx0,
+              ty0: ty0,
+              tx1: tx1,
+              ty1: ty1
+            ));
             cx = nx;
             cy = ny;
           }
@@ -4017,7 +4170,16 @@ final class SvgAnimationFrontend {
                 unit(d0Ok ? x1 - cx : nx - cx, d0Ok ? y1 - cy : ny - cy);
             final (double tx1, double ty1) =
                 unit(d1Ok ? nx - x2 : nx - cx, d1Ok ? ny - y2 : ny - cy);
-            segs.add((sx: cx, sy: cy, ex: nx, ey: ny, tx0: tx0, ty0: ty0, tx1: tx1, ty1: ty1));
+            segs.add((
+              sx: cx,
+              sy: cy,
+              ex: nx,
+              ey: ny,
+              tx0: tx0,
+              ty0: ty0,
+              tx1: tx1,
+              ty1: ty1
+            ));
             cx = nx;
             cy = ny;
           }
@@ -4025,7 +4187,16 @@ final class SvgAnimationFrontend {
         case PathVerb.close:
           if ((sx - cx).abs() > 1e-4 || (sy - cy).abs() > 1e-4) {
             final (double tx, double ty) = unit(sx - cx, sy - cy);
-            segs.add((sx: cx, sy: cy, ex: sx, ey: sy, tx0: tx, ty0: ty, tx1: tx, ty1: ty));
+            segs.add((
+              sx: cx,
+              sy: cy,
+              ex: sx,
+              ey: sy,
+              tx0: tx,
+              ty0: ty,
+              tx1: tx,
+              ty1: ty
+            ));
           }
           cx = sx;
           cy = sy;
@@ -4056,7 +4227,8 @@ final class SvgAnimationFrontend {
     }
 
     final List<({double x, double y, double angle, bool isStart, bool isEnd})>
-        out = <({double x, double y, double angle, bool isStart, bool isEnd})>[];
+        out =
+        <({double x, double y, double angle, bool isStart, bool isEnd})>[];
     for (int i = 0; i < pts.length; i++) {
       final p = pts[i];
       double bx = p.inAx + p.outAx;
@@ -4098,7 +4270,8 @@ final class SvgAnimationFrontend {
         baseTf = Affine2D(bbox.$3, 0.0, 0.0, bbox.$4, bbox.$1, bbox.$2);
       }
     }
-    baseTf = baseTf.multiply(parseSvgTransform(clipEl.getAttribute('transform')));
+    baseTf =
+        baseTf.multiply(parseSvgTransform(clipEl.getAttribute('transform')));
 
     final String? parentClipRule = _extractClipRule(clipEl);
     final List<IrMask> masks = <IrMask>[];
@@ -4127,8 +4300,8 @@ final class SvgAnimationFrontend {
         ctx.activeUseIds.add('clip:$refId');
         try {
           if (target.name.local == 'symbol' || target.name.local == 'g') {
-            final Affine2D gTf =
-                useTf.multiply(parseSvgTransform(target.getAttribute('transform')));
+            final Affine2D gTf = useTf
+                .multiply(parseSvgTransform(target.getAttribute('transform')));
             for (final XmlElement sub in target.childElements) {
               collectClipChild(sub, gTf, ruleStr);
             }
@@ -4180,7 +4353,8 @@ final class SvgAnimationFrontend {
     if (style != null) {
       for (final String decl in style.split(';')) {
         final int idx = decl.indexOf(':');
-        if (idx > 0 && decl.substring(0, idx).trim().toLowerCase() == 'clip-rule') {
+        if (idx > 0 &&
+            decl.substring(0, idx).trim().toLowerCase() == 'clip-rule') {
           return decl.substring(idx + 1).trim().toLowerCase();
         }
       }
@@ -4196,7 +4370,8 @@ final class SvgAnimationFrontend {
     _InheritedStyle style,
     _SvgContext ctx,
   ) {
-    final String? rawFilter = (style.filter ?? el.getAttribute('filter'))?.trim();
+    final String? rawFilter =
+        (style.filter ?? el.getAttribute('filter'))?.trim();
     if (rawFilter == null ||
         rawFilter.isEmpty ||
         rawFilter.toLowerCase() == 'none') {
@@ -4310,10 +4485,26 @@ final class SvgAnimationFrontend {
         return IrEffect(
           kind: EffectKind.colorMatrix,
           params: <double>[
-            0.2126 + 0.7874 * s, 0.7152 - 0.7152 * s, 0.0722 - 0.0722 * s, 0, 0,
-            0.2126 - 0.2126 * s, 0.7152 + 0.2848 * s, 0.0722 - 0.0722 * s, 0, 0,
-            0.2126 - 0.2126 * s, 0.7152 - 0.7152 * s, 0.0722 + 0.9278 * s, 0, 0,
-            0, 0, 0, 1, 0,
+            0.2126 + 0.7874 * s,
+            0.7152 - 0.7152 * s,
+            0.0722 - 0.0722 * s,
+            0,
+            0,
+            0.2126 - 0.2126 * s,
+            0.7152 + 0.2848 * s,
+            0.0722 - 0.0722 * s,
+            0,
+            0,
+            0.2126 - 0.2126 * s,
+            0.7152 - 0.7152 * s,
+            0.0722 + 0.9278 * s,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
           ],
         );
       case 'sepia':
@@ -4322,10 +4513,26 @@ final class SvgAnimationFrontend {
         return IrEffect(
           kind: EffectKind.colorMatrix,
           params: <double>[
-            0.393 + 0.607 * s, 0.769 - 0.769 * s, 0.189 - 0.189 * s, 0, 0,
-            0.349 - 0.349 * s, 0.686 + 0.314 * s, 0.168 - 0.168 * s, 0, 0,
-            0.272 - 0.272 * s, 0.534 - 0.534 * s, 0.131 + 0.869 * s, 0, 0,
-            0, 0, 0, 1, 0,
+            0.393 + 0.607 * s,
+            0.769 - 0.769 * s,
+            0.189 - 0.189 * s,
+            0,
+            0,
+            0.349 - 0.349 * s,
+            0.686 + 0.314 * s,
+            0.168 - 0.168 * s,
+            0,
+            0,
+            0.272 - 0.272 * s,
+            0.534 - 0.534 * s,
+            0.131 + 0.869 * s,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
           ],
         );
       case 'saturate':
@@ -4334,26 +4541,57 @@ final class SvgAnimationFrontend {
         return IrEffect(
           kind: EffectKind.colorMatrix,
           params: <double>[
-            0.213 * inv + s, 0.715 * inv, 0.072 * inv, 0, 0,
-            0.213 * inv, 0.715 * inv + s, 0.072 * inv, 0, 0,
-            0.213 * inv, 0.715 * inv, 0.072 * inv + s, 0, 0,
-            0, 0, 0, 1, 0,
+            0.213 * inv + s,
+            0.715 * inv,
+            0.072 * inv,
+            0,
+            0,
+            0.213 * inv,
+            0.715 * inv + s,
+            0.072 * inv,
+            0,
+            0,
+            0.213 * inv,
+            0.715 * inv,
+            0.072 * inv + s,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
           ],
         );
       case 'hue-rotate':
         final List<double> nums = _parseNumberList(body);
-        final double rad = nums.isNotEmpty
-            ? _parseAngleRad(body, nums.first)
-            : 0.0;
+        final double rad =
+            nums.isNotEmpty ? _parseAngleRad(body, nums.first) : 0.0;
         final double c = math.cos(rad);
         final double s = math.sin(rad);
         return IrEffect(
           kind: EffectKind.colorMatrix,
           params: <double>[
-            0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0, 0,
-            0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0, 0,
-            0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0, 0,
-            0, 0, 0, 1, 0,
+            0.213 + c * 0.787 - s * 0.213,
+            0.715 - c * 0.715 - s * 0.715,
+            0.072 - c * 0.072 + s * 0.928,
+            0,
+            0,
+            0.213 - c * 0.213 + s * 0.143,
+            0.715 + c * 0.285 + s * 0.140,
+            0.072 - c * 0.072 - s * 0.283,
+            0,
+            0,
+            0.213 - c * 0.213 - s * 0.787,
+            0.715 - c * 0.715 + s * 0.715,
+            0.072 + c * 0.928 + s * 0.072,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
           ],
         );
       case 'brightness':
@@ -4361,10 +4599,26 @@ final class SvgAnimationFrontend {
         return IrEffect(
           kind: EffectKind.colorMatrix,
           params: <double>[
-            b, 0, 0, 0, 0,
-            0, b, 0, 0, 0,
-            0, 0, b, 0, 0,
-            0, 0, 0, 1, 0,
+            b,
+            0,
+            0,
+            0,
+            0,
+            0,
+            b,
+            0,
+            0,
+            0,
+            0,
+            0,
+            b,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
           ],
         );
       case 'contrast':
@@ -4373,10 +4627,26 @@ final class SvgAnimationFrontend {
         return IrEffect(
           kind: EffectKind.colorMatrix,
           params: <double>[
-            c, 0, 0, 0, t,
-            0, c, 0, 0, t,
-            0, 0, c, 0, t,
-            0, 0, 0, 1, 0,
+            c,
+            0,
+            0,
+            0,
+            t,
+            0,
+            c,
+            0,
+            0,
+            t,
+            0,
+            0,
+            c,
+            0,
+            t,
+            0,
+            0,
+            0,
+            1,
+            0,
           ],
         );
       case 'invert':
@@ -4386,10 +4656,26 @@ final class SvgAnimationFrontend {
         return IrEffect(
           kind: EffectKind.colorMatrix,
           params: <double>[
-            sc, 0, 0, 0, off,
-            0, sc, 0, 0, off,
-            0, 0, sc, 0, off,
-            0, 0, 0, 1, 0,
+            sc,
+            0,
+            0,
+            0,
+            off,
+            0,
+            sc,
+            0,
+            0,
+            off,
+            0,
+            0,
+            sc,
+            0,
+            off,
+            0,
+            0,
+            0,
+            1,
+            0,
           ],
         );
       case 'opacity':
@@ -4397,10 +4683,26 @@ final class SvgAnimationFrontend {
         return IrEffect(
           kind: EffectKind.colorMatrix,
           params: <double>[
-            1, 0, 0, 0, 0,
-            0, 1, 0, 0, 0,
-            0, 0, 1, 0, 0,
-            0, 0, 0, op, 0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            op,
+            0,
           ],
         );
       default:
@@ -4468,7 +4770,9 @@ final class SvgAnimationFrontend {
   /// transforms plus `rotateZ`, `translate3d`, `scale3d`, `skew(x, y)`, and
   /// space-tolerant function calls.
   static Affine2D _parseCssTransformMatrix(String? raw) {
-    if (raw == null || raw.trim().isEmpty || raw.trim().toLowerCase() == 'none') {
+    if (raw == null ||
+        raw.trim().isEmpty ||
+        raw.trim().toLowerCase() == 'none') {
       return Affine2D.identity;
     }
     Affine2D m = Affine2D.identity;
@@ -4597,7 +4901,8 @@ final class SvgAnimationFrontend {
       }
       final List<_CssKeyframeStop>? stops = ctx.cssKeyframes[spec.name];
       if (stops == null) continue;
-      if (stops.any((_CssKeyframeStop s) => s.declarations.containsKey('transform'))) {
+      if (stops.any(
+          (_CssKeyframeStop s) => s.declarations.containsKey('transform'))) {
         return true;
       }
     }
@@ -4704,10 +5009,11 @@ final class SvgAnimationFrontend {
     for (final _CssKeyframeStop s in rawStops) {
       final String? v = s.declarations[prop];
       if (v != null) {
-        final _CssTiming t = s.declarations
-                .containsKey('animation-timing-function')
-            ? _parseCssTimingFunction(s.declarations['animation-timing-function'])
-            : spec.timing;
+        final _CssTiming t =
+            s.declarations.containsKey('animation-timing-function')
+                ? _parseCssTimingFunction(
+                    s.declarations['animation-timing-function'])
+                : spec.timing;
         base.add((offset: s.offset, value: v, timing: t));
       }
     }
@@ -4817,7 +5123,11 @@ final class SvgAnimationFrontend {
           isRev ? reversedOf(base).first : base.first;
       return (
         stops: <({double offset, String value, _CssTiming timing})>[
-          (offset: 0.0, value: initStop.value, timing: const _CssTiming.linear()),
+          (
+            offset: 0.0,
+            value: initStop.value,
+            timing: const _CssTiming.linear()
+          ),
         ],
         cycleDurF: 0.0,
         activeDurF: 0.0,
@@ -4983,8 +5293,10 @@ final class SvgAnimationFrontend {
     final bool hasAnimatedCssTransform = _hasAnimatedCssTransform(style, ctx);
 
     if (hasAnimatedCssTransform && style.transformOrigin != null) {
-      final IrGeometry? geom = geomId != null ? ctx.doc.geometries[geomId] : null;
-      final (double, double)? origin = _resolveTransformOrigin(style, geom, ctx);
+      final IrGeometry? geom =
+          geomId != null ? ctx.doc.geometries[geomId] : null;
+      final (double, double)? origin =
+          _resolveTransformOrigin(style, geom, ctx);
       if (origin != null) {
         node.transform.anchorX = origin.$1;
         node.transform.anchorY = origin.$2;
@@ -5112,7 +5424,9 @@ final class SvgAnimationFrontend {
         }
 
         // Positive delay + fill-mode: none|forwards -> hold base value during [0, beginF)
-        if (beginF > 1e-3 && !spec.fillBackwards && track.keyframes.isNotEmpty) {
+        if (beginF > 1e-3 &&
+            !spec.fillBackwards &&
+            track.keyframes.isNotEmpty) {
           final IrKeyframe holdStart = _cloneKeyframe(baseKf, 0.0)
             ..interpolation = InterpolationMode.hold;
           track.keyframes.insert(0, holdStart);
@@ -5176,7 +5490,7 @@ final class SvgAnimationFrontend {
           ];
           final List<IrKeyframe> kfs = _finalizeCssKeyframes(
             rawKfs,
-            < _CssTiming>[for (final s in cycle.stops) s.timing],
+            <_CssTiming>[for (final s in cycle.stops) s.timing],
             truncateEndFrame:
                 !isInfinite && !isZeroIter ? beginF + cycle.activeDurF : null,
           );
@@ -5493,17 +5807,18 @@ final class SvgAnimationFrontend {
     double? truncateEndFrame,
     void Function(IrTrack, double, double, IrKeyframe) addTrack,
   ) {
-    final List<({
-      double offset,
-      _CssTiming timing,
-      double? rot,
-      double? tx,
-      double? ty,
-      double? sx,
-      double? sy,
-      double? skewX,
-      double? skewY,
-    })> parsed = <({
+    final List<
+        ({
+          double offset,
+          _CssTiming timing,
+          double? rot,
+          double? tx,
+          double? ty,
+          double? sx,
+          double? sy,
+          double? skewX,
+          double? skewY,
+        })> parsed = <({
       double offset,
       _CssTiming timing,
       double? rot,
@@ -5990,10 +6305,12 @@ final class SvgAnimationFrontend {
     if (nameRaw == null || nameRaw.isEmpty) return out;
 
     final List<String> names = _splitTopLevelComma(nameRaw);
-    final List<String> durs = _splitTopLevelComma(style.animationDuration ?? '0s');
+    final List<String> durs =
+        _splitTopLevelComma(style.animationDuration ?? '0s');
     final List<String> timings =
         _splitTopLevelComma(style.animationTimingFunction ?? 'ease');
-    final List<String> delays = _splitTopLevelComma(style.animationDelay ?? '0s');
+    final List<String> delays =
+        _splitTopLevelComma(style.animationDelay ?? '0s');
     final List<String> iters =
         _splitTopLevelComma(style.animationIterationCount ?? '1');
     final List<String> dirs =
@@ -6024,7 +6341,8 @@ final class SvgAnimationFrontend {
         _ => _CssAnimDirection.normal,
       };
       final String fill = pick(fills, i, 'none').toLowerCase();
-      final bool paused = pick(playStates, i, 'running').toLowerCase() == 'paused';
+      final bool paused =
+          pick(playStates, i, 'running').toLowerCase() == 'paused';
       out.add(
         _CssAnimationSpec(
           name: name,
@@ -6044,7 +6362,9 @@ final class SvgAnimationFrontend {
   }
 
   static _CssTiming _parseCssTimingFunction(String? raw) {
-    if (raw == null) return const _CssTiming.bezier(<double>[0.25, 0.1, 0.25, 1.0]);
+    if (raw == null) {
+      return const _CssTiming.bezier(<double>[0.25, 0.1, 0.25, 1.0]);
+    }
     final String s = raw.trim().toLowerCase();
     switch (s) {
       case 'linear':
@@ -6236,7 +6556,8 @@ final class SvgAnimationFrontend {
       switch (child.name.local) {
         case 'animate':
         case 'animateColor':
-          final String attr = (child.getAttribute('attributeName') ?? '').trim();
+          final String attr =
+              (child.getAttribute('attributeName') ?? '').trim();
           if (attr == 'fill' && curFillPaintId == null) {
             curFillPaintId = _ensureAnimatedPaint(
               node,
@@ -6262,7 +6583,8 @@ final class SvgAnimationFrontend {
           );
           _recordSmilTrackMeta(child, before, ctx);
         case 'set':
-          final String attr = (child.getAttribute('attributeName') ?? '').trim();
+          final String attr =
+              (child.getAttribute('attributeName') ?? '').trim();
           if (attr == 'fill' && curFillPaintId == null) {
             curFillPaintId = _ensureAnimatedPaint(
               node,
@@ -6398,11 +6720,12 @@ final class SvgAnimationFrontend {
       geom.verbs = unifiedVerbs;
       geom.coordinates = List<double>.of(baseCoords);
 
-      final List<List<double>> coordLists = valSpec.mode == _SmilValueMode.toOnly
-          ? (hasBasePath
-              ? <List<double>>[unifiedCoords[0], unifiedCoords[1]]
-              : <List<double>>[unifiedCoords[0], unifiedCoords[0]])
-          : (hasBasePath ? unifiedCoords.sublist(1) : unifiedCoords);
+      final List<List<double>> coordLists =
+          valSpec.mode == _SmilValueMode.toOnly
+              ? (hasBasePath
+                  ? <List<double>>[unifiedCoords[0], unifiedCoords[1]]
+                  : <List<double>>[unifiedCoords[0], unifiedCoords[0]])
+              : (hasBasePath ? unifiedCoords.sublist(1) : unifiedCoords);
       if (coordLists.isEmpty) return;
 
       final List<double> keyTimes = calcMode == 'paced'
@@ -6460,9 +6783,8 @@ final class SvgAnimationFrontend {
     // Animated stroke-dasharray (`H-SVG-6`)
     if (attr == 'stroke-dasharray' && strokePaintId != null) {
       final List<double>? baseDash = ctx.doc.paints[strokePaintId].dashArray;
-      final String baseDashStr = baseDash != null && baseDash.isNotEmpty
-          ? baseDash.join(' ')
-          : 'none';
+      final String baseDashStr =
+          baseDash != null && baseDash.isNotEmpty ? baseDash.join(' ') : 'none';
       final List<String> rawValues = switch (valSpec.mode) {
         _SmilValueMode.valueList => valSpec.values,
         _SmilValueMode.fromTo => <String>[valSpec.from!, valSpec.to!],
@@ -6493,10 +6815,9 @@ final class SvgAnimationFrontend {
               accumulateSum: accumulateSum,
             )
           : baseKfs;
-      final List<double> revertDash =
-          (baseDash != null && baseDash.isNotEmpty)
-              ? List<double>.of(baseDash)
-              : <double>[1e5, 0.0];
+      final List<double> revertDash = (baseDash != null && baseDash.isNotEmpty)
+          ? List<double>.of(baseDash)
+          : <double>[1e5, 0.0];
       final List<IrKeyframe> kfs = <IrKeyframe>[
         if (beginSec > 1e-4 && baseDash != null && baseDash.isNotEmpty)
           IrKeyframe(
@@ -6533,17 +6854,21 @@ final class SvgAnimationFrontend {
       final int? targetPaint = attr == 'fill' ? fillPaintId : strokePaintId;
       if (targetPaint == null) return;
       final int baseColor = ctx.doc.paints[targetPaint].color;
-      int parseAnimColor(String rv) =>
-          rv.trim().toLowerCase() == 'none'
-              ? 0x00000000
-              : (parseCssColor(rv) ?? 0xFF000000);
+      int parseAnimColor(String rv) => rv.trim().toLowerCase() == 'none'
+          ? 0x00000000
+          : (parseCssColor(rv) ?? 0xFF000000);
 
       final List<int> colors;
       switch (valSpec.mode) {
         case _SmilValueMode.valueList:
-          colors = <int>[for (final String rv in valSpec.values) parseAnimColor(rv)];
+          colors = <int>[
+            for (final String rv in valSpec.values) parseAnimColor(rv)
+          ];
         case _SmilValueMode.fromTo:
-          colors = <int>[parseAnimColor(valSpec.from!), parseAnimColor(valSpec.to!)];
+          colors = <int>[
+            parseAnimColor(valSpec.from!),
+            parseAnimColor(valSpec.to!)
+          ];
         case _SmilValueMode.toOnly:
           colors = <int>[baseColor, parseAnimColor(valSpec.to!)];
         case _SmilValueMode.fromBy:
@@ -6805,7 +7130,9 @@ final class SvgAnimationFrontend {
     bool effectiveAdditiveSum = additiveSum;
     switch (valSpec.mode) {
       case _SmilValueMode.valueList:
-        rawVals = <double>[for (final String rv in valSpec.values) parseNum(rv)];
+        rawVals = <double>[
+          for (final String rv in valSpec.values) parseNum(rv)
+        ];
       case _SmilValueMode.fromTo:
         rawVals = <double>[parseNum(valSpec.from!), parseNum(valSpec.to!)];
       case _SmilValueMode.fromBy:
@@ -6925,7 +7252,8 @@ final class SvgAnimationFrontend {
               kf.vec2X += r * lastBase.vec2X;
               kf.vec2Y += r * lastBase.vec2Y;
             case KeyframeValueType.floatList:
-              if (kf.floatListValue != null && lastBase.floatListValue != null) {
+              if (kf.floatListValue != null &&
+                  lastBase.floatListValue != null) {
                 final int n = math.min(
                   kf.floatListValue!.length,
                   lastBase.floatListValue!.length,
@@ -7047,8 +7375,7 @@ final class SvgAnimationFrontend {
     int maxLen = 2;
     for (final String rv in rawValues) {
       final String s = rv.trim().toLowerCase();
-      List<double> nums =
-          s == 'none' ? <double>[] : _parseNumberList(s);
+      List<double> nums = s == 'none' ? <double>[] : _parseNumberList(s);
       if (nums.isEmpty) {
         nums = <double>[1e5, 0.0];
       } else if (nums.length.isOdd) {
@@ -7485,15 +7812,14 @@ final class SvgAnimationFrontend {
     // Clear raw affineMatrix if animated via TRS so runtime composes cleanly.
     node.transform.affineMatrix = null;
 
-    List<IrKeyframe> maybeUnroll(List<IrKeyframe> baseKfs) =>
-        finiteReps != null
-            ? _unrollFiniteRepeats(
-                baseKfs: baseKfs,
-                durFrame: durSec * ctx.fps,
-                repeatCount: finiteReps,
-                accumulateSum: accumulateSum,
-              )
-            : baseKfs;
+    List<IrKeyframe> maybeUnroll(List<IrKeyframe> baseKfs) => finiteReps != null
+        ? _unrollFiniteRepeats(
+            baseKfs: baseKfs,
+            durFrame: durSec * ctx.fps,
+            repeatCount: finiteReps,
+            accumulateSum: accumulateSum,
+          )
+        : baseKfs;
 
     void addTfTrack({
       required AnimatedProperty property,
@@ -7536,9 +7862,14 @@ final class SvgAnimationFrontend {
         final List<(double, double)> pts;
         switch (valSpec.mode) {
           case _SmilValueMode.valueList:
-            pts = <(double, double)>[for (final String rv in valSpec.values) parseTx(rv)];
+            pts = <(double, double)>[
+              for (final String rv in valSpec.values) parseTx(rv)
+            ];
           case _SmilValueMode.fromTo:
-            pts = <(double, double)>[parseTx(valSpec.from!), parseTx(valSpec.to!)];
+            pts = <(double, double)>[
+              parseTx(valSpec.from!),
+              parseTx(valSpec.to!)
+            ];
           case _SmilValueMode.fromBy:
             final (double fx, double fy) = parseTx(valSpec.from!);
             final (double bx, double by) = parseTx(valSpec.by!);
@@ -7586,9 +7917,14 @@ final class SvgAnimationFrontend {
         final List<(double, double)> pts;
         switch (valSpec.mode) {
           case _SmilValueMode.valueList:
-            pts = <(double, double)>[for (final String rv in valSpec.values) parseSc(rv)];
+            pts = <(double, double)>[
+              for (final String rv in valSpec.values) parseSc(rv)
+            ];
           case _SmilValueMode.fromTo:
-            pts = <(double, double)>[parseSc(valSpec.from!), parseSc(valSpec.to!)];
+            pts = <(double, double)>[
+              parseSc(valSpec.from!),
+              parseSc(valSpec.to!)
+            ];
           case _SmilValueMode.fromBy:
             final (double fx, double fy) = parseSc(valSpec.from!);
             final (double bx, double by) = parseSc(valSpec.by!);
@@ -7717,7 +8053,9 @@ final class SvgAnimationFrontend {
         final List<double> rads;
         switch (valSpec.mode) {
           case _SmilValueMode.valueList:
-            rads = <double>[for (final String rv in valSpec.values) parseDeg(rv)];
+            rads = <double>[
+              for (final String rv in valSpec.values) parseDeg(rv)
+            ];
           case _SmilValueMode.fromTo:
             rads = <double>[parseDeg(valSpec.from!), parseDeg(valSpec.to!)];
           case _SmilValueMode.fromBy:
@@ -7794,9 +8132,14 @@ final class SvgAnimationFrontend {
       final List<(double, double)> pts;
       switch (valSpec.mode) {
         case _SmilValueMode.valueList:
-          pts = <(double, double)>[for (final String rv in valSpec.values) parsePt(rv)];
+          pts = <(double, double)>[
+            for (final String rv in valSpec.values) parsePt(rv)
+          ];
         case _SmilValueMode.fromTo:
-          pts = <(double, double)>[parsePt(valSpec.from!), parsePt(valSpec.to!)];
+          pts = <(double, double)>[
+            parsePt(valSpec.from!),
+            parsePt(valSpec.to!)
+          ];
         case _SmilValueMode.fromBy:
           final (double fx, double fy) = parsePt(valSpec.from!);
           final (double bx, double by) = parsePt(valSpec.by!);
@@ -8282,7 +8625,8 @@ final class SvgAnimationFrontend {
       }
       if (matched.length > 1) {
         matched.sort((_CssRule a, _CssRule b) {
-          final int sp = a.selector.specificity.compareTo(b.selector.specificity);
+          final int sp =
+              a.selector.specificity.compareTo(b.selector.specificity);
           return sp != 0 ? sp : a.order.compareTo(b.order);
         });
       }
@@ -8364,7 +8708,10 @@ final class SvgAnimationFrontend {
 
   static List<double> _parseNumberList(String raw) {
     final RegExp re = RegExp(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?');
-    return re.allMatches(raw).map((RegExpMatch m) => double.parse(m.group(0)!)).toList();
+    return re
+        .allMatches(raw)
+        .map((RegExpMatch m) => double.parse(m.group(0)!))
+        .toList();
   }
 
   static List<_CssDecl> _parseStyleAttrDecls(XmlElement el) {
@@ -8454,7 +8801,8 @@ final class _SvgContext {
   double rootFontSize = 16.0;
 
   double get viewportDiag =>
-      math.sqrt(viewportWidth * viewportWidth + viewportHeight * viewportHeight) /
+      math.sqrt(
+          viewportWidth * viewportWidth + viewportHeight * viewportHeight) /
       math.sqrt2;
 
   final Map<String, XmlElement> elementsById = <String, XmlElement>{};
@@ -8723,7 +9071,8 @@ final class _SvgCssAstCollector extends css.Visitor {
       for (final css.Expression expr in node.expressions) {
         if (expr is css.PercentageTerm) {
           final Object v = expr.value;
-          final double? pct = v is num ? v.toDouble() : double.tryParse(expr.text);
+          final double? pct =
+              v is num ? v.toDouble() : double.tryParse(expr.text);
           if (pct != null) {
             _currentBlockOffsets.add((pct / 100.0).clamp(0.0, 1.0));
           }
@@ -8800,7 +9149,8 @@ final class _CssSelector {
         selector.simpleSelectorSequences;
     if (seqs.isEmpty) return null;
 
-    final List<List<css.SimpleSelector>> compounds = <List<css.SimpleSelector>>[];
+    final List<List<css.SimpleSelector>> compounds =
+        <List<css.SimpleSelector>>[];
     final List<_CssCombinator> combinators = <_CssCombinator>[];
     List<css.SimpleSelector> current = <css.SimpleSelector>[];
     int totalSpec = 0;
@@ -8861,13 +9211,11 @@ final class _CssSelector {
     if (expr == 'even') return index1Based.isEven;
     final int? exact = int.tryParse(expr);
     if (exact != null) return index1Based == exact;
-    final RegExpMatch? m =
-        RegExp(r'^([+-]?\d*)n([+-]\d+)?$').firstMatch(expr);
+    final RegExpMatch? m = RegExp(r'^([+-]?\d*)n([+-]\d+)?$').firstMatch(expr);
     if (m == null) return false;
     final String aStr = m.group(1)!;
-    final int a = aStr.isEmpty || aStr == '+'
-        ? 1
-        : (aStr == '-' ? -1 : int.parse(aStr));
+    final int a =
+        aStr.isEmpty || aStr == '+' ? 1 : (aStr == '-' ? -1 : int.parse(aStr));
     final int b = m.group(2) != null ? int.parse(m.group(2)!) : 0;
     if (a == 0) return index1Based == b;
     final int diff = index1Based - b;
@@ -8882,9 +9230,8 @@ final class _CssSelector {
     if (op == css_parser.TokenKind.NO_MATCH) return true;
     final Object? rawVal = sel.value;
     if (rawVal == null) return false;
-    final String target = rawVal is css.Identifier
-        ? rawVal.name
-        : rawVal.toString();
+    final String target =
+        rawVal is css.Identifier ? rawVal.name : rawVal.toString();
     return switch (op) {
       css_parser.TokenKind.EQUALS => attrVal == target,
       css_parser.TokenKind.INCLUDES =>
@@ -8994,7 +9341,8 @@ final class _CssSelector {
     return false;
   }
 
-  static bool _matchesCompound(List<css.SimpleSelector> compound, XmlElement el) {
+  static bool _matchesCompound(
+      List<css.SimpleSelector> compound, XmlElement el) {
     for (final css.SimpleSelector s in compound) {
       if (!_matchesSimple(s, el)) return false;
     }
@@ -9255,7 +9603,8 @@ final class _InheritedStyle {
       }
       if (matched.length > 1) {
         matched.sort((_CssRule a, _CssRule b) {
-          final int sp = a.selector.specificity.compareTo(b.selector.specificity);
+          final int sp =
+              a.selector.specificity.compareTo(b.selector.specificity);
           return sp != 0 ? sp : a.order.compareTo(b.order);
         });
       }
@@ -9314,7 +9663,8 @@ final class _InheritedStyle {
 
     // CSS cascade: inline/stylesheet (with !important) > presentation attribute
     String? get(String name) => cascadedCss[name] ?? el.getAttribute(name);
-    bool isInherit(String? v) => v != null && v.trim().toLowerCase() == 'inherit';
+    bool isInherit(String? v) =>
+        v != null && v.trim().toLowerCase() == 'inherit';
 
     // Resolve `font-size` first so `em` units on other properties use this
     // element's computed font size.
@@ -9476,9 +9826,7 @@ final class _InheritedStyle {
         ? fontWeight
         : (fwRaw == 'bold'
             ? 700
-            : (fwRaw == 'normal'
-                ? 400
-                : (int.tryParse(fwRaw) ?? fontWeight)));
+            : (fwRaw == 'normal' ? 400 : (int.tryParse(fwRaw) ?? fontWeight)));
     final String? fsRaw = get('font-style')?.trim().toLowerCase();
     final bool isItalic = (fsRaw == null || fsRaw == 'inherit')
         ? italic

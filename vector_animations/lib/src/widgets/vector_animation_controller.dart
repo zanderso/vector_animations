@@ -163,7 +163,8 @@ final class VectorAnimationController extends ChangeNotifier {
   /// Restricts linear timeline playback to `[startFrame, endFrame]` (clamped
   /// to the active clip's authored `[inPoint, outPoint]`).
   void setSegment(double startFrame, double endFrame) {
-    final double clipIn = _activeClip?.inPoint ?? _animation?.data.inPoint ?? 0.0;
+    final double clipIn =
+        _activeClip?.inPoint ?? _animation?.data.inPoint ?? 0.0;
     final double clipOut =
         _activeClip?.outPoint ?? _animation?.data.outPoint ?? 60.0;
     final double lo = startFrame.clamp(clipIn, clipOut);
@@ -342,7 +343,9 @@ final class VectorAnimationController extends ChangeNotifier {
       _usingStateMachine = false;
       _activeAnimationIndex = compiled.data.defaultAnimationIndex.clamp(
         0,
-        compiled.data.animations.isEmpty ? 0 : compiled.data.animations.length - 1,
+        compiled.data.animations.isEmpty
+            ? 0
+            : compiled.data.animations.length - 1,
       );
       if (_requestedAnimationName != null) {
         for (int i = 0; i < compiled.data.animations.length; i++) {
@@ -543,9 +546,7 @@ final class VectorAnimationController extends ChangeNotifier {
   /// Activates a state machine by [index].
   bool activateStateMachineByIndex(int index) {
     final CompiledAnimation? anim = _animation;
-    if (anim == null ||
-        index < 0 ||
-        index >= anim.data.stateMachines.length) {
+    if (anim == null || index < 0 || index >= anim.data.stateMachines.length) {
       return false;
     }
     final StateMachineData sm = anim.data.stateMachines[index];

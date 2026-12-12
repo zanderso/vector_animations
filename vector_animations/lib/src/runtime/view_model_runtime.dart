@@ -123,8 +123,7 @@ final class LiveViewModelInstance {
         colors = List<int>.filled(def.properties.length, 0),
         enums = List<int>.filled(def.properties.length, 0),
         triggers = List<bool>.filled(def.properties.length, false),
-        nestedRefLocalIndices =
-            List<int>.filled(def.properties.length, -1),
+        nestedRefLocalIndices = List<int>.filled(def.properties.length, -1),
         nestedInstances =
             List<LiveViewModelInstance?>.filled(def.properties.length, null),
         initialListGlobalIndices = List<List<int>>.generate(
@@ -405,10 +404,10 @@ final class ViewModelRuntime {
     if (!identical(_activeInstanceByVm[viewModelIndex], instance)) {
       _activeInstanceByVm[viewModelIndex] = instance;
       version++;
-      final int propCount = viewModelIndex >= 0 &&
-              viewModelIndex < data.viewModels.length
-          ? data.viewModels[viewModelIndex].properties.length
-          : 0;
+      final int propCount =
+          viewModelIndex >= 0 && viewModelIndex < data.viewModels.length
+              ? data.viewModels[viewModelIndex].properties.length
+              : 0;
       for (int pi = 0; pi < propCount; pi++) {
         _notifyPropertyChanged(instance, pi);
       }
@@ -1019,9 +1018,7 @@ final class ViewModelRuntime {
             boolVal = !boolVal;
             numVal = boolVal ? 1.0 : 0.0;
           case DataConverterStepKind.boolToNumber:
-            numVal = boolVal
-                ? (step.p0 != 0.0 ? step.p0 : 1.0)
-                : step.p1;
+            numVal = boolVal ? (step.p0 != 0.0 ? step.p0 : 1.0) : step.p1;
             colorVal = null;
           case DataConverterStepKind.interpolate:
             if (interpolatorForStep != null) {
@@ -1097,9 +1094,8 @@ final class ViewModelRuntime {
         ViewModelPropertyKind.enumVal => r!.$1.enums[r.$2].toDouble(),
         _ => getNumber(db.sourcePath, context: context),
       };
-      bool boolVal = pKind == ViewModelPropertyKind.boolean
-          ? r!.$1.bools[r.$2]
-          : v != 0.0;
+      bool boolVal =
+          pKind == ViewModelPropertyKind.boolean ? r!.$1.bools[r.$2] : v != 0.0;
       for (int si = 0; si < db.converterChain.length; si++) {
         final DataConverterStepData step = db.converterChain[si];
         switch (step.kind) {
@@ -1138,7 +1134,8 @@ final class ViewModelRuntime {
         final double t = (v / maxIn).clamp(0.0, 1.0);
         final int maxVm = db.targetSubId >> 8;
         final int maxProp = db.targetSubId & 0xFF;
-        final double maxOut = getNumber(<int>[maxVm, maxProp], context: context);
+        final double maxOut =
+            getNumber(<int>[maxVm, maxProp], context: context);
         v = t * maxOut;
       case DataBindConverterKind.boolToNumber:
         return getBool(db.sourcePath, context: context)

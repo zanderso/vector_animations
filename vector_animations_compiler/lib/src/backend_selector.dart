@@ -765,7 +765,8 @@ final class BackendSelector {
               }
             } else {
               inStaticRun = false;
-              if (shapeHasMorph || (p.style == CodecPaintStyle.fill && shapeVerbs > 64)) {
+              if (shapeHasMorph ||
+                  (p.style == CodecPaintStyle.fill && shapeVerbs > 64)) {
                 estimatedVgpuStencils++;
                 estimatedVgpuCmds += 2;
               } else {
@@ -815,12 +816,13 @@ final class BackendSelector {
         final bool nodeIsClipped = inClip || node.masks.isNotEmpty;
 
         if (!_kBasicGpuBlends.contains(node.blendMode)) {
-          final bool canTopLevelProg = _isProgrammableW3cBlend(node.blendMode) &&
-              !inOffscreen &&
-              !nodeIsClipped &&
-              !nodeHasMatte &&
-              !nodeHasPostFx &&
-              (node.kind == NodeKind.shape || nodeIsGroupOpacityLayer);
+          final bool canTopLevelProg =
+              _isProgrammableW3cBlend(node.blendMode) &&
+                  !inOffscreen &&
+                  !nodeIsClipped &&
+                  !nodeHasMatte &&
+                  !nodeHasPostFx &&
+                  (node.kind == NodeKind.shape || nodeIsGroupOpacityLayer);
           if (!canTopLevelProg) {
             hasUnsupportedGpuBlends = true;
           }
@@ -993,8 +995,8 @@ final class BackendSelector {
 
     switch (fmt) {
       case OutputFormat.vanim:
-        final int dynNodes =
-            math.max(1, (m.nodeCount * (1.0 - m.staticSubtreeRatio * 0.85)).round());
+        final int dynNodes = math.max(
+            1, (m.nodeCount * (1.0 - m.staticSubtreeRatio * 0.85)).round());
         final int staticPics = m.staticShapeCount >= 2 ? 1 : 0;
         final double cEval = isDesktop ? 0.55 : 3.2;
         final double cNode = isDesktop ? 0.45 : 2.8;
@@ -1015,14 +1017,18 @@ final class BackendSelector {
                 (cDraw * math.max(1, m.shapeCount - m.staticShapeCount) +
                     cSegTess * m.estimatedSegments * dynFrac +
                     cLayer * m.estimatedSaveLayers +
-                    (m.staticShapeCount > 0 ? (isDesktop ? 40.0 : 250.0) : 0.0));
-        final double coldMs = 1.0 + m.nodeCount * 0.01 + m.imageBytes / 200000.0;
+                    (m.staticShapeCount > 0
+                        ? (isDesktop ? 40.0 : 250.0)
+                        : 0.0));
+        final double coldMs =
+            1.0 + m.nodeCount * 0.01 + m.imageBytes / 200000.0;
         final int estBytes = 512 +
             m.nodeCount * 28 +
             m.keyframeCount * 10 +
             m.estimatedSegments * 6 +
             m.imageBytes;
-        final double frameUs = math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
+        final double frameUs =
+            math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
         final double score = wFrame * (frameUs / 100.0) +
             wCold * (coldMs / 200.0) +
             wSize * (estBytes / 4096.0);
@@ -1052,7 +1058,8 @@ final class BackendSelector {
             m.shapeCount * 420 +
             m.estimatedSegments * 48 +
             m.keyframeCount * 36;
-        final double frameUs = math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
+        final double frameUs =
+            math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
         final double score = wFrame * (frameUs / 100.0) +
             wCold * (coldMs / 200.0) +
             wSize * (estBytes / 4096.0);
@@ -1085,7 +1092,8 @@ final class BackendSelector {
             m.imageBytes;
         // Penalize VGPU slightly for high-res raster images (no mipmaps yet)
         final double mipPenalty = m.hasImages ? (isDesktop ? 8.0 : 18.0) : 0.0;
-        final double frameUs = math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
+        final double frameUs =
+            math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
         final double score = wFrame * (frameUs / 100.0) +
             wCold * (coldMs / 200.0) +
             wSize * (estBytes / 4096.0) +

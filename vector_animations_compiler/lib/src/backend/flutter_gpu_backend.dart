@@ -134,7 +134,8 @@ final class _GpuEmitter {
   final List<double> kfFloats = <double>[];
   final Map<int, int> _irTrackToGpuTrack = <int, int>{};
   final Map<(TrackTargetKind, int, int, AnimatedProperty), int>
-      _multiClipTrackSlots = <(TrackTargetKind, int, int, AnimatedProperty), int>{};
+      _multiClipTrackSlots =
+      <(TrackTargetKind, int, int, AnimatedProperty), int>{};
   int _multiClipCount = 1;
   int _multiClipStride = 0;
 
@@ -162,25 +163,32 @@ final class _GpuEmitter {
   final List<double> morphPoses = <double>[]; // 2 f32 per pose vertex
   final List<int> morphClipEntries = <int>[]; // 2 u32 per (group, clip)
   int morphVertCount = 0;
-  final Map<(int geomId, int isStroke, int strokeHash, int trRemap, int timeKey),
-          _MorphMeshInfo> _morphMeshCache =
-      <(int, int, int, int, int), _MorphMeshInfo>{};
+  final Map<
+          (int geomId, int isStroke, int strokeHash, int trRemap, int timeKey),
+          _MorphMeshInfo>
+      _morphMeshCache = <(int, int, int, int, int), _MorphMeshInfo>{};
 
   // GPU skeletal skinning tables (`SkinEval`, writes into shared DynamicVertices)
-  final List<int> skinGroups = <int>[]; // 4 u32 per group: [shapeNodeIdx, tendonOff, tendonCnt, outBase]
+  final List<int> skinGroups =
+      <int>[]; // 4 u32 per group: [shapeNodeIdx, tendonOff, tendonCnt, outBase]
   final List<double> skinTendons = <double>[]; // 8 f32 (2 vec4) per tendon
-  final List<double> skinVertices = <double>[]; // 4 f32 (1 vec4) per skinned vertex
-  final List<int> skinVertMap = <int>[]; // 2 u32 per skinned vertex: [groupIdx, localVertIdx]
+  final List<double> skinVertices =
+      <double>[]; // 4 f32 (1 vec4) per skinned vertex
+  final List<int> skinVertMap =
+      <int>[]; // 2 u32 per skinned vertex: [groupIdx, localVertIdx]
   int skinVertCount = 0;
   final Map<int, IrGeometrySkin> _skinByGeomId = <int, IrGeometrySkin>{};
-  final List<_PendingGpuSkinGroup> _pendingSkinGroups = <_PendingGpuSkinGroup>[];
+  final List<_PendingGpuSkinGroup> _pendingSkinGroups =
+      <_PendingGpuSkinGroup>[];
 
   // Geometry vertex/index buffers
   final List<double> fillVerts = <double>[]; // 2 f32 per vert
   final List<int> fillIndices = <int>[];
-  final List<double> staticVerts = <double>[]; // 6 f32 per vert (x, y, r, g, b, a)
+  final List<double> staticVerts =
+      <double>[]; // 6 f32 per vert (x, y, r, g, b, a)
   final List<int> staticIndices = <int>[];
-  final List<double> strokeVerts = <double>[]; // 8 f32 per vert (x, y, dx, dy, normArc, rawArc, normDenom, isClosed)
+  final List<double> strokeVerts =
+      <double>[]; // 8 f32 per vert (x, y, dx, dy, normArc, rawArc, normDenom, isClosed)
   final List<int> strokeIndices = <int>[];
   final List<double> imageVerts = <double>[]; // 4 f32 per vert (x, y, u, v)
   final List<int> imageIndices = <int>[];
@@ -210,7 +218,8 @@ final class _GpuEmitter {
       <Map<(TrackTargetKind, int, int, AnimatedProperty), IrTrack>>[];
 
   // Precomp-flattening: maps (compIdx, nodeId) -> children list
-  final List<Map<int, List<IrNode>>> _childrenByComp = <Map<int, List<IrNode>>>[];
+  final List<Map<int, List<IrNode>>> _childrenByComp =
+      <Map<int, List<IrNode>>>[];
   final List<Map<int, IrNode>> _nodeByIdByComp = <Map<int, IrNode>>[];
   final List<List<IrNode>> _rootsByComp = <List<IrNode>>[];
 
@@ -266,8 +275,9 @@ final class _GpuEmitter {
     // and `instance_eval.comp` can blend up to 4 active clips natively on GPU!
     Uint8List? stateMachineBytes;
     final int totalRootNodes = doc.compositions.isNotEmpty
-        ? doc.compositions[
-                doc.defaultCompositionIndex.clamp(0, doc.compositions.length - 1)]
+        ? doc
+            .compositions[doc.defaultCompositionIndex
+                .clamp(0, doc.compositions.length - 1)]
             .nodes
             .length
         : 0;
@@ -385,8 +395,12 @@ final class _GpuEmitter {
             if (tr.property == AnimatedProperty.gradientStops) continue;
             final int keyComp =
                 tr.targetKind == TrackTargetKind.node ? tr.compositionIndex : 0;
-            final int? slot = _multiClipTrackSlots[
-                (tr.targetKind, keyComp, tr.targetId, tr.property)];
+            final int? slot = _multiClipTrackSlots[(
+              tr.targetKind,
+              keyComp,
+              tr.targetId,
+              tr.property
+            )];
             if (slot == null) continue;
             final (int kfOff, int kfCnt, int vtype, int stride) =
                 _appendTrackKeyframes(tr);
@@ -443,12 +457,54 @@ final class _GpuEmitter {
     _allocDrawDefZero();
 
     // Build gradient LUT rows for every gradient shader up-front so gradRowV is exact
-    final Map<int, List<(double frame, int row, InterpolationMode mode, double x1, double y1, double x2, double y2)>>
-        pendingAnimGradTracks =
-        <int, List<(double, int, InterpolationMode, double, double, double, double)>>{};
-    final Map<int, Map<int, List<(double frame, int row, InterpolationMode mode, double x1, double y1, double x2, double y2)>>>
-        pendingMultiClipGradTracks =
-        <int, Map<int, List<(double, int, InterpolationMode, double, double, double, double)>>>{};
+    final Map<
+        int,
+        List<
+            (
+              double frame,
+              int row,
+              InterpolationMode mode,
+              double x1,
+              double y1,
+              double x2,
+              double y2
+            )>> pendingAnimGradTracks = <int,
+        List<
+            (
+              double,
+              int,
+              InterpolationMode,
+              double,
+              double,
+              double,
+              double
+            )>>{};
+    final Map<
+        int,
+        Map<
+            int,
+            List<
+                (
+                  double frame,
+                  int row,
+                  InterpolationMode mode,
+                  double x1,
+                  double y1,
+                  double x2,
+                  double y2
+                )>>> pendingMultiClipGradTracks = <int,
+        Map<
+            int,
+            List<
+                (
+                  double,
+                  int,
+                  InterpolationMode,
+                  double,
+                  double,
+                  double,
+                  double
+                )>>>{};
     for (int sid = 0; sid < doc.shaders.length; sid++) {
       final IrShader sh = doc.shaders[sid];
       if (sh.kind == ShaderKind.customGlsl) {
@@ -463,18 +519,53 @@ final class _GpuEmitter {
           sh.kind == ShaderKind.radialGradient ||
           sh.kind == ShaderKind.sweepGradient) {
         if (_multiClipCount > 1 && _multiClipStride > 0) {
-          final int? slot = _multiClipTrackSlots[
-              (TrackTargetKind.shader, 0, sid, AnimatedProperty.gradientStops)];
+          final int? slot = _multiClipTrackSlots[(
+            TrackTargetKind.shader,
+            0,
+            sid,
+            AnimatedProperty.gradientStops
+          )];
           if (slot != null) {
-            final Map<int, List<(double, int, InterpolationMode, double, double, double, double)>>
-                perClip =
-                <int, List<(double, int, InterpolationMode, double, double, double, double)>>{};
+            final Map<
+                int,
+                List<
+                    (
+                      double,
+                      int,
+                      InterpolationMode,
+                      double,
+                      double,
+                      double,
+                      double
+                    )>> perClip = <int,
+                List<
+                    (
+                      double,
+                      int,
+                      InterpolationMode,
+                      double,
+                      double,
+                      double,
+                      double
+                    )>>{};
             for (int ci = 0; ci < _multiClipCount; ci++) {
-              final IrTrack? tr = _clipTrackLookups[ci][
-                  (TrackTargetKind.shader, 0, sid, AnimatedProperty.gradientStops)];
+              final IrTrack? tr = _clipTrackLookups[ci][(
+                TrackTargetKind.shader,
+                0,
+                sid,
+                AnimatedProperty.gradientStops
+              )];
               if (tr == null || tr.keyframes.isEmpty) continue;
-              final List<(double, int, InterpolationMode, double, double, double, double)>
-                  entries = _bakeAnimatedGradientLutRows(tr);
+              final List<
+                  (
+                    double,
+                    int,
+                    InterpolationMode,
+                    double,
+                    double,
+                    double,
+                    double
+                  )> entries = _bakeAnimatedGradientLutRows(tr);
               if (entries.isNotEmpty) {
                 perClip[ci] = entries;
               }
@@ -493,8 +584,16 @@ final class _GpuEmitter {
           AnimatedProperty.gradientStops,
         );
         if (stopsIrIdx != null && _irTracks[stopsIrIdx].keyframes.length >= 2) {
-          final List<(double, int, InterpolationMode, double, double, double, double)>
-              entries = _bakeAnimatedGradientLutRows(_irTracks[stopsIrIdx]);
+          final List<
+              (
+                double,
+                int,
+                InterpolationMode,
+                double,
+                double,
+                double,
+                double
+              )> entries = _bakeAnimatedGradientLutRows(_irTracks[stopsIrIdx]);
           if (entries.isNotEmpty) {
             _shaderIdToLutRow[sid] = entries.first.$2;
             pendingAnimGradTracks[sid] = entries;
@@ -505,22 +604,65 @@ final class _GpuEmitter {
       }
     }
     // Now that total gradLutRows is final, intern scalar gradRowV GPU tracks
-    for (final MapEntry<int, List<(double, int, InterpolationMode, double, double, double, double)>>
-        e in pendingAnimGradTracks.entries) {
+    for (final MapEntry<
+        int,
+        List<
+            (
+              double,
+              int,
+              InterpolationMode,
+              double,
+              double,
+              double,
+              double
+            )>> e in pendingAnimGradTracks.entries) {
       _shaderIdToGradRowVTrack[e.key] = _internGradRowVTrack(e.value);
     }
-    for (final MapEntry<int, Map<int, List<(double, int, InterpolationMode, double, double, double, double)>>>
-        e in pendingMultiClipGradTracks.entries) {
+    for (final MapEntry<
+        int,
+        Map<
+            int,
+            List<
+                (
+                  double,
+                  int,
+                  InterpolationMode,
+                  double,
+                  double,
+                  double,
+                  double
+                )>>> e in pendingMultiClipGradTracks.entries) {
       final int sid = e.key;
-      final int slot = _multiClipTrackSlots[
-          (TrackTargetKind.shader, 0, sid, AnimatedProperty.gradientStops)]!;
+      final int slot = _multiClipTrackSlots[(
+        TrackTargetKind.shader,
+        0,
+        sid,
+        AnimatedProperty.gradientStops
+      )]!;
       final double denom = math.max(gradLutRows, 1).toDouble();
-      for (final MapEntry<int, List<(double, int, InterpolationMode, double, double, double, double)>>
-          ce in e.value.entries) {
+      for (final MapEntry<
+          int,
+          List<
+              (
+                double,
+                int,
+                InterpolationMode,
+                double,
+                double,
+                double,
+                double
+              )>> ce in e.value.entries) {
         final int ci = ce.key;
         final int kfOffset = kfFloats.length;
-        for (final (double frame, int row, InterpolationMode mode, double x1, double y1, double x2, double y2)
-            in ce.value) {
+        for (final (
+              double frame,
+              int row,
+              InterpolationMode mode,
+              double x1,
+              double y1,
+              double x2,
+              double y2
+            ) in ce.value) {
           final double m = switch (mode) {
             InterpolationMode.hold => 0.0,
             InterpolationMode.linear => 1.0,
@@ -667,8 +809,7 @@ final class _GpuEmitter {
       morphClipEntries: Uint32List.fromList(morphClipEntries),
     );
 
-    final Uint8List bytes =
-        VgpuCodec.encode(data, compress: options.compress);
+    final Uint8List bytes = VgpuCodec.encode(data, compress: options.compress);
 
     final int totalVerts = (fillVerts.length ~/ 2) +
         (staticVerts.length ~/ 6) +
@@ -1048,7 +1189,8 @@ final class _GpuEmitter {
         for (int s = 1; s < steps; s++) {
           final double raw = s / steps;
           final double u = kf.interpolation == InterpolationMode.cubicBezier
-              ? _solveCubicEaseCpu(raw, kf.easingX1, kf.easingY1, kf.easingX2, kf.easingY2)
+              ? _solveCubicEaseCpu(
+                  raw, kf.easingX1, kf.easingY1, kf.easingX2, kf.easingY2)
               : raw;
           final int subRow = bakeFromPacked(av, bv, u);
           final double subFrame = kf.frame + (nxt.frame - kf.frame) * raw;
@@ -1060,13 +1202,21 @@ final class _GpuEmitter {
   }
 
   int _internGradRowVTrack(
-    List<(double, int, InterpolationMode, double, double, double, double)> entries,
+    List<(double, int, InterpolationMode, double, double, double, double)>
+        entries,
   ) {
     final int gpuIdx = trackHeaders.length ~/ 4;
     final int kfOffset = kfFloats.length;
     final double denom = math.max(gradLutRows, 1).toDouble();
-    for (final (double frame, int row, InterpolationMode mode, double x1, double y1, double x2, double y2)
-        in entries) {
+    for (final (
+          double frame,
+          int row,
+          InterpolationMode mode,
+          double x1,
+          double y1,
+          double x2,
+          double y2
+        ) in entries) {
       final double m = switch (mode) {
         InterpolationMode.hold => 0.0,
         InterpolationMode.linear => 1.0,
@@ -1179,36 +1329,36 @@ final class _GpuEmitter {
     }
 
     // Look up node-level tracks
-    final int trPos =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.position);
-    final int trPosX =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.positionX);
-    final int trPosY =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.positionY);
-    final int trAnchor =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.anchor);
-    final int trScale =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.scale);
-    final int trScaleX =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.scaleX);
-    final int trScaleY =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.scaleY);
-    final int trRot =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.rotation);
-    final int trSkew =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.skew);
-    final int trSkewAxis =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.skewAxis);
-    final int trOpacity =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.opacity);
-    final int trVisible =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.visible);
-    final int trAffine =
-        _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.affineMatrix);
-    final int trMotion = _findGpuTrack(
-        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.motionPathProgress);
-    final int trSolo = _findGpuTrack(
-        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.soloActiveChild);
+    final int trPos = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.position);
+    final int trPosX = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.positionX);
+    final int trPosY = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.positionY);
+    final int trAnchor = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.anchor);
+    final int trScale = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.scale);
+    final int trScaleX = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.scaleX);
+    final int trScaleY = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.scaleY);
+    final int trRot = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.rotation);
+    final int trSkew = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.skew);
+    final int trSkewAxis = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.skewAxis);
+    final int trOpacity = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.opacity);
+    final int trVisible = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.visible);
+    final int trAffine = _findGpuTrack(
+        TrackTargetKind.node, compIdx, node.id, AnimatedProperty.affineMatrix);
+    final int trMotion = _findGpuTrack(TrackTargetKind.node, compIdx, node.id,
+        AnimatedProperty.motionPathProgress);
+    final int trSolo = _findGpuTrack(TrackTargetKind.node, compIdx, node.id,
+        AnimatedProperty.soloActiveChild);
 
     int motionStart = 0;
     int motionCount = 0;
@@ -1299,8 +1449,7 @@ final class _GpuEmitter {
         (!node.outFrame.isFinite || node.outFrame >= localOut - 1e-4)
             ? 1e9
             : node.outFrame;
-    final double timeSlot =
-        timeRemapGpuTrack >= 0 ? timeRemapFps : timeOffset;
+    final double timeSlot = timeRemapGpuTrack >= 0 ? timeRemapFps : timeOffset;
 
     // Detect group-level opacity isolation (e.g. SVG `<g opacity="...">` with
     // multiple overlapping children): render subtree at full opacity into an
@@ -1321,7 +1470,8 @@ final class _GpuEmitter {
       if (fx.kind == EffectKind.fillOverlay) preFillFx = fx;
       if (fx.kind == EffectKind.colorMatrix) preColorMatFx = fx;
     }
-    bool subtreeHasLayerEffects(int cIdx, IrNode rootNode, [Set<int>? visitedComps]) {
+    bool subtreeHasLayerEffects(int cIdx, IrNode rootNode,
+        [Set<int>? visitedComps]) {
       final List<IrNode>? kids = _childrenByComp[cIdx][rootNode.id];
       if (kids != null) {
         for (final IrNode k in kids) {
@@ -1411,7 +1561,8 @@ final class _GpuEmitter {
       ..add(_i2f(gpuParentIdx))
       ..add(_i2f(flags))
       ..add(_i2f(motionCount))
-      ..add(_i2f(node.kind == NodeKind.solo ? node.soloActiveChild : soloOrdinal))
+      ..add(
+          _i2f(node.kind == NodeKind.solo ? node.soloActiveChild : soloOrdinal))
       // d6: trPos, trPosX, trPosY, trAnchor
       ..add(_i2f(trPos))
       ..add(_i2f(trPosX))
@@ -1653,22 +1804,23 @@ final class _GpuEmitter {
         final double dy = shadowFx.params.length > 1 ? shadowFx.params[1] : 0.0;
         final double sigma =
             shadowFx.params.length > 2 ? shadowFx.params[2] : 2.0;
-        final int argb =
-            shadowFx.intParams.isNotEmpty ? shadowFx.intParams.first : 0x80000000;
+        final int argb = shadowFx.intParams.isNotEmpty
+            ? shadowFx.intParams.first
+            : 0x80000000;
         final int dxQ = (dx * 16.0).round().clamp(-32768, 32767) & 0xFFFF;
         final int dyQ = (dy * 16.0).round().clamp(-32768, 32767) & 0xFFFF;
         final int packedOffset = (dxQ << 16) | dyQ;
         final int trPos = shadowFxId >= 0
-            ? _findGpuTrack(
-                TrackTargetKind.effect, compIdx, shadowFxId, AnimatedProperty.position)
+            ? _findGpuTrack(TrackTargetKind.effect, compIdx, shadowFxId,
+                AnimatedProperty.position)
             : -1;
         final int trCol = shadowFxId >= 0
-            ? _findGpuTrack(
-                TrackTargetKind.effect, compIdx, shadowFxId, AnimatedProperty.color)
+            ? _findGpuTrack(TrackTargetKind.effect, compIdx, shadowFxId,
+                AnimatedProperty.color)
             : -1;
         final int trSig = shadowFxId >= 0
-            ? _findGpuTrack(
-                TrackTargetKind.effect, compIdx, shadowFxId, AnimatedProperty.blurSigmaX)
+            ? _findGpuTrack(TrackTargetKind.effect, compIdx, shadowFxId,
+                AnimatedProperty.blurSigmaX)
             : -1;
         int packShadowTrack(int tr, String propName) {
           if (tr < 0) return 0;
@@ -1682,6 +1834,7 @@ final class _GpuEmitter {
           }
           return tr + 1;
         }
+
         final int packedTracks = packShadowTrack(trPos, 'position') |
             (packShadowTrack(trCol, 'color') << 10) |
             (packShadowTrack(trSig, 'blurSigma') << 20);
@@ -1729,10 +1882,22 @@ final class _GpuEmitter {
             0,
           );
           fgPasses++;
-        } else if (fx.kind == EffectKind.colorMatrix && fx.params.length >= 20) {
+        } else if (fx.kind == EffectKind.colorMatrix &&
+            fx.params.length >= 20) {
           final List<double> m = fx.params;
           const List<int> offDiagIndices = <int>[
-            1, 2, 3, 5, 7, 8, 10, 11, 13, 15, 16, 17,
+            1,
+            2,
+            3,
+            5,
+            7,
+            8,
+            10,
+            11,
+            13,
+            15,
+            16,
+            17,
           ];
           final bool hasOffDiag =
               offDiagIndices.any((int idx) => m[idx].abs() > 1e-4);
@@ -2086,9 +2251,15 @@ final class _GpuEmitter {
                   (worldAffine.d - 1.0).abs() < 1e-4 &&
                   worldAffine.tx.abs() < 1e-2 &&
                   worldAffine.ty.abs() < 1e-2 &&
-                  _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.position) < 0 &&
-                  _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.scale) < 0 &&
-                  _findGpuTrack(TrackTargetKind.node, compIdx, node.id, AnimatedProperty.rotation) < 0;
+                  _findGpuTrack(TrackTargetKind.node, compIdx, node.id,
+                          AnimatedProperty.position) <
+                      0 &&
+                  _findGpuTrack(TrackTargetKind.node, compIdx, node.id,
+                          AnimatedProperty.scale) <
+                      0 &&
+                  _findGpuTrack(TrackTargetKind.node, compIdx, node.id,
+                          AnimatedProperty.rotation) <
+                      0;
           int precompClipBit = 0;
           final bool wantsPrecompClip = subComp.clipToBounds &&
               !isFullCanvasIdentity &&
@@ -2165,7 +2336,8 @@ final class _GpuEmitter {
     }
 
     // Emit children
-    final List<IrNode> kids = _childrenByComp[compIdx][node.id] ?? const <IrNode>[];
+    final List<IrNode> kids =
+        _childrenByComp[compIdx][node.id] ?? const <IrNode>[];
     final bool isSolo = node.kind == NodeKind.solo;
     for (int i = 0; i < kids.length; i++) {
       _emitSubtree(
@@ -2212,8 +2384,7 @@ final class _GpuEmitter {
     required Map<int, int> compGpuNodes,
     bool ignoreNodeBlendMode = false,
   }) {
-    final double timeSlot =
-        timeRemapGpuTrack >= 0 ? timeRemapFps : timeOffset;
+    final double timeSlot = timeRemapGpuTrack >= 0 ? timeRemapFps : timeOffset;
     if (node.geometryIds.isEmpty || node.paintIds.isEmpty) return;
 
     // Shape-level modifiers: trimPath, roundCorners, repeater
@@ -2228,10 +2399,10 @@ final class _GpuEmitter {
       if (k == EffectKind.repeater) repeaterFxId = fxId;
     }
 
-    final double roundRadius = (roundFxId != null &&
-            doc.effects[roundFxId].params.isNotEmpty)
-        ? doc.effects[roundFxId].params[0]
-        : 0.0;
+    final double roundRadius =
+        (roundFxId != null && doc.effects[roundFxId].params.isNotEmpty)
+            ? doc.effects[roundFxId].params[0]
+            : 0.0;
 
     // Repeater setup
     int gpuRepIdx = -1;
@@ -2261,7 +2432,8 @@ final class _GpuEmitter {
           );
           if (irIdx != null) {
             for (final IrKeyframe kf in _irTracks[irIdx].keyframes) {
-              maxCopies = math.max(maxCopies, kf.scalarValue.round().clamp(1, 128));
+              maxCopies =
+                  math.max(maxCopies, kf.scalarValue.round().clamp(1, 128));
             }
           }
         }
@@ -2301,16 +2473,15 @@ final class _GpuEmitter {
         baseTrimStart = tfx.params[0];
         baseTrimEnd = tfx.params[1];
         baseTrimOffset = tfx.params[2];
-        trimSequential =
-            (tfx.intParams.isNotEmpty ? tfx.intParams.first : 0) ==
-                TrimPathMode.individually.index;
+        trimSequential = (tfx.intParams.isNotEmpty ? tfx.intParams.first : 0) ==
+            TrimPathMode.individually.index;
       }
-      trTrimStart = _findGpuTrack(
-          TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimStart);
+      trTrimStart = _findGpuTrack(TrackTargetKind.effect, compIdx, trimFxId,
+          AnimatedProperty.trimStart);
       trTrimEnd = _findGpuTrack(
           TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimEnd);
-      trTrimOffset = _findGpuTrack(
-          TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimOffset);
+      trTrimOffset = _findGpuTrack(TrackTargetKind.effect, compIdx, trimFxId,
+          AnimatedProperty.trimOffset);
     }
 
     // Check if single morph path, multi-geometry compound morph path (e.g.
@@ -2348,7 +2519,10 @@ final class _GpuEmitter {
     // Combine static contours across all node.geometryIds (when not morph/animated parametric/skinned)
     final List<_Contour> combinedContours = <_Contour>[];
     PathFillRule combinedFillRule = PathFillRule.nonZero;
-    if (!isSingleMorph && !isMultiMorph && !isAnimatedParametric && !isSkinned) {
+    if (!isSingleMorph &&
+        !isMultiMorph &&
+        !isAnimatedParametric &&
+        !isSkinned) {
       for (final int gid in node.geometryIds) {
         if (gid < 0 || gid >= doc.geometries.length) continue;
         final IrGeometry g = doc.geometries[gid];
@@ -2374,10 +2548,10 @@ final class _GpuEmitter {
       if (pid < 0 || pid >= doc.paints.length) continue;
       final IrPaint paint = doc.paints[pid];
 
-      final int trColor =
-          _findGpuTrack(TrackTargetKind.paint, compIdx, pid, AnimatedProperty.color);
-      final int trPaintOp =
-          _findGpuTrack(TrackTargetKind.paint, compIdx, pid, AnimatedProperty.opacity);
+      final int trColor = _findGpuTrack(
+          TrackTargetKind.paint, compIdx, pid, AnimatedProperty.color);
+      final int trPaintOp = _findGpuTrack(
+          TrackTargetKind.paint, compIdx, pid, AnimatedProperty.opacity);
       final int trStrokeW = _findGpuTrack(
           TrackTargetKind.paint, compIdx, pid, AnimatedProperty.strokeWidth);
       final int trDashOff = _findGpuTrack(
@@ -2398,10 +2572,10 @@ final class _GpuEmitter {
         if (_shaderIdToLutRow.containsKey(sid)) {
           gradShader = sh;
           gradLutRow = _shaderIdToLutRow[sid]!;
-          trGradStart = _findGpuTrack(
-              TrackTargetKind.shader, compIdx, sid, AnimatedProperty.gradientStart);
-          trGradEnd = _findGpuTrack(
-              TrackTargetKind.shader, compIdx, sid, AnimatedProperty.gradientEnd);
+          trGradStart = _findGpuTrack(TrackTargetKind.shader, compIdx, sid,
+              AnimatedProperty.gradientStart);
+          trGradEnd = _findGpuTrack(TrackTargetKind.shader, compIdx, sid,
+              AnimatedProperty.gradientEnd);
           trGradRowV = _shaderIdToGradRowVTrack[sid] ?? -1;
         }
       }
@@ -2437,7 +2611,10 @@ final class _GpuEmitter {
 
       // ---- FILL PAINT ----
       if (paint.style == CodecPaintStyle.fill) {
-        if (isSingleMorph || isMultiMorph || isAnimatedParametric || isSkinned) {
+        if (isSingleMorph ||
+            isMultiMorph ||
+            isAnimatedParametric ||
+            isSkinned) {
           final _MorphMeshInfo mi;
           if (isSkinned) {
             mi = _internSkinnedFill(
@@ -2575,8 +2752,9 @@ final class _GpuEmitter {
             effBlend == CodecBlendMode.srcOver;
 
         if (canMergeStatic) {
-          final double effAlpha =
-              (((paint.color >>> 24) & 0xFF) / 255.0) * paint.opacity * worldOpacity;
+          final double effAlpha = (((paint.color >>> 24) & 0xFF) / 255.0) *
+              paint.opacity *
+              worldOpacity;
           if (effAlpha > 1e-4) {
             final double r = ((paint.color >>> 16) & 0xFF) / 255.0;
             final double g = ((paint.color >>> 8) & 0xFF) / 255.0;
@@ -2706,7 +2884,10 @@ final class _GpuEmitter {
 
       // ---- STROKE PAINT ----
       if (paint.style == CodecPaintStyle.stroke) {
-        if (isSingleMorph || isMultiMorph || isAnimatedParametric || isSkinned) {
+        if (isSingleMorph ||
+            isMultiMorph ||
+            isAnimatedParametric ||
+            isSkinned) {
           final int gid = node.geometryIds.first;
           final double sw = paint.strokeWidth > 0 ? paint.strokeWidth : 1.0;
           final _MorphMeshInfo mi = isSkinned
@@ -2719,60 +2900,60 @@ final class _GpuEmitter {
                   join: paint.strokeJoin,
                 )
               : isMultiMorph
-              ? _internMultiMorphStrokeAsFill(
-                  compIdx: compIdx,
-                  geomIds: node.geometryIds,
-                  paintId: pid,
-                  roundRadius: roundRadius,
-                  strokeWidth: sw,
-                  dashArray: paint.dashArray,
-                  dashOffset: paint.dashOffset,
-                  cap: paint.strokeCap,
-                  hasTrim: hasTrim,
-                  baseTrimStart: baseTrimStart,
-                  baseTrimEnd: baseTrimEnd,
-                  baseTrimOffset: baseTrimOffset,
-                  timeRemapGpuTrack: timeRemapGpuTrack,
-                  timeSlot: timeSlot,
-                )
-              : isSingleMorph
-                  ? _internMorphStrokeAsFill(
-                      gid,
-                      _findGpuTrack(
-                        TrackTargetKind.geometry,
-                        compIdx,
-                        gid,
-                        AnimatedProperty.pathVertices,
-                      ),
-                      sw,
+                  ? _internMultiMorphStrokeAsFill(
                       compIdx: compIdx,
+                      geomIds: node.geometryIds,
                       paintId: pid,
+                      roundRadius: roundRadius,
+                      strokeWidth: sw,
                       dashArray: paint.dashArray,
                       dashOffset: paint.dashOffset,
                       cap: paint.strokeCap,
                       hasTrim: hasTrim,
-                      trimFxId: trimFxId,
                       baseTrimStart: baseTrimStart,
                       baseTrimEnd: baseTrimEnd,
                       baseTrimOffset: baseTrimOffset,
                       timeRemapGpuTrack: timeRemapGpuTrack,
                       timeSlot: timeSlot,
                     )
-                  : _internAnimatedParametricStrokeAsFill(
-                      compIdx: compIdx,
-                      geomId: gid,
-                      paintId: pid,
-                      roundFxId: roundFxId,
-                      baseRoundRadius: roundRadius,
-                      trimFxId: trimFxId,
-                      baseTrimStart: baseTrimStart,
-                      baseTrimEnd: baseTrimEnd,
-                      baseTrimOffset: baseTrimOffset,
-                      strokeWidth: sw,
-                      cap: paint.strokeCap,
-                      timeRemapGpuTrack: timeRemapGpuTrack,
-                      timeSlot: timeSlot,
-                    );
+                  : isSingleMorph
+                      ? _internMorphStrokeAsFill(
+                          gid,
+                          _findGpuTrack(
+                            TrackTargetKind.geometry,
+                            compIdx,
+                            gid,
+                            AnimatedProperty.pathVertices,
+                          ),
+                          sw,
+                          compIdx: compIdx,
+                          paintId: pid,
+                          dashArray: paint.dashArray,
+                          dashOffset: paint.dashOffset,
+                          cap: paint.strokeCap,
+                          hasTrim: hasTrim,
+                          trimFxId: trimFxId,
+                          baseTrimStart: baseTrimStart,
+                          baseTrimEnd: baseTrimEnd,
+                          baseTrimOffset: baseTrimOffset,
+                          timeRemapGpuTrack: timeRemapGpuTrack,
+                          timeSlot: timeSlot,
+                        )
+                      : _internAnimatedParametricStrokeAsFill(
+                          compIdx: compIdx,
+                          geomId: gid,
+                          paintId: pid,
+                          roundFxId: roundFxId,
+                          baseRoundRadius: roundRadius,
+                          trimFxId: trimFxId,
+                          baseTrimStart: baseTrimStart,
+                          baseTrimEnd: baseTrimEnd,
+                          baseTrimOffset: baseTrimOffset,
+                          strokeWidth: sw,
+                          cap: paint.strokeCap,
+                          timeRemapGpuTrack: timeRemapGpuTrack,
+                          timeSlot: timeSlot,
+                        );
           if (mi.fanIndexCnt == 0) continue;
           final int firstInst = _allocPaintInstances(
             gpuNodeIdx: gpuNodeIdx,
@@ -2822,8 +3003,9 @@ final class _GpuEmitter {
         }
 
         if (combinedContours.isEmpty) continue;
-        final double baseWidth =
-            paint.strokeWidth > 1e-4 ? paint.strokeWidth : (trStrokeW >= 0 ? 1.0 : 0.0);
+        final double baseWidth = paint.strokeWidth > 1e-4
+            ? paint.strokeWidth
+            : (trStrokeW >= 0 ? 1.0 : 0.0);
         if (baseWidth <= 1e-4) continue;
 
         final bool hasDash =
@@ -2831,8 +3013,9 @@ final class _GpuEmitter {
                 trDashArray >= 0;
 
         // Opaque static stroke without trim/dash/gradient/repeater -> merge into static batch!
-        final double effAlpha =
-            (((paint.color >>> 24) & 0xFF) / 255.0) * paint.opacity * worldOpacity;
+        final double effAlpha = (((paint.color >>> 24) & 0xFF) / 255.0) *
+            paint.opacity *
+            worldOpacity;
         final bool isOpaque = effAlpha >= 0.996 && trColor < 0 && trPaintOp < 0;
 
         if (options.enableStaticBatching &&
@@ -2880,8 +3063,8 @@ final class _GpuEmitter {
         if (expandMultiDash) {
           strokeContours = <_Contour>[];
           for (final _Contour c in combinedContours) {
-            final List<List<(double, double)>> dashes =
-                _dashPolyline(c.points, c.closed, paint.dashArray!, paint.dashOffset);
+            final List<List<(double, double)>> dashes = _dashPolyline(
+                c.points, c.closed, paint.dashArray!, paint.dashOffset);
             for (final List<(double, double)> dPts in dashes) {
               if (dPts.length >= 2) {
                 strokeContours.add(_Contour(dPts, closed: false));
@@ -3043,11 +3226,10 @@ final class _GpuEmitter {
               final int groupIdx = morphGroups.length ~/ 8;
               final int poseBase = morphPoses.length ~/ 2;
               for (final IrKeyframe kf in tr.keyframes) {
-                final List<double> kfCoords =
-                    (kf.floatListValue != null &&
-                            kf.floatListValue!.length == vertCount * 2)
-                        ? kf.floatListValue!
-                        : geom.coordinates;
+                final List<double> kfCoords = (kf.floatListValue != null &&
+                        kf.floatListValue!.length == vertCount * 2)
+                    ? kf.floatListValue!
+                    : geom.coordinates;
                 for (int i = 0; i < vertCount; i++) {
                   morphPoses
                     ..add(kfCoords[i * 2])
@@ -3124,8 +3306,10 @@ final class _GpuEmitter {
       }
     }
 
-    final double w = node.imageWidth > 0 ? node.imageWidth : asset.width.toDouble();
-    final double h = node.imageHeight > 0 ? node.imageHeight : asset.height.toDouble();
+    final double w =
+        node.imageWidth > 0 ? node.imageWidth : asset.width.toDouble();
+    final double h =
+        node.imageHeight > 0 ? node.imageHeight : asset.height.toDouble();
 
     final int vBase = imageVerts.length ~/ 4;
     imageVerts
@@ -3135,8 +3319,12 @@ final class _GpuEmitter {
       ..addAll(<double>[0.0, h, 0.0, 1.0]);
     final int idxOff = imageIndices.length;
     imageIndices.addAll(<int>[
-      vBase, vBase + 1, vBase + 2,
-      vBase, vBase + 2, vBase + 3,
+      vBase,
+      vBase + 1,
+      vBase + 2,
+      vBase,
+      vBase + 2,
+      vBase + 3,
     ]);
 
     final int inst = _allocSimpleNodeInstance(gpuNodeIdx);
@@ -3420,7 +3608,8 @@ final class _GpuEmitter {
     // Build per-command records with exact or conservative world AABBs.
     final List<List<int>> cmdRows = <List<int>>[
       for (int ci = 0; ci < cmdCount; ci++)
-        commands.sublist(ci * kVgpuCommandStride, (ci + 1) * kVgpuCommandStride),
+        commands.sublist(
+            ci * kVgpuCommandStride, (ci + 1) * kVgpuCommandStride),
     ];
 
     (double, double, double, double)? transformAabb(
@@ -3450,7 +3639,8 @@ final class _GpuEmitter {
       return (wMinX, wMinY, wMaxX, wMaxY);
     }
 
-    (double, double, double, double)? fillVertsRangeAabb(int idxOff, int idxCnt) {
+    (double, double, double, double)? fillVertsRangeAabb(
+        int idxOff, int idxCnt) {
       if (idxCnt <= 0) return null;
       double minX = double.infinity, minY = double.infinity;
       double maxX = double.negativeInfinity, maxY = double.negativeInfinity;
@@ -3506,7 +3696,10 @@ final class _GpuEmitter {
       final int trMotion = f2iBits(nodeStatics[nBase + 37]);
       final int trTimeRemap = f2iBits(nodeStatics[nBase + 39]);
       if (parentIdx >= 0 && !_nodeWorldTransformStatic[parentIdx]) return null;
-      if ((nFlags & 2) != 0 || trAffine >= 0 || trMotion >= 0 || trTimeRemap >= 0) {
+      if ((nFlags & 2) != 0 ||
+          trAffine >= 0 ||
+          trMotion >= 0 ||
+          trTimeRemap >= 0) {
         return null;
       }
       final Affine2D parentWorld =
@@ -3548,7 +3741,8 @@ final class _GpuEmitter {
         return (mn, mx);
       }
 
-      (double, double, double, double) vec2Range(int gpuTr, double fx, double fy) {
+      (double, double, double, double) vec2Range(
+          int gpuTr, double fx, double fy) {
         if (gpuTr < 0) return (fx, fx, fy, fy);
         final int hOff = gpuTr * 4;
         final int kfBase = trackHeaders[hOff];
@@ -3567,7 +3761,8 @@ final class _GpuEmitter {
           if (y > mxY) mxY = y;
           if (vType == 5) {
             // Spatial Bezier control points bound the curve by convex hull!
-            final double c1x = x + kfFloats[off + 2], c1y = y + kfFloats[off + 3];
+            final double c1x = x + kfFloats[off + 2],
+                c1y = y + kfFloats[off + 3];
             if (c1x < mnX) mnX = c1x;
             if (c1x > mxX) mxX = c1x;
             if (c1y < mnY) mnY = c1y;
@@ -3684,7 +3879,8 @@ final class _GpuEmitter {
             final int gRep = f2iBits(drawDefs[firstInst * 36 + 17]);
             if (gRep < 0 && r[2] > 0) {
               double minX = double.infinity, minY = double.infinity;
-              double maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+              double maxX = double.negativeInfinity,
+                  maxY = double.negativeInfinity;
               for (int i = r[1]; i < r[1] + r[2]; i++) {
                 final int vi = imageIndices[i] * 4;
                 if (vi + 1 >= imageVerts.length) continue;
@@ -3696,7 +3892,8 @@ final class _GpuEmitter {
               }
               if (minX.isFinite) {
                 final (double, double, double, double)? wb =
-                    evalGpuNodeConservativeAabb(gNode, (minX, minY, maxX, maxY));
+                    evalGpuNodeConservativeAabb(
+                        gNode, (minX, minY, maxX, maxY));
                 if (wb != null) {
                   aabbs[ci] = wb;
                   isBarrier[ci] = false;
@@ -4195,10 +4392,12 @@ final class _GpuEmitter {
     final double cx = p[0], cy = p[1], rx = p[2].abs(), ry = p[3].abs();
     if (rx <= 1e-5 || ry <= 1e-5) return const <_Contour>[];
     final double maxR = math.max(rx, ry);
-    final int rawSegs =
-        (math.pi / math.acos((maxR - _effectiveTol).clamp(0.0, maxR) / maxR).clamp(0.03, 0.5))
-            .ceil()
-            .clamp(36, 96);
+    final int rawSegs = (math.pi /
+            math
+                .acos((maxR - _effectiveTol).clamp(0.0, maxR) / maxR)
+                .clamp(0.03, 0.5))
+        .ceil()
+        .clamp(36, 96);
     final int segs = ((rawSegs + 3) & ~3).clamp(36, 96);
     final List<(double, double)> pts = List<(double, double)>.generate(
       segs,
@@ -4488,7 +4687,9 @@ final class _GpuEmitter {
         final (double xi, double yi) = poly[i];
         final (double xj, double yj) = poly[j];
         if (((yi > py) != (yj > py)) &&
-            (px < (xj - xi) * (py - yi) / ((yj - yi) == 0 ? 1e-12 : (yj - yi)) + xi)) {
+            (px <
+                (xj - xi) * (py - yi) / ((yj - yi) == 0 ? 1e-12 : (yj - yi)) +
+                    xi)) {
           inside = !inside;
         }
       }
@@ -4746,9 +4947,12 @@ final class _GpuEmitter {
       final (double ax, double ay) = pts[ia];
       final (double bx, double by) = pts[ib];
       final (double cx, double cy) = pts[ic];
-      final double c0 = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) * orient;
-      final double c1 = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * orient;
-      final double c2 = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * orient;
+      final double c0 =
+          ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) * orient;
+      final double c1 =
+          ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * orient;
+      final double c2 =
+          ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * orient;
       return c0 >= -1e-6 && c1 >= -1e-6 && c2 >= -1e-6;
     }
 
@@ -4964,15 +5168,23 @@ final class _GpuEmitter {
   ) {
     final int baseV = fillVerts.length ~/ 2;
     fillVerts.addAll(<double>[
-      minX, minY,
-      maxX, minY,
-      maxX, maxY,
-      minX, maxY,
+      minX,
+      minY,
+      maxX,
+      minY,
+      maxX,
+      maxY,
+      minX,
+      maxY,
     ]);
     final int idxOff = fillIndices.length;
     fillIndices.addAll(<int>[
-      baseV, baseV + 1, baseV + 2,
-      baseV, baseV + 2, baseV + 3,
+      baseV,
+      baseV + 1,
+      baseV + 2,
+      baseV,
+      baseV + 2,
+      baseV + 3,
     ]);
     return (idxOff, 6);
   }
@@ -4986,9 +5198,8 @@ final class _GpuEmitter {
       final List<int> tendonBones = pg.skin.tendonBoneNodeIndices;
       for (int t = 0; t < tendonBones.length; t++) {
         final int irBone = tendonBones[t];
-        final int gpuBone = (irBone == kNoResourceId)
-            ? -1
-            : (pg.compGpuNodes[irBone] ?? -1);
+        final int gpuBone =
+            (irBone == kNoResourceId) ? -1 : (pg.compGpuNodes[irBone] ?? -1);
         skinTendons[(pg.tendonOff + t) * 8 + 3] = _i2f(gpuBone);
       }
     }
@@ -5262,7 +5473,18 @@ final class _GpuEmitter {
             final (int bi, int bv) = k == steps
                 ? (eIdx, eVal)
                 : _blendPackedWeights4(
-                    cIdx, cVal, w0, qIdx, qVal, w1, eIdx, eVal, w2, 0, 0, 0.0,
+                    cIdx,
+                    cVal,
+                    w0,
+                    qIdx,
+                    qVal,
+                    w1,
+                    eIdx,
+                    eVal,
+                    w2,
+                    0,
+                    0,
+                    0.0,
                   );
             pushPt(px, py, prx, pry, bi, bv);
           }
@@ -5313,7 +5535,18 @@ final class _GpuEmitter {
             final (int bi, int bv) = k == steps
                 ? (ie, ve)
                 : _blendPackedWeights4(
-                    cIdx, cVal, w0, i1, v1, w1, i2, v2, w2, ie, ve, w3,
+                    cIdx,
+                    cVal,
+                    w0,
+                    i1,
+                    v1,
+                    w1,
+                    i2,
+                    v2,
+                    w2,
+                    ie,
+                    ve,
+                    w3,
                   );
             pushPt(px, py, prx, pry, bi, bv);
           }
@@ -5449,9 +5682,9 @@ final class _GpuEmitter {
 
     // Generous cover quad so skeletal bone motion never clips out of bounds
     final double pad = math.max(
-          math.max(maxX - minX, maxY - minY),
-          math.max(doc.width, doc.height),
-        ) *
+              math.max(maxX - minX, maxY - minY),
+              math.max(doc.width, doc.height),
+            ) *
             2.0 +
         512.0;
     final (int coverOff, int coverCnt) =
@@ -5567,11 +5800,15 @@ final class _GpuEmitter {
               final double nx = (-dy / len) * baseHw;
               final double ny = (dx / len) * baseHw;
               flatBase.addAll(<double>[
-                  x0 - nx, y0 - ny,
-                  x1 - nx, y1 - ny,
-                  x1 + nx, y1 + ny,
-                  x0 + nx, y0 + ny,
-                ]);
+                x0 - nx,
+                y0 - ny,
+                x1 - nx,
+                y1 - ny,
+                x1 + nx,
+                y1 + ny,
+                x0 + nx,
+                y0 + ny,
+              ]);
               flatIdxs.addAll(<int>[
                 spineIdxs[i],
                 spineIdxs[j],
@@ -5715,9 +5952,9 @@ final class _GpuEmitter {
     }
 
     final double pad = math.max(
-          math.max(maxX - minX, maxY - minY),
-          math.max(doc.width, doc.height),
-        ) *
+              math.max(maxX - minX, maxY - minY),
+              math.max(doc.width, doc.height),
+            ) *
             2.0 +
         512.0;
     final (int coverOff, int coverCnt) =
@@ -5795,7 +6032,8 @@ final class _GpuEmitter {
                 final double x = coords[ci++], y = coords[ci++];
                 subdivs[vi] = math.max(
                   subdivs[vi],
-                  _cubicSubdivCount(cx, cy, c1x, c1y, c2x, c2y, x, y).clamp(1, 20),
+                  _cubicSubdivCount(cx, cy, c1x, c1y, c2x, c2y, x, y)
+                      .clamp(1, 20),
                 );
                 cx = x;
                 cy = y;
@@ -6015,9 +6253,10 @@ final class _GpuEmitter {
       int maxVerts = 0;
       for (final IrKeyframe kf in tr.keyframes) {
         final List<double>? coords = kf.floatListValue;
-        final List<_Contour> cs = coords != null && coords.length == expectedCoords
-            ? _flattenPathVerbs(geom.verbs, coords)
-            : _flattenGeometry(geom);
+        final List<_Contour> cs =
+            coords != null && coords.length == expectedCoords
+                ? _flattenPathVerbs(geom.verbs, coords)
+                : _flattenGeometry(geom);
         final List<(double, double)> flat = <(double, double)>[];
         for (final _Contour c in cs) {
           flat.addAll(c.points);
@@ -6026,7 +6265,8 @@ final class _GpuEmitter {
         posePolys.add(flat);
       }
       if (maxVerts < 3 || posePolys.isEmpty) {
-        final _StencilMeshInfo st = _emitStencilFillMesh(_flattenGeometry(geom));
+        final _StencilMeshInfo st =
+            _emitStencilFillMesh(_flattenGeometry(geom));
         final _MorphMeshInfo fallback = _MorphMeshInfo(
           fanIndexOff: st.fanIndexOff,
           fanIndexCnt: st.fanIndexCnt,
@@ -6038,7 +6278,9 @@ final class _GpuEmitter {
       }
       final _MorphMeshInfo info = _packMorphPoses(
         gpuTrackIdx: gpuTrackIdx,
-        poses: posePolys.map((List<(double, double)> p) => _resampleClosed(p, maxVerts)).toList(),
+        poses: posePolys
+            .map((List<(double, double)> p) => _resampleClosed(p, maxVerts))
+            .toList(),
         timeRemapGpuTrack: timeRemapGpuTrack,
         timeSlot: timeSlot,
       );
@@ -6176,20 +6418,25 @@ final class _GpuEmitter {
   }) {
     final bool hasDash = dashArray != null && dashArray.isNotEmpty;
     final int? irStrokeW = paintId != null
-        ? _lookupIrTrack(TrackTargetKind.paint, compIdx, paintId, AnimatedProperty.strokeWidth)
+        ? _lookupIrTrack(TrackTargetKind.paint, compIdx, paintId,
+            AnimatedProperty.strokeWidth)
         : null;
     final int? irTrimS = hasTrim && trimFxId != null
-        ? _lookupIrTrack(TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimStart)
+        ? _lookupIrTrack(TrackTargetKind.effect, compIdx, trimFxId,
+            AnimatedProperty.trimStart)
         : null;
     final int? irTrimE = hasTrim && trimFxId != null
-        ? _lookupIrTrack(TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimEnd)
+        ? _lookupIrTrack(
+            TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimEnd)
         : null;
     final int? irTrimO = hasTrim && trimFxId != null
-        ? _lookupIrTrack(TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimOffset)
+        ? _lookupIrTrack(TrackTargetKind.effect, compIdx, trimFxId,
+            AnimatedProperty.trimOffset)
         : null;
     final bool animTrim = irTrimS != null || irTrimE != null || irTrimO != null;
     final int dashHash = hasDash
-        ? Object.hashAll(<Object>[...dashArray, (dashOffset * 100).round(), cap])
+        ? Object.hashAll(
+            <Object>[...dashArray, (dashOffset * 100).round(), cap])
         : 0;
     final int trimHash = hasTrim
         ? Object.hash(
@@ -6221,7 +6468,9 @@ final class _GpuEmitter {
         break;
       }
     }
-    if (foundTr == null && _multiClipCount > 1 && _clipTrackLookups.isNotEmpty) {
+    if (foundTr == null &&
+        _multiClipCount > 1 &&
+        _clipTrackLookups.isNotEmpty) {
       for (int ci = 0; ci < _multiClipCount; ci++) {
         final IrTrack? ct = _lookupTrackInClip(
           ci,
@@ -6345,16 +6594,17 @@ final class _GpuEmitter {
       sampleFrames = dense;
       effectiveGpuTrack = _emitSyntheticLinearTimingTrack(sampleFrames);
     } else {
-      sampleFrames = <double>[for (final IrKeyframe kf in tr.keyframes) kf.frame];
+      sampleFrames = <double>[
+        for (final IrKeyframe kf in tr.keyframes) kf.frame
+      ];
       effectiveGpuTrack = gpuTrackIdx >= 0
           ? gpuTrackIdx
           : _emitSyntheticLinearTimingTrack(sampleFrames);
     }
 
     final int restPoseIdx = foundOwnerClip > 0 ? sampleFrames.length : 0;
-    final int totalPoses = foundOwnerClip > 0
-        ? sampleFrames.length + 1
-        : sampleFrames.length;
+    final int totalPoses =
+        foundOwnerClip > 0 ? sampleFrames.length + 1 : sampleFrames.length;
     for (int fi = 0; fi < totalPoses; fi++) {
       final bool isRestPose = foundOwnerClip > 0 && fi == sampleFrames.length;
       final double f = isRestPose ? 0.0 : sampleFrames[fi];
@@ -6393,18 +6643,18 @@ final class _GpuEmitter {
                       curTrimS,
                       curTrimE,
                       curTrimO,
-                    )
-                      .map((List<(double, double)> sp) => (sp, false))
-                      .toList()
+                    ).map((List<(double, double)> sp) => (sp, false)).toList()
                   : <(List<(double, double)>, bool)>[(pts, c.closed)];
-          for (final (List<(double, double)> segPts, bool segClosed) in segments) {
+          for (final (List<(double, double)> segPts, bool segClosed)
+              in segments) {
             if (segPts.length < 2) continue;
             if (hasDash) {
               final List<List<(double, double)>> dashes =
                   _dashPolyline(segPts, segClosed, dashArray, dashOffset);
               for (final List<(double, double)> dPts in dashes) {
                 if (dPts.length < 2) continue;
-                final List<(double, double)> outline = _buildClosedStrokeOutline(
+                final List<(double, double)> outline =
+                    _buildClosedStrokeOutline(
                   dPts,
                   curHw,
                   closed: false,
@@ -6571,7 +6821,8 @@ final class _GpuEmitter {
     for (int i = 0; i < poly.length; i++) {
       final (double x0, double y0) = poly[i];
       final (double x1, double y1) = poly[(i + 1) % poly.length];
-      cum.add(cum.last + math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)));
+      cum.add(
+          cum.last + math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)));
     }
     final double total = cum.last;
     if (total <= 1e-6) {
@@ -6585,7 +6836,8 @@ final class _GpuEmitter {
         seg++;
       }
       final double len = cum[seg + 1] - cum[seg];
-      final double t = len > 1e-6 ? ((d - cum[seg]) / len).clamp(0.0, 1.0) : 0.0;
+      final double t =
+          len > 1e-6 ? ((d - cum[seg]) / len).clamp(0.0, 1.0) : 0.0;
       final (double x0, double y0) = poly[seg];
       final (double x1, double y1) = poly[(seg + 1) % poly.length];
       out.add((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t));
@@ -6668,7 +6920,8 @@ final class _GpuEmitter {
   }
 
   /// Evaluates a flat GPU scalar track at [frame] on the CPU during compilation.
-  double _evalGpuScalarTrackCpu(int gpuTrackIdx, double frame, double fallback) {
+  double _evalGpuScalarTrackCpu(
+      int gpuTrackIdx, double frame, double fallback) {
     if (gpuTrackIdx < 0 || gpuTrackIdx * 4 + 3 >= trackHeaders.length) {
       return fallback;
     }
@@ -6789,9 +7042,8 @@ final class _GpuEmitter {
     if (period <= 1e-4) return out;
 
     // Build closed ring points if needed
-    final List<(double, double)> ring = closed
-        ? <(double, double)>[...pts, pts.first]
-        : pts;
+    final List<(double, double)> ring =
+        closed ? <(double, double)>[...pts, pts.first] : pts;
     final List<double> cum = <double>[0.0];
     for (int i = 1; i < ring.length; i++) {
       final double dx = ring[i].$1 - ring[i - 1].$1;
@@ -6854,7 +7106,9 @@ final class _GpuEmitter {
     double hw, {
     required bool closed,
   }) {
-    if (rawPts.length < 2 || hw <= 1e-4) return const <List<(double, double)>>[];
+    if (rawPts.length < 2 || hw <= 1e-4) {
+      return const <List<(double, double)>>[];
+    }
     final List<(double, double)> pts = <(double, double)>[rawPts.first];
     for (int i = 1; i < rawPts.length; i++) {
       final (double px, double py) = pts.last;
@@ -7029,7 +7283,12 @@ final class _GpuEmitter {
         final double a = startAng - math.pi * (k / capSegs);
         startCap.add((sx + math.cos(a) * hw, sy + math.sin(a) * hw));
       }
-      return <(double, double)>[...left, ...endCap, ...right.reversed, ...startCap];
+      return <(double, double)>[
+        ...left,
+        ...endCap,
+        ...right.reversed,
+        ...startCap
+      ];
     }
     if (cap == CodecStrokeCap.square) {
       // Tangent at end = (endNy, -endNx), tangent at start = (startNy, -startNx)
@@ -7103,7 +7362,8 @@ final class _GpuEmitter {
     if (restPose != null && restPose.length >= 3) {
       restPoseIdx = poses.length;
       for (int i = 0; i < poseVertCount; i++) {
-        final (double x, double y) = i < restPose.length ? restPose[i] : restPose.last;
+        final (double x, double y) =
+            i < restPose.length ? restPose[i] : restPose.last;
         if (x < minX) minX = x;
         if (y < minY) minY = y;
         if (x > maxX) maxX = x;
@@ -7169,8 +7429,8 @@ final class _GpuEmitter {
     if (geomId < 0 || geomId >= doc.geometries.length) return false;
     final GeometryKind k = doc.geometries[geomId].kind;
     if (roundFxId != null &&
-        _hasAnyClipTrack(
-            TrackTargetKind.effect, compIdx, roundFxId, AnimatedProperty.roundRadius)) {
+        _hasAnyClipTrack(TrackTargetKind.effect, compIdx, roundFxId,
+            AnimatedProperty.roundRadius)) {
       return k == GeometryKind.rect ||
           k == GeometryKind.polystar ||
           k == GeometryKind.staticPath;
@@ -7198,10 +7458,11 @@ final class _GpuEmitter {
     bool hasCubic = false;
     for (final AnimatedProperty prop in _parametricProps) {
       final IrTrack? tr = clipIdx != null
-          ? _lookupTrackInClip(clipIdx, TrackTargetKind.geometry, compIdx, geomId, prop)
+          ? _lookupTrackInClip(
+              clipIdx, TrackTargetKind.geometry, compIdx, geomId, prop)
           : (() {
-              final int? idx =
-                  _lookupIrTrack(TrackTargetKind.geometry, compIdx, geomId, prop);
+              final int? idx = _lookupIrTrack(
+                  TrackTargetKind.geometry, compIdx, geomId, prop);
               return idx != null ? _irTracks[idx] : null;
             })();
       if (tr == null) continue;
@@ -7212,17 +7473,19 @@ final class _GpuEmitter {
     }
     if (roundFxId != null) {
       final IrTrack? tr = clipIdx != null
-          ? _lookupTrackInClip(
-              clipIdx, TrackTargetKind.effect, compIdx, roundFxId, AnimatedProperty.roundRadius)
+          ? _lookupTrackInClip(clipIdx, TrackTargetKind.effect, compIdx,
+              roundFxId, AnimatedProperty.roundRadius)
           : (() {
-              final int? idx = _lookupIrTrack(
-                  TrackTargetKind.effect, compIdx, roundFxId, AnimatedProperty.roundRadius);
+              final int? idx = _lookupIrTrack(TrackTargetKind.effect, compIdx,
+                  roundFxId, AnimatedProperty.roundRadius);
               return idx != null ? _irTracks[idx] : null;
             })();
       if (tr != null) {
         for (final IrKeyframe kf in tr.keyframes) {
           keyFrames.add(kf.frame);
-          if (kf.interpolation == InterpolationMode.cubicBezier) hasCubic = true;
+          if (kf.interpolation == InterpolationMode.cubicBezier) {
+            hasCubic = true;
+          }
         }
       }
     }
@@ -7245,7 +7508,9 @@ final class _GpuEmitter {
   double _evalIrScalarAt(IrTrack tr, double frame) {
     final List<IrKeyframe> kfs = tr.keyframes;
     if (kfs.isEmpty) return 0.0;
-    if (kfs.length == 1 || frame <= kfs.first.frame) return kfs.first.scalarValue;
+    if (kfs.length == 1 || frame <= kfs.first.frame) {
+      return kfs.first.scalarValue;
+    }
     if (frame >= kfs.last.frame) return kfs.last.scalarValue;
     for (int i = 0; i < kfs.length - 1; i++) {
       final IrKeyframe a = kfs[i];
@@ -7253,9 +7518,11 @@ final class _GpuEmitter {
       if (frame >= a.frame && frame <= b.frame) {
         if (a.interpolation == InterpolationMode.hold) return a.scalarValue;
         final double span = b.frame - a.frame;
-        double u = span > 1e-6 ? ((frame - a.frame) / span).clamp(0.0, 1.0) : 0.0;
+        double u =
+            span > 1e-6 ? ((frame - a.frame) / span).clamp(0.0, 1.0) : 0.0;
         if (a.interpolation == InterpolationMode.cubicBezier) {
-          u = _solveCubicEaseCpu(u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
+          u = _solveCubicEaseCpu(
+              u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
         }
         return a.scalarValue + (b.scalarValue - a.scalarValue) * u;
       }
@@ -7274,11 +7541,15 @@ final class _GpuEmitter {
       final IrKeyframe a = kfs[i];
       final IrKeyframe b = kfs[i + 1];
       if (frame >= a.frame && frame <= b.frame) {
-        if (a.interpolation == InterpolationMode.hold) return (a.vec2X, a.vec2Y);
+        if (a.interpolation == InterpolationMode.hold) {
+          return (a.vec2X, a.vec2Y);
+        }
         final double span = b.frame - a.frame;
-        double u = span > 1e-6 ? ((frame - a.frame) / span).clamp(0.0, 1.0) : 0.0;
+        double u =
+            span > 1e-6 ? ((frame - a.frame) / span).clamp(0.0, 1.0) : 0.0;
         if (a.interpolation == InterpolationMode.cubicBezier) {
-          u = _solveCubicEaseCpu(u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
+          u = _solveCubicEaseCpu(
+              u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
         }
         return (
           a.vec2X + (b.vec2X - a.vec2X) * u,
@@ -7347,10 +7618,11 @@ final class _GpuEmitter {
     if (applyTracks) {
       for (final AnimatedProperty prop in _parametricProps) {
         final IrTrack? tr = clipIdx != null
-            ? _lookupTrackInClip(clipIdx, TrackTargetKind.geometry, compIdx, geomId, prop)
+            ? _lookupTrackInClip(
+                clipIdx, TrackTargetKind.geometry, compIdx, geomId, prop)
             : (() {
-                final int? idx =
-                    _lookupIrTrack(TrackTargetKind.geometry, compIdx, geomId, prop);
+                final int? idx = _lookupIrTrack(
+                    TrackTargetKind.geometry, compIdx, geomId, prop);
                 return idx != null ? _irTracks[idx] : null;
               })();
         if (tr == null) continue;
@@ -7384,11 +7656,11 @@ final class _GpuEmitter {
       }
       if (roundFxId != null) {
         final IrTrack? tr = clipIdx != null
-            ? _lookupTrackInClip(
-                clipIdx, TrackTargetKind.effect, compIdx, roundFxId, AnimatedProperty.roundRadius)
+            ? _lookupTrackInClip(clipIdx, TrackTargetKind.effect, compIdx,
+                roundFxId, AnimatedProperty.roundRadius)
             : (() {
-                final int? idx = _lookupIrTrack(
-                    TrackTargetKind.effect, compIdx, roundFxId, AnimatedProperty.roundRadius);
+                final int? idx = _lookupIrTrack(TrackTargetKind.effect, compIdx,
+                    roundFxId, AnimatedProperty.roundRadius);
                 return idx != null ? _irTracks[idx] : null;
               })();
         if (tr != null) {
@@ -7412,6 +7684,7 @@ final class _GpuEmitter {
           pts.add((cx + math.cos(ang) * rx, cy + math.sin(ang) * ry));
         }
       }
+
       addArc(x + w - rx, y + ry, -math.pi * 0.5, 0.0);
       addArc(x + w - rx, y + h - ry, 0.0, math.pi * 0.5);
       addArc(x + rx, y + h - ry, math.pi * 0.5, math.pi);
@@ -7541,8 +7814,10 @@ final class _GpuEmitter {
         writePoly(restResampled);
         final int clipEntryBase = morphClipEntries.length ~/ 2;
         for (int ci = 0; ci < _multiClipCount; ci++) {
-          final (List<double> cFrames, List<List<(double, double)>> cPoses)?
-              entry = perClip[ci];
+          final (
+            List<double> cFrames,
+            List<List<(double, double)>> cPoses
+          )? entry = perClip[ci];
           if (entry == null) {
             morphClipEntries
               ..add(0xFFFFFFFF)
@@ -7596,10 +7871,11 @@ final class _GpuEmitter {
       }
     }
 
-    final List<double> frames = _sampleParametricFrames(compIdx, geomId, roundFxId);
+    final List<double> frames =
+        _sampleParametricFrames(compIdx, geomId, roundFxId);
     final List<List<(double, double)>> rawPoses = frames
-        .map((double f) =>
-            _evalParametricFixedContour(g, compIdx, geomId, roundFxId, baseRoundRadius, f))
+        .map((double f) => _evalParametricFixedContour(
+            g, compIdx, geomId, roundFxId, baseRoundRadius, f))
         .toList();
     int maxV = 0;
     for (final List<(double, double)> poly in rawPoses) {
@@ -7621,7 +7897,8 @@ final class _GpuEmitter {
         applyTracks: false,
       );
       if (rawRest.length >= 3) {
-        restPose = rawRest.length == maxV ? rawRest : _resampleClosed(rawRest, maxV);
+        restPose =
+            rawRest.length == maxV ? rawRest : _resampleClosed(rawRest, maxV);
       }
     }
     final int gpuTrack = _emitSyntheticLinearTimingTrack(frames);
@@ -7797,7 +8074,8 @@ final class _GpuEmitter {
   }) {
     final bool hasDash = dashArray != null && dashArray.isNotEmpty;
     final int? irStrokeW = paintId != null
-        ? _lookupIrTrack(TrackTargetKind.paint, compIdx, paintId, AnimatedProperty.strokeWidth)
+        ? _lookupIrTrack(TrackTargetKind.paint, compIdx, paintId,
+            AnimatedProperty.strokeWidth)
         : null;
     final List<double> frames = _sampleMultiMorphFrames(
       compIdx,
@@ -7853,18 +8131,18 @@ final class _GpuEmitter {
                       baseTrimStart,
                       baseTrimEnd,
                       baseTrimOffset,
-                    )
-                      .map((List<(double, double)> sp) => (sp, false))
-                      .toList()
+                    ).map((List<(double, double)> sp) => (sp, false)).toList()
                   : <(List<(double, double)>, bool)>[(c.points, c.closed)];
-          for (final (List<(double, double)> segPts, bool segClosed) in segments) {
+          for (final (List<(double, double)> segPts, bool segClosed)
+              in segments) {
             if (segPts.length < 2) continue;
             if (hasDash) {
               final List<List<(double, double)>> dashes =
                   _dashPolyline(segPts, segClosed, dashArray, dashOffset);
               for (final List<(double, double)> dPts in dashes) {
                 if (dPts.length < 2) continue;
-                final List<(double, double)> outline = _buildClosedStrokeOutline(
+                final List<(double, double)> outline =
+                    _buildClosedStrokeOutline(
                   dPts,
                   curHw,
                   closed: false,
@@ -8085,7 +8363,8 @@ final class _GpuEmitter {
               final double x = coords[ci++], y = coords[ci++];
               subdivs[vi] = math.max(
                 subdivs[vi],
-                _cubicSubdivCount(cx, cy, c1x, c1y, c2x, c2y, x, y).clamp(1, 20),
+                _cubicSubdivCount(cx, cy, c1x, c1y, c2x, c2y, x, y)
+                    .clamp(1, 20),
               );
               cx = x;
               cy = y;
@@ -8118,13 +8397,16 @@ final class _GpuEmitter {
       if (frame >= a.frame && frame <= b.frame) {
         final List<double> va = a.floatListValue ?? fallback;
         final List<double> vb = b.floatListValue ?? fallback;
-        if (a.interpolation == InterpolationMode.hold || va.length != vb.length) {
+        if (a.interpolation == InterpolationMode.hold ||
+            va.length != vb.length) {
           return va;
         }
         final double span = b.frame - a.frame;
-        double u = span > 1e-6 ? ((frame - a.frame) / span).clamp(0.0, 1.0) : 0.0;
+        double u =
+            span > 1e-6 ? ((frame - a.frame) / span).clamp(0.0, 1.0) : 0.0;
         if (a.interpolation == InterpolationMode.cubicBezier) {
-          u = _solveCubicEaseCpu(u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
+          u = _solveCubicEaseCpu(
+              u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
         }
         return List<double>.generate(
           va.length,
@@ -8156,7 +8438,8 @@ final class _GpuEmitter {
       paintId,
       AnimatedProperty.strokeWidth,
     );
-    final int widthKey = trSw != null ? -(paintId + 1) : (strokeWidth * 100).round();
+    final int widthKey =
+        trSw != null ? -(paintId + 1) : (strokeWidth * 100).round();
     final int timeKey = (timeSlot * 1000).round();
     final int trimKey = trimFxId ?? -1;
     final (int, int, int, int, int) cacheKey = (
@@ -8190,12 +8473,12 @@ final class _GpuEmitter {
     int? trTe;
     int? trTo;
     if (trimFxId != null) {
-      trTs = _lookupIrTrack(
-          TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimStart);
+      trTs = _lookupIrTrack(TrackTargetKind.effect, compIdx, trimFxId,
+          AnimatedProperty.trimStart);
       trTe = _lookupIrTrack(
           TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimEnd);
-      trTo = _lookupIrTrack(
-          TrackTargetKind.effect, compIdx, trimFxId, AnimatedProperty.trimOffset);
+      trTo = _lookupIrTrack(TrackTargetKind.effect, compIdx, trimFxId,
+          AnimatedProperty.trimOffset);
       for (final int? tid in <int?>[trTs, trTe, trTo]) {
         if (tid == null) continue;
         final List<IrKeyframe> kfs = _irTracks[tid].keyframes;
@@ -8217,17 +8500,20 @@ final class _GpuEmitter {
           ? _evalIrScalarAt(_irTracks[trSw], f).clamp(0.0, 1e6)
           : strokeWidth;
       final double hw = sw * 0.5;
-      final List<(double, double)> c =
-          _evalParametricFixedContour(g, compIdx, geomId, roundFxId, baseRoundRadius, f);
+      final List<(double, double)> c = _evalParametricFixedContour(
+          g, compIdx, geomId, roundFxId, baseRoundRadius, f);
       if (hw <= 1e-4) {
         return <(double, double)>[c.first, c.first, c.first];
       }
       if (trimFxId == null) {
         return _buildClosedStrokeOutline(c, hw, closed: true);
       }
-      final double ts = trTs != null ? _evalIrScalarAt(_irTracks[trTs], f) : baseTrimStart;
-      final double te = trTe != null ? _evalIrScalarAt(_irTracks[trTe], f) : baseTrimEnd;
-      final double to = trTo != null ? _evalIrScalarAt(_irTracks[trTo], f) : baseTrimOffset;
+      final double ts =
+          trTs != null ? _evalIrScalarAt(_irTracks[trTs], f) : baseTrimStart;
+      final double te =
+          trTe != null ? _evalIrScalarAt(_irTracks[trTe], f) : baseTrimEnd;
+      final double to =
+          trTo != null ? _evalIrScalarAt(_irTracks[trTo], f) : baseTrimOffset;
       final double tMin = math.min(ts, te);
       final double tMax = math.max(ts, te);
       final double span = tMax - tMin;
@@ -8445,10 +8731,14 @@ final class _GpuEmitter {
         final double o1x = -nx * halfWidth, o1y = -ny * halfWidth;
         final double o2x = (-nx + tx) * halfWidth, o2y = (-ny + ty) * halfWidth;
         final double o3x = (nx + tx) * halfWidth, o3y = (ny + ty) * halfWidth;
-        final int v0 = addVert(px, py, o0x, o0y, outNorm(o0x, o0y), outRaw(o0x, o0y), normDenom, isClosed);
-        final int v1 = addVert(px, py, o1x, o1y, outNorm(o1x, o1y), outRaw(o1x, o1y), normDenom, isClosed);
-        final int v2 = addVert(px, py, o2x, o2y, outNorm(o2x, o2y), outRaw(o2x, o2y), normDenom, isClosed);
-        final int v3 = addVert(px, py, o3x, o3y, outNorm(o3x, o3y), outRaw(o3x, o3y), normDenom, isClosed);
+        final int v0 = addVert(px, py, o0x, o0y, outNorm(o0x, o0y),
+            outRaw(o0x, o0y), normDenom, isClosed);
+        final int v1 = addVert(px, py, o1x, o1y, outNorm(o1x, o1y),
+            outRaw(o1x, o1y), normDenom, isClosed);
+        final int v2 = addVert(px, py, o2x, o2y, outNorm(o2x, o2y),
+            outRaw(o2x, o2y), normDenom, isClosed);
+        final int v3 = addVert(px, py, o3x, o3y, outNorm(o3x, o3y),
+            outRaw(o3x, o3y), normDenom, isClosed);
         outIndices.addAll(<int>[v0, v1, v2, v0, v2, v3]);
         return;
       }
@@ -8525,9 +8815,12 @@ final class _GpuEmitter {
       final double ax = n0x * s, ay = n0y * s;
       final double bx = n1x * s, by = n1y * s;
 
-      final int vc = addVert(px, py, 0.0, 0.0, normArc, rawArc, normDenom, isClosed);
-      final int va = addVert(px, py, ax * halfWidth, ay * halfWidth, normArc, rawArc, normDenom, isClosed);
-      final int vb = addVert(px, py, bx * halfWidth, by * halfWidth, normArc, rawArc, normDenom, isClosed);
+      final int vc =
+          addVert(px, py, 0.0, 0.0, normArc, rawArc, normDenom, isClosed);
+      final int va = addVert(px, py, ax * halfWidth, ay * halfWidth, normArc,
+          rawArc, normDenom, isClosed);
+      final int vb = addVert(px, py, bx * halfWidth, by * halfWidth, normArc,
+          rawArc, normDenom, isClosed);
 
       if (join == CodecStrokeJoin.bevel) {
         outIndices.addAll(<int>[vc, va, vb]);
@@ -8538,10 +8831,12 @@ final class _GpuEmitter {
         final double my = ay + by;
         final double mLenSq = mx * mx + my * my;
         if (mLenSq > 1e-6) {
-          final double dot = ax * (mx / math.sqrt(mLenSq)) + ay * (my / math.sqrt(mLenSq));
+          final double dot =
+              ax * (mx / math.sqrt(mLenSq)) + ay * (my / math.sqrt(mLenSq));
           if (dot > 1e-4 && (1.0 / dot) <= miterLimit) {
             final double scale = halfWidth / (dot * math.sqrt(mLenSq));
-            final int vm = addVert(px, py, mx * scale, my * scale, normArc, rawArc, normDenom, isClosed);
+            final int vm = addVert(px, py, mx * scale, my * scale, normArc,
+                rawArc, normDenom, isClosed);
             outIndices.addAll(<int>[vc, va, vm, vc, vm, vb]);
             return;
           }
@@ -8554,7 +8849,8 @@ final class _GpuEmitter {
       double da = math.atan2(by, bx) - a0;
       if (da > math.pi) da -= 2.0 * math.pi;
       if (da < -math.pi) da += 2.0 * math.pi;
-      final int segs = math.max(2, (da.abs() / (math.pi / 6.0)).ceil().clamp(2, 8));
+      final int segs =
+          math.max(2, (da.abs() / (math.pi / 6.0)).ceil().clamp(2, 8));
       int prev = va;
       for (int k = 1; k <= segs; k++) {
         final double ang = a0 + da * (k / segs);
@@ -8584,8 +8880,8 @@ final class _GpuEmitter {
       }
 
       final int segCount = c.closed ? pts.length : pts.length - 1;
-      final List<(double nx, double ny, double tx, double ty, double len)> segs =
-          <(double, double, double, double, double)>[];
+      final List<(double nx, double ny, double tx, double ty, double len)>
+          segs = <(double, double, double, double, double)>[];
       for (int i = 0; i < segCount; i++) {
         final (double x0, double y0) = pts[i];
         final (double x1, double y1) = pts[(i + 1) % pts.length];
@@ -8626,21 +8922,28 @@ final class _GpuEmitter {
       }
 
       for (int i = 0; i < segCount; i++) {
-        final (double nx, double ny, double tx, double ty, double len) = segs[i];
+        final (double nx, double ny, double tx, double ty, double len) =
+            segs[i];
         if (len <= 1e-6) continue;
         final (double x0, double y0) = pts[i];
         final (double x1, double y1) = pts[(i + 1) % pts.length];
         final double raw0 = localArc;
         final double raw1 = localArc + len;
-        final double norm0 =
-            trimSequential ? (globalArcStart + raw0) / normDenom : raw0 / normDenom;
-        final double norm1 =
-            trimSequential ? (globalArcStart + raw1) / normDenom : raw1 / normDenom;
+        final double norm0 = trimSequential
+            ? (globalArcStart + raw0) / normDenom
+            : raw0 / normDenom;
+        final double norm1 = trimSequential
+            ? (globalArcStart + raw1) / normDenom
+            : raw1 / normDenom;
 
-        final int v0 = addVert(x0, y0, nx * halfWidth, ny * halfWidth, norm0, raw0, normDenom, closedFlag);
-        final int v1 = addVert(x0, y0, -nx * halfWidth, -ny * halfWidth, norm0, raw0, normDenom, closedFlag);
-        final int v2 = addVert(x1, y1, -nx * halfWidth, -ny * halfWidth, norm1, raw1, normDenom, closedFlag);
-        final int v3 = addVert(x1, y1, nx * halfWidth, ny * halfWidth, norm1, raw1, normDenom, closedFlag);
+        final int v0 = addVert(x0, y0, nx * halfWidth, ny * halfWidth, norm0,
+            raw0, normDenom, closedFlag);
+        final int v1 = addVert(x0, y0, -nx * halfWidth, -ny * halfWidth, norm0,
+            raw0, normDenom, closedFlag);
+        final int v2 = addVert(x1, y1, -nx * halfWidth, -ny * halfWidth, norm1,
+            raw1, normDenom, closedFlag);
+        final int v3 = addVert(x1, y1, nx * halfWidth, ny * halfWidth, norm1,
+            raw1, normDenom, closedFlag);
         outIndices.addAll(<int>[v0, v1, v2, v0, v2, v3]);
 
         // Join to next segment

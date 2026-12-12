@@ -67,7 +67,8 @@ void main(List<String> arguments) {
     )
     ..addOption(
       'animation-id',
-      help: 'Animation ID to compile from a dotLottie (.lottie / .zip) archive.',
+      help:
+          'Animation ID to compile from a dotLottie (.lottie / .zip) archive.',
     )
     ..addOption(
       'theme-id',

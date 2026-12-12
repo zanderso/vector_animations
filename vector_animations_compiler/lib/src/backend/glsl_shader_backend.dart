@@ -170,8 +170,12 @@ final class GlslShaderBackend {
     final List<IrTrack> tracks = clip?.tracks ?? const <IrTrack>[];
     for (int i = 0; i < tracks.length; i++) {
       final IrTrack tr = tracks[i];
-      trackLookup[(tr.targetKind, tr.compositionIndex, tr.targetId, tr.property)] =
-          i;
+      trackLookup[(
+        tr.targetKind,
+        tr.compositionIndex,
+        tr.targetId,
+        tr.property
+      )] = i;
     }
 
     final _EmitState st = _EmitState(
@@ -272,7 +276,8 @@ final class GlslShaderBackend {
       return p.geomIds.any((int gid) {
         return gid < doc.geometries.length &&
             doc.geometries[gid].kind == GeometryKind.morphPath &&
-            st.lookup(TrackTargetKind.geometry, 0, gid, AnimatedProperty.pathVertices) !=
+            st.lookup(TrackTargetKind.geometry, 0, gid,
+                    AnimatedProperty.pathVertices) !=
                 null;
       });
     }).length;
@@ -395,7 +400,8 @@ final class GlslShaderBackend {
             ..writeln('    if (opTr >= 0) {')
             ..writeln('      if (opTr != lastOpTr) {')
             ..writeln('        ivec2 r = TR_SCALAR[opTr];')
-            ..writeln('        lastOpVal = clamp(evalScalar(uFrame, r.x, r.y), 0.0, 1.0);')
+            ..writeln(
+                '        lastOpVal = clamp(evalScalar(uFrame, r.x, r.y), 0.0, 1.0);')
             ..writeln('        lastOpTr = opTr;')
             ..writeln('      }')
             ..writeln('      evalOp *= lastOpVal;')
@@ -803,8 +809,8 @@ final class GlslShaderBackend {
       if (sh.kind == ShaderKind.radialGradient) {
         final bool hasFocalOffset =
             (sh.focalX != null && (sh.focalX! - sh.startX).abs() > 1e-4) ||
-            (sh.focalY != null && (sh.focalY! - sh.startY).abs() > 1e-4) ||
-            sh.focalRadius.abs() > 1e-4;
+                (sh.focalY != null && (sh.focalY! - sh.startY).abs() > 1e-4) ||
+                sh.focalRadius.abs() > 1e-4;
         if (hasFocalOffset) radialFocalCount++;
       }
     }
@@ -941,8 +947,10 @@ final class GlslShaderBackend {
     final IrTrack tr = st.tracks[trackIdx];
     if (tr.keyframes.isEmpty) return true;
     return switch (tr.valueType) {
-      KeyframeValueType.boolVal => tr.keyframes.every((IrKeyframe k) => !k.boolValue),
-      KeyframeValueType.intVal => tr.keyframes.every((IrKeyframe k) => k.intValue == 0),
+      KeyframeValueType.boolVal =>
+        tr.keyframes.every((IrKeyframe k) => !k.boolValue),
+      KeyframeValueType.intVal =>
+        tr.keyframes.every((IrKeyframe k) => k.intValue == 0),
       KeyframeValueType.scalar =>
         tr.keyframes.every((IrKeyframe k) => k.scalarValue <= 0.002),
       _ => false,
@@ -1096,8 +1104,9 @@ final class GlslShaderBackend {
     // 1. Visibility, range, and solo guards (`break;` leaves `kind = 0`).
     for (final _AncestorStep step in chain) {
       final IrNode n = comp.nodes[step.nodeIdx];
-      final bool hasIn =
-          n.inFrame.isFinite && n.inFrame > st.inPoint + 1e-4 && n.inFrame > -1e6;
+      final bool hasIn = n.inFrame.isFinite &&
+          n.inFrame > st.inPoint + 1e-4 &&
+          n.inFrame > -1e6;
       final bool hasOut = n.outFrame.isFinite &&
           n.outFrame < st.outPoint - 1e-4 &&
           n.outFrame < 1e6;
@@ -1164,7 +1173,8 @@ final class GlslShaderBackend {
       );
       if (tr != null) {
         if (st.tracks[tr].keyframes.length == 1) {
-          staticOpMul *= st.tracks[tr].keyframes.first.scalarValue.clamp(0.0, 1.0);
+          staticOpMul *=
+              st.tracks[tr].keyframes.first.scalarValue.clamp(0.0, 1.0);
         } else {
           dynOpTracks.add(tr);
         }
@@ -1180,7 +1190,8 @@ final class GlslShaderBackend {
     );
     if (pOpTr != null) {
       if (st.tracks[pOpTr].keyframes.length == 1) {
-        staticOpMul *= st.tracks[pOpTr].keyframes.first.scalarValue.clamp(0.0, 1.0);
+        staticOpMul *=
+            st.tracks[pOpTr].keyframes.first.scalarValue.clamp(0.0, 1.0);
       } else {
         dynOpTracks.add(pOpTr);
       }
@@ -1205,7 +1216,8 @@ final class GlslShaderBackend {
     } else {
       final List<String> parts = <String>[
         if ((staticOpMul - 1.0).abs() > 1e-4) _f(staticOpMul),
-        for (final int tr in dynOpTracks) 'clamp(${_trackExpr(tr, st)}, 0.0, 1.0)',
+        for (final int tr in dynOpTracks)
+          'clamp(${_trackExpr(tr, st)}, 0.0, 1.0)',
       ];
       buf.writeln('${ind}evalOp = ${parts.join(' * ')};');
       buf.writeln('${ind}if (evalOp <= 0.002) break;');
@@ -1217,7 +1229,8 @@ final class GlslShaderBackend {
     for (int ci = 0; ci < chain.length; ci++) {
       final IrNode n = comp.nodes[chain[ci].nodeIdx];
       for (final IrMask m in n.masks) {
-        if (m.mode != MaskMode.none && m.geometryId < st.doc.geometries.length) {
+        if (m.mode != MaskMode.none &&
+            m.geometryId < st.doc.geometries.length) {
           activeMasks.add((ci, m));
         }
       }
@@ -1231,14 +1244,14 @@ final class GlslShaderBackend {
       if (m.opacity >= 0.9999 &&
           (mg.kind == GeometryKind.staticPath ||
               mg.kind == GeometryKind.polystar)) {
-        final IrGeometry pathG = mg.kind == GeometryKind.polystar
-            ? bakeParametricToPath(mg)
-            : mg;
+        final IrGeometry pathG =
+            mg.kind == GeometryKind.polystar ? bakeParametricToPath(mg) : mg;
         final int pid = _packFillPath(m.geometryId, pathG, st);
         if (pid >= 0) {
           hoistedMaskChainIdx = mCi;
           hoistedMaskPathId = pid;
-          hoistedMaskInv = m.mode == MaskMode.subtract ? !m.inverted : m.inverted;
+          hoistedMaskInv =
+              m.mode == MaskMode.subtract ? !m.inverted : m.inverted;
         }
       }
     }
@@ -1253,7 +1266,10 @@ final class GlslShaderBackend {
     // 5. Fast-path: hoist single pure `affineMatrix` track (e.g. SVGA sprites)
     //    out of `switch (id)` into single-site `matTr` evaluation!
     int? hoistedMatTrackIdx;
-    if (activeMasks.isEmpty && !hasMatteInChain && !hasRepeater && paint.shaderId == null) {
+    if (activeMasks.isEmpty &&
+        !hasMatteInChain &&
+        !hasRepeater &&
+        paint.shaderId == null) {
       int dynCount = 0;
       int? candTr;
       bool allOthersIdentity = true;
@@ -1317,7 +1333,11 @@ final class GlslShaderBackend {
           final Affine2D? inv = _invertAffine(pendingStatic);
           if (inv != null) {
             final double aaScale = math.sqrt(
-              0.5 * (inv.a * inv.a + inv.b * inv.b + inv.c * inv.c + inv.d * inv.d),
+              0.5 *
+                  (inv.a * inv.a +
+                      inv.b * inv.b +
+                      inv.c * inv.c +
+                      inv.d * inv.d),
             );
             if (inv.b.abs() < 1e-6 && inv.c.abs() < 1e-6) {
               buf.writeln(
@@ -1345,7 +1365,8 @@ final class GlslShaderBackend {
         final int nIdx = chain[ci].nodeIdx;
         final IrNode n = comp.nodes[nIdx];
         final bool isLeaf = ci == chain.length - 1;
-        final Affine2D? staticLocal = _tryStaticNodeAffine(compIdx, nIdx, n, st);
+        final Affine2D? staticLocal =
+            _tryStaticNodeAffine(compIdx, nIdx, n, st);
 
         if (staticLocal != null) {
           pendingStatic = pendingStatic.multiply(staticLocal);
@@ -1377,7 +1398,8 @@ final class GlslShaderBackend {
           buf.writeln('${ind}float maa_$stepUid;');
           emitLocalPoint('mp_$stepUid', 'maa_$stepUid', stepUid);
           final String mskVar = 'msk_$stepUid';
-          _emitMasks(n.masks, mskVar, 'mp_$stepUid', 'maa_$stepUid', buf, st, indent: ind);
+          _emitMasks(n.masks, mskVar, 'mp_$stepUid', 'maa_$stepUid', buf, st,
+              indent: ind);
           buf.writeln('${ind}evalOp *= $mskVar;');
           buf.writeln('${ind}if (evalOp <= 0.002) break;');
         }
@@ -1403,6 +1425,7 @@ final class GlslShaderBackend {
                 }
               }
             }
+
             // Matte sources with `parentId < 0` are evaluated in the target
             // node's parent coordinate space (matching `AnimationRenderer` and
             // `FlutterGpuBackend`).
@@ -1495,7 +1518,8 @@ final class GlslShaderBackend {
                     }
                   }
                   buf.writeln('${ind}mat3 minv_$subUid = invAffine($mmVar);');
-                  buf.writeln('${ind}vec2 $mpVar = (minv_$subUid * vec3(pRoot, 1.0)).xy;');
+                  buf.writeln(
+                      '${ind}vec2 $mpVar = (minv_$subUid * vec3(pRoot, 1.0)).xy;');
                   buf.writeln(
                     '${ind}float $maaVar = aaRoot * sqrt(0.5 * (dot(minv_$subUid[0].xy, minv_$subUid[0].xy) + dot(minv_$subUid[1].xy, minv_$subUid[1].xy)));',
                   );
@@ -1565,8 +1589,9 @@ final class GlslShaderBackend {
       final CodecBlendMode b = comp.nodes[step.nodeIdx].blendMode;
       if (b != CodecBlendMode.srcOver) chainBlend = b;
     }
-    final CodecBlendMode blend =
-        paint.blendMode != CodecBlendMode.srcOver ? paint.blendMode : chainBlend;
+    final CodecBlendMode blend = paint.blendMode != CodecBlendMode.srcOver
+        ? paint.blendMode
+        : chainBlend;
     final int blendCode = _blendModeCode(blend);
     if (blendCode != 0) {
       st.usedNonOverBlend = true;
@@ -1575,7 +1600,8 @@ final class GlslShaderBackend {
     }
 
     if (pass.isCompoundEvenOdd) {
-      final int pid = _packCompoundFillPath(pass.geomIds, PathFillRule.evenOdd, st);
+      final int pid =
+          _packCompoundFillPath(pass.geomIds, PathFillRule.evenOdd, st);
       if (pid < 0) return;
       st.usedKinds.add(_EvalKind.fillSegs);
       st.usesPathTable = true;
@@ -1590,7 +1616,8 @@ final class GlslShaderBackend {
     if (paint.style == CodecPaintStyle.fill) {
       switch (g.kind) {
         case GeometryKind.rect:
-          final (String ctr, String hs, String rad) = _rectParamExprs(gid, g, st);
+          final (String ctr, String hs, String rad) =
+              _rectParamExprs(gid, g, st);
           st.usedKinds.add(_EvalKind.rrectFill);
           st.usesEvalA = true;
           st.usesEvalB = true;
@@ -1600,7 +1627,8 @@ final class GlslShaderBackend {
             ..writeln('${ind}kind = ${_EvalKind.rrectFill};');
 
         case GeometryKind.ellipse:
-          final (String ctr, String rx, String ry) = _ellipseParamExprs(gid, g, st);
+          final (String ctr, String rx, String ry) =
+              _ellipseParamExprs(gid, g, st);
           st.usedKinds.add(_EvalKind.ellipseFill);
           st.usesEvalA = true;
           buf
@@ -1609,9 +1637,8 @@ final class GlslShaderBackend {
 
         case GeometryKind.polystar:
         case GeometryKind.staticPath:
-          final IrGeometry pathG = g.kind == GeometryKind.polystar
-              ? bakeParametricToPath(g)
-              : g;
+          final IrGeometry pathG =
+              g.kind == GeometryKind.polystar ? bakeParametricToPath(g) : g;
           final int pid = _packFillPath(gid, pathG, st);
           if (pid < 0) return;
           st.usedKinds.add(_EvalKind.fillSegs);
@@ -1676,10 +1703,10 @@ final class GlslShaderBackend {
             dashArrTr != null;
 
     if (hasDash) {
-      final IrGeometry pathG =
-          (g.kind == GeometryKind.staticPath || g.kind == GeometryKind.morphPath)
-              ? g
-              : bakeParametricToPath(g);
+      final IrGeometry pathG = (g.kind == GeometryKind.staticPath ||
+              g.kind == GeometryKind.morphPath)
+          ? g
+          : bakeParametricToPath(g);
       final int pid = _packDashPath(gid, pathG, st);
       if (pid < 0) return;
       final (String dashLenExpr, String periodExpr) =
@@ -1729,7 +1756,8 @@ final class GlslShaderBackend {
         st,
       );
       if (g.kind == GeometryKind.ellipse) {
-        final (String ctr, String rx, String ry) = _ellipseParamExprs(gid, g, st);
+        final (String ctr, String rx, String ry) =
+            _ellipseParamExprs(gid, g, st);
         if (rx == ry) {
           st.usedKinds.add(_EvalKind.trimCircle);
           st.usesEvalA = true;
@@ -1741,10 +1769,10 @@ final class GlslShaderBackend {
           return;
         }
       }
-      final IrGeometry pathG =
-          (g.kind == GeometryKind.staticPath || g.kind == GeometryKind.morphPath)
-              ? g
-              : bakeParametricToPath(g);
+      final IrGeometry pathG = (g.kind == GeometryKind.staticPath ||
+              g.kind == GeometryKind.morphPath)
+          ? g
+          : bakeParametricToPath(g);
       final int pid = _packTrimPath(gid, pathG, st);
       if (pid < 0) return;
       st.usedKinds.add(_EvalKind.trimSegs);
@@ -1771,7 +1799,8 @@ final class GlslShaderBackend {
           ..writeln('${ind}kind = ${_EvalKind.rrectStroke};');
 
       case GeometryKind.ellipse:
-        final (String ctr, String rx, String ry) = _ellipseParamExprs(gid, g, st);
+        final (String ctr, String rx, String ry) =
+            _ellipseParamExprs(gid, g, st);
         st.usedKinds.add(_EvalKind.ellipseStroke);
         st.usesEvalA = true;
         st.usesEvalC = true;
@@ -1782,9 +1811,8 @@ final class GlslShaderBackend {
 
       case GeometryKind.polystar:
       case GeometryKind.staticPath:
-        final IrGeometry pathG = g.kind == GeometryKind.polystar
-            ? bakeParametricToPath(g)
-            : g;
+        final IrGeometry pathG =
+            g.kind == GeometryKind.polystar ? bakeParametricToPath(g) : g;
         final int pid = _packStrokePath(gid, pathG, st);
         if (pid < 0) return;
         st.usedKinds.add(_EvalKind.strokeSegs);
@@ -1894,7 +1922,8 @@ final class GlslShaderBackend {
     if (pureRotRep) {
       buf
         ..writeln('${bodyIndent}float ra_$uid = -(${_f(rp[8])}) * idx_$uid;')
-        ..writeln('${bodyIndent}float rc_$uid = cos(ra_$uid), rs_$uid = sin(ra_$uid);')
+        ..writeln(
+            '${bodyIndent}float rc_$uid = cos(ra_$uid), rs_$uid = sin(ra_$uid);')
         ..writeln(
           '${bodyIndent}vec2 $repP = vec2(rc_$uid * $pVar.x - rs_$uid * $pVar.y, rs_$uid * $pVar.x + rc_$uid * $pVar.y);',
         );
@@ -1912,8 +1941,9 @@ final class GlslShaderBackend {
 
     final IrPaint paint = st.doc.paints[pass.paintId];
     final String colorExpr = _paintColorExpr(pass.paintId, paint, repP, st);
-    final CodecBlendMode repBlend =
-        paint.blendMode != CodecBlendMode.srcOver ? paint.blendMode : node.blendMode;
+    final CodecBlendMode repBlend = paint.blendMode != CodecBlendMode.srcOver
+        ? paint.blendMode
+        : node.blendMode;
     if (_blendModeCode(repBlend) >= 4) st.usedAdvancedBlends = true;
     final String blendFn = _blendFuncName(repBlend);
 
@@ -1922,7 +1952,8 @@ final class GlslShaderBackend {
       final String fn =
           _ensureCompoundFillFn(pass.geomIds, PathFillRule.evenOdd, st);
       final String cov = 'covFill($fn($repP, $aaVar), $aaVar)';
-      buf.writeln('${bodyIndent}acc = $blendFn(acc, $colorExpr, $cov * $repOp);');
+      buf.writeln(
+          '${bodyIndent}acc = $blendFn(acc, $colorExpr, $cov * $repOp);');
     } else {
       final int gid = pass.geomIds.first;
       st.shapeCount++;
@@ -1944,9 +1975,8 @@ final class GlslShaderBackend {
         final bool hasDash =
             (paint.dashArray != null && paint.dashArray!.isNotEmpty) ||
                 dashArrTr != null;
-        final (String dashLenExpr, String dashPeriodExpr) = hasDash
-            ? _paintDashExprs(pass.paintId, paint, st)
-            : ('0.0', '0.0');
+        final (String dashLenExpr, String dashPeriodExpr) =
+            hasDash ? _paintDashExprs(pass.paintId, paint, st) : ('0.0', '0.0');
         final String dashOffExpr = hasDash
             ? _paintScalarExpr(
                 pass.paintId,
@@ -2220,7 +2250,8 @@ final class GlslShaderBackend {
       Affine2D world = Affine2D.identity;
       for (final _AncestorStep step in pass.chain) {
         world = world.multiply(
-          _evalNodeAffineAtFrame(0, step.nodeIdx, comp.nodes[step.nodeIdx], f, st),
+          _evalNodeAffineAtFrame(
+              0, step.nodeIdx, comp.nodes[step.nodeIdx], f, st),
         );
       }
       for (final (double cx, double cy) in corners) {
@@ -2322,20 +2353,24 @@ final class GlslShaderBackend {
     }
 
     double posX = tf.posX, posY = tf.posY;
-    final int? posTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.position);
+    final int? posTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.position);
     if (posTr != null) {
       final (double x, double y) = _evalVec2TrackDart(st.tracks[posTr], frame);
       posX = x;
       posY = y;
     } else {
-      final int? pxTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.positionX);
-      final int? pyTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.positionY);
+      final int? pxTr = st.lookup(
+          TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.positionX);
+      final int? pyTr = st.lookup(
+          TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.positionY);
       if (pxTr != null) posX = _evalScalarTrackDart(st.tracks[pxTr], frame);
       if (pyTr != null) posY = _evalScalarTrackDart(st.tracks[pyTr], frame);
     }
 
     double ancX = tf.anchorX, ancY = tf.anchorY;
-    final int? ancTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.anchor);
+    final int? ancTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.anchor);
     if (ancTr != null) {
       final (double x, double y) = _evalVec2TrackDart(st.tracks[ancTr], frame);
       ancX = x;
@@ -2343,26 +2378,36 @@ final class GlslShaderBackend {
     }
 
     double sclX = tf.scaleX, sclY = tf.scaleY;
-    final int? sclTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scale);
+    final int? sclTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scale);
     if (sclTr != null) {
       final (double x, double y) = _evalVec2TrackDart(st.tracks[sclTr], frame);
       sclX = x;
       sclY = y;
     } else {
-      final int? sxTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scaleX);
-      final int? syTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scaleY);
+      final int? sxTr = st.lookup(
+          TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scaleX);
+      final int? syTr = st.lookup(
+          TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scaleY);
       if (sxTr != null) sclX = _evalScalarTrackDart(st.tracks[sxTr], frame);
       if (syTr != null) sclY = _evalScalarTrackDart(st.tracks[syTr], frame);
     }
 
-    final int? rotTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.rotation);
-    final double rot =
-        rotTr != null ? _evalScalarTrackDart(st.tracks[rotTr], frame) : tf.rotation;
+    final int? rotTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.rotation);
+    final double rot = rotTr != null
+        ? _evalScalarTrackDart(st.tracks[rotTr], frame)
+        : tf.rotation;
 
-    final int? skTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.skew);
-    final int? skaTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.skewAxis);
-    final double sk = skTr != null ? _evalScalarTrackDart(st.tracks[skTr], frame) : tf.skew;
-    final double ska = skaTr != null ? _evalScalarTrackDart(st.tracks[skaTr], frame) : tf.skewAxis;
+    final int? skTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.skew);
+    final int? skaTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.skewAxis);
+    final double sk =
+        skTr != null ? _evalScalarTrackDart(st.tracks[skTr], frame) : tf.skew;
+    final double ska = skaTr != null
+        ? _evalScalarTrackDart(st.tracks[skaTr], frame)
+        : tf.skewAxis;
 
     Affine2D local = Affine2D.translate(posX, posY);
     if (rot.abs() > 1e-6) local = local.multiply(Affine2D.rotate(rot));
@@ -2520,7 +2565,8 @@ final class GlslShaderBackend {
 
     if (node.masks.isNotEmpty) {
       final String maskVar = 'msk_$uid';
-      _emitMasks(node.masks, maskVar, 'p_$uid', 'aa_$uid', buf, st, indent: '    ');
+      _emitMasks(node.masks, maskVar, 'p_$uid', 'aa_$uid', buf, st,
+          indent: '    ');
       maskExpr = maskVar;
     }
 
@@ -2650,7 +2696,8 @@ final class GlslShaderBackend {
     bool firstMask = true;
     for (final IrMask mask in masks) {
       if (mask.mode == MaskMode.none) continue;
-      final String? sdExpr = _emitGeometryFillSdf(mask.geometryId, pVar, aaVar, st);
+      final String? sdExpr =
+          _emitGeometryFillSdf(mask.geometryId, pVar, aaVar, st);
       if (sdExpr == null) continue;
       final String cov = 'covFill($sdExpr, $aaVar)';
       final String baseCov = mask.inverted ? '(1.0 - $cov)' : cov;
@@ -2732,7 +2779,8 @@ final class GlslShaderBackend {
       final String ciVar = 'ci_$uid';
       final String repP = 'rp_$uid';
       final String repOp = 'rop_$uid';
-      buf.writeln('${indent}for (int $ciVar = 0; $ciVar < $copies; $ciVar++) {');
+      buf.writeln(
+          '${indent}for (int $ciVar = 0; $ciVar < $copies; $ciVar++) {');
       buf.writeln('$indent  float idx_$uid = float($ciVar) + ${_f(rp[1])};');
       final bool pureRotRep = rp[2].abs() < 1e-5 &&
           rp[3].abs() < 1e-5 &&
@@ -2743,7 +2791,8 @@ final class GlslShaderBackend {
       if (pureRotRep) {
         buf
           ..writeln('$indent  float ra_$uid = -(${_f(rp[8])}) * idx_$uid;')
-          ..writeln('$indent  float rc_$uid = cos(ra_$uid), rs_$uid = sin(ra_$uid);')
+          ..writeln(
+              '$indent  float rc_$uid = cos(ra_$uid), rs_$uid = sin(ra_$uid);')
           ..writeln(
             '$indent  vec2 $repP = vec2(rc_$uid * $pVar.x - rs_$uid * $pVar.y, rs_$uid * $pVar.x + rc_$uid * $pVar.y);',
           );
@@ -2861,11 +2910,10 @@ final class GlslShaderBackend {
           final IrGeometry g = st.doc.geometries[gid];
           final int capCode = _strokeCapCode(paint.strokeCap);
           if (hasDash && paint.strokeCap == CodecStrokeCap.butt) {
-            final IrGeometry pathG =
-                (g.kind == GeometryKind.staticPath ||
-                        g.kind == GeometryKind.morphPath)
-                    ? g
-                    : bakeParametricToPath(g);
+            final IrGeometry pathG = (g.kind == GeometryKind.staticPath ||
+                    g.kind == GeometryKind.morphPath)
+                ? g
+                : bakeParametricToPath(g);
             final String fn = _ensureDashStrokeButtFn(gid, pathG, st);
             final String hwExpr = '(0.5 * ($swExpr))';
             final String cov =
@@ -2973,7 +3021,8 @@ final class GlslShaderBackend {
         _subpathsBounds(subpaths);
     final int pid = st.pathBBox.length;
     st.pathBBox.add((minX, minY, maxX, maxY));
-    st.pathMeta.add((segStart, segEnd, g.fillRule == PathFillRule.evenOdd ? 1 : 0, 0));
+    st.pathMeta
+        .add((segStart, segEnd, g.fillRule == PathFillRule.evenOdd ? 1 : 0, 0));
     return st.packedPathIds[key] = pid;
   }
 
@@ -2982,7 +3031,8 @@ final class GlslShaderBackend {
     PathFillRule fillRule,
     _EmitState st,
   ) {
-    final String key = 'comp:${geomIds.join("_")}:${fillRule == PathFillRule.evenOdd ? 1 : 0}';
+    final String key =
+        'comp:${geomIds.join("_")}:${fillRule == PathFillRule.evenOdd ? 1 : 0}';
     final int? cached = st.packedPathIds[key];
     if (cached != null) return cached;
 
@@ -2990,10 +3040,10 @@ final class GlslShaderBackend {
     for (final int gid in geomIds) {
       if (gid >= st.doc.geometries.length) continue;
       final IrGeometry raw = st.doc.geometries[gid];
-      final IrGeometry g =
-          (raw.kind == GeometryKind.staticPath || raw.kind == GeometryKind.morphPath)
-              ? raw
-              : bakeParametricToPath(raw);
+      final IrGeometry g = (raw.kind == GeometryKind.staticPath ||
+              raw.kind == GeometryKind.morphPath)
+          ? raw
+          : bakeParametricToPath(raw);
       for (final List<(double, double)> poly
           in _flattenPath(g.verbs, g.coordinates, st.effectiveTolerance)) {
         if (poly.length < 3) continue;
@@ -3026,7 +3076,8 @@ final class GlslShaderBackend {
         _subpathsBounds(subpaths);
     final int pid = st.pathBBox.length;
     st.pathBBox.add((minX, minY, maxX, maxY));
-    st.pathMeta.add((segStart, segEnd, fillRule == PathFillRule.evenOdd ? 1 : 0, 0));
+    st.pathMeta
+        .add((segStart, segEnd, fillRule == PathFillRule.evenOdd ? 1 : 0, 0));
     return st.packedPathIds[key] = pid;
   }
 
@@ -3087,8 +3138,14 @@ final class GlslShaderBackend {
 
     final int segStart = st.segs.length;
     final int lenBase = st.segLens.length;
-    for (final (double ax, double ay, double bx, double by, double l0, double l1)
-        in raw) {
+    for (final (
+          double ax,
+          double ay,
+          double bx,
+          double by,
+          double l0,
+          double l1
+        ) in raw) {
       st.segs.add((ax, ay, bx, by));
       st.segLens.add((l0 / totalLen, l1 / totalLen));
       st.totalSegments++;
@@ -3242,7 +3299,8 @@ final class GlslShaderBackend {
       final int easeIdx = kf.interpolation == InterpolationMode.cubicBezier
           ? st.internEase(kf.easingX1, kf.easingY1, kf.easingX2, kf.easingY2)
           : -1;
-      st.kfMorph.add((kf.frame, interpCode.toDouble(), easeIdx.toDouble(), 0.0));
+      st.kfMorph
+          .add((kf.frame, interpCode.toDouble(), easeIdx.toDouble(), 0.0));
       for (final (double x, double y) in kfPolys[ki]) {
         st.morphVerts.add((x, y));
       }
@@ -3252,7 +3310,8 @@ final class GlslShaderBackend {
     final int closedBit = g.verbs.contains(PathVerb.close) ? 2 : 0;
     final int pid = st.pathBBox.length;
     st.pathBBox.add((minX, minY, maxX, maxY));
-    st.pathMeta.add((kfStart, kfs.length, vBase, (nVerts << 2) | closedBit | evenOddBit));
+    st.pathMeta.add(
+        (kfStart, kfs.length, vBase, (nVerts << 2) | closedBit | evenOddBit));
     return st.packedPathIds[key] = pid;
   }
 
@@ -3283,7 +3342,8 @@ final class GlslShaderBackend {
             final double qy = coords[ci++];
             final double ex = coords[ci++];
             final double ey = coords[ci++];
-            final int s = _quadSteps(cx, cy, qx, qy, ex, ey, tol).clamp(2, maxSub);
+            final int s =
+                _quadSteps(cx, cy, qx, qy, ex, ey, tol).clamp(2, maxSub);
             if (s > subdivs[vi]) subdivs[vi] = s;
             cx = ex;
             cy = ey;
@@ -3294,8 +3354,8 @@ final class GlslShaderBackend {
             final double y2 = coords[ci++];
             final double ex = coords[ci++];
             final double ey = coords[ci++];
-            final int s =
-                _cubicSteps(cx, cy, x1, y1, x2, y2, ex, ey, tol).clamp(2, maxSub);
+            final int s = _cubicSteps(cx, cy, x1, y1, x2, y2, ex, ey, tol)
+                .clamp(2, maxSub);
             if (s > subdivs[vi]) subdivs[vi] = s;
             cx = ex;
             cy = ey;
@@ -3431,7 +3491,10 @@ final class GlslShaderBackend {
         runStart = i;
       }
     }
-    return <int>[for (int i = 0; i < n; i++) if (keep[i]) i];
+    return <int>[
+      for (int i = 0; i < n; i++)
+        if (keep[i]) i
+    ];
   }
 
   List<IrKeyframe> _decimateMatKeyframes(
@@ -3464,11 +3527,13 @@ final class GlslShaderBackend {
         final List<double> mI = kfs[i].floatListValue ?? id;
         double norm = 0.0;
         for (int c = 0; c < 4; c++) {
-          final double d = (mI[c] - (mA[c] + (mB[c] - mA[c]) * t)).abs() / linTol;
+          final double d =
+              (mI[c] - (mA[c] + (mB[c] - mA[c]) * t)).abs() / linTol;
           if (d > norm) norm = d;
         }
         for (int c = 4; c < 6; c++) {
-          final double d = (mI[c] - (mA[c] + (mB[c] - mA[c]) * t)).abs() / posTol;
+          final double d =
+              (mI[c] - (mA[c] + (mB[c] - mA[c]) * t)).abs() / posTol;
           if (d > norm) norm = d;
         }
         if (norm > maxNorm) {
@@ -3490,7 +3555,10 @@ final class GlslShaderBackend {
         runStart = i;
       }
     }
-    return <IrKeyframe>[for (int i = 0; i < n; i++) if (keep[i]) kfs[i]];
+    return <IrKeyframe>[
+      for (int i = 0; i < n; i++)
+        if (keep[i]) kfs[i]
+    ];
   }
 
   // ---------------------------------------------------------------------------
@@ -3510,7 +3578,8 @@ final class GlslShaderBackend {
     final String posExpr = _geomPosExpr(gid, x, y, st);
     final String wExpr = _geomScalarExpr(gid, AnimatedProperty.sizeX, w, st);
     final String hExpr = _geomScalarExpr(gid, AnimatedProperty.sizeY, h, st);
-    final String rExpr = _geomScalarExpr(gid, AnimatedProperty.cornerRadius, rx, st);
+    final String rExpr =
+        _geomScalarExpr(gid, AnimatedProperty.cornerRadius, rx, st);
     final String hs = 'vec2(0.5 * ($wExpr), 0.5 * ($hExpr))';
     final String ctr = '($posExpr) + $hs';
     final String rad =
@@ -3546,7 +3615,8 @@ final class GlslShaderBackend {
         return 'sdRRect($pVar, $ctr, $hs, $rad)';
 
       case GeometryKind.ellipse:
-        final (String ctr, String rx, String ry) = _ellipseParamExprs(gid, g, st);
+        final (String ctr, String rx, String ry) =
+            _ellipseParamExprs(gid, g, st);
         if (rx == ry) {
           return '(length($pVar - ($ctr)) - ($rx))';
         }
@@ -3603,10 +3673,10 @@ final class GlslShaderBackend {
   }) {
     final IrGeometry g = st.doc.geometries[gid];
     if (hasDash) {
-      final IrGeometry pathGeom =
-          (g.kind == GeometryKind.staticPath || g.kind == GeometryKind.morphPath)
-              ? g
-              : bakeParametricToPath(g);
+      final IrGeometry pathGeom = (g.kind == GeometryKind.staticPath ||
+              g.kind == GeometryKind.morphPath)
+          ? g
+          : bakeParametricToPath(g);
       final String fn = _ensureDashStrokeFn(gid, pathGeom, st);
       return '$fn($pVar, $dashLenExpr, $dashPeriodExpr, $dashOffExpr, $halfWidthExpr + 1.5 * $aaVar)';
     }
@@ -3666,7 +3736,8 @@ final class GlslShaderBackend {
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int segStart, int segEnd, int eo, int _) = st.pathMeta[pid];
     st.needsEvalFillSegs = true;
     fn
@@ -3699,7 +3770,8 @@ final class GlslShaderBackend {
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int segStart, int segEnd, int eo, int _) = st.pathMeta[pid];
     st.needsEvalFillSegs = true;
     fn
@@ -3726,7 +3798,8 @@ final class GlslShaderBackend {
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int segStart, int segEnd, int _, int _) = st.pathMeta[pid];
     st.needsEvalStrokeSegs = true;
     fn
@@ -3753,7 +3826,8 @@ final class GlslShaderBackend {
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int segStart, int segEnd, int _, int _) = st.pathMeta[pid];
     st.needsEvalStrokeSegsCap = true;
     fn
@@ -3773,14 +3847,16 @@ final class GlslShaderBackend {
 
     final int pid = _packStrokePath(gid, g, st);
     final StringBuffer fn = st.geomHelpers;
-    fn.writeln('float $name(vec2 p, float hw, int cap, float miterLim, float pad) {');
+    fn.writeln(
+        'float $name(vec2 p, float hw, int cap, float miterLim, float pad) {');
     if (pid < 0) {
       fn
         ..writeln('  return 1e5;')
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int segStart, int segEnd, int _, int _) = st.pathMeta[pid];
     st.needsEvalStrokeSegsMiter = true;
     fn
@@ -3788,7 +3864,8 @@ final class GlslShaderBackend {
         '  if (p.x < ${_f(minX)} - pad || p.x > ${_f(maxX)} + pad || '
         'p.y < ${_f(minY)} - pad || p.y > ${_f(maxY)} + pad) return 1e5;',
       )
-      ..writeln('  return evalStrokeSegsMiter(p, $segStart, $segEnd, hw, cap, miterLim);')
+      ..writeln(
+          '  return evalStrokeSegsMiter(p, $segStart, $segEnd, hw, cap, miterLim);')
       ..writeln('}');
     return name;
   }
@@ -3809,7 +3886,8 @@ final class GlslShaderBackend {
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int segStart, int segEnd, int lenBase, int _) = st.pathMeta[pid];
     st.needsEvalTrimSegs = true;
     fn
@@ -3840,7 +3918,8 @@ final class GlslShaderBackend {
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int segStart, int segEnd, int lenBase, int _) = st.pathMeta[pid];
     st.needsEvalDashSegs = true;
     fn
@@ -3871,7 +3950,8 @@ final class GlslShaderBackend {
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int segStart, int segEnd, int lenBase, int _) = st.pathMeta[pid];
     st.needsEvalDashSegsButt = true;
     fn
@@ -3905,7 +3985,8 @@ final class GlslShaderBackend {
         ..writeln('}');
       return name;
     }
-    final (double minX, double minY, double maxX, double maxY) = st.pathBBox[pid];
+    final (double minX, double minY, double maxX, double maxY) =
+        st.pathBBox[pid];
     final (int kfStart, int kfCount, int vBase, int packedV) = st.pathMeta[pid];
     final int nVerts = packedV >> 2;
     final bool evenOdd = (packedV & 1) != 0;
@@ -3954,7 +4035,12 @@ final class GlslShaderBackend {
           ? st.internEase(k.easingX1, k.easingY1, k.easingX2, k.easingY2)
           : -1;
       st.kfScalar.add(
-        (k.frame, v, _interpCode(k.interpolation).toDouble(), easeIdx.toDouble()),
+        (
+          k.frame,
+          v,
+          _interpCode(k.interpolation).toDouble(),
+          easeIdx.toDouble()
+        ),
       );
     }
     final int slot = st.scalarTrackRanges.length;
@@ -4114,7 +4200,12 @@ final class GlslShaderBackend {
                 )
               : -1;
           st.kfVec2.add(
-            (k.frame, k.vec2X, k.vec2Y, _interpCode(k.interpolation).toDouble()),
+            (
+              k.frame,
+              k.vec2X,
+              k.vec2Y,
+              _interpCode(k.interpolation).toDouble()
+            ),
           );
           st.kfVec2Meta.add((easeIdx.toDouble(), spIdx.toDouble()));
         }
@@ -4161,7 +4252,8 @@ final class GlslShaderBackend {
   // Node / Paint / Motion-path expressions
   // ---------------------------------------------------------------------------
 
-  String _nodeOpacityExpr(int compIdx, int nodeIdx, IrNode node, _EmitState st) {
+  String _nodeOpacityExpr(
+      int compIdx, int nodeIdx, IrNode node, _EmitState st) {
     final int? tr = st.lookup(
       TrackTargetKind.node,
       compIdx,
@@ -4224,16 +4316,26 @@ final class GlslShaderBackend {
       return wrapMotion(_floatListToMat3(m));
     }
 
-    final int? posTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.position);
-    final int? pxTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.positionX);
-    final int? pyTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.positionY);
-    final int? ancTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.anchor);
-    final int? sclTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scale);
-    final int? sxTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scaleX);
-    final int? syTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scaleY);
-    final int? rotTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.rotation);
-    final int? skTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.skew);
-    final int? skaTr = st.lookup(TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.skewAxis);
+    final int? posTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.position);
+    final int? pxTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.positionX);
+    final int? pyTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.positionY);
+    final int? ancTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.anchor);
+    final int? sclTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scale);
+    final int? sxTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scaleX);
+    final int? syTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.scaleY);
+    final int? rotTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.rotation);
+    final int? skTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.skew);
+    final int? skaTr = st.lookup(
+        TrackTargetKind.node, compIdx, nodeIdx, AnimatedProperty.skewAxis);
 
     final bool anyAnim = posTr != null ||
         pxTr != null ||
@@ -4428,7 +4530,8 @@ final class GlslShaderBackend {
       }
       if (stopsTr != null &&
           st.tracks[stopsTr].keyframes.isNotEmpty &&
-          (st.tracks[stopsTr].keyframes.first.floatListValue?.length ?? 0) >= 5) {
+          (st.tracks[stopsTr].keyframes.first.floatListValue?.length ?? 0) >=
+              5) {
         st.usedTrackIds.add(stopsTr);
         final List<IrKeyframe> kfs = st.tracks[stopsTr].keyframes;
         int stopCount = kfs.first.floatListValue!.length ~/ 5;
@@ -4457,9 +4560,11 @@ final class GlslShaderBackend {
             } else {
               final int sStart = st.kfScalar.length;
               for (final IrKeyframe k in kfs) {
-                final int easeIdx = k.interpolation == InterpolationMode.cubicBezier
-                    ? st.internEase(k.easingX1, k.easingY1, k.easingX2, k.easingY2)
-                    : -1;
+                final int easeIdx =
+                    k.interpolation == InterpolationMode.cubicBezier
+                        ? st.internEase(
+                            k.easingX1, k.easingY1, k.easingX2, k.easingY2)
+                        : -1;
                 st.kfScalar.add((
                   k.frame,
                   k.floatListValue![o],
@@ -4494,9 +4599,11 @@ final class GlslShaderBackend {
             } else {
               final int cStart = st.kfColMeta.length;
               for (final IrKeyframe k in kfs) {
-                final int easeIdx = k.interpolation == InterpolationMode.cubicBezier
-                    ? st.internEase(k.easingX1, k.easingY1, k.easingX2, k.easingY2)
-                    : -1;
+                final int easeIdx =
+                    k.interpolation == InterpolationMode.cubicBezier
+                        ? st.internEase(
+                            k.easingX1, k.easingY1, k.easingX2, k.easingY2)
+                        : -1;
                 st.kfColMeta.add((
                   k.frame,
                   _interpCode(k.interpolation).toDouble(),
@@ -4617,7 +4724,8 @@ final class GlslShaderBackend {
     return tr != null ? _trackExpr(tr, st) : _f(fallback);
   }
 
-  String _geomPosExpr(int gid, double fallbackX, double fallbackY, _EmitState st) {
+  String _geomPosExpr(
+      int gid, double fallbackX, double fallbackY, _EmitState st) {
     final int? posTr =
         st.lookup(TrackTargetKind.geometry, 0, gid, AnimatedProperty.position);
     if (posTr != null) return _trackExpr(posTr, st);
@@ -4660,7 +4768,8 @@ final class GlslShaderBackend {
     List<int>? tileItems,
   ) {
     if (st.segs.isNotEmpty) {
-      out.writeln('const vec4 SEGS[${st.segs.length}] = vec4[${st.segs.length}](');
+      out.writeln(
+          'const vec4 SEGS[${st.segs.length}] = vec4[${st.segs.length}](');
       for (int i = 0; i < st.segs.length; i++) {
         final (double ax, double ay, double bx, double by) = st.segs[i];
         out.write('  vec4(${_f(ax)},${_f(ay)},${_f(bx)},${_f(by)})');
@@ -5383,7 +5492,8 @@ float evalMorphStroke(vec2 p, float f, int kfStart, int kfCount, int vBase, int 
     final double span = math.max(1e-5, b.frame - a.frame);
     final double raw = ((f - a.frame) / span).clamp(0.0, 1.0);
     if (a.interpolation == InterpolationMode.cubicBezier) {
-      return _solveCubicYDart(raw, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
+      return _solveCubicYDart(
+          raw, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
     }
     return raw;
   }
@@ -5613,8 +5723,14 @@ float evalMorphStroke(vec2 p, float f, int kfStart, int kfCount, int vBase, int 
         InterpolationMode.linear => 0,
       };
 
-  (String ctr, String pts, String outerR, String innerR, String rotRad, bool isStar)
-      _polystarParamExprs(int gid, IrGeometry g, _EmitState st) {
+  (
+    String ctr,
+    String pts,
+    String outerR,
+    String innerR,
+    String rotRad,
+    bool isStar
+  ) _polystarParamExprs(int gid, IrGeometry g, _EmitState st) {
     final bool isStar = g.params.isNotEmpty && g.params[0] >= 0.5;
     final String pts = _geomScalarExpr(
       gid,
@@ -5879,8 +5995,7 @@ final class _EmitState {
       trackLookup[(k, compIdx, id, p)];
 
   int internEase(double x1, double y1, double x2, double y2) {
-    final String key =
-        '${x1.toStringAsFixed(4)},${y1.toStringAsFixed(4)},'
+    final String key = '${x1.toStringAsFixed(4)},${y1.toStringAsFixed(4)},'
         '${x2.toStringAsFixed(4)},${y2.toStringAsFixed(4)}';
     return _easeMap.putIfAbsent(key, () {
       final int idx = easeTable.length;

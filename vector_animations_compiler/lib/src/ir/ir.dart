@@ -258,39 +258,48 @@ final class IrDocument {
         final IrNode n = comp.nodes[ni];
         for (final int gid in n.geometryIds) {
           if (gid < 0 || gid >= geometries.length) {
-            errors.add('comp[$ci].node[$ni].geometryId=$gid out of 0..${geometries.length - 1}');
+            errors.add(
+                'comp[$ci].node[$ni].geometryId=$gid out of 0..${geometries.length - 1}');
           }
         }
         for (final int pid in n.paintIds) {
           if (pid < 0 || pid >= paints.length) {
-            errors.add('comp[$ci].node[$ni].paintId=$pid out of 0..${paints.length - 1}');
+            errors.add(
+                'comp[$ci].node[$ni].paintId=$pid out of 0..${paints.length - 1}');
           }
         }
         for (final int eid in n.effectIds) {
           if (eid < 0 || eid >= effects.length) {
-            errors.add('comp[$ci].node[$ni].effectId=$eid out of 0..${effects.length - 1}');
+            errors.add(
+                'comp[$ci].node[$ni].effectId=$eid out of 0..${effects.length - 1}');
           }
         }
         for (final IrMask m in n.masks) {
           if (m.geometryId < 0 || m.geometryId >= geometries.length) {
-            errors.add('comp[$ci].node[$ni].mask.geometryId=${m.geometryId} out of 0..${geometries.length - 1}');
+            errors.add(
+                'comp[$ci].node[$ni].mask.geometryId=${m.geometryId} out of 0..${geometries.length - 1}');
           }
         }
-        if (n.imageId != null && (n.imageId! < 0 || n.imageId! >= images.length)) {
-          errors.add('comp[$ci].node[$ni].imageId=${n.imageId} out of 0..${images.length - 1}');
+        if (n.imageId != null &&
+            (n.imageId! < 0 || n.imageId! >= images.length)) {
+          errors.add(
+              'comp[$ci].node[$ni].imageId=${n.imageId} out of 0..${images.length - 1}');
         }
         if (n.textConfigId != null &&
             (n.textConfigId! < 0 || n.textConfigId! >= textConfigs.length)) {
-          errors.add('comp[$ci].node[$ni].textConfigId=${n.textConfigId} out of 0..${textConfigs.length - 1}');
+          errors.add(
+              'comp[$ci].node[$ni].textConfigId=${n.textConfigId} out of 0..${textConfigs.length - 1}');
         }
         if (n.precompIndex != null &&
             (n.precompIndex! < 0 || n.precompIndex! >= compositions.length)) {
-          errors.add('comp[$ci].node[$ni].precompIndex=${n.precompIndex} out of 0..${compositions.length - 1}');
+          errors.add(
+              'comp[$ci].node[$ni].precompIndex=${n.precompIndex} out of 0..${compositions.length - 1}');
         }
         if (n.motionPathGeometryId != null &&
             (n.motionPathGeometryId! < 0 ||
                 n.motionPathGeometryId! >= geometries.length)) {
-          errors.add('comp[$ci].node[$ni].motionPathGeometryId=${n.motionPathGeometryId} out of 0..${geometries.length - 1}');
+          errors.add(
+              'comp[$ci].node[$ni].motionPathGeometryId=${n.motionPathGeometryId} out of 0..${geometries.length - 1}');
         }
       }
     }
@@ -304,26 +313,31 @@ final class IrDocument {
       final IrTextConfig tc = textConfigs[ti];
       if (tc.fillPaintId != null &&
           (tc.fillPaintId! < 0 || tc.fillPaintId! >= paints.length)) {
-        errors.add('textConfig[$ti].fillPaintId=${tc.fillPaintId} out of 0..${paints.length - 1}');
+        errors.add(
+            'textConfig[$ti].fillPaintId=${tc.fillPaintId} out of 0..${paints.length - 1}');
       }
       if (tc.strokePaintId != null &&
           (tc.strokePaintId! < 0 || tc.strokePaintId! >= paints.length)) {
-        errors.add('textConfig[$ti].strokePaintId=${tc.strokePaintId} out of 0..${paints.length - 1}');
+        errors.add(
+            'textConfig[$ti].strokePaintId=${tc.strokePaintId} out of 0..${paints.length - 1}');
       }
       for (int ri = 0; ri < tc.runs.length; ri++) {
         final IrTextRun r = tc.runs[ri];
         if (r.fillPaintId != null &&
             (r.fillPaintId! < 0 || r.fillPaintId! >= paints.length)) {
-          errors.add('textConfig[$ti].run[$ri].fillPaintId=${r.fillPaintId} out of 0..${paints.length - 1}');
+          errors.add(
+              'textConfig[$ti].run[$ri].fillPaintId=${r.fillPaintId} out of 0..${paints.length - 1}');
         }
         if (r.strokePaintId != null &&
             (r.strokePaintId! < 0 || r.strokePaintId! >= paints.length)) {
-          errors.add('textConfig[$ti].run[$ri].strokePaintId=${r.strokePaintId} out of 0..${paints.length - 1}');
+          errors.add(
+              'textConfig[$ti].run[$ri].strokePaintId=${r.strokePaintId} out of 0..${paints.length - 1}');
         }
         for (int ei = 0; ei < r.extraFillPaintIds.length; ei++) {
           final int epid = r.extraFillPaintIds[ei];
           if (epid < 0 || epid >= paints.length) {
-            errors.add('textConfig[$ti].run[$ri].extraFillPaintIds[$ei]=$epid out of 0..${paints.length - 1}');
+            errors.add(
+                'textConfig[$ti].run[$ri].extraFillPaintIds[$ei]=$epid out of 0..${paints.length - 1}');
           }
         }
       }
@@ -335,39 +349,47 @@ final class IrDocument {
         switch (tr.targetKind) {
           case TrackTargetKind.paint:
             if (tr.targetId < 0 || tr.targetId >= paints.length) {
-              errors.add('anim[$ai].track[$ki].paint=${tr.targetId} out of 0..${paints.length - 1}');
+              errors.add(
+                  'anim[$ai].track[$ki].paint=${tr.targetId} out of 0..${paints.length - 1}');
             }
           case TrackTargetKind.geometry:
             if (tr.targetId < 0 || tr.targetId >= geometries.length) {
-              errors.add('anim[$ai].track[$ki].geometry=${tr.targetId} out of 0..${geometries.length - 1}');
+              errors.add(
+                  'anim[$ai].track[$ki].geometry=${tr.targetId} out of 0..${geometries.length - 1}');
             }
           case TrackTargetKind.effect:
             if (tr.targetId < 0 || tr.targetId >= effects.length) {
-              errors.add('anim[$ai].track[$ki].effect=${tr.targetId} out of 0..${effects.length - 1}');
+              errors.add(
+                  'anim[$ai].track[$ki].effect=${tr.targetId} out of 0..${effects.length - 1}');
             }
           case TrackTargetKind.shader:
             if (tr.targetId < 0 || tr.targetId >= shaders.length) {
-              errors.add('anim[$ai].track[$ki].shader=${tr.targetId} out of 0..${shaders.length - 1}');
+              errors.add(
+                  'anim[$ai].track[$ki].shader=${tr.targetId} out of 0..${shaders.length - 1}');
             }
           case TrackTargetKind.textRun:
             final int tcId = tr.targetId >> 6;
             if (tcId < 0 || tcId >= textConfigs.length) {
-              errors.add('anim[$ai].track[$ki].textRun tcId=$tcId out of 0..${textConfigs.length - 1}');
+              errors.add(
+                  'anim[$ai].track[$ki].textRun tcId=$tcId out of 0..${textConfigs.length - 1}');
             }
           case TrackTargetKind.node:
             if (tr.compositionIndex < 0 ||
                 tr.compositionIndex >= compositions.length ||
                 tr.targetId < 0 ||
                 tr.targetId >= compositions[tr.compositionIndex].nodes.length) {
-              errors.add('anim[$ai].track[$ki].node=${tr.targetId} in comp=${tr.compositionIndex} out of bounds');
+              errors.add(
+                  'anim[$ai].track[$ki].node=${tr.targetId} in comp=${tr.compositionIndex} out of bounds');
             }
           case TrackTargetKind.liveConstraint:
             if (tr.targetId < 0 || tr.targetId >= liveConstraints.length) {
-              errors.add('anim[$ai].track[$ki].liveConstraint=${tr.targetId} out of 0..${liveConstraints.length - 1}');
+              errors.add(
+                  'anim[$ai].track[$ki].liveConstraint=${tr.targetId} out of 0..${liveConstraints.length - 1}');
             }
           case TrackTargetKind.liveFlex:
             if (tr.targetId < 0 || tr.targetId >= liveFlexNodes.length) {
-              errors.add('anim[$ai].track[$ki].liveFlex=${tr.targetId} out of 0..${liveFlexNodes.length - 1}');
+              errors.add(
+                  'anim[$ai].track[$ki].liveFlex=${tr.targetId} out of 0..${liveFlexNodes.length - 1}');
             }
           case TrackTargetKind.nestedInput:
           case TrackTargetKind.viewModelProperty:
@@ -377,24 +399,31 @@ final class IrDocument {
     }
     for (int fi = 0; fi < liveFlexNodes.length; fi++) {
       final IrLiveFlexNode lf = liveFlexNodes[fi];
-      if (lf.compositionIndex < 0 || lf.compositionIndex >= compositions.length) {
-        errors.add('liveFlex[$fi].compositionIndex=${lf.compositionIndex} out of bounds');
+      if (lf.compositionIndex < 0 ||
+          lf.compositionIndex >= compositions.length) {
+        errors.add(
+            'liveFlex[$fi].compositionIndex=${lf.compositionIndex} out of bounds');
       } else {
         if (lf.nodeId < 0 ||
             lf.nodeId >= compositions[lf.compositionIndex].nodes.length) {
-          errors.add('liveFlex[$fi].nodeId=${lf.nodeId} out of bounds in comp ${lf.compositionIndex}');
+          errors.add(
+              'liveFlex[$fi].nodeId=${lf.nodeId} out of bounds in comp ${lf.compositionIndex}');
         }
         if (lf.textNodeIndex >= 0 &&
-            lf.textNodeIndex >= compositions[lf.compositionIndex].nodes.length) {
-          errors.add('liveFlex[$fi].textNodeIndex=${lf.textNodeIndex} out of bounds in comp ${lf.compositionIndex}');
+            lf.textNodeIndex >=
+                compositions[lf.compositionIndex].nodes.length) {
+          errors.add(
+              'liveFlex[$fi].textNodeIndex=${lf.textNodeIndex} out of bounds in comp ${lf.compositionIndex}');
         }
       }
       if (lf.parentFlexIndex >= fi || lf.parentFlexIndex < -1) {
-        errors.add('liveFlex[$fi].parentFlexIndex=${lf.parentFlexIndex} not topological');
+        errors.add(
+            'liveFlex[$fi].parentFlexIndex=${lf.parentFlexIndex} not topological');
       }
       if (lf.rectGeometryId != kNoResourceId &&
           (lf.rectGeometryId < 0 || lf.rectGeometryId >= geometries.length)) {
-        errors.add('liveFlex[$fi].rectGeometryId=${lf.rectGeometryId} out of 0..${geometries.length - 1}');
+        errors.add(
+            'liveFlex[$fi].rectGeometryId=${lf.rectGeometryId} out of 0..${geometries.length - 1}');
       }
     }
     for (int di = 0; di < dataBindings.length; di++) {
@@ -404,7 +433,8 @@ final class IrDocument {
         case DataBindTargetKind.paintOpacity:
         case DataBindTargetKind.strokeThickness:
           if (db.targetId < 0 || db.targetId >= paints.length) {
-            errors.add('dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${paints.length - 1}');
+            errors.add(
+                'dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${paints.length - 1}');
           }
         case DataBindTargetKind.shaderGradStartX:
         case DataBindTargetKind.shaderGradStartY:
@@ -413,21 +443,25 @@ final class IrDocument {
         case DataBindTargetKind.gradientStopColor:
         case DataBindTargetKind.gradientStopPos:
           if (db.targetId < 0 || db.targetId >= shaders.length) {
-            errors.add('dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${shaders.length - 1}');
+            errors.add(
+                'dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${shaders.length - 1}');
           }
         case DataBindTargetKind.textRun:
           if (db.targetId < 0 || db.targetId >= textConfigs.length) {
-            errors.add('dataBind[$di].textRun=${db.targetId} out of 0..${textConfigs.length - 1}');
+            errors.add(
+                'dataBind[$di].textRun=${db.targetId} out of 0..${textConfigs.length - 1}');
           }
         case DataBindTargetKind.trimStart:
         case DataBindTargetKind.trimEnd:
         case DataBindTargetKind.trimOffset:
           if (db.targetId < 0 || db.targetId >= effects.length) {
-            errors.add('dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${effects.length - 1}');
+            errors.add(
+                'dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${effects.length - 1}');
           }
         case DataBindTargetKind.layoutWidth:
           if (db.targetId < 0 || db.targetId >= geometries.length) {
-            errors.add('dataBind[$di].layoutWidth=${db.targetId} out of 0..${geometries.length - 1}');
+            errors.add(
+                'dataBind[$di].layoutWidth=${db.targetId} out of 0..${geometries.length - 1}');
           }
         default:
           break;
@@ -846,7 +880,8 @@ final class IrTransform {
         rotation: rotation,
         skew: skew,
         skewAxis: skewAxis,
-        affineMatrix: affineMatrix == null ? null : List<double>.of(affineMatrix!),
+        affineMatrix:
+            affineMatrix == null ? null : List<double>.of(affineMatrix!),
       );
 }
 

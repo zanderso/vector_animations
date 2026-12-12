@@ -1353,8 +1353,7 @@ final class RiveFrontend {
       if (currentGroup == null && obj.typeKey == RiveTypeKey.fontAsset) {
         final int listIdx = fileAssetListIndex++;
         final int rAssetId = obj.u32(RivePropKey.fileAssetId, listIdx);
-        String fontName =
-            obj.str(RivePropKey.fileAssetName) ??
+        String fontName = obj.str(RivePropKey.fileAssetName) ??
             obj.str(RivePropKey.name) ??
             'RiveFont_$listIdx';
         if (!usedFontFamilyNames.add(fontName)) {
@@ -1409,7 +1408,8 @@ final class RiveFrontend {
         pendingImageDocIdx = imgIdx;
         continue;
       }
-      if (obj.typeKey == RiveTypeKey.fileAssetContents && currentGroup == null) {
+      if (obj.typeKey == RiveTypeKey.fileAssetContents &&
+          currentGroup == null) {
         final Object? rawBytes = obj.props[RivePropKey.fileAssetBytes];
         if (pendingFontAsset) {
           if (rawBytes is Uint8List && rawBytes.isNotEmpty) {
@@ -1469,12 +1469,16 @@ final class RiveFrontend {
             currentVm = null;
             currentVmInst = null;
             currentEnum = IrViewModelEnum(
-              name: obj.str(572) ?? obj.str(557) ?? 'Enum_${doc.viewModelEnums.length}',
+              name: obj.str(572) ??
+                  obj.str(557) ??
+                  'Enum_${doc.viewModelEnums.length}',
             );
             doc.viewModelEnums.add(currentEnum);
           case 445: // DataEnumValue
             currentEnum?.values.add(
-              obj.str(578) ?? obj.str(557) ?? 'Value_${currentEnum.values.length}',
+              obj.str(578) ??
+                  obj.str(557) ??
+                  'Value_${currentEnum.values.length}',
             );
           case 490: // DataConverterToString
           case 499: // DataConverterGroup
@@ -1497,7 +1501,8 @@ final class RiveFrontend {
                 : (obj.typeKey == 500
                     ? 0
                     : ((obj.typeKey == 514 || obj.typeKey == 515) ? 2 : null));
-            final double defaultOpVal = (opType == 0 || opType == 1) ? 0.0 : 1.0;
+            final double defaultOpVal =
+                (opType == 0 || opType == 1) ? 0.0 : 1.0;
             final _RiveConverterInfo ci = _RiveConverterInfo(
               typeKey: obj.typeKey,
               name: obj.str(662),
@@ -1748,7 +1753,8 @@ final class RiveFrontend {
       final Map<int, List<int>> globalInstIndicesByVm = <int, List<int>>{};
       for (int gi = 0; gi < doc.viewModelInstances.length; gi++) {
         globalInstIndicesByVm
-            .putIfAbsent(doc.viewModelInstances[gi].viewModelIndex, () => <int>[])
+            .putIfAbsent(
+                doc.viewModelInstances[gi].viewModelIndex, () => <int>[])
             .add(gi);
       }
       for (final (IrViewModelInstanceValue lv, int vmId, int localIdx)
@@ -1767,7 +1773,8 @@ final class RiveFrontend {
     }
 
     if (artboardGroups.isEmpty) {
-      doc.compositions.add(IrComposition(width: 500, height: 500, name: 'empty'));
+      doc.compositions
+          .add(IrComposition(width: 500, height: 500, name: 'empty'));
       return doc;
     }
 
@@ -1881,7 +1888,8 @@ final class RiveFrontend {
             Map<int, Object>.of(o.props),
           );
           for (final _RivObject db in o.dataBinds) {
-            copy.dataBinds.add(_RivObject(db.typeKey, Map<int, Object>.of(db.props)));
+            copy.dataBinds
+                .add(_RivObject(db.typeKey, Map<int, Object>.of(db.props)));
           }
           cloned.add(copy);
         }
@@ -1945,7 +1953,10 @@ final class RiveFrontend {
 
       final List<(double w, double h)> origSizes = <(double, double)>[
         for (final List<_RivObject> g in effectiveArtboards)
-          (g.first.flt(RivePropKey.width, 500.0), g.first.flt(RivePropKey.height, 500.0)),
+          (
+            g.first.flt(RivePropKey.width, 500.0),
+            g.first.flt(RivePropKey.height, 500.0)
+          ),
       ];
       final Map<(int, int, int), int> specCache = <(int, int, int), int>{};
       final List<List<_RivObject>> mutableAbs =
@@ -2009,7 +2020,8 @@ final class RiveFrontend {
           final int specIdx = specCache.putIfAbsent(key, () {
             final int newIdx = mutableAbs.length;
             final String origName =
-                mutableAbs[targetAb].first.str(RivePropKey.name) ?? 'Ab_$targetAb';
+                mutableAbs[targetAb].first.str(RivePropKey.name) ??
+                    'Ab_$targetAb';
             final List<_RivObject> specGroup = cloneArtboardGroup(
               mutableAbs[targetAb],
               targetW,
@@ -2070,7 +2082,10 @@ final class RiveFrontend {
 
     final List<(double w, double h)> artboardSizes = <(double, double)>[
       for (final List<_RivObject> g in effectiveArtboards)
-        (g.first.flt(RivePropKey.width, 500.0), g.first.flt(RivePropKey.height, 500.0)),
+        (
+          g.first.flt(RivePropKey.width, 500.0),
+          g.first.flt(RivePropKey.height, 500.0)
+        ),
     ];
     final List<(double ox, double oy)> artboardOrigins = <(double, double)>[
       for (final List<_RivObject> g in effectiveArtboards)
@@ -2081,7 +2096,9 @@ final class RiveFrontend {
     ];
     final List<int> artboardVmIds = <int>[
       for (final List<_RivObject> g in effectiveArtboards)
-        g.first.props.containsKey(583) ? g.first.u32(583, kNoResourceId) : kNoResourceId,
+        g.first.props.containsKey(583)
+            ? g.first.u32(583, kNoResourceId)
+            : kNoResourceId,
     ];
     final List<Map<int, String>> artboardEventNames = <Map<int, String>>[
       for (final List<_RivObject> g in effectiveArtboards)
@@ -2124,7 +2141,8 @@ final class RiveFrontend {
             if (o.typeKey == RiveTypeKey.linearAnimation)
               () {
                 final double fps = o.u32(RivePropKey.animFps, 60).toDouble();
-                final double dur = o.u32(RivePropKey.animDuration, 60).toDouble();
+                final double dur =
+                    o.u32(RivePropKey.animDuration, 60).toDouble();
                 final bool enableWork =
                     o.u32(RivePropKey.animEnableWorkArea, 0) != 0;
                 final double inP = enableWork
@@ -2319,7 +2337,8 @@ final class RiveFrontend {
           va.stateMachineIndex >= doc.stateMachines.length) {
         continue;
       }
-      final int smComp = doc.stateMachines[va.stateMachineIndex].compositionIndex;
+      final int smComp =
+          doc.stateMachines[va.stateMachineIndex].compositionIndex;
       for (int ni = 0; ni < doc.nestedStateMachines.length; ni++) {
         final IrNestedStateMachine nsm = doc.nestedStateMachines[ni];
         if (nsm.compositionIndex == smComp &&
@@ -2371,31 +2390,34 @@ final class RiveFrontend {
     required List<(int parentCompIdx, int targetCompIdx, int nestedSmIdx)>
         nestedStateMachinesOut,
     required List<
-        (
-          int parentCompIdx,
-          int precompNodeId,
-          int targetCompIdx,
-          int nestedSmLocalIdx,
-          List<int>? boundVmPath,
-          List<NestedInputInitData> initialInputs,
-          double speed,
-        )> liveNestedSmSpecsOut,
+            (
+              int parentCompIdx,
+              int precompNodeId,
+              int targetCompIdx,
+              int nestedSmLocalIdx,
+              List<int>? boundVmPath,
+              List<NestedInputInitData> initialInputs,
+              double speed,
+            )>
+        liveNestedSmSpecsOut,
     required List<
-        (
-          int parentCompIdx,
-          int precompNodeId,
-          int targetCompIdx,
-          int localAnimIdx,
-          double speed,
-          bool isPlaying,
-        )> liveNestedSimpleSpecsOut,
+            (
+              int parentCompIdx,
+              int precompNodeId,
+              int targetCompIdx,
+              int localAnimIdx,
+              double speed,
+              bool isPlaying,
+            )>
+        liveNestedSimpleSpecsOut,
     required List<
-        (
-          int parentCompIdx,
-          int precompNodeId,
-          int targetCompIdx,
-          int localAnimIdx,
-        )> nestedRemapSpecsOut,
+            (
+              int parentCompIdx,
+              int precompNodeId,
+              int targetCompIdx,
+              int localAnimIdx,
+            )>
+        nestedRemapSpecsOut,
     required Map<int, int> specializedListItemByHost,
     required Map<int, Map<(int vmIdx, int propIdx), double>>
         layoutVmNumberOverridesByComp,
@@ -2561,6 +2583,7 @@ final class RiveFrontend {
           markListenerSubtree(c);
         }
       }
+
       for (int i = sceneEnd; i < abObjs.length; i++) {
         if (abObjs[i].typeKey == RiveTypeKey.stateMachineListener) {
           final int tObj = abObjs[i].u32(RivePropKey.listenerTargetId, -1);
@@ -2568,7 +2591,8 @@ final class RiveFrontend {
             listenerTargetObjIds.add(tObj);
             markListenerSubtree(tObj);
             int p = abObjs[tObj].u32(RivePropKey.parentId, 0);
-            while (p > 0 && p < sceneEnd && listenerTargetAncestorObjIds.add(p)) {
+            while (
+                p > 0 && p < sceneEnd && listenerTargetAncestorObjIds.add(p)) {
               p = abObjs[p].u32(RivePropKey.parentId, 0);
             }
           }
@@ -2731,9 +2755,8 @@ final class RiveFrontend {
     );
     final List<bool> isSubtreeAnimated = List<bool>.filled(sceneEnd, false);
     void computeStaticWorld(int objIdx, Affine2D parentWorld, bool parentAnim) {
-      final Affine2D local = objIdx == 0
-          ? Affine2D.identity
-          : _objectLocalAffine(objIdx, abObjs);
+      final Affine2D local =
+          objIdx == 0 ? Affine2D.identity : _objectLocalAffine(objIdx, abObjs);
       final Affine2D world = parentWorld.multiply(local);
       staticWorld[objIdx] = world;
       final bool anim = parentAnim || keyedObjIds.contains(objIdx);
@@ -2742,6 +2765,7 @@ final class RiveFrontend {
         computeStaticWorld(child, world, anim);
       }
     }
+
     computeStaticWorld(0, Affine2D.identity, false);
 
     // Track object index -> IR IDs (nodes can map to multiple IR nodes if
@@ -2951,7 +2975,8 @@ final class RiveFrontend {
         strokeWidthScaleByPaintId[pid] = strokeWidthScale;
       }
       if (nonScaledShapeObj > 0) {
-        nonScaledStrokePaints.add((pid, nonScaledShapeObj, nonScaledStaticScale));
+        nonScaledStrokePaints
+            .add((pid, nonScaledShapeObj, nonScaledStaticScale));
       }
       paintIdByObjIdx[paintObjIdx] = pid;
       if (mutIdx != null) {
@@ -2986,8 +3011,7 @@ final class RiveFrontend {
             anc < sceneEnd &&
             abObjs[anc].typeKey != RiveTypeKey.shape &&
             hop++ < 16) {
-          localAffine =
-              _objectLocalAffine(anc, abObjs).multiply(localAffine);
+          localAffine = _objectLocalAffine(anc, abObjs).multiply(localAffine);
           anc = abObjs[anc].u32(RivePropKey.parentId, 0);
         }
       }
@@ -3014,12 +3038,19 @@ final class RiveFrontend {
           final double oy = -po.flt(RivePropKey.paramOriginY, 0.5) * rh;
           final bool linked = po.u32(RivePropKey.linkCornerRadius, 1) != 0;
           final double rTL = po.flt(RivePropKey.cornerRadius, 0.0);
-          final double rTR = linked ? rTL : po.flt(RivePropKey.cornerRadiusTR, 0.0);
-          final double rBR = linked ? rTL : po.flt(RivePropKey.cornerRadiusBR, 0.0);
-          final double rBL = linked ? rTL : po.flt(RivePropKey.cornerRadiusBL, 0.0);
+          final double rTR =
+              linked ? rTL : po.flt(RivePropKey.cornerRadiusTR, 0.0);
+          final double rBR =
+              linked ? rTL : po.flt(RivePropKey.cornerRadiusBR, 0.0);
+          final double rBL =
+              linked ? rTL : po.flt(RivePropKey.cornerRadiusBL, 0.0);
 
-          if (isAnimParam && linked && pathTf.rotation == 0 &&
-              pathTf.scaleX == 1 && pathTf.scaleY == 1 && extraTransform == null) {
+          if (isAnimParam &&
+              linked &&
+              pathTf.rotation == 0 &&
+              pathTf.scaleX == 1 &&
+              pathTf.scaleY == 1 &&
+              extraTransform == null) {
             final int gid = doc.geometries.length;
             doc.geometries.add(
               IrGeometry(
@@ -3057,8 +3088,11 @@ final class RiveFrontend {
           final double ox = -po.flt(RivePropKey.paramOriginX, 0.5) * ew + rx;
           final double oy = -po.flt(RivePropKey.paramOriginY, 0.5) * eh + ry;
 
-          if (isAnimParam && pathTf.rotation == 0 &&
-              pathTf.scaleX == 1 && pathTf.scaleY == 1 && extraTransform == null) {
+          if (isAnimParam &&
+              pathTf.rotation == 0 &&
+              pathTf.scaleX == 1 &&
+              pathTf.scaleY == 1 &&
+              extraTransform == null) {
             final int gid = doc.geometries.length;
             doc.geometries.add(
               IrGeometry(
@@ -3074,24 +3108,36 @@ final class RiveFrontend {
           }
           verts = <_RiveVertex>[
             _RiveVertex.cubic(
-              ox, oy - ry,
-              ox - rx * _kCircleConstant, oy - ry,
-              ox + rx * _kCircleConstant, oy - ry,
+              ox,
+              oy - ry,
+              ox - rx * _kCircleConstant,
+              oy - ry,
+              ox + rx * _kCircleConstant,
+              oy - ry,
             ),
             _RiveVertex.cubic(
-              ox + rx, oy,
-              ox + rx, oy - ry * _kCircleConstant,
-              ox + rx, oy + ry * _kCircleConstant,
+              ox + rx,
+              oy,
+              ox + rx,
+              oy - ry * _kCircleConstant,
+              ox + rx,
+              oy + ry * _kCircleConstant,
             ),
             _RiveVertex.cubic(
-              ox, oy + ry,
-              ox + rx * _kCircleConstant, oy + ry,
-              ox - rx * _kCircleConstant, oy + ry,
+              ox,
+              oy + ry,
+              ox + rx * _kCircleConstant,
+              oy + ry,
+              ox - rx * _kCircleConstant,
+              oy + ry,
             ),
             _RiveVertex.cubic(
-              ox - rx, oy,
-              ox - rx, oy + ry * _kCircleConstant,
-              ox - rx, oy - ry * _kCircleConstant,
+              ox - rx,
+              oy,
+              ox - rx,
+              oy + ry * _kCircleConstant,
+              ox - rx,
+              oy - ry * _kCircleConstant,
             ),
           ];
 
@@ -3172,7 +3218,8 @@ final class RiveFrontend {
         case RiveTypeKey.pointsPath:
           // `PointsPathBase.isClosedInitialValue` is `false` (`0`)!
           closed = po.u32(RivePropKey.isClosed, 0) != 0;
-          final List<int> vIdxs = verticesByPathObj[pathObjIdx] ?? const <int>[];
+          final List<int> vIdxs =
+              verticesByPathObj[pathObjIdx] ?? const <int>[];
           verts = <_RiveVertex>[
             for (final int vi in vIdxs) _vertexFromObj(abObjs[vi]),
           ];
@@ -3181,7 +3228,8 @@ final class RiveFrontend {
       if (verts == null || verts.isEmpty) return null;
 
       final List<_RiveVertex> pathVerts = verts;
-      final List<int> pathVIdxs = verticesByPathObj[pathObjIdx] ?? const <int>[];
+      final List<int> pathVIdxs =
+          verticesByPathObj[pathObjIdx] ?? const <int>[];
       final bool paramPolyHasRadius = isAnimParamPoly &&
           (keyedParamShapeCornerRadius.contains(pathObjIdx) ||
               pathVerts.any((_RiveVertex v) => v.radius > 0.0));
@@ -3314,6 +3362,7 @@ final class RiveFrontend {
           walk(c);
         }
       }
+
       walk(sourceObjIdx);
       return result;
     }
@@ -3332,8 +3381,13 @@ final class RiveFrontend {
 
       final List<IrMask> staticMasksForNode = <IrMask>[];
       final List<IrMask> staticMasksForParent = <IrMask>[];
-      final List<(int clipObjIdx, int sourceObjIdx, PathFillRule fillRule, bool clipVisAnimated)>
-          animatedClips = <(int, int, PathFillRule, bool)>[];
+      final List<
+          (
+            int clipObjIdx,
+            int sourceObjIdx,
+            PathFillRule fillRule,
+            bool clipVisAnimated
+          )> animatedClips = <(int, int, PathFillRule, bool)>[];
 
       final bool ownerAnimated = keyedObjIds.contains(clipOwnerObjIdx);
       final Affine2D? invOwnerWorld = staticWorld[clipOwnerObjIdx].invert();
@@ -3466,7 +3520,8 @@ final class RiveFrontend {
               coordinates: combinedCoords,
             ),
           );
-          final IrMask mask = IrMask(geometryId: maskGid, mode: MaskMode.intersect);
+          final IrMask mask =
+              IrMask(geometryId: maskGid, mode: MaskMode.intersect);
           if (ownerAnimated) {
             staticMasksForParent.add(mask);
           } else {
@@ -3595,7 +3650,8 @@ final class RiveFrontend {
           final List<int> parentToLcaChain = <int>[];
           final Set<int> pSeen = <int>{};
           int pCur = parentObjIdx;
-          while (pCur > 0 && pCur < sceneEnd && pCur != lca && pSeen.add(pCur)) {
+          while (
+              pCur > 0 && pCur < sceneEnd && pCur != lca && pSeen.add(pCur)) {
             parentToLcaChain.add(pCur);
             pCur = abObjs[pCur].u32(RivePropKey.parentId, 0);
           }
@@ -3672,8 +3728,9 @@ final class RiveFrontend {
                     kind: NodeKind.shape,
                     parentId: matteNodeId,
                     name: '__clip_matte_path_${clipOwnerObjIdx}_$pObj',
-                    transform:
-                        animTf ? _extractTransform(abObjs[pObj]) : IrTransform(),
+                    transform: animTf
+                        ? _extractTransform(abObjs[pObj])
+                        : IrTransform(),
                     geometryIds: <int>[gid],
                     paintIds: <int>[whitePaintId],
                   ),
@@ -3863,12 +3920,22 @@ final class RiveFrontend {
       }
 
       // Build strokes and inspect TrimPath, Feather (533), and per-stroke blendMode (747)
-      final List<(int paintId, int? trimFxId, int? featherObjIdx, CodecBlendMode blend)>
-          orderedStrokes = <(int, int?, int?, CodecBlendMode)>[];
+      final List<
+          (
+            int paintId,
+            int? trimFxId,
+            int? featherObjIdx,
+            CodecBlendMode blend
+          )> orderedStrokes = <(int, int?, int?, CodecBlendMode)>[];
       final List<int> plainStrokePaintIds = <int>[];
       final List<(int paintId, int trimFxId)> trimmedStrokes = <(int, int)>[];
-      final List<(int paintId, int? trimFxId, int? featherObjIdx, CodecBlendMode blend)>
-          specialStrokes = <(int, int?, int?, CodecBlendMode)>[];
+      final List<
+          (
+            int paintId,
+            int? trimFxId,
+            int? featherObjIdx,
+            CodecBlendMode blend
+          )> specialStrokes = <(int, int?, int?, CodecBlendMode)>[];
       bool seenNonPlainStroke = false;
       bool strokeOrderSensitive = false;
 
@@ -3878,8 +3945,7 @@ final class RiveFrontend {
         int? featherObjIdx = featherByPaintObj[sIdx];
         if (featherObjIdx != null) {
           final _RivObject fo = abObjs[featherObjIdx];
-          final double fSigma =
-              fo.flt(RivePropKey.featherStrength, 12.0) * 0.5;
+          final double fSigma = fo.flt(RivePropKey.featherStrength, 12.0) * 0.5;
           final double fOffX = fo.flt(RivePropKey.featherOffsetX, 0.0);
           final double fOffY = fo.flt(RivePropKey.featherOffsetY, 0.0);
           if (fSigma <= 0.25 &&
@@ -3958,11 +4024,11 @@ final class RiveFrontend {
         // perimeter stroke on `geomIds` instead.
         if (abObjs[containerObjIdx].typeKey == RiveTypeKey.layoutComponent &&
             abObjs[containerObjIdx].dataBinds.any(
-              (_RivObject db) =>
-                  (db.u32(587, 0) & 1) == 0 &&
-                  (db.u32(586, -1) == RivePropKey.width ||
-                      db.u32(586, -1) == RivePropKey.height),
-            )) {
+                  (_RivObject db) =>
+                      (db.u32(587, 0) & 1) == 0 &&
+                      (db.u32(586, -1) == RivePropKey.width ||
+                          db.u32(586, -1) == RivePropKey.height),
+                )) {
           return null;
         }
         final List<int> innerVerbs = <int>[];
@@ -4106,10 +4172,14 @@ final class RiveFrontend {
           ...innerVerbs,
         ];
         final List<double> compCoords = <double>[
-          ox0, oy0,
-          ox1, oy0,
-          ox1, oy1,
-          ox0, oy1,
+          ox0,
+          oy0,
+          ox1,
+          oy0,
+          ox1,
+          oy1,
+          ox0,
+          oy1,
           ...innerCoords,
         ];
         final int compGid = doc.geometries.length;
@@ -4245,8 +4315,9 @@ final class RiveFrontend {
                 parentId: targetShapeNodeId,
                 name: '__inner_feather_rim_${containerObjIdx}_$si',
                 blendMode: fillBlend,
-                matteMode:
-                    splitMatteGroupId != null ? MatteMode.alpha : MatteMode.none,
+                matteMode: splitMatteGroupId != null
+                    ? MatteMode.alpha
+                    : MatteMode.none,
                 matteSourceNodeId: splitMatteGroupId ?? -1,
                 geometryIds: splitMatteGroupId != null
                     ? const <int>[]
@@ -4474,9 +4545,8 @@ final class RiveFrontend {
             IrNode(
               id: strokeNid,
               kind: NodeKind.shape,
-              parentId: targetShapeNodeId != shapeNodeId
-                  ? shapeNodeId
-                  : parentNodeId,
+              parentId:
+                  targetShapeNodeId != shapeNodeId ? shapeNodeId : parentNodeId,
               name: '${so.str(RivePropKey.name) ?? 'Shape'}_trimStroke',
               opacity: targetShapeNodeId != shapeNodeId
                   ? 1.0
@@ -4541,7 +4611,8 @@ final class RiveFrontend {
       // transform (x/y/scale/rotation) is keyframed in an animation, host its
       // geometry & paints on a child shape node bound to that Path object so
       // both Shape and Path transform tracks compose cleanly without collision.
-      final List<int> shapePaths = pathsByShapeObj[shapeObjIdx] ?? const <int>[];
+      final List<int> shapePaths =
+          pathsByShapeObj[shapeObjIdx] ?? const <int>[];
       int targetShapeNodeId = shapeNodeId;
       int? singleAnimatedPathObjIdx;
       final bool hasAnimatedPathTransform = shapePaths.any(
@@ -4782,7 +4853,8 @@ final class RiveFrontend {
     final Map<int, int> layoutRectGeomIdByObjIdx = <int, int>{};
     final Map<int, (int textConfigId, int runIdx)> textConfigRunByRunObj =
         <int, (int, int)>{};
-    void populateLayoutComponentDecorations(int layoutObjIdx, int layoutNodeId) {
+    void populateLayoutComponentDecorations(
+        int layoutObjIdx, int layoutNodeId) {
       if (!decoratedLayoutObjs.add(layoutObjIdx)) return;
       final _RivObject lo = abObjs[layoutObjIdx];
       final double lw = lo.flt(RivePropKey.width, 0.0);
@@ -4798,9 +4870,15 @@ final class RiveFrontend {
       final bool hasIndividualCorners = styleId > 0 &&
           styleId < sceneEnd &&
           (abObjs[styleId].u32(RivePropKey.layoutCornerRadiusLinked, 1) == 0 ||
-              abObjs[styleId].props.containsKey(RivePropKey.layoutCornerRadiusTR) ||
-              abObjs[styleId].props.containsKey(RivePropKey.layoutCornerRadiusBL) ||
-              abObjs[styleId].props.containsKey(RivePropKey.layoutCornerRadiusBR));
+              abObjs[styleId]
+                  .props
+                  .containsKey(RivePropKey.layoutCornerRadiusTR) ||
+              abObjs[styleId]
+                  .props
+                  .containsKey(RivePropKey.layoutCornerRadiusBL) ||
+              abObjs[styleId]
+                  .props
+                  .containsKey(RivePropKey.layoutCornerRadiusBR));
       final double rawCrTR = hasIndividualCorners
           ? abObjs[styleId].flt(RivePropKey.layoutCornerRadiusTR, rawCrTL)
           : rawCrTL;
@@ -4904,8 +4982,13 @@ final class RiveFrontend {
     // Helper: build an IrTextConfig for a Rive Text (134) object from its
     // TextValueRun (135) and TextStyle (137) children, preserving embedded
     // font families, per-run styles, and Rive top-origin baseline alignment.
-    (int textConfigId, double fontSize, int align, double anchorX, double anchorY)?
-        buildTextConfigForObj(
+    (
+      int textConfigId,
+      double fontSize,
+      int align,
+      double anchorX,
+      double anchorY
+    )? buildTextConfigForObj(
       int textObjIdx,
     ) {
       final _RivObject to = abObjs[textObjIdx];
@@ -4967,8 +5050,7 @@ final class RiveFrontend {
               italic = true;
             }
           }
-          final int fontAssetId =
-              sto.u32(RivePropKey.textStyleFontAssetId, -1);
+          final int fontAssetId = sto.u32(RivePropKey.textStyleFontAssetId, -1);
           if (fontAssetId >= 0) {
             fontFamily = fontNameByRiveAssetId[fontAssetId];
             if (fontFamily == null) {
@@ -4988,8 +5070,8 @@ final class RiveFrontend {
               double fBlur = 0.0;
               final int? featherObj = featherByPaintObj[fObj];
               if (featherObj != null) {
-                final double fStr = abObjs[featherObj]
-                    .flt(RivePropKey.featherStrength, 12.0);
+                final double fStr =
+                    abObjs[featherObj].flt(RivePropKey.featherStrength, 12.0);
                 if (fStr > 1e-3) {
                   fBlur = fStr * 0.5;
                 }
@@ -5205,9 +5287,8 @@ final class RiveFrontend {
           final int gpAlign = (gpStyleId > 0 && gpStyleId < sceneEnd)
               ? abObjs[gpStyleId].u32(632, 0)
               : 0;
-          final int gpHAlign = gpAlign >= 9 && gpAlign <= 11
-              ? 1
-              : (gpAlign.clamp(0, 8) % 3);
+          final int gpHAlign =
+              gpAlign >= 9 && gpAlign <= 11 ? 1 : (gpAlign.clamp(0, 8) % 3);
           codecAlign = gpHAlign;
         }
       }
@@ -5221,8 +5302,7 @@ final class RiveFrontend {
           originAnchorY = lineCount * lineH * textOriginY;
         }
       }
-      final int textOverflow =
-          to.u32(RivePropKey.textOverflow, 0).clamp(0, 3);
+      final int textOverflow = to.u32(RivePropKey.textOverflow, 0).clamp(0, 3);
       final bool emitMultiRun =
           builtRuns.length > 1 || primaryBlur > 1e-3 || anyExtraFills;
       final int cfgId = doc.textConfigs.length;
@@ -5274,7 +5354,9 @@ final class RiveFrontend {
       }
     }
 
-    if (!hasDrawRules && !hasShapeInsideShape && animatedDrawRuleTargets.isEmpty) {
+    if (!hasDrawRules &&
+        !hasShapeInsideShape &&
+        animatedDrawRuleTargets.isEmpty) {
       // Standard tree emission with REVERSED child order (Rive draws children
       // back-to-front in reverse hierarchy order!).
       final Set<int> emittedObjs = <int>{};
@@ -5298,15 +5380,15 @@ final class RiveFrontend {
             tk != RiveTypeKey.scriptedNode) {
           return;
         }
-        final bool isListenerTarget = listenerTargetSubtreeObjIds.contains(objIdx);
-        final bool staticallyHidden =
-            (tk == RiveTypeKey.shape ||
-                    tk == RiveTypeKey.image ||
-                    tk == RiveTypeKey.text ||
-                    tk == RiveTypeKey.nestedArtboard ||
-                    tk == RiveTypeKey.nestedArtboardLeaf ||
-                    tk == RiveTypeKey.nestedArtboardLayout) &&
-                (o.u32(RivePropKey.drawableFlags, 0) & 1) != 0;
+        final bool isListenerTarget =
+            listenerTargetSubtreeObjIds.contains(objIdx);
+        final bool staticallyHidden = (tk == RiveTypeKey.shape ||
+                tk == RiveTypeKey.image ||
+                tk == RiveTypeKey.text ||
+                tk == RiveTypeKey.nestedArtboard ||
+                tk == RiveTypeKey.nestedArtboardLeaf ||
+                tk == RiveTypeKey.nestedArtboardLayout) &&
+            (o.u32(RivePropKey.drawableFlags, 0) & 1) != 0;
         if (staticallyHidden &&
             !keyedObjIds.contains(objIdx) &&
             !isListenerTarget) {
@@ -5422,7 +5504,8 @@ final class RiveFrontend {
           RiveTypeKey.text => NodeKind.text,
           RiveTypeKey.nestedArtboard ||
           RiveTypeKey.nestedArtboardLeaf ||
-          RiveTypeKey.nestedArtboardLayout => NodeKind.precomp,
+          RiveTypeKey.nestedArtboardLayout =>
+            NodeKind.precomp,
           _ => NodeKind.group,
         };
 
@@ -5472,7 +5555,9 @@ final class RiveFrontend {
             tk == RiveTypeKey.nestedArtboardLeaf ||
             tk == RiveTypeKey.nestedArtboardLayout) {
           final int targetAb = o.u32(RivePropKey.nestedArtboardId, 0);
-          if (targetAb >= 0 && targetAb < totalArtboards && targetAb != compIdx) {
+          if (targetAb >= 0 &&
+              targetAb < totalArtboards &&
+              targetAb != compIdx) {
             resolvedPrecompIdx = targetAb;
             if (tk != RiveTypeKey.nestedArtboardLayout &&
                 targetAb < artboardSizes.length &&
@@ -5505,8 +5590,7 @@ final class RiveFrontend {
                 ));
               }
             } else if (co.typeKey == RiveTypeKey.nestedRemapAnimation) {
-              final int localAnimIdx =
-                  co.u32(RivePropKey.nestedAnimationId, 0);
+              final int localAnimIdx = co.u32(RivePropKey.nestedAnimationId, 0);
               if (resolvedPrecompIdx != null) {
                 nestedRemapToPrecompNode[childObj] =
                     (nid, resolvedPrecompIdx, localAnimIdx);
@@ -5601,8 +5685,9 @@ final class RiveFrontend {
           parentNodeId: parentNodeId,
           parentObjIdx: parentObjIdx,
         );
-        final int shapeSiblingParent =
-            effectiveParentForShape != nid ? effectiveParentForShape : parentNodeId;
+        final int shapeSiblingParent = effectiveParentForShape != nid
+            ? effectiveParentForShape
+            : parentNodeId;
 
         if (tk == RiveTypeKey.shape) {
           populateShapeNode(objIdx, nid, shapeSiblingParent);
@@ -5805,8 +5890,8 @@ final class RiveFrontend {
               maybeInsertSoloGate(pObjIdx, aObj, openChainNodeIds.last);
           final int gNid = comp.nodes.length;
           bindNodeObj(aObj, gNid);
-          final bool isBoneAnc =
-              ao.typeKey == RiveTypeKey.bone || ao.typeKey == RiveTypeKey.rootBone;
+          final bool isBoneAnc = ao.typeKey == RiveTypeKey.bone ||
+              ao.typeKey == RiveTypeKey.rootBone;
           comp.nodes.add(
             IrNode(
               id: gNid,
@@ -5833,8 +5918,8 @@ final class RiveFrontend {
         }
 
         final int parentObjIdx = openChainObjs.last;
-        int parentNodeId =
-            maybeInsertSoloGate(parentObjIdx, shapeObjIdx, openChainNodeIds.last);
+        int parentNodeId = maybeInsertSoloGate(
+            parentObjIdx, shapeObjIdx, openChainNodeIds.last);
         if (gateRuleObj != null && gateTargetId != null) {
           final int defaultTgt =
               abObjs[gateRuleObj].u32(RivePropKey.drawRulesTargetId, 0);
@@ -5952,8 +6037,7 @@ final class RiveFrontend {
           final int? meshObjIdx = meshByImageObj[shapeObjIdx];
           if (imgId != null && imgId < doc.images.length) {
             final IrImageAsset img = doc.images[imgId];
-            final (double w, double h)? decl =
-                imageDeclaredSizeByDocIdx[imgId];
+            final (double w, double h)? decl = imageDeclaredSizeByDocIdx[imgId];
             imgW = (img.width > 1 || img.height > 1)
                 ? img.width.toDouble()
                 : (decl?.$1 ?? img.width.toDouble());
@@ -5982,7 +6066,9 @@ final class RiveFrontend {
             stk == RiveTypeKey.nestedArtboardLeaf ||
             stk == RiveTypeKey.nestedArtboardLayout) {
           final int targetAb = so.u32(RivePropKey.nestedArtboardId, 0);
-          if (targetAb >= 0 && targetAb < totalArtboards && targetAb != compIdx) {
+          if (targetAb >= 0 &&
+              targetAb < totalArtboards &&
+              targetAb != compIdx) {
             precompIdx = targetAb;
             if (stk != RiveTypeKey.nestedArtboardLayout &&
                 targetAb < artboardSizes.length &&
@@ -6015,8 +6101,7 @@ final class RiveFrontend {
                 ));
               }
             } else if (co.typeKey == RiveTypeKey.nestedRemapAnimation) {
-              final int localAnimIdx =
-                  co.u32(RivePropKey.nestedAnimationId, 0);
+              final int localAnimIdx = co.u32(RivePropKey.nestedAnimationId, 0);
               if (precompIdx != null) {
                 nestedRemapToPrecompNode[childObj] =
                     (shapeNid, precompIdx, localAnimIdx);
@@ -6084,7 +6169,8 @@ final class RiveFrontend {
               RiveTypeKey.text => NodeKind.text,
               RiveTypeKey.nestedArtboard ||
               RiveTypeKey.nestedArtboardLeaf ||
-              RiveTypeKey.nestedArtboardLayout => NodeKind.precomp,
+              RiveTypeKey.nestedArtboardLayout =>
+                NodeKind.precomp,
               RiveTypeKey.artboardList => NodeKind.group,
               _ => NodeKind.shape,
             },
@@ -6231,9 +6317,10 @@ final class RiveFrontend {
         if (ownerNids == null || ownerNids.isEmpty) continue;
         final int targetIdx = co.u32(RivePropKey.constraintTargetId, -1);
         if (targetIdx <= 0 || targetIdx >= sceneEnd) continue;
-        final List<int> pathObjs = abObjs[targetIdx].typeKey == RiveTypeKey.shape
-            ? (pathsByShapeObj[targetIdx] ?? const <int>[])
-            : <int>[targetIdx];
+        final List<int> pathObjs =
+            abObjs[targetIdx].typeKey == RiveTypeKey.shape
+                ? (pathsByShapeObj[targetIdx] ?? const <int>[])
+                : <int>[targetIdx];
         if (pathObjs.length != 1) continue;
         final int pObj = pathObjs.first;
         if (pObj <= 0 || pObj >= sceneEnd) continue;
@@ -6363,10 +6450,10 @@ final class RiveFrontend {
           if (liveOwnerSet.contains(ownerObj)) continue;
           final bool anyStrengthBound = e.value.any(
             (int cIdx) => abObjs[cIdx].dataBinds.any(
-              (_RivObject db) =>
-                  (db.u32(587, 0) & 1) == 0 &&
-                  db.u32(586, -1) == RivePropKey.constraintStrength,
-            ),
+                  (_RivObject db) =>
+                      (db.u32(587, 0) & 1) == 0 &&
+                      db.u32(586, -1) == RivePropKey.constraintStrength,
+                ),
           );
           if (anyStrengthBound) {
             liveOwnerSet.add(ownerObj);
@@ -6490,7 +6577,8 @@ final class RiveFrontend {
         };
         for (final int v in liveConstraintOwners) {
           for (final int cIdx in constraintsByOwnerObj[v] ?? const <int>[]) {
-            final int tgt = abObjs[cIdx].u32(RivePropKey.constraintTargetId, -1);
+            final int tgt =
+                abObjs[cIdx].u32(RivePropKey.constraintTargetId, -1);
             if (tgt <= 0 || tgt >= sceneEnd) continue;
             for (final int u in liveConstraintOwners) {
               if (u != v && isObjAncestorOf(u, tgt)) {
@@ -6523,18 +6611,18 @@ final class RiveFrontend {
           final List<int> ownerNids =
               nodeIdsByObjIdx[ownerObj] ?? const <int>[];
           if (ownerNids.isEmpty) continue;
-          final bool isStandalone = standaloneLiveTransOwners.contains(ownerObj);
+          final bool isStandalone =
+              standaloneLiveTransOwners.contains(ownerObj);
           for (final int cIdx
               in constraintsByOwnerObj[ownerObj] ?? const <int>[]) {
             final _RivObject co = abObjs[cIdx];
-            final int tgtObj =
-                co.u32(RivePropKey.constraintTargetId, -1);
+            final int tgtObj = co.u32(RivePropKey.constraintTargetId, -1);
             if (tgtObj <= 0 || tgtObj >= sceneEnd) continue;
             if (!isStandalone && !liveCursorObjs.contains(tgtObj)) continue;
             final int tgtNid = ensureSceneObjAncestors(tgtObj);
-            final bool animStrength = animatedStrengthConstraints.contains(cIdx);
-            final double strength =
-                co.flt(RivePropKey.constraintStrength, 1.0);
+            final bool animStrength =
+                animatedStrengthConstraints.contains(cIdx);
+            final double strength = co.flt(RivePropKey.constraintStrength, 1.0);
             if (strength.abs() <= 1e-4 && !animStrength) continue;
             ({
               int clampFlags,
@@ -6560,8 +6648,10 @@ final class RiveFrontend {
                       : 0);
               return (
                 clampFlags: cf,
-                minX: hasMinX ? co.flt(RivePropKey.constraintMinValue, 0.0) : 0.0,
-                maxX: hasMaxX ? co.flt(RivePropKey.constraintMaxValue, 0.0) : 0.0,
+                minX:
+                    hasMinX ? co.flt(RivePropKey.constraintMinValue, 0.0) : 0.0,
+                maxX:
+                    hasMaxX ? co.flt(RivePropKey.constraintMaxValue, 0.0) : 0.0,
                 minY: hasMinY
                     ? co.flt(RivePropKey.constraintMinValueY, 0.0)
                     : 0.0,
@@ -6645,16 +6735,15 @@ final class RiveFrontend {
                 final double copyY = doesCopyY
                     ? co.flt(RivePropKey.constraintCopyFactorY, 1.0)
                     : 0.0;
-                final int cFlags =
-                    (co.u32(RivePropKey.constraintOffset, 0) != 0 ? 1 : 0) |
-                        (co.u32(RivePropKey.constraintDestSpace, 0) != 0
-                            ? 2
-                            : 0) |
-                        (co.u32(RivePropKey.constraintSourceSpace, 0) != 0
-                            ? 8
-                            : 0) |
-                        (!doesCopyX ? 16 : 0) |
-                        (!doesCopyY ? 32 : 0);
+                final int cFlags = (co.u32(RivePropKey.constraintOffset, 0) != 0
+                        ? 1
+                        : 0) |
+                    (co.u32(RivePropKey.constraintDestSpace, 0) != 0 ? 2 : 0) |
+                    (co.u32(RivePropKey.constraintSourceSpace, 0) != 0
+                        ? 8
+                        : 0) |
+                    (!doesCopyX ? 16 : 0) |
+                    (!doesCopyY ? 32 : 0);
                 final cl = readClamps(twoAxis: true);
                 doc.liveConstraints.add(
                   IrLiveConstraint(
@@ -6689,16 +6778,15 @@ final class RiveFrontend {
                 final double copyY = doesCopyY
                     ? co.flt(RivePropKey.constraintCopyFactorY, 1.0)
                     : 0.0;
-                final int cFlags =
-                    (co.u32(RivePropKey.constraintOffset, 0) != 0 ? 1 : 0) |
-                        (co.u32(RivePropKey.constraintDestSpace, 0) != 0
-                            ? 2
-                            : 0) |
-                        (co.u32(RivePropKey.constraintSourceSpace, 0) != 0
-                            ? 8
-                            : 0) |
-                        (!doesCopyX ? 16 : 0) |
-                        (!doesCopyY ? 32 : 0);
+                final int cFlags = (co.u32(RivePropKey.constraintOffset, 0) != 0
+                        ? 1
+                        : 0) |
+                    (co.u32(RivePropKey.constraintDestSpace, 0) != 0 ? 2 : 0) |
+                    (co.u32(RivePropKey.constraintSourceSpace, 0) != 0
+                        ? 8
+                        : 0) |
+                    (!doesCopyX ? 16 : 0) |
+                    (!doesCopyY ? 32 : 0);
                 final cl = readClamps(twoAxis: true);
                 doc.liveConstraints.add(
                   IrLiveConstraint(
@@ -6728,15 +6816,14 @@ final class RiveFrontend {
                 final double copyF = doesCopy
                     ? co.flt(RivePropKey.constraintCopyFactor, 1.0)
                     : 0.0;
-                final int cFlags =
-                    (co.u32(RivePropKey.constraintOffset, 0) != 0 ? 1 : 0) |
-                        (co.u32(RivePropKey.constraintDestSpace, 0) != 0
-                            ? 2
-                            : 0) |
-                        (co.u32(RivePropKey.constraintSourceSpace, 0) != 0
-                            ? 8
-                            : 0) |
-                        (!doesCopy ? 16 : 0);
+                final int cFlags = (co.u32(RivePropKey.constraintOffset, 0) != 0
+                        ? 1
+                        : 0) |
+                    (co.u32(RivePropKey.constraintDestSpace, 0) != 0 ? 2 : 0) |
+                    (co.u32(RivePropKey.constraintSourceSpace, 0) != 0
+                        ? 8
+                        : 0) |
+                    (!doesCopy ? 16 : 0);
                 final cl = readClamps(twoAxis: false);
                 doc.liveConstraints.add(
                   IrLiveConstraint(
@@ -6866,8 +6953,7 @@ final class RiveFrontend {
               ),
             );
           case 519: // DataConverterRangeMapper
-            final double maxIn =
-                c.hasExplicitRangeMaxIn ? c.rangeMaxIn : 1.0;
+            final double maxIn = c.hasExplicitRangeMaxIn ? c.rangeMaxIn : 1.0;
             out.add(
               DataConverterStepData(
                 kind: DataConverterStepKind.rangeMapper,
@@ -6880,8 +6966,8 @@ final class RiveFrontend {
             );
           case 534: // DataConverterInterpolator
             if (c.interpDuration > 1e-4) {
-              final int iFlags = c.interpEasing.index |
-                  ((c.interpElasticDir & 0x03) << 4);
+              final int iFlags =
+                  c.interpEasing.index | ((c.interpElasticDir & 0x03) << 4);
               out.add(
                 DataConverterStepData(
                   kind: DataConverterStepKind.interpolate,
@@ -7237,7 +7323,8 @@ final class RiveFrontend {
           } else if (tk == RiveTypeKey.gradientStop &&
               (propKey == RivePropKey.stopColor ||
                   propKey == RivePropKey.stopPosition)) {
-            final (int sid, int stopIdx)? stopTarget = stopIndexByObjIdx[objIdx];
+            final (int sid, int stopIdx)? stopTarget =
+                stopIndexByObjIdx[objIdx];
             if (stopTarget != null) {
               doc.dataBindings.add(
                 IrDataBind(
@@ -7467,7 +7554,7 @@ final class RiveFrontend {
       doc.dataBindings.addAll(derivedVmRangeBinds);
     }
 
-      // Parse LinearAnimations & StateMachines from `abObjs[sceneEnd..]`
+    // Parse LinearAnimations & StateMachines from `abObjs[sceneEnd..]`
     final Map<(int, int), double> measuredPathLengths = <(int, int), double>{};
     _parseAnimationsAndStateMachines(
       abObjs: abObjs,
@@ -7665,6 +7752,7 @@ final class RiveFrontend {
         }
       }
     }
+
     walk(0, null);
 
     // 2. Partition drawables into base linked list + per-DrawTarget buckets
@@ -7697,7 +7785,8 @@ final class RiveFrontend {
           insertedTargets.add(tgt);
           continue;
         }
-        final int anchor = abObjs[tgt].u32(RivePropKey.drawTargetDrawableId, -1);
+        final int anchor =
+            abObjs[tgt].u32(RivePropKey.drawTargetDrawableId, -1);
         final int anchorIdx = ordered.indexOf(anchor);
         if (anchorIdx == -1) continue;
         final int placement =
@@ -7730,12 +7819,13 @@ final class RiveFrontend {
     required Map<int, List<int>> nodeIdsByObjIdx,
     required List<Affine2D> staticWorld,
     required List<
-        (
-          int adjNodeId,
-          int parentObjIdx,
-          int lcaObjIdx,
-          List<int> parentToLcaChain,
-        )> clipSpaceNodes,
+            (
+              int adjNodeId,
+              int parentObjIdx,
+              int lcaObjIdx,
+              List<int> parentToLcaChain,
+            )>
+        clipSpaceNodes,
     required Map<int, List<int>> clipBypassNodeIdsByClipObj,
     required Map<int, int> paintIdByObjIdx,
     required Map<int, double> strokeWidthScaleByPaintId,
@@ -7919,8 +8009,8 @@ final class RiveFrontend {
       for (int o = 1; o < sceneEnd; o++) {
         if (abObjs[o].typeKey != RiveTypeKey.textValueRun) continue;
         final bool hasTextBind = abObjs[o].dataBinds.any(
-          (_RivObject db) => db.u32(586, -1) == RivePropKey.textRunText,
-        );
+              (_RivObject db) => db.u32(586, -1) == RivePropKey.textRunText,
+            );
         if (!hasTextBind) continue;
         final int textObj = abObjs[o].u32(RivePropKey.parentId, 0);
         if (textObj <= 0 ||
@@ -8155,10 +8245,12 @@ final class RiveFrontend {
               : null;
           final (int hAlign, int vAlign, int justifyMode) =
               decodeAlignOrig(alignType, explicitJustify: expJust);
-          final int origWScale =
-              sid != null ? u32Orig(sid, RivePropKey.layoutWidthScaleType, 0) : 0;
-          final int origHScale =
-              sid != null ? u32Orig(sid, RivePropKey.layoutHeightScaleType, 0) : 0;
+          final int origWScale = sid != null
+              ? u32Orig(sid, RivePropKey.layoutWidthScaleType, 0)
+              : 0;
+          final int origHScale = sid != null
+              ? u32Orig(sid, RivePropKey.layoutHeightScaleType, 0)
+              : 0;
           final int wUnit = sid != null ? u32Orig(sid, 607, 1) : 1;
           final int hUnit = sid != null ? u32Orig(sid, 608, 1) : 1;
           final int alignSelf =
@@ -8171,8 +8263,13 @@ final class RiveFrontend {
               ? fltOrig(sid, 501, 0.0)
               : 0.0;
 
-          final ({double x, double y, double w, double h, bool visible})?
-              visBox = allVisFlex[objIdx] ?? restFlexLayout[objIdx];
+          final ({
+            double x,
+            double y,
+            double w,
+            double h,
+            bool visible
+          })? visBox = allVisFlex[objIdx] ?? restFlexLayout[objIdx];
           final double origW = fltOrig(objIdx, RivePropKey.width, 0.0);
           final double origH = fltOrig(objIdx, RivePropKey.height, 0.0);
 
@@ -8212,8 +8309,9 @@ final class RiveFrontend {
           final bool emitPosInsets =
               isAbsolute && (isRoot ? isDynamicTextTree : true);
           final int posEdgeUnits = emitPosInsets ? packPosEdgeUnits(sid) : 0;
-          final double posLeft =
-              emitPosInsets ? fltOrig(sid, RivePropKey.layoutPosLeft, 0.0) : 0.0;
+          final double posLeft = emitPosInsets
+              ? fltOrig(sid, RivePropKey.layoutPosLeft, 0.0)
+              : 0.0;
           final double posRight = emitPosInsets
               ? fltOrig(sid, RivePropKey.layoutPosRight, 0.0)
               : 0.0;
@@ -8261,7 +8359,8 @@ final class RiveFrontend {
                   ? math.max(0.0, fltOrig(sid, RivePropKey.layoutFlexGrow, 0.0))
                   : 0.0,
               flexShrink: sid != null
-                  ? math.max(0.0, fltOrig(sid, RivePropKey.layoutFlexShrink, 0.0))
+                  ? math.max(
+                      0.0, fltOrig(sid, RivePropKey.layoutFlexShrink, 0.0))
                   : 0.0,
               textNodeIndex: textNodeIdx,
               posEdgeUnits: posEdgeUnits,
@@ -8274,7 +8373,9 @@ final class RiveFrontend {
 
           if (isContainer) {
             for (final int child in childrenOf[objIdx] ?? const <int>[]) {
-              if (abObjs[child].typeKey != RiveTypeKey.layoutComponent) continue;
+              if (abObjs[child].typeKey != RiveTypeKey.layoutComponent) {
+                continue;
+              }
               final int? csid = styleIdOfOrig(child);
               final bool cAbs = csid != null && u32Orig(csid, 597, 1) == 2;
               // Include `positionType == absolute` children only when they
@@ -8385,14 +8486,16 @@ final class RiveFrontend {
               for (int s = 0; s < sub; s++) {
                 final double u = s / sub;
                 final double f = a.frame + span * u;
-                final double e = s == 0 ? 0.0 : _evalRiveElastic(u, easing, amp, per);
+                final double e =
+                    s == 0 ? 0.0 : _evalRiveElastic(u, easing, amp, per);
                 if (a.valueType == KeyframeValueType.scalar) {
                   expanded.add(
                     IrKeyframe(
                       frame: f,
                       valueType: KeyframeValueType.scalar,
                       interpolation: InterpolationMode.linear,
-                      scalarValue: a.scalarValue + (b.scalarValue - a.scalarValue) * e,
+                      scalarValue:
+                          a.scalarValue + (b.scalarValue - a.scalarValue) * e,
                     ),
                   );
                 } else {
@@ -8507,7 +8610,8 @@ final class RiveFrontend {
       } else {
         pendingElastic.clear();
         pendingValueInterp.clear();
-        pendingKeyframes.sort((IrKeyframe a, IrKeyframe b) => a.frame.compareTo(b.frame));
+        pendingKeyframes
+            .sort((IrKeyframe a, IrKeyframe b) => a.frame.compareTo(b.frame));
       }
 
       if (currentKeyedObjId >= 0 && currentKeyedObjId < sceneEnd) {
@@ -8569,8 +8673,11 @@ final class RiveFrontend {
           if (vertexAnimByPathObj.containsKey(pathObj)) {
             pendingVertexTracks
                 .putIfAbsent(pathObj, () => <int, Map<int, List<IrKeyframe>>>{})
-                .putIfAbsent(currentKeyedObjId, () => <int, List<IrKeyframe>>{})[
-                    currentKeyedPropKey] = List<IrKeyframe>.of(pendingKeyframes);
+                .putIfAbsent(
+                    currentKeyedObjId,
+                    () =>
+                        <int, List<IrKeyframe>>{})[currentKeyedPropKey] = List<
+                IrKeyframe>.of(pendingKeyframes);
           }
           pendingKeyframes.clear();
           return;
@@ -8587,12 +8694,13 @@ final class RiveFrontend {
             abObjs[currentKeyedObjId].u32(RivePropKey.parentId, 0);
         if (shaderIdByObjIdx.containsKey(gradObj)) {
           pendingGradStopTracks
-              .putIfAbsent(
-                gradObj,
-                () => <int, Map<int, List<IrKeyframe>>>{},
-              )
-              .putIfAbsent(currentKeyedObjId, () => <int, List<IrKeyframe>>{})[
-                  currentKeyedPropKey] = List<IrKeyframe>.of(pendingKeyframes);
+                  .putIfAbsent(
+                    gradObj,
+                    () => <int, Map<int, List<IrKeyframe>>>{},
+                  )
+                  .putIfAbsent(currentKeyedObjId,
+                      () => <int, List<IrKeyframe>>{})[currentKeyedPropKey] =
+              List<IrKeyframe>.of(pendingKeyframes);
         }
         pendingKeyframes.clear();
         return;
@@ -8606,8 +8714,9 @@ final class RiveFrontend {
               currentKeyedPropKey == RivePropKey.joystickY)) {
         pendingJoystickTracksByAnim
             .putIfAbsent(currentAnim, () => <int, Map<int, List<IrKeyframe>>>{})
-            .putIfAbsent(currentKeyedObjId, () => <int, List<IrKeyframe>>{})[
-                currentKeyedPropKey] = List<IrKeyframe>.of(pendingKeyframes);
+            .putIfAbsent(currentKeyedObjId,
+                () => <int, List<IrKeyframe>>{})[currentKeyedPropKey] = List<
+            IrKeyframe>.of(pendingKeyframes);
         pendingKeyframes.clear();
         return;
       }
@@ -8618,9 +8727,9 @@ final class RiveFrontend {
               currentKeyedPropKey == RivePropKey.gradStartY ||
               currentKeyedPropKey == RivePropKey.gradEndX ||
               currentKeyedPropKey == RivePropKey.gradEndY)) {
-        pendingGradTracks
-            .putIfAbsent(currentKeyedObjId, () => <int, List<IrKeyframe>>{})[
-                currentKeyedPropKey] = List<IrKeyframe>.of(pendingKeyframes);
+        pendingGradTracks.putIfAbsent(currentKeyedObjId,
+                () => <int, List<IrKeyframe>>{})[currentKeyedPropKey] =
+            List<IrKeyframe>.of(pendingKeyframes);
         pendingKeyframes.clear();
         return;
       }
@@ -8711,9 +8820,8 @@ final class RiveFrontend {
             compositionIndex: compIdx,
             targetId: packedTarget,
             property: AnimatedProperty.nestedInputValue,
-            valueType: isBool
-                ? KeyframeValueType.boolVal
-                : KeyframeValueType.scalar,
+            valueType:
+                isBool ? KeyframeValueType.boolVal : KeyframeValueType.scalar,
             keyframes: List<IrKeyframe>.of(pendingKeyframes),
           ),
         );
@@ -8824,12 +8932,10 @@ final class RiveFrontend {
           currentKeyedPropKey == 692) {
         final int effObj =
             abObjs[currentKeyedObjId].u32(RivePropKey.parentId, -1);
-        if (effObj >= 0 &&
-            effObj < sceneEnd &&
-            abObjs[effObj].typeKey == 506) {
-          pendingDashLengthTracks
-              .putIfAbsent(effObj, () => <int, List<IrKeyframe>>{})
-              [currentKeyedObjId] = List<IrKeyframe>.of(pendingKeyframes);
+        if (effObj >= 0 && effObj < sceneEnd && abObjs[effObj].typeKey == 506) {
+          pendingDashLengthTracks.putIfAbsent(
+                  effObj, () => <int, List<IrKeyframe>>{})[currentKeyedObjId] =
+              List<IrKeyframe>.of(pendingKeyframes);
         }
         pendingKeyframes.clear();
         return;
@@ -8839,9 +8945,8 @@ final class RiveFrontend {
       if (currentKeyedPropKey == RivePropKey.paintIsVisible &&
           paintIdByObjIdx.containsKey(currentKeyedObjId)) {
         final int pid = paintIdByObjIdx[currentKeyedObjId]!;
-        final double baseOp = doc.paints[pid].opacity > 1e-4
-            ? doc.paints[pid].opacity
-            : 1.0;
+        final double baseOp =
+            doc.paints[pid].opacity > 1e-4 ? doc.paints[pid].opacity : 1.0;
         currentAnim.tracks.add(
           IrTrack(
             targetKind: TrackTargetKind.paint,
@@ -8923,8 +9028,7 @@ final class RiveFrontend {
       // LayoutComponentStyle (`420`) display/scaleType/position tracks.
       if (currentKeyedObjId >= 0 && currentKeyedObjId < sceneEnd) {
         final int tk = abObjs[currentKeyedObjId].typeKey;
-        final bool isLayoutProp =
-            (tk == RiveTypeKey.layoutComponent &&
+        final bool isLayoutProp = (tk == RiveTypeKey.layoutComponent &&
                 (currentKeyedPropKey == RivePropKey.width ||
                     currentKeyedPropKey == RivePropKey.height)) ||
             (tk == RiveTypeKey.layoutComponentStyle &&
@@ -8957,12 +9061,10 @@ final class RiveFrontend {
                 currentKeyedPropKey == RivePropKey.height ||
                 currentKeyedPropKey == RivePropKey.polygonCornerRadius ||
                 currentKeyedPropKey == RivePropKey.starInnerRadius)) {
-          pendingParamPolyTracks
-                  .putIfAbsent(
-                    currentKeyedObjId,
-                    () => <int, List<IrKeyframe>>{},
-                  )[currentKeyedPropKey] =
-              List<IrKeyframe>.of(pendingKeyframes);
+          pendingParamPolyTracks.putIfAbsent(
+            currentKeyedObjId,
+            () => <int, List<IrKeyframe>>{},
+          )[currentKeyedPropKey] = List<IrKeyframe>.of(pendingKeyframes);
           pendingKeyframes.clear();
           return;
         }
@@ -9026,8 +9128,7 @@ final class RiveFrontend {
                 if (pStyleId <= 0 || pStyleId >= sceneEnd) {
                   for (final int c
                       in childrenOf[layoutParent] ?? const <int>[]) {
-                    if (abObjs[c].typeKey ==
-                        RiveTypeKey.layoutComponentStyle) {
+                    if (abObjs[c].typeKey == RiveTypeKey.layoutComponentStyle) {
                       pStyleId = c;
                       break;
                     }
@@ -9040,9 +9141,10 @@ final class RiveFrontend {
                     ? abObjs[pStyleId].u32(RivePropKey.layoutHeightScaleType, 0)
                     : 0;
                 if (pWMode != 2 && pHMode == 2) {
-                  pendingLayoutTracks[
-                      (currentKeyedObjId, RivePropKey.textRunText)] =
-                      List<IrKeyframe>.of(pendingKeyframes);
+                  pendingLayoutTracks[(
+                    currentKeyedObjId,
+                    RivePropKey.textRunText
+                  )] = List<IrKeyframe>.of(pendingKeyframes);
                 }
               }
             }
@@ -9317,22 +9419,20 @@ final class RiveFrontend {
         }
       }
       for (final _RiveTrackTarget target in targets) {
-        final double swScale =
-            target.kind == TrackTargetKind.paint &&
-                    target.property == AnimatedProperty.strokeWidth
-                ? (strokeWidthScaleByPaintId[target.id] ?? 1.0)
-                : 1.0;
+        final double swScale = target.kind == TrackTargetKind.paint &&
+                target.property == AnimatedProperty.strokeWidth
+            ? (strokeWidthScaleByPaintId[target.id] ?? 1.0)
+            : 1.0;
         // Static `GeometryKind.ellipse` stores half-size radii `[cx, cy, rx, ry]`,
         // whereas Rive `paramWidth`/`paramHeight` keyframes encode full diameters.
-        final double geomScale =
-            target.kind == TrackTargetKind.geometry &&
-                    (target.property == AnimatedProperty.sizeX ||
-                        target.property == AnimatedProperty.sizeY) &&
-                    target.id >= 0 &&
-                    target.id < doc.geometries.length &&
-                    doc.geometries[target.id].kind == GeometryKind.ellipse
-                ? 0.5
-                : 1.0;
+        final double geomScale = target.kind == TrackTargetKind.geometry &&
+                (target.property == AnimatedProperty.sizeX ||
+                    target.property == AnimatedProperty.sizeY) &&
+                target.id >= 0 &&
+                target.id < doc.geometries.length &&
+                doc.geometries[target.id].kind == GeometryKind.ellipse
+            ? 0.5
+            : 1.0;
         final double kfScale = swScale * geomScale;
         final List<IrKeyframe> kfs = kfScale == 1.0
             ? List<IrKeyframe>.of(pendingKeyframes)
@@ -9482,6 +9582,7 @@ final class RiveFrontend {
           }
           return sawAny;
         }
+
         // Subdivide non-hold spans with cubic easing so gradient transitions match
         final List<double> sampleFrames = <double>[];
         for (int fi = 0; fi < sortedFrames.length; fi++) {
@@ -9502,7 +9603,8 @@ final class RiveFrontend {
           for (final int sObj in stopObjs) {
             final _RivObject so = abObjs[sObj];
             final Map<int, List<IrKeyframe>>? stTracks = byStop[sObj];
-            final List<IrKeyframe>? posKfs = stTracks?[RivePropKey.stopPosition];
+            final List<IrKeyframe>? posKfs =
+                stTracks?[RivePropKey.stopPosition];
             final List<IrKeyframe>? colKfs = stTracks?[RivePropKey.stopColor];
             final double pos = (posKfs != null && posKfs.isNotEmpty)
                 ? _evalScalarKfs(posKfs, f).clamp(0.0, 1.0)
@@ -9512,7 +9614,8 @@ final class RiveFrontend {
                 : so.u32(RivePropKey.stopColor, 0xFFFFFFFF);
             evaluated.add((pos, argb));
           }
-          evaluated.sort(((double, int) a, (double, int) b) => a.$1.compareTo(b.$1));
+          evaluated
+              .sort(((double, int) a, (double, int) b) => a.$1.compareTo(b.$1));
           final List<double> packed = <double>[];
           for (final (double pos, int argb) in evaluated) {
             packed.add(pos);
@@ -9582,6 +9685,7 @@ final class RiveFrontend {
           final List<IrKeyframe>? kfs = pTracks[key];
           return (kfs != null && kfs.isNotEmpty) ? _evalScalarKfs(kfs, f) : def;
         }
+
         final List<IrKeyframe> morphKfs = <IrKeyframe>[];
         for (final double f in bakedFrames) {
           final double pw = evalParam(
@@ -9815,7 +9919,8 @@ final class RiveFrontend {
       }
 
       // H-RIV-1: Apply NestedSimpleAnimation speed as a linear timeRemap track
-      for (final MapEntry<int, double> e in nestedSimpleSpeedByPrecompNode.entries) {
+      for (final MapEntry<int, double> e
+          in nestedSimpleSpeedByPrecompNode.entries) {
         final bool hasExplicitRemap = anim.tracks.any(
           (IrTrack t) =>
               t.targetKind == TrackTargetKind.node &&
@@ -9857,8 +9962,7 @@ final class RiveFrontend {
         final Map<int, List<IrKeyframe>> byDashObj = de.value;
         final int strokeObj = abObjs[effObj].u32(RivePropKey.parentId, -1);
         final int? pid = paintIdByObjIdx[strokeObj];
-        final List<int> dashObjs =
-            dashesByEffectObj[effObj] ?? const <int>[];
+        final List<int> dashObjs = dashesByEffectObj[effObj] ?? const <int>[];
         if (pid == null || dashObjs.isEmpty) continue;
         final double pathLen = dashPathLenByEffectObj[effObj] ?? 0.0;
         final Set<double> frames = <double>{};
@@ -10061,6 +10165,7 @@ final class RiveFrontend {
               ),
           ];
         }
+
         final bool allLayoutDiscrete = pendingLayoutTracks.values.every(
           (List<IrKeyframe> kfs) =>
               kfs.isNotEmpty &&
@@ -10070,8 +10175,9 @@ final class RiveFrontend {
                     k.interpolation == InterpolationMode.hold,
               ),
         );
-        final InterpolationMode layoutInterp =
-            allLayoutDiscrete ? InterpolationMode.hold : InterpolationMode.linear;
+        final InterpolationMode layoutInterp = allLayoutDiscrete
+            ? InterpolationMode.hold
+            : InterpolationMode.linear;
         for (final double f in sampleFrames) {
           final Map<int, Map<int, Object>> ov = <int, Map<int, Object>>{};
           for (final MapEntry<(int, int), List<IrKeyframe>> e
@@ -10106,7 +10212,8 @@ final class RiveFrontend {
               objOv[propKey] = _evalScalarKfs(kfs, f);
             }
           }
-          final Map<int, ({double x, double y, double w, double h, bool visible})>
+          final Map<int,
+                  ({double x, double y, double w, double h, bool visible})>
               frameLayout = _resolveRiveFlexLayout(
             abObjs: abObjs,
             sceneEnd: sceneEnd,
@@ -10193,11 +10300,11 @@ final class RiveFrontend {
           final List<IrKeyframe> wKfs = wKfsByObj[objIdx]!;
           final List<IrKeyframe> hKfs = hKfsByObj[objIdx]!;
           final List<IrKeyframe> vKfs = visKfsByObj[objIdx]!;
-          final bool xChanged =
-              explicitlyPosXControlledLayoutObjs.contains(objIdx) ||
+          final bool xChanged = explicitlyPosXControlledLayoutObjs
+                  .contains(objIdx) ||
               xKfs.any((IrKeyframe k) => (k.scalarValue - restX).abs() > 1e-3);
-          final bool yChanged =
-              explicitlyPosYControlledLayoutObjs.contains(objIdx) ||
+          final bool yChanged = explicitlyPosYControlledLayoutObjs
+                  .contains(objIdx) ||
               yKfs.any((IrKeyframe k) => (k.scalarValue - restY).abs() > 1e-3);
           final int? rectGid = layoutRectGeomIdByObjIdx[objIdx];
           final List<double>? rectBaseParams =
@@ -10224,14 +10331,15 @@ final class RiveFrontend {
           );
           final bool vChanged =
               explicitlyVisControlledLayoutObjs.contains(objIdx) ||
-              vKfs.any((IrKeyframe k) => k.boolValue != restVis);
+                  vKfs.any((IrKeyframe k) => k.boolValue != restVis);
 
           // Nodes managed by the live runtime Flexbox solver (`doc.liveFlexNodes`)
           // compute their live `(posX, posY)` and `rectGid` `(sizeX, sizeY)`
           // directly from the combined active State Machine layers at runtime,
           // so only explicit `visible` (`layoutDisplay`) tracks are emitted here.
           if (liveFlexIndexByObjIdx.containsKey(objIdx)) {
-            if (vChanged && explicitlyVisControlledLayoutObjs.contains(objIdx)) {
+            if (vChanged &&
+                explicitlyVisControlledLayoutObjs.contains(objIdx)) {
               for (final int nid in nids) {
                 anim.tracks.add(
                   IrTrack(
@@ -10353,8 +10461,7 @@ final class RiveFrontend {
           compIdx: compIdx,
           doc: doc,
           anim: anim,
-          isPrimaryAnim:
-              doc.animations.length > animBaseIdx &&
+          isPrimaryAnim: doc.animations.length > animBaseIdx &&
               identical(anim, doc.animations[animBaseIdx]),
           nodeIdsByObjIdx: nodeIdsByObjIdx,
           geomIdByObjIdx: geomIdByObjIdx,
@@ -10391,7 +10498,8 @@ final class RiveFrontend {
         for (final (int adjNodeId, int _, int _, List<int> chain)
             in clipSpaceNodes) {
           if (!chain.any(keyedObjIds.contains)) continue;
-          final Map<int, List<IrTrack>> tracksByChainObj = <int, List<IrTrack>>{};
+          final Map<int, List<IrTrack>> tracksByChainObj =
+              <int, List<IrTrack>>{};
           final Set<double> sampleSet = <double>{};
           for (final int objIdx in chain) {
             final List<int> nids = nodeIdsByObjIdx[objIdx] ?? const <int>[];
@@ -10440,14 +10548,16 @@ final class RiveFrontend {
             Affine2D relLcaToParent = Affine2D.identity;
             for (int k = chain.length - 1; k >= 0; k--) {
               final int objIdx = chain[k];
-              final IrTransform baseT = _extractBoneOrNodeTransform(objIdx, abObjs);
+              final IrTransform baseT =
+                  _extractBoneOrNodeTransform(objIdx, abObjs);
               double px = baseT.posX;
               double py = baseT.posY;
               double sx = baseT.scaleX;
               double sy = baseT.scaleY;
               double rot = baseT.rotation;
               Affine2D? overrideAffine;
-              for (final IrTrack t in tracksByChainObj[objIdx] ?? const <IrTrack>[]) {
+              for (final IrTrack t
+                  in tracksByChainObj[objIdx] ?? const <IrTrack>[]) {
                 switch (t.property) {
                   case AnimatedProperty.positionX:
                     px = _evalScalarKfs(t.keyframes, f);
@@ -10460,10 +10570,12 @@ final class RiveFrontend {
                   case AnimatedProperty.rotation:
                     rot = _evalScalarKfs(t.keyframes, f);
                   case AnimatedProperty.affineMatrix:
-                    final List<double>? m =
-                        t.keyframes.isNotEmpty ? t.keyframes.first.floatListValue : null;
+                    final List<double>? m = t.keyframes.isNotEmpty
+                        ? t.keyframes.first.floatListValue
+                        : null;
                     if (m != null && m.length == 6) {
-                      overrideAffine = Affine2D(m[0], m[1], m[2], m[3], m[4], m[5]);
+                      overrideAffine =
+                          Affine2D(m[0], m[1], m[2], m[3], m[4], m[5]);
                     }
                   default:
                     break;
@@ -10482,8 +10594,7 @@ final class RiveFrontend {
                   );
               relLcaToParent = relLcaToParent.multiply(localM);
             }
-            final Affine2D invM =
-                relLcaToParent.invert() ?? Affine2D.identity;
+            final Affine2D invM = relLcaToParent.invert() ?? Affine2D.identity;
             invKfs.add(
               IrKeyframe(
                 frame: f,
@@ -10528,8 +10639,12 @@ final class RiveFrontend {
     String? currentListenerListenEventName;
     final Map<int, List<(int animIdx, double frame)>> eventFramesByEventObj =
         <int, List<(int, double)>>{};
-    final List<(IrStateMachine sm, IrStateMachineLayer layer, IrStateTransition tr)>
-        vmGatedTransitions =
+    final List<
+            (
+              IrStateMachine sm,
+              IrStateMachineLayer layer,
+              IrStateTransition tr
+            )> vmGatedTransitions =
         <(IrStateMachine, IrStateMachineLayer, IrStateTransition)>[];
 
     for (int i = sceneEnd; i < abObjs.length; i++) {
@@ -10845,10 +10960,10 @@ final class RiveFrontend {
         case RiveTypeKey.animationState:
           final int localAnimId = o.u32(RivePropKey.stateAnimationId, 0);
           final int resolvedAnimIdx = animBaseIdx + localAnimId;
-          final String? animClipName = resolvedAnimIdx >= 0 &&
-                  resolvedAnimIdx < doc.animations.length
-              ? doc.animations[resolvedAnimIdx].name
-              : null;
+          final String? animClipName =
+              resolvedAnimIdx >= 0 && resolvedAnimIdx < doc.animations.length
+                  ? doc.animations[resolvedAnimIdx].name
+                  : null;
           currentState = IrState(
             kind: StateKind.animation,
             name: o.str(RivePropKey.name) ?? animClipName,
@@ -10899,7 +11014,8 @@ final class RiveFrontend {
               ),
             );
             currentState.blendChildren.sort(
-              (IrBlend1DChild a, IrBlend1DChild b) => a.value.compareTo(b.value),
+              (IrBlend1DChild a, IrBlend1DChild b) =>
+                  a.value.compareTo(b.value),
             );
           }
 
@@ -10915,7 +11031,8 @@ final class RiveFrontend {
           currentLayer?.states.add(currentState);
 
         case RiveTypeKey.blendAnimationDirect:
-          if (currentState != null && currentState.kind == StateKind.blendDirect) {
+          if (currentState != null &&
+              currentState.kind == StateKind.blendDirect) {
             final int blendSource = o.u32(RivePropKey.blendDirectSource, 0);
             List<int>? mixVmPath;
             if (blendSource == 2) {
@@ -10998,14 +11115,14 @@ final class RiveFrontend {
                 fromState.blendChildren.isNotEmpty) {
               // Rive `BlendStateTransition.exitBlendAnimationId` (`171`)
               // identifies which child `BlendAnimation` drives `exitTime`.
-              final int exitObjId =
-                  o.u32(RivePropKey.exitBlendAnimationId, -1);
+              final int exitObjId = o.u32(RivePropKey.exitBlendAnimationId, -1);
               if (exitObjId >= 0 && exitObjId < abObjs.length) {
                 final int localA = abObjs[exitObjId].u32(
                   RivePropKey.blendAnimationId,
                   abObjs[exitObjId].u32(RivePropKey.stateAnimationId, -1),
                 );
-                if (localA >= 0 && animBaseIdx + localA < doc.animations.length) {
+                if (localA >= 0 &&
+                    animBaseIdx + localA < doc.animations.length) {
                   exitAnimIdx = animBaseIdx + localA;
                 }
               }
@@ -11368,7 +11485,8 @@ final class RiveFrontend {
             }
 
             if (!decodedVmCond) {
-              vmGatedTransitions.add((currentSm, currentLayer, currentTransition));
+              vmGatedTransitions
+                  .add((currentSm, currentLayer, currentTransition));
             }
           }
 
@@ -11390,6 +11508,7 @@ final class RiveFrontend {
               }
               return false;
             }
+
             final List<int> nids = rawNids == null
                 ? const <int>[]
                 : rawNids.where((int id) => !isMatteSubtree(id)).toList();
@@ -11402,10 +11521,10 @@ final class RiveFrontend {
             // event name) fall through as a real `pointerUp` listener on root 0!
             final bool isEventL = lType == 5;
             currentListenerIsEventListener = isEventL;
-            currentListenerEventObjId = (isEventL &&
-                    o.props.containsKey(RivePropKey.listenerEventId))
-                ? o.u32(RivePropKey.listenerEventId, -1)
-                : -1;
+            currentListenerEventObjId =
+                (isEventL && o.props.containsKey(RivePropKey.listenerEventId))
+                    ? o.u32(RivePropKey.listenerEventId, -1)
+                    : -1;
             if (isEventL && currentListenerEventObjId >= 0) {
               String? resolvedEvName;
               if (targetObj == 0) {
@@ -11806,8 +11925,7 @@ final class RiveFrontend {
                   if (c.typeKey == 500 ||
                       c.typeKey == 514 ||
                       c.typeKey == 515) {
-                    final int opType =
-                        c.opType ?? (c.typeKey == 500 ? 0 : 2);
+                    final int opType = c.opType ?? (c.typeKey == 500 ? 0 : 2);
                     actOp = switch (opType) {
                       1 => VmActionOp.subNumberFromPath,
                       2 => VmActionOp.mulNumberFromPath,
@@ -12159,8 +12277,11 @@ final class RiveFrontend {
     // instead of firing every transition unconditionally on frame 0.
     if (vmGatedTransitions.isNotEmpty) {
       final Set<IrStateTransition> handled = <IrStateTransition>{};
-      for (final (IrStateMachine sm, IrStateMachineLayer layer, IrStateTransition tr)
-          in vmGatedTransitions) {
+      for (final (
+            IrStateMachine sm,
+            IrStateMachineLayer layer,
+            IrStateTransition tr
+          ) in vmGatedTransitions) {
         if (handled.contains(tr) || tr.conditions.isNotEmpty) continue;
         if (tr.fromStateIndex < 0 ||
             tr.fromStateIndex >= layer.states.length ||
@@ -12171,15 +12292,17 @@ final class RiveFrontend {
         final IrState fromSt = layer.states[tr.fromStateIndex];
         final IrState toSt = layer.states[tr.toStateIndex];
         if (fromSt.kind == StateKind.entry) continue;
-        final String targetName =
-            (toSt.name != null && toSt.name!.isNotEmpty)
-                ? toSt.name!
-                : 'State_${tr.toStateIndex}';
+        final String targetName = (toSt.name != null && toSt.name!.isNotEmpty)
+            ? toSt.name!
+            : 'State_${tr.toStateIndex}';
 
         // Check for a reverse VM-gated transition (`to -> from`) in the same layer.
         IrStateTransition? reverseTr;
-        for (final (IrStateMachine rsm, IrStateMachineLayer rlayer, IrStateTransition rtr)
-            in vmGatedTransitions) {
+        for (final (
+              IrStateMachine rsm,
+              IrStateMachineLayer rlayer,
+              IrStateTransition rtr
+            ) in vmGatedTransitions) {
           if (identical(rsm, sm) &&
               identical(rlayer, layer) &&
               !handled.contains(rtr) &&
@@ -12258,17 +12381,18 @@ final class RiveFrontend {
       final IrAnimation anim = ae.key;
       final double fStart = anim.inPoint;
       final double fEnd = anim.outPoint > fStart ? anim.outPoint : fStart;
-      final int steps = fEnd > fStart
-          ? (fEnd - fStart).ceil().clamp(16, 60)
-          : 0;
+      final int steps =
+          fEnd > fStart ? (fEnd - fStart).ceil().clamp(16, 60) : 0;
       final List<double> sampleFrames = <double>[
         if (steps == 0)
           fStart
         else
-          for (int s = 0; s <= steps; s++) fStart + (fEnd - fStart) * (s / steps),
+          for (int s = 0; s <= steps; s++)
+            fStart + (fEnd - fStart) * (s / steps),
       ];
 
-      for (final MapEntry<int, Map<int, List<IrKeyframe>>> je in ae.value.entries) {
+      for (final MapEntry<int, Map<int, List<IrKeyframe>>> je
+          in ae.value.entries) {
         final int jIdx = je.key;
         keyedJoystickObjs.add(jIdx);
         final _RivObject jo = abObjs[jIdx];
@@ -12283,14 +12407,16 @@ final class RiveFrontend {
         final bool hasY = tyKfs != null && tyKfs.isNotEmpty;
         if (!hasX && !hasY) continue;
 
-        final IrAnimation? xAnim =
-            (hasX && xAnimLocal >= 0 && animBaseIdx + xAnimLocal < doc.animations.length)
-                ? doc.animations[animBaseIdx + xAnimLocal]
-                : null;
-        final IrAnimation? yAnim =
-            (hasY && yAnimLocal >= 0 && animBaseIdx + yAnimLocal < doc.animations.length)
-                ? doc.animations[animBaseIdx + yAnimLocal]
-                : null;
+        final IrAnimation? xAnim = (hasX &&
+                xAnimLocal >= 0 &&
+                animBaseIdx + xAnimLocal < doc.animations.length)
+            ? doc.animations[animBaseIdx + xAnimLocal]
+            : null;
+        final IrAnimation? yAnim = (hasY &&
+                yAnimLocal >= 0 &&
+                animBaseIdx + yAnimLocal < doc.animations.length)
+            ? doc.animations[animBaseIdx + yAnimLocal]
+            : null;
 
         // Collect every (targetKind, compositionIndex, targetId, property)
         // driven by keyed `xAnim` and/or `yAnim` axes ONLY (never baking an
@@ -12301,12 +12427,22 @@ final class RiveFrontend {
             <(TrackTargetKind, int, int, AnimatedProperty), IrTrack>{};
         if (xAnim != null) {
           for (final IrTrack tr in xAnim.tracks) {
-            xMap[(tr.targetKind, tr.compositionIndex, tr.targetId, tr.property)] = tr;
+            xMap[(
+              tr.targetKind,
+              tr.compositionIndex,
+              tr.targetId,
+              tr.property
+            )] = tr;
           }
         }
         if (yAnim != null) {
           for (final IrTrack tr in yAnim.tracks) {
-            yMap[(tr.targetKind, tr.compositionIndex, tr.targetId, tr.property)] = tr;
+            yMap[(
+              tr.targetKind,
+              tr.compositionIndex,
+              tr.targetId,
+              tr.property
+            )] = tr;
           }
         }
         final Set<(TrackTargetKind, int, int, AnimatedProperty)> allKeys =
@@ -12315,8 +12451,12 @@ final class RiveFrontend {
           ...yMap.keys,
         };
 
-        for (final (TrackTargetKind kind, int ci, int tid, AnimatedProperty prop)
-            in allKeys) {
+        for (final (
+              TrackTargetKind kind,
+              int ci,
+              int tid,
+              AnimatedProperty prop
+            ) in allKeys) {
           final IrTrack? xTr = xMap[(kind, ci, tid, prop)];
           final IrTrack? yTr = yMap[(kind, ci, tid, prop)];
           final IrTrack template = yTr ?? xTr!;
@@ -12333,14 +12473,16 @@ final class RiveFrontend {
             if (hasX && xTr != null && xAnim != null) {
               final double rawX = _evalScalarKfs(txKfs, f);
               final double vx = (invertX ? -rawX : rawX).clamp(-1.0, 1.0);
-              final double xSpan = math.max(0.0, xAnim.outPoint - xAnim.inPoint);
+              final double xSpan =
+                  math.max(0.0, xAnim.outPoint - xAnim.inPoint);
               final double fx = xAnim.inPoint + (vx + 1.0) * 0.5 * xSpan;
               xSampled = _sampleIrTrackAt(xTr, fx, f);
             }
             if (hasY && yTr != null && yAnim != null) {
               final double rawY = _evalScalarKfs(tyKfs, f);
               final double vy = (invertY ? -rawY : rawY).clamp(-1.0, 1.0);
-              final double ySpan = math.max(0.0, yAnim.outPoint - yAnim.inPoint);
+              final double ySpan =
+                  math.max(0.0, yAnim.outPoint - yAnim.inPoint);
               final double fy = yAnim.inPoint + (vy + 1.0) * 0.5 * ySpan;
               ySampled = _sampleIrTrackAt(yTr, fy, f);
             }
@@ -12409,19 +12551,22 @@ final class RiveFrontend {
         if (ae.value.length != 1) continue;
         final int animIdx = doc.animations.indexOf(ae.key);
         if (animIdx < animBaseIdx) continue;
-        final MapEntry<int, Map<int, List<IrKeyframe>>> je = ae.value.entries.first;
+        final MapEntry<int, Map<int, List<IrKeyframe>>> je =
+            ae.value.entries.first;
         final List<IrKeyframe>? txKfs = je.value[RivePropKey.joystickX];
         final List<IrKeyframe>? tyKfs = je.value[RivePropKey.joystickY];
         final bool hasX = txKfs != null && txKfs.isNotEmpty;
         final bool hasY = tyKfs != null && tyKfs.isNotEmpty;
         if (hasX && !hasY) {
           final double v0 = txKfs.first.scalarValue;
-          if (txKfs.every((IrKeyframe k) => (k.scalarValue - v0).abs() < 1e-4)) {
+          if (txKfs
+              .every((IrKeyframe k) => (k.scalarValue - v0).abs() < 1e-4)) {
             singleAxisJoyMap[animIdx] = (je.key, 0, v0);
           }
         } else if (hasY && !hasX) {
           final double v0 = tyKfs.first.scalarValue;
-          if (tyKfs.every((IrKeyframe k) => (k.scalarValue - v0).abs() < 1e-4)) {
+          if (tyKfs
+              .every((IrKeyframe k) => (k.scalarValue - v0).abs() < 1e-4)) {
             singleAxisJoyMap[animIdx] = (je.key, 1, v0);
           }
         }
@@ -12433,7 +12578,8 @@ final class RiveFrontend {
           for (final IrStateMachineLayer layer in sm.layers) {
             for (int si = 0; si < layer.states.length; si++) {
               final IrState st = layer.states[si];
-              if (st.kind != StateKind.blend1D || st.blendChildren.length != 2) {
+              if (st.kind != StateKind.blend1D ||
+                  st.blendChildren.length != 2) {
                 continue;
               }
               final (int, int, double)? c0Info =
@@ -12450,7 +12596,8 @@ final class RiveFrontend {
               final int axis = c0Info.$2;
               final _RivObject jo = abObjs[jIdx];
               final int flags = jo.u32(RivePropKey.joystickFlags, 0);
-              final bool inv = axis == 0 ? ((flags & 1) != 0) : ((flags & 2) != 0);
+              final bool inv =
+                  axis == 0 ? ((flags & 1) != 0) : ((flags & 2) != 0);
               final int localAxisAnim = axis == 0
                   ? jo.u32(RivePropKey.joystickXId, -1)
                   : jo.u32(RivePropKey.joystickYId, -1);
@@ -12501,7 +12648,8 @@ final class RiveFrontend {
     // Canonical `Artboard.advance`), while unkeyed joysticks remain at the end.
     // Skip any axis already wired to an authored SM `BlendState1D` slider.
     if (joystickObjs.isNotEmpty) {
-      IrStateMachine? sm = doc.stateMachines.isNotEmpty ? doc.stateMachines.last : null;
+      IrStateMachine? sm =
+          doc.stateMachines.isNotEmpty ? doc.stateMachines.last : null;
       if (sm == null) {
         sm = IrStateMachine(name: 'JoystickStateMachine');
         doc.stateMachines.add(sm);
@@ -12519,6 +12667,7 @@ final class RiveFrontend {
           }
         }
       }
+
       for (final int jIdx in joystickObjs) {
         final _RivObject jo = abObjs[jIdx];
         final String jName = jo.str(RivePropKey.name) ?? 'joystick_$jIdx';
@@ -12751,7 +12900,8 @@ final class RiveFrontend {
     final Map<(int, AnimatedProperty), IrTrack> nodeTracks =
         <(int, AnimatedProperty), IrTrack>{};
     for (final IrTrack tr in anim.tracks) {
-      if (tr.targetKind == TrackTargetKind.node && tr.compositionIndex == compIdx) {
+      if (tr.targetKind == TrackTargetKind.node &&
+          tr.compositionIndex == compIdx) {
         nodeTracks[(tr.targetId, tr.property)] = tr;
       }
     }
@@ -12767,7 +12917,8 @@ final class RiveFrontend {
           final double span = b.frame - a.frame;
           double u = span > 1e-6 ? ((f - a.frame) / span).clamp(0.0, 1.0) : 0.0;
           if (a.interpolation == InterpolationMode.cubicBezier) {
-            u = sampleCubicEasingCurve(u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
+            u = sampleCubicEasingCurve(
+                u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
           }
           return a.scalarValue + (b.scalarValue - a.scalarValue) * u;
         }
@@ -12787,7 +12938,8 @@ final class RiveFrontend {
       }
       final List<int>? nids = nodeIdsByObjIdx[objIdx];
       if (nids != null && nids.isNotEmpty) {
-        return evalKfsScalar(nodeTracks[(nids.first, prop)]?.keyframes, f, fallback);
+        return evalKfsScalar(
+            nodeTracks[(nids.first, prop)]?.keyframes, f, fallback);
       }
       return fallback;
     }
@@ -12830,7 +12982,8 @@ final class RiveFrontend {
     // timestamps so fast cubic-bezier curves and sharp reversals are never
     // clipped by uniform stepping even on large multi-track rigs.
     final Set<int> rigRelevantObjs = <int>{...constraintsByOwnerObj.keys};
-    for (final MapEntry<int, List<int>> entry in constraintsByOwnerObj.entries) {
+    for (final MapEntry<int, List<int>> entry
+        in constraintsByOwnerObj.entries) {
       for (final int cIdx in entry.value) {
         final _RivObject co = abObjs[cIdx];
         int tgt = co.u32(RivePropKey.constraintTargetId, -1);
@@ -12844,8 +12997,8 @@ final class RiveFrontend {
     final List<double> sampleFrames = <double>[];
     final double fStart = anim.inPoint;
     final double fEnd = anim.outPoint > fStart ? anim.outPoint : fStart;
-    bool hasDenseRigTrack = (fEnd - fStart) > 120.0 ||
-        rawConstraintTracks.isNotEmpty;
+    bool hasDenseRigTrack =
+        (fEnd - fStart) > 120.0 || rawConstraintTracks.isNotEmpty;
     if (!hasDenseRigTrack) {
       for (final MapEntry<(int, AnimatedProperty), List<IrKeyframe>> e
           in rawObjTracks.entries) {
@@ -12929,9 +13082,12 @@ final class RiveFrontend {
       return rev.reversed.toList(growable: false);
     }
 
-    final Set<int> affectedConstraintObjs = <int>{...constraintsByOwnerObj.keys};
+    final Set<int> affectedConstraintObjs = <int>{
+      ...constraintsByOwnerObj.keys
+    };
     final Map<int, List<int>> ikChainByConstraintObj = <int, List<int>>{};
-    for (final MapEntry<int, List<int>> entry in constraintsByOwnerObj.entries) {
+    for (final MapEntry<int, List<int>> entry
+        in constraintsByOwnerObj.entries) {
       for (final int cIdx in entry.value) {
         final _RivObject co = abObjs[cIdx];
         if (co.typeKey == RiveTypeKey.ikConstraint) {
@@ -12976,6 +13132,7 @@ final class RiveFrontend {
         visited.add(owner);
         sortedConstraintOwners.add(owner);
       }
+
       for (final int owner in constraintsByOwnerObj.keys) {
         visitOwner(owner);
       }
@@ -13000,20 +13157,28 @@ final class RiveFrontend {
               );
             }
           }
-          base.posX = evalObjScalar(i, AnimatedProperty.positionX, f, base.posX);
-          base.posY = evalObjScalar(i, AnimatedProperty.positionY, f, base.posY);
-          base.rotation = evalObjScalar(i, AnimatedProperty.rotation, f, base.rotation);
-          base.scaleX = evalObjScalar(i, AnimatedProperty.scaleX, f, base.scaleX);
-          base.scaleY = evalObjScalar(i, AnimatedProperty.scaleY, f, base.scaleY);
+          base.posX =
+              evalObjScalar(i, AnimatedProperty.positionX, f, base.posX);
+          base.posY =
+              evalObjScalar(i, AnimatedProperty.positionY, f, base.posY);
+          base.rotation =
+              evalObjScalar(i, AnimatedProperty.rotation, f, base.rotation);
+          base.scaleX =
+              evalObjScalar(i, AnimatedProperty.scaleX, f, base.scaleX);
+          base.scaleY =
+              evalObjScalar(i, AnimatedProperty.scaleY, f, base.scaleY);
         }
         return base;
       });
       final List<Affine2D> localAffines = List<Affine2D>.generate(
         sceneEnd,
-        (int i) => i == 0 ? Affine2D.identity : Affine2D.fromTransform(baseLocalTfs[i]),
+        (int i) => i == 0
+            ? Affine2D.identity
+            : Affine2D.fromTransform(baseLocalTfs[i]),
       );
 
-      final List<Affine2D> world = List<Affine2D>.filled(sceneEnd, Affine2D.identity);
+      final List<Affine2D> world =
+          List<Affine2D>.filled(sceneEnd, Affine2D.identity);
       final List<bool> computed = List<bool>.filled(sceneEnd, false);
       final Set<int> visiting = <int>{};
       Affine2D resolveWorld(int idx) {
@@ -13021,7 +13186,8 @@ final class RiveFrontend {
         if (computed[idx]) return world[idx];
         if (!visiting.add(idx)) return Affine2D.identity;
         final int p = abObjs[idx].u32(RivePropKey.parentId, 0);
-        final Affine2D pw = (p > 0 && p < sceneEnd) ? resolveWorld(p) : Affine2D.identity;
+        final Affine2D pw =
+            (p > 0 && p < sceneEnd) ? resolveWorld(p) : Affine2D.identity;
         final Affine2D res = pw.multiply(localAffines[idx]);
         visiting.remove(idx);
         computed[idx] = true;
@@ -13065,578 +13231,592 @@ final class RiveFrontend {
           return false;
         }
 
-      for (final int ownerIdx in sortedConstraintOwners) {
-        if (ownerIdx <= 0 || ownerIdx >= sceneEnd) continue;
-        for (final int cIdx in constraintsByOwnerObj[ownerIdx] ?? const <int>[]) {
-          final _RivObject co = abObjs[cIdx];
-          if (co.typeKey == RiveTypeKey.followPathConstraint) continue;
-          final int targetIdx = co.u32(RivePropKey.constraintTargetId, -1);
-          if (movedTargets != null && !targetMoved(targetIdx)) continue;
-          final double rawStrength = evalConstraintScalar(
-            cIdx,
-            RivePropKey.constraintStrength,
-            f,
-            co.flt(RivePropKey.constraintStrength, 1.0),
-            ignoreTracks: ignoreTracks,
-          );
-          final double strength = co.typeKey == RiveTypeKey.ikConstraint
-              ? rawStrength.clamp(0.0, 1.0)
-              : rawStrength;
-          if (strength.abs() <= 1e-4) continue;
+        for (final int ownerIdx in sortedConstraintOwners) {
+          if (ownerIdx <= 0 || ownerIdx >= sceneEnd) continue;
+          for (final int cIdx
+              in constraintsByOwnerObj[ownerIdx] ?? const <int>[]) {
+            final _RivObject co = abObjs[cIdx];
+            if (co.typeKey == RiveTypeKey.followPathConstraint) continue;
+            final int targetIdx = co.u32(RivePropKey.constraintTargetId, -1);
+            if (movedTargets != null && !targetMoved(targetIdx)) continue;
+            final double rawStrength = evalConstraintScalar(
+              cIdx,
+              RivePropKey.constraintStrength,
+              f,
+              co.flt(RivePropKey.constraintStrength, 1.0),
+              ignoreTracks: ignoreTracks,
+            );
+            final double strength = co.typeKey == RiveTypeKey.ikConstraint
+                ? rawStrength.clamp(0.0, 1.0)
+                : rawStrength;
+            if (strength.abs() <= 1e-4) continue;
 
-          switch (co.typeKey) {
-            case RiveTypeKey.ikConstraint:
-              if (targetIdx <= 0 || targetIdx >= sceneEnd) continue;
-              // Exact Rive `IKConstraint.constrain` (`ik_constraint.dart:113-306`)
-              final List<int> chain =
-                  ikChainByConstraintObj[cIdx] ?? <int>[ownerIdx];
-              if (chain.isEmpty) continue;
-              final bool invert = evalConstraintBool(
-                cIdx,
-                RivePropKey.ikInvertDirection,
-                f,
-                co.u32(RivePropKey.ikInvertDirection, 0) != 0,
-                ignoreTracks: ignoreTracks,
-              );
-              final double targetWx = world[targetIdx].tx;
-              final double targetWy = world[targetIdx].ty;
-
-              final List<({
-                double x,
-                double y,
-                double scaleX,
-                double scaleY,
-                double rotation,
-                double skew,
-              })> chainComps = <({
-                double x,
-                double y,
-                double scaleX,
-                double scaleY,
-                double rotation,
-                double skew,
-              })>[];
-              final List<Affine2D> chainInvParent = <Affine2D>[];
-              final List<double> solvedAngles =
-                  List<double>.filled(chain.length, 0.0);
-
-              for (int li = 0; li < chain.length; li++) {
-                final int bIdx = chain[li];
-                final Affine2D pw = parentWorldOf(bIdx);
-                final Affine2D invPw = pw.invert() ?? Affine2D.identity;
-                chainInvParent.add(invPw);
-                final Affine2D loc = invPw.multiply(world[bIdx]);
-                final dec = _decomposeAffine(loc);
-                chainComps.add(dec);
-                solvedAngles[li] = dec.rotation;
-              }
-
-              void setChainRot(int li, double rot) {
-                final int bIdx = chain[li];
-                final c = chainComps[li];
-                localAffines[bIdx] = _composeAffine(
-                  x: c.x,
-                  y: c.y,
-                  scaleX: c.scaleX,
-                  scaleY: c.scaleY,
-                  rotation: rot,
-                  skew: c.skew,
-                );
-                recomputeAll();
-              }
-
-              void solve2Link(int li1, int li2) {
-                final int b1 = chain[li1];
-                final int firstChildLi = li1 + 1;
-                final int firstChild = chain[firstChildLi];
-                final int b2 = chain[li2];
-                final Affine2D iworld = chainInvParent[li1];
-
-                final (double pAx, double pAy) =
-                    iworld.apply(world[b1].tx, world[b1].ty);
-                final (double pCx, double pCy) =
-                    iworld.apply(world[firstChild].tx, world[firstChild].ty);
-                final double b2Len = evalObjScalar(
-                  b2,
-                  AnimatedProperty.boneLength,
+            switch (co.typeKey) {
+              case RiveTypeKey.ikConstraint:
+                if (targetIdx <= 0 || targetIdx >= sceneEnd) continue;
+                // Exact Rive `IKConstraint.constrain` (`ik_constraint.dart:113-306`)
+                final List<int> chain =
+                    ikChainByConstraintObj[cIdx] ?? <int>[ownerIdx];
+                if (chain.isEmpty) continue;
+                final bool invert = evalConstraintBool(
+                  cIdx,
+                  RivePropKey.ikInvertDirection,
                   f,
-                  abObjs[b2].flt(RivePropKey.boneLength, 0.0),
+                  co.u32(RivePropKey.ikInvertDirection, 0) != 0,
+                  ignoreTracks: ignoreTracks,
                 );
-                final (double tipWx, double tipWy) = world[b2].apply(b2Len, 0.0);
-                final (double pBx, double pBy) = iworld.apply(tipWx, tipWy);
-                final (double pBTx, double pBTy) =
-                    iworld.apply(targetWx, targetWy);
+                final double targetWx = world[targetIdx].tx;
+                final double targetWy = world[targetIdx].ty;
 
-                final double avx = pBx - pCx, avy = pBy - pCy;
-                final double a = math.sqrt(avx * avx + avy * avy);
-                final double bvx = pCx - pAx, bvy = pCy - pAy;
-                final double b = math.sqrt(bvx * bvx + bvy * bvy);
-                final double cvx = pBTx - pAx, cvy = pBTy - pAy;
-                final double c = math.sqrt(cvx * cvx + cvy * cvy);
-                if (b <= 1e-6 || c <= 1e-6) return;
+                final List<
+                    ({
+                      double x,
+                      double y,
+                      double scaleX,
+                      double scaleY,
+                      double rotation,
+                      double skew,
+                    })> chainComps = <({
+                  double x,
+                  double y,
+                  double scaleX,
+                  double scaleY,
+                  double rotation,
+                  double skew,
+                })>[];
+                final List<Affine2D> chainInvParent = <Affine2D>[];
+                final List<double> solvedAngles =
+                    List<double>.filled(chain.length, 0.0);
 
-                final double cosA =
-                    ((-a * a + b * b + c * c) / (2.0 * b * c)).clamp(-1.0, 1.0);
-                final double cosC = a > 1e-6
-                    ? ((a * a + b * b - c * c) / (2.0 * a * b)).clamp(-1.0, 1.0)
-                    : 1.0;
-                final double angA = math.acos(cosA);
-                final double angC = math.acos(cosC);
-                final double cvAngle = math.atan2(cvy, cvx);
+                for (int li = 0; li < chain.length; li++) {
+                  final int bIdx = chain[li];
+                  final Affine2D pw = parentWorldOf(bIdx);
+                  final Affine2D invPw = pw.invert() ?? Affine2D.identity;
+                  chainInvParent.add(invPw);
+                  final Affine2D loc = invPw.multiply(world[bIdx]);
+                  final dec = _decomposeAffine(loc);
+                  chainComps.add(dec);
+                  solvedAngles[li] = dec.rotation;
+                }
 
-                double r1, r2;
-                if (abObjs[b2].u32(RivePropKey.parentId, 0) != b1 &&
-                    li1 + 2 < chain.length) {
-                  final Affine2D secondInv = chainInvParent[li1 + 2];
-                  final double dx = tipWx - world[firstChild].tx;
-                  final double dy = tipWy - world[firstChild].ty;
-                  final double lx = secondInv.a * dx + secondInv.c * dy;
-                  final double ly = secondInv.b * dx + secondInv.d * dy;
-                  final double angleCorrection = -math.atan2(ly, lx);
-                  if (invert) {
+                void setChainRot(int li, double rot) {
+                  final int bIdx = chain[li];
+                  final c = chainComps[li];
+                  localAffines[bIdx] = _composeAffine(
+                    x: c.x,
+                    y: c.y,
+                    scaleX: c.scaleX,
+                    scaleY: c.scaleY,
+                    rotation: rot,
+                    skew: c.skew,
+                  );
+                  recomputeAll();
+                }
+
+                void solve2Link(int li1, int li2) {
+                  final int b1 = chain[li1];
+                  final int firstChildLi = li1 + 1;
+                  final int firstChild = chain[firstChildLi];
+                  final int b2 = chain[li2];
+                  final Affine2D iworld = chainInvParent[li1];
+
+                  final (double pAx, double pAy) =
+                      iworld.apply(world[b1].tx, world[b1].ty);
+                  final (double pCx, double pCy) =
+                      iworld.apply(world[firstChild].tx, world[firstChild].ty);
+                  final double b2Len = evalObjScalar(
+                    b2,
+                    AnimatedProperty.boneLength,
+                    f,
+                    abObjs[b2].flt(RivePropKey.boneLength, 0.0),
+                  );
+                  final (double tipWx, double tipWy) =
+                      world[b2].apply(b2Len, 0.0);
+                  final (double pBx, double pBy) = iworld.apply(tipWx, tipWy);
+                  final (double pBTx, double pBTy) =
+                      iworld.apply(targetWx, targetWy);
+
+                  final double avx = pBx - pCx, avy = pBy - pCy;
+                  final double a = math.sqrt(avx * avx + avy * avy);
+                  final double bvx = pCx - pAx, bvy = pCy - pAy;
+                  final double b = math.sqrt(bvx * bvx + bvy * bvy);
+                  final double cvx = pBTx - pAx, cvy = pBTy - pAy;
+                  final double c = math.sqrt(cvx * cvx + cvy * cvy);
+                  if (b <= 1e-6 || c <= 1e-6) return;
+
+                  final double cosA = ((-a * a + b * b + c * c) / (2.0 * b * c))
+                      .clamp(-1.0, 1.0);
+                  final double cosC = a > 1e-6
+                      ? ((a * a + b * b - c * c) / (2.0 * a * b))
+                          .clamp(-1.0, 1.0)
+                      : 1.0;
+                  final double angA = math.acos(cosA);
+                  final double angC = math.acos(cosC);
+                  final double cvAngle = math.atan2(cvy, cvx);
+
+                  double r1, r2;
+                  if (abObjs[b2].u32(RivePropKey.parentId, 0) != b1 &&
+                      li1 + 2 < chain.length) {
+                    final Affine2D secondInv = chainInvParent[li1 + 2];
+                    final double dx = tipWx - world[firstChild].tx;
+                    final double dy = tipWy - world[firstChild].ty;
+                    final double lx = secondInv.a * dx + secondInv.c * dy;
+                    final double ly = secondInv.b * dx + secondInv.d * dy;
+                    final double angleCorrection = -math.atan2(ly, lx);
+                    if (invert) {
+                      r1 = cvAngle - angA;
+                      r2 = -angC + math.pi + angleCorrection;
+                    } else {
+                      r1 = angA + cvAngle;
+                      r2 = angC - math.pi + angleCorrection;
+                    }
+                  } else if (invert) {
                     r1 = cvAngle - angA;
-                    r2 = -angC + math.pi + angleCorrection;
+                    r2 = -angC + math.pi;
                   } else {
                     r1 = angA + cvAngle;
-                    r2 = angC - math.pi + angleCorrection;
+                    r2 = angC - math.pi;
                   }
-                } else if (invert) {
-                  r1 = cvAngle - angA;
-                  r2 = -angC + math.pi;
-                } else {
-                  r1 = angA + cvAngle;
-                  r2 = angC - math.pi;
+                  setChainRot(li1, r1);
+                  setChainRot(firstChildLi, r2);
+                  solvedAngles[li1] = r1;
+                  solvedAngles[firstChildLi] = r2;
                 }
-                setChainRot(li1, r1);
-                setChainRot(firstChildLi, r2);
-                solvedAngles[li1] = r1;
-                solvedAngles[firstChildLi] = r2;
-              }
 
-              if (chain.length == 1) {
-                final int b0 = chain.first;
-                final Affine2D iworld = chainInvParent[0];
-                final double dx = targetWx - world[b0].tx;
-                final double dy = targetWy - world[b0].ty;
-                final double lx = iworld.a * dx + iworld.c * dy;
-                final double ly = iworld.b * dx + iworld.d * dy;
-                final double r = math.atan2(ly, lx);
-                setChainRot(0, r);
-                solvedAngles[0] = r;
-              } else if (chain.length == 2) {
-                solve2Link(0, 1);
-              } else {
-                final int last = chain.length - 1;
-                for (int li = 0; li < last; li++) {
-                  solve2Link(li, last);
-                  for (int j = li + 1; j < last; j++) {
-                    chainInvParent[j] =
-                        parentWorldOf(chain[j]).invert() ?? Affine2D.identity;
+                if (chain.length == 1) {
+                  final int b0 = chain.first;
+                  final Affine2D iworld = chainInvParent[0];
+                  final double dx = targetWx - world[b0].tx;
+                  final double dy = targetWy - world[b0].ty;
+                  final double lx = iworld.a * dx + iworld.c * dy;
+                  final double ly = iworld.b * dx + iworld.d * dy;
+                  final double r = math.atan2(ly, lx);
+                  setChainRot(0, r);
+                  solvedAngles[0] = r;
+                } else if (chain.length == 2) {
+                  solve2Link(0, 1);
+                } else {
+                  final int last = chain.length - 1;
+                  for (int li = 0; li < last; li++) {
+                    solve2Link(li, last);
+                    for (int j = li + 1; j < last; j++) {
+                      chainInvParent[j] =
+                          parentWorldOf(chain[j]).invert() ?? Affine2D.identity;
+                    }
                   }
                 }
-              }
 
-              if (strength < 0.9999) {
-                for (int li = 0; li < chain.length; li++) {
-                  final double fromA = chainComps[li].rotation;
-                  final double diff = _wrapAngleDiff(fromA, solvedAngles[li]);
-                  setChainRot(li, fromA + diff * strength);
+                if (strength < 0.9999) {
+                  for (int li = 0; li < chain.length; li++) {
+                    final double fromA = chainComps[li].rotation;
+                    final double diff = _wrapAngleDiff(fromA, solvedAngles[li]);
+                    setChainRot(li, fromA + diff * strength);
+                  }
                 }
-              }
 
-            case RiveTypeKey.translationConstraint:
-              // Exact Rive `TranslationConstraint.constrain`
-              final bool srcLocal =
-                  co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
-              final bool dstLocal =
-                  co.u32(RivePropKey.constraintDestSpace, 0) == 1;
-              final bool minMaxLocal =
-                  co.u32(RivePropKey.constraintMinMaxSpace, 0) == 1;
-              final bool doesCopyX =
-                  co.u32(RivePropKey.constraintDoesCopy, 1) != 0;
-              final bool doesCopyY =
-                  co.u32(RivePropKey.constraintDoesCopyY, 1) != 0;
-              final double copyFactorX =
-                  co.flt(RivePropKey.constraintCopyFactor, 1.0);
-              final double copyFactorY =
-                  co.flt(RivePropKey.constraintCopyFactorY, 1.0);
-              final bool offset = co.u32(RivePropKey.constraintOffset, 0) != 0;
-              final bool hasMinX = co.u32(RivePropKey.constraintMin, 0) != 0;
-              final bool hasMaxX = co.u32(RivePropKey.constraintMax, 0) != 0;
-              final bool hasMinY = co.u32(RivePropKey.constraintMinY, 0) != 0;
-              final bool hasMaxY = co.u32(RivePropKey.constraintMaxY, 0) != 0;
-              final double minValX = co.flt(RivePropKey.constraintMinValue, 0.0);
-              final double maxValX = co.flt(RivePropKey.constraintMaxValue, 0.0);
-              final double minValY =
-                  co.flt(RivePropKey.constraintMinValueY, 0.0);
-              final double maxValY =
-                  co.flt(RivePropKey.constraintMaxValueY, 0.0);
+              case RiveTypeKey.translationConstraint:
+                // Exact Rive `TranslationConstraint.constrain`
+                final bool srcLocal =
+                    co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
+                final bool dstLocal =
+                    co.u32(RivePropKey.constraintDestSpace, 0) == 1;
+                final bool minMaxLocal =
+                    co.u32(RivePropKey.constraintMinMaxSpace, 0) == 1;
+                final bool doesCopyX =
+                    co.u32(RivePropKey.constraintDoesCopy, 1) != 0;
+                final bool doesCopyY =
+                    co.u32(RivePropKey.constraintDoesCopyY, 1) != 0;
+                final double copyFactorX =
+                    co.flt(RivePropKey.constraintCopyFactor, 1.0);
+                final double copyFactorY =
+                    co.flt(RivePropKey.constraintCopyFactorY, 1.0);
+                final bool offset =
+                    co.u32(RivePropKey.constraintOffset, 0) != 0;
+                final bool hasMinX = co.u32(RivePropKey.constraintMin, 0) != 0;
+                final bool hasMaxX = co.u32(RivePropKey.constraintMax, 0) != 0;
+                final bool hasMinY = co.u32(RivePropKey.constraintMinY, 0) != 0;
+                final bool hasMaxY = co.u32(RivePropKey.constraintMaxY, 0) != 0;
+                final double minValX =
+                    co.flt(RivePropKey.constraintMinValue, 0.0);
+                final double maxValX =
+                    co.flt(RivePropKey.constraintMaxValue, 0.0);
+                final double minValY =
+                    co.flt(RivePropKey.constraintMinValueY, 0.0);
+                final double maxValY =
+                    co.flt(RivePropKey.constraintMaxValueY, 0.0);
 
-              final Affine2D ow = world[ownerIdx];
-              final double ax = ow.tx, ay = ow.ty;
-              double bx = ax, by = ay;
-              if (targetIdx > 0 && targetIdx < sceneEnd) {
-                Affine2D tb = world[targetIdx];
-                if (srcLocal) {
-                  final Affine2D? invTp = parentWorldOf(targetIdx).invert();
-                  if (invTp == null) continue;
-                  tb = invTp.multiply(tb);
+                final Affine2D ow = world[ownerIdx];
+                final double ax = ow.tx, ay = ow.ty;
+                double bx = ax, by = ay;
+                if (targetIdx > 0 && targetIdx < sceneEnd) {
+                  Affine2D tb = world[targetIdx];
+                  if (srcLocal) {
+                    final Affine2D? invTp = parentWorldOf(targetIdx).invert();
+                    if (invTp == null) continue;
+                    tb = invTp.multiply(tb);
+                  }
+                  bx = tb.tx;
+                  by = tb.ty;
+                  if (!doesCopyX) {
+                    bx = dstLocal ? 0.0 : ax;
+                  } else {
+                    bx *= copyFactorX;
+                    if (offset) bx += baseLocalTfs[ownerIdx].posX;
+                  }
+                  if (!doesCopyY) {
+                    by = dstLocal ? 0.0 : ay;
+                  } else {
+                    by *= copyFactorY;
+                    if (offset) by += baseLocalTfs[ownerIdx].posY;
+                  }
+                  if (dstLocal) {
+                    (bx, by) = parentWorldOf(ownerIdx).apply(bx, by);
+                  }
                 }
-                bx = tb.tx;
-                by = tb.ty;
-                if (!doesCopyX) {
-                  bx = dstLocal ? 0.0 : ax;
-                } else {
-                  bx *= copyFactorX;
-                  if (offset) bx += baseLocalTfs[ownerIdx].posX;
+                if (minMaxLocal) {
+                  final Affine2D? invOp = parentWorldOf(ownerIdx).invert();
+                  if (invOp == null) continue;
+                  (bx, by) = invOp.apply(bx, by);
                 }
-                if (!doesCopyY) {
-                  by = dstLocal ? 0.0 : ay;
-                } else {
-                  by *= copyFactorY;
-                  if (offset) by += baseLocalTfs[ownerIdx].posY;
-                }
-                if (dstLocal) {
+                if (hasMaxX && bx > maxValX) bx = maxValX;
+                if (hasMinX && bx < minValX) bx = minValX;
+                if (hasMaxY && by > maxValY) by = maxValY;
+                if (hasMinY && by < minValY) by = minValY;
+                if (minMaxLocal) {
                   (bx, by) = parentWorldOf(ownerIdx).apply(bx, by);
                 }
-              }
-              if (minMaxLocal) {
-                final Affine2D? invOp = parentWorldOf(ownerIdx).invert();
-                if (invOp == null) continue;
-                (bx, by) = invOp.apply(bx, by);
-              }
-              if (hasMaxX && bx > maxValX) bx = maxValX;
-              if (hasMinX && bx < minValX) bx = minValX;
-              if (hasMaxY && by > maxValY) by = maxValY;
-              if (hasMinY && by < minValY) by = minValY;
-              if (minMaxLocal) {
-                (bx, by) = parentWorldOf(ownerIdx).apply(bx, by);
-              }
-              final double ti = 1.0 - strength;
-              commitWorld(
-                ownerIdx,
-                Affine2D(
-                  ow.a,
-                  ow.b,
-                  ow.c,
-                  ow.d,
-                  ax * ti + bx * strength,
-                  ay * ti + by * strength,
-                ),
-              );
+                final double ti = 1.0 - strength;
+                commitWorld(
+                  ownerIdx,
+                  Affine2D(
+                    ow.a,
+                    ow.b,
+                    ow.c,
+                    ow.d,
+                    ax * ti + bx * strength,
+                    ay * ti + by * strength,
+                  ),
+                );
 
-            case RiveTypeKey.rotationConstraint:
-              // Exact Rive `RotationConstraint.constrain`
-              final bool srcLocal =
-                  co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
-              final bool dstLocal =
-                  co.u32(RivePropKey.constraintDestSpace, 0) == 1;
-              final bool minMaxLocal =
-                  co.u32(RivePropKey.constraintMinMaxSpace, 0) == 1;
-              final bool doesCopy =
-                  co.u32(RivePropKey.constraintDoesCopy, 1) != 0;
-              final double copyFactor =
-                  co.flt(RivePropKey.constraintCopyFactor, 1.0);
-              final bool offset = co.u32(RivePropKey.constraintOffset, 0) != 0;
-              final bool hasMin = co.u32(RivePropKey.constraintMin, 0) != 0;
-              final bool hasMax = co.u32(RivePropKey.constraintMax, 0) != 0;
-              final double minVal = co.flt(RivePropKey.constraintMinValue, 0.0);
-              final double maxVal = co.flt(RivePropKey.constraintMaxValue, 0.0);
+              case RiveTypeKey.rotationConstraint:
+                // Exact Rive `RotationConstraint.constrain`
+                final bool srcLocal =
+                    co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
+                final bool dstLocal =
+                    co.u32(RivePropKey.constraintDestSpace, 0) == 1;
+                final bool minMaxLocal =
+                    co.u32(RivePropKey.constraintMinMaxSpace, 0) == 1;
+                final bool doesCopy =
+                    co.u32(RivePropKey.constraintDoesCopy, 1) != 0;
+                final double copyFactor =
+                    co.flt(RivePropKey.constraintCopyFactor, 1.0);
+                final bool offset =
+                    co.u32(RivePropKey.constraintOffset, 0) != 0;
+                final bool hasMin = co.u32(RivePropKey.constraintMin, 0) != 0;
+                final bool hasMax = co.u32(RivePropKey.constraintMax, 0) != 0;
+                final double minVal =
+                    co.flt(RivePropKey.constraintMinValue, 0.0);
+                final double maxVal =
+                    co.flt(RivePropKey.constraintMaxValue, 0.0);
 
-              final compA = _decomposeAffine(world[ownerIdx]);
-              double rotB = compA.rotation;
-              if (targetIdx > 0 && targetIdx < sceneEnd) {
-                Affine2D tb = world[targetIdx];
-                if (srcLocal) {
-                  final Affine2D? invTp = parentWorldOf(targetIdx).invert();
-                  if (invTp == null) continue;
-                  tb = invTp.multiply(tb);
+                final compA = _decomposeAffine(world[ownerIdx]);
+                double rotB = compA.rotation;
+                if (targetIdx > 0 && targetIdx < sceneEnd) {
+                  Affine2D tb = world[targetIdx];
+                  if (srcLocal) {
+                    final Affine2D? invTp = parentWorldOf(targetIdx).invert();
+                    if (invTp == null) continue;
+                    tb = invTp.multiply(tb);
+                  }
+                  final compB0 = _decomposeAffine(tb);
+                  rotB = compB0.rotation;
+                  if (!doesCopy) {
+                    rotB = dstLocal ? 0.0 : compA.rotation;
+                  } else {
+                    rotB *= copyFactor;
+                    if (offset) rotB += baseLocalTfs[ownerIdx].rotation;
+                  }
+                  if (dstLocal) {
+                    final Affine2D recomposed =
+                        parentWorldOf(ownerIdx).multiply(
+                      _composeAffine(
+                        x: compB0.x,
+                        y: compB0.y,
+                        scaleX: compB0.scaleX,
+                        scaleY: compB0.scaleY,
+                        rotation: rotB,
+                        skew: compB0.skew,
+                      ),
+                    );
+                    rotB = _decomposeAffine(recomposed).rotation;
+                  }
                 }
-                final compB0 = _decomposeAffine(tb);
-                rotB = compB0.rotation;
-                if (!doesCopy) {
-                  rotB = dstLocal ? 0.0 : compA.rotation;
-                } else {
-                  rotB *= copyFactor;
-                  if (offset) rotB += baseLocalTfs[ownerIdx].rotation;
-                }
-                if (dstLocal) {
-                  final Affine2D recomposed = parentWorldOf(ownerIdx).multiply(
+                if (minMaxLocal) {
+                  final Affine2D? invOp = parentWorldOf(ownerIdx).invert();
+                  if (invOp == null) continue;
+                  final Affine2D inLocal = invOp.multiply(
                     _composeAffine(
-                      x: compB0.x,
-                      y: compB0.y,
-                      scaleX: compB0.scaleX,
-                      scaleY: compB0.scaleY,
+                      x: compA.x,
+                      y: compA.y,
+                      scaleX: compA.scaleX,
+                      scaleY: compA.scaleY,
                       rotation: rotB,
-                      skew: compB0.skew,
+                      skew: compA.skew,
                     ),
                   );
-                  rotB = _decomposeAffine(recomposed).rotation;
+                  rotB = _decomposeAffine(inLocal).rotation;
                 }
-              }
-              if (minMaxLocal) {
-                final Affine2D? invOp = parentWorldOf(ownerIdx).invert();
-                if (invOp == null) continue;
-                final Affine2D inLocal = invOp.multiply(
+                if (hasMax && rotB > maxVal) rotB = maxVal;
+                if (hasMin && rotB < minVal) rotB = minVal;
+                if (minMaxLocal) {
+                  final Affine2D backW = parentWorldOf(ownerIdx).multiply(
+                    _composeAffine(
+                      x: 0.0,
+                      y: 0.0,
+                      scaleX: 1.0,
+                      scaleY: 1.0,
+                      rotation: rotB,
+                    ),
+                  );
+                  rotB = _decomposeAffine(backW).rotation;
+                }
+                final double diff = _wrapAngleDiff(compA.rotation, rotB);
+                commitWorld(
+                  ownerIdx,
                   _composeAffine(
                     x: compA.x,
                     y: compA.y,
                     scaleX: compA.scaleX,
                     scaleY: compA.scaleY,
-                    rotation: rotB,
+                    rotation: compA.rotation + diff * strength,
                     skew: compA.skew,
                   ),
                 );
-                rotB = _decomposeAffine(inLocal).rotation;
-              }
-              if (hasMax && rotB > maxVal) rotB = maxVal;
-              if (hasMin && rotB < minVal) rotB = minVal;
-              if (minMaxLocal) {
-                final Affine2D backW = parentWorldOf(ownerIdx).multiply(
-                  _composeAffine(
-                    x: 0.0,
-                    y: 0.0,
-                    scaleX: 1.0,
-                    scaleY: 1.0,
-                    rotation: rotB,
-                  ),
-                );
-                rotB = _decomposeAffine(backW).rotation;
-              }
-              final double diff = _wrapAngleDiff(compA.rotation, rotB);
-              commitWorld(
-                ownerIdx,
-                _composeAffine(
-                  x: compA.x,
-                  y: compA.y,
-                  scaleX: compA.scaleX,
-                  scaleY: compA.scaleY,
-                  rotation: compA.rotation + diff * strength,
-                  skew: compA.skew,
-                ),
-              );
 
-            case RiveTypeKey.scaleConstraint:
-              // Exact Rive `ScaleConstraint.constrain`
-              final bool srcLocal =
-                  co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
-              final bool dstLocal =
-                  co.u32(RivePropKey.constraintDestSpace, 0) == 1;
-              final bool minMaxLocal =
-                  co.u32(RivePropKey.constraintMinMaxSpace, 0) == 1;
-              final bool doesCopyX =
-                  co.u32(RivePropKey.constraintDoesCopy, 1) != 0;
-              final bool doesCopyY =
-                  co.u32(RivePropKey.constraintDoesCopyY, 1) != 0;
-              final double copyFactorX =
-                  co.flt(RivePropKey.constraintCopyFactor, 1.0);
-              final double copyFactorY =
-                  co.flt(RivePropKey.constraintCopyFactorY, 1.0);
-              final bool offset = co.u32(RivePropKey.constraintOffset, 0) != 0;
-              final bool hasMinX = co.u32(RivePropKey.constraintMin, 0) != 0;
-              final bool hasMaxX = co.u32(RivePropKey.constraintMax, 0) != 0;
-              final bool hasMinY = co.u32(RivePropKey.constraintMinY, 0) != 0;
-              final bool hasMaxY = co.u32(RivePropKey.constraintMaxY, 0) != 0;
-              final double minValX = co.flt(RivePropKey.constraintMinValue, 0.0);
-              final double maxValX = co.flt(RivePropKey.constraintMaxValue, 0.0);
-              final double minValY =
-                  co.flt(RivePropKey.constraintMinValueY, 0.0);
-              final double maxValY =
-                  co.flt(RivePropKey.constraintMaxValueY, 0.0);
+              case RiveTypeKey.scaleConstraint:
+                // Exact Rive `ScaleConstraint.constrain`
+                final bool srcLocal =
+                    co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
+                final bool dstLocal =
+                    co.u32(RivePropKey.constraintDestSpace, 0) == 1;
+                final bool minMaxLocal =
+                    co.u32(RivePropKey.constraintMinMaxSpace, 0) == 1;
+                final bool doesCopyX =
+                    co.u32(RivePropKey.constraintDoesCopy, 1) != 0;
+                final bool doesCopyY =
+                    co.u32(RivePropKey.constraintDoesCopyY, 1) != 0;
+                final double copyFactorX =
+                    co.flt(RivePropKey.constraintCopyFactor, 1.0);
+                final double copyFactorY =
+                    co.flt(RivePropKey.constraintCopyFactorY, 1.0);
+                final bool offset =
+                    co.u32(RivePropKey.constraintOffset, 0) != 0;
+                final bool hasMinX = co.u32(RivePropKey.constraintMin, 0) != 0;
+                final bool hasMaxX = co.u32(RivePropKey.constraintMax, 0) != 0;
+                final bool hasMinY = co.u32(RivePropKey.constraintMinY, 0) != 0;
+                final bool hasMaxY = co.u32(RivePropKey.constraintMaxY, 0) != 0;
+                final double minValX =
+                    co.flt(RivePropKey.constraintMinValue, 0.0);
+                final double maxValX =
+                    co.flt(RivePropKey.constraintMaxValue, 0.0);
+                final double minValY =
+                    co.flt(RivePropKey.constraintMinValueY, 0.0);
+                final double maxValY =
+                    co.flt(RivePropKey.constraintMaxValueY, 0.0);
 
-              final compA = _decomposeAffine(world[ownerIdx]);
-              double sxB = compA.scaleX, syB = compA.scaleY;
-              if (targetIdx > 0 && targetIdx < sceneEnd) {
-                Affine2D tb = world[targetIdx];
-                if (srcLocal) {
-                  final Affine2D? invTp = parentWorldOf(targetIdx).invert();
-                  if (invTp == null) continue;
-                  tb = invTp.multiply(tb);
+                final compA = _decomposeAffine(world[ownerIdx]);
+                double sxB = compA.scaleX, syB = compA.scaleY;
+                if (targetIdx > 0 && targetIdx < sceneEnd) {
+                  Affine2D tb = world[targetIdx];
+                  if (srcLocal) {
+                    final Affine2D? invTp = parentWorldOf(targetIdx).invert();
+                    if (invTp == null) continue;
+                    tb = invTp.multiply(tb);
+                  }
+                  final compB0 = _decomposeAffine(tb);
+                  sxB = compB0.scaleX;
+                  syB = compB0.scaleY;
+                  if (!doesCopyX) {
+                    sxB = dstLocal ? 1.0 : compA.scaleX;
+                  } else {
+                    sxB *= copyFactorX;
+                    if (offset) sxB *= baseLocalTfs[ownerIdx].scaleX;
+                  }
+                  if (!doesCopyY) {
+                    syB = dstLocal ? 1.0 : compA.scaleY;
+                  } else {
+                    syB *= copyFactorY;
+                    if (offset) syB *= baseLocalTfs[ownerIdx].scaleY;
+                  }
+                  if (dstLocal) {
+                    final compW = _decomposeAffine(
+                      parentWorldOf(ownerIdx).multiply(
+                        _composeAffine(
+                          x: compB0.x,
+                          y: compB0.y,
+                          scaleX: sxB,
+                          scaleY: syB,
+                          rotation: compB0.rotation,
+                          skew: compB0.skew,
+                        ),
+                      ),
+                    );
+                    sxB = compW.scaleX;
+                    syB = compW.scaleY;
+                  }
                 }
-                final compB0 = _decomposeAffine(tb);
-                sxB = compB0.scaleX;
-                syB = compB0.scaleY;
-                if (!doesCopyX) {
-                  sxB = dstLocal ? 1.0 : compA.scaleX;
-                } else {
-                  sxB *= copyFactorX;
-                  if (offset) sxB *= baseLocalTfs[ownerIdx].scaleX;
+                if (minMaxLocal) {
+                  final Affine2D? invOp = parentWorldOf(ownerIdx).invert();
+                  if (invOp == null) continue;
+                  final compL = _decomposeAffine(
+                    invOp.multiply(
+                      _composeAffine(
+                        x: compA.x,
+                        y: compA.y,
+                        scaleX: sxB,
+                        scaleY: syB,
+                        rotation: compA.rotation,
+                        skew: compA.skew,
+                      ),
+                    ),
+                  );
+                  sxB = compL.scaleX;
+                  syB = compL.scaleY;
                 }
-                if (!doesCopyY) {
-                  syB = dstLocal ? 1.0 : compA.scaleY;
-                } else {
-                  syB *= copyFactorY;
-                  if (offset) syB *= baseLocalTfs[ownerIdx].scaleY;
-                }
-                if (dstLocal) {
+                if (hasMaxX && sxB > maxValX) sxB = maxValX;
+                if (hasMinX && sxB < minValX) sxB = minValX;
+                if (hasMaxY && syB > maxValY) syB = maxValY;
+                if (hasMinY && syB < minValY) syB = minValY;
+                if (minMaxLocal) {
                   final compW = _decomposeAffine(
                     parentWorldOf(ownerIdx).multiply(
                       _composeAffine(
-                        x: compB0.x,
-                        y: compB0.y,
+                        x: 0.0,
+                        y: 0.0,
                         scaleX: sxB,
                         scaleY: syB,
-                        rotation: compB0.rotation,
-                        skew: compB0.skew,
+                        rotation: 0.0,
                       ),
                     ),
                   );
                   sxB = compW.scaleX;
                   syB = compW.scaleY;
                 }
-              }
-              if (minMaxLocal) {
-                final Affine2D? invOp = parentWorldOf(ownerIdx).invert();
-                if (invOp == null) continue;
-                final compL = _decomposeAffine(
-                  invOp.multiply(
-                    _composeAffine(
-                      x: compA.x,
-                      y: compA.y,
-                      scaleX: sxB,
-                      scaleY: syB,
-                      rotation: compA.rotation,
-                      skew: compA.skew,
-                    ),
-                  ),
-                );
-                sxB = compL.scaleX;
-                syB = compL.scaleY;
-              }
-              if (hasMaxX && sxB > maxValX) sxB = maxValX;
-              if (hasMinX && sxB < minValX) sxB = minValX;
-              if (hasMaxY && syB > maxValY) syB = maxValY;
-              if (hasMinY && syB < minValY) syB = minValY;
-              if (minMaxLocal) {
-                final compW = _decomposeAffine(
-                  parentWorldOf(ownerIdx).multiply(
-                    _composeAffine(
-                      x: 0.0,
-                      y: 0.0,
-                      scaleX: sxB,
-                      scaleY: syB,
-                      rotation: 0.0,
-                    ),
-                  ),
-                );
-                sxB = compW.scaleX;
-                syB = compW.scaleY;
-              }
-              final double ti = 1.0 - strength;
-              commitWorld(
-                ownerIdx,
-                _composeAffine(
-                  x: compA.x,
-                  y: compA.y,
-                  scaleX: compA.scaleX * ti + sxB * strength,
-                  scaleY: compA.scaleY * ti + syB * strength,
-                  rotation: compA.rotation,
-                  skew: compA.skew,
-                ),
-              );
-
-            case RiveTypeKey.transformConstraint:
-              if (targetIdx <= 0 || targetIdx >= sceneEnd) continue;
-              final bool srcLocal =
-                  co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
-              final bool dstLocal =
-                  co.u32(RivePropKey.constraintDestSpace, 0) == 1;
-              final double originX =
-                  co.flt(RivePropKey.constraintOriginX, 0.0);
-              final double originY =
-                  co.flt(RivePropKey.constraintOriginY, 0.0);
-              // Per `package:rive` `TransformConstraint.targetTransform`,
-              // `originX`/`originY` are normalized `[0, 1]` fractions of
-              // `target.constraintBounds` (`LayoutComponent`, `Artboard`,
-              // loaded `Text`; collapsed `0x0` for plain `Node`/`Bone`/`Shape`).
-              final (double cbL, double cbT, double cbW, double cbH) =
-                  _constraintTargetBounds(abObjs, targetIdx);
-              final double oxPx = cbL + cbW * originX;
-              final double oyPx = cbT + cbH * originY;
-              Affine2D tb = world[targetIdx];
-              if (oxPx != 0.0 || oyPx != 0.0) {
-                tb = Affine2D(
-                  tb.a,
-                  tb.b,
-                  tb.c,
-                  tb.d,
-                  tb.tx + tb.a * oxPx + tb.c * oyPx,
-                  tb.ty + tb.b * oxPx + tb.d * oyPx,
-                );
-              }
-              if (srcLocal) {
-                final Affine2D? invTp = parentWorldOf(targetIdx).invert();
-                if (invTp == null) continue;
-                tb = invTp.multiply(tb);
-              }
-              if (dstLocal) {
-                tb = parentWorldOf(ownerIdx).multiply(tb);
-              }
-              final compA = _decomposeAffine(world[ownerIdx]);
-              final compB = _decomposeAffine(tb);
-              final double ti = 1.0 - strength;
-              final double rotDiff =
-                  _wrapAngleDiff(compA.rotation, compB.rotation);
-              commitWorld(
-                ownerIdx,
-                _composeAffine(
-                  x: compA.x * ti + compB.x * strength,
-                  y: compA.y * ti + compB.y * strength,
-                  scaleX: compA.scaleX * ti + compB.scaleX * strength,
-                  scaleY: compA.scaleY * ti + compB.scaleY * strength,
-                  rotation: compA.rotation + rotDiff * strength,
-                  skew: compA.skew * ti + compB.skew * strength,
-                ),
-              );
-            case RiveTypeKey.distanceConstraint:
-              if (targetIdx <= 0 || targetIdx >= sceneEnd) continue;
-              final double desiredD =
-                  co.flt(RivePropKey.distanceConstraintDist, 100.0);
-              final int mode = co.u32(RivePropKey.distanceConstraintMode, 0);
-              final bool srcLocal =
-                  co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
-              final bool dstLocal =
-                  co.u32(RivePropKey.constraintDestSpace, 0) == 1;
-              final Affine2D ow = world[ownerIdx];
-              double ox = ow.tx, oy = ow.ty;
-              if (dstLocal) {
-                final Affine2D? invOp = parentWorldOf(ownerIdx).invert();
-                if (invOp == null) continue;
-                final Affine2D ol = invOp.multiply(ow);
-                ox = ol.tx;
-                oy = ol.ty;
-              }
-              Affine2D tw = world[targetIdx];
-              if (srcLocal) {
-                final Affine2D? invTp = parentWorldOf(targetIdx).invert();
-                if (invTp == null) continue;
-                tw = invTp.multiply(tw);
-              }
-              final double tx = tw.tx, ty = tw.ty;
-              final double dx = ox - tx, dy = oy - ty;
-              final double curD = math.sqrt(dx * dx + dy * dy);
-              double nextD = curD;
-              if (mode == 0 && curD > desiredD) nextD = desiredD; // limit
-              if (mode == 1 && curD < desiredD) nextD = desiredD; // min
-              if (mode == 2) nextD = desiredD; // exact
-              if ((nextD - curD).abs() > 1e-4) {
-                final double ux = curD > 1e-5 ? dx / curD : 1.0;
-                final double uy = curD > 1e-5 ? dy / curD : 0.0;
-                double nx = ox + ((tx + ux * nextD) - ox) * strength;
-                double ny = oy + ((ty + uy * nextD) - oy) * strength;
-                if (dstLocal) {
-                  (nx, ny) = parentWorldOf(ownerIdx).apply(nx, ny);
-                }
+                final double ti = 1.0 - strength;
                 commitWorld(
                   ownerIdx,
-                  Affine2D(ow.a, ow.b, ow.c, ow.d, nx, ny),
+                  _composeAffine(
+                    x: compA.x,
+                    y: compA.y,
+                    scaleX: compA.scaleX * ti + sxB * strength,
+                    scaleY: compA.scaleY * ti + syB * strength,
+                    rotation: compA.rotation,
+                    skew: compA.skew,
+                  ),
                 );
-              }
-            case RiveTypeKey.followPathConstraint:
-              break;
+
+              case RiveTypeKey.transformConstraint:
+                if (targetIdx <= 0 || targetIdx >= sceneEnd) continue;
+                final bool srcLocal =
+                    co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
+                final bool dstLocal =
+                    co.u32(RivePropKey.constraintDestSpace, 0) == 1;
+                final double originX =
+                    co.flt(RivePropKey.constraintOriginX, 0.0);
+                final double originY =
+                    co.flt(RivePropKey.constraintOriginY, 0.0);
+                // Per `package:rive` `TransformConstraint.targetTransform`,
+                // `originX`/`originY` are normalized `[0, 1]` fractions of
+                // `target.constraintBounds` (`LayoutComponent`, `Artboard`,
+                // loaded `Text`; collapsed `0x0` for plain `Node`/`Bone`/`Shape`).
+                final (double cbL, double cbT, double cbW, double cbH) =
+                    _constraintTargetBounds(abObjs, targetIdx);
+                final double oxPx = cbL + cbW * originX;
+                final double oyPx = cbT + cbH * originY;
+                Affine2D tb = world[targetIdx];
+                if (oxPx != 0.0 || oyPx != 0.0) {
+                  tb = Affine2D(
+                    tb.a,
+                    tb.b,
+                    tb.c,
+                    tb.d,
+                    tb.tx + tb.a * oxPx + tb.c * oyPx,
+                    tb.ty + tb.b * oxPx + tb.d * oyPx,
+                  );
+                }
+                if (srcLocal) {
+                  final Affine2D? invTp = parentWorldOf(targetIdx).invert();
+                  if (invTp == null) continue;
+                  tb = invTp.multiply(tb);
+                }
+                if (dstLocal) {
+                  tb = parentWorldOf(ownerIdx).multiply(tb);
+                }
+                final compA = _decomposeAffine(world[ownerIdx]);
+                final compB = _decomposeAffine(tb);
+                final double ti = 1.0 - strength;
+                final double rotDiff =
+                    _wrapAngleDiff(compA.rotation, compB.rotation);
+                commitWorld(
+                  ownerIdx,
+                  _composeAffine(
+                    x: compA.x * ti + compB.x * strength,
+                    y: compA.y * ti + compB.y * strength,
+                    scaleX: compA.scaleX * ti + compB.scaleX * strength,
+                    scaleY: compA.scaleY * ti + compB.scaleY * strength,
+                    rotation: compA.rotation + rotDiff * strength,
+                    skew: compA.skew * ti + compB.skew * strength,
+                  ),
+                );
+              case RiveTypeKey.distanceConstraint:
+                if (targetIdx <= 0 || targetIdx >= sceneEnd) continue;
+                final double desiredD =
+                    co.flt(RivePropKey.distanceConstraintDist, 100.0);
+                final int mode = co.u32(RivePropKey.distanceConstraintMode, 0);
+                final bool srcLocal =
+                    co.u32(RivePropKey.constraintSourceSpace, 0) == 1;
+                final bool dstLocal =
+                    co.u32(RivePropKey.constraintDestSpace, 0) == 1;
+                final Affine2D ow = world[ownerIdx];
+                double ox = ow.tx, oy = ow.ty;
+                if (dstLocal) {
+                  final Affine2D? invOp = parentWorldOf(ownerIdx).invert();
+                  if (invOp == null) continue;
+                  final Affine2D ol = invOp.multiply(ow);
+                  ox = ol.tx;
+                  oy = ol.ty;
+                }
+                Affine2D tw = world[targetIdx];
+                if (srcLocal) {
+                  final Affine2D? invTp = parentWorldOf(targetIdx).invert();
+                  if (invTp == null) continue;
+                  tw = invTp.multiply(tw);
+                }
+                final double tx = tw.tx, ty = tw.ty;
+                final double dx = ox - tx, dy = oy - ty;
+                final double curD = math.sqrt(dx * dx + dy * dy);
+                double nextD = curD;
+                if (mode == 0 && curD > desiredD) nextD = desiredD; // limit
+                if (mode == 1 && curD < desiredD) nextD = desiredD; // min
+                if (mode == 2) nextD = desiredD; // exact
+                if ((nextD - curD).abs() > 1e-4) {
+                  final double ux = curD > 1e-5 ? dx / curD : 1.0;
+                  final double uy = curD > 1e-5 ? dy / curD : 0.0;
+                  double nx = ox + ((tx + ux * nextD) - ox) * strength;
+                  double ny = oy + ((ty + uy * nextD) - oy) * strength;
+                  if (dstLocal) {
+                    (nx, ny) = parentWorldOf(ownerIdx).apply(nx, ny);
+                  }
+                  commitWorld(
+                    ownerIdx,
+                    Affine2D(ow.a, ow.b, ow.c, ow.d, nx, ny),
+                  );
+                }
+              case RiveTypeKey.followPathConstraint:
+                break;
+            }
           }
         }
-      }
       }
 
       applyNonFollowPathConstraints();
@@ -13648,7 +13828,8 @@ final class RiveFrontend {
       final Set<int> movedByFollowPath = <int>{};
       for (final int ownerIdx in sortedConstraintOwners) {
         if (ownerIdx <= 0 || ownerIdx >= sceneEnd) continue;
-        for (final int cIdx in constraintsByOwnerObj[ownerIdx] ?? const <int>[]) {
+        for (final int cIdx
+            in constraintsByOwnerObj[ownerIdx] ?? const <int>[]) {
           final _RivObject co = abObjs[cIdx];
           if (co.typeKey != RiveTypeKey.followPathConstraint) continue;
           if (liveFollowPathConstraintObjs.contains(cIdx)) continue;
@@ -13672,10 +13853,9 @@ final class RiveFrontend {
           for (final int pObj in pathObjs) {
             if (pObj <= 0 || pObj >= sceneEnd) continue;
             final _RivObject po = abObjs[pObj];
-            final int pShapeObj =
-                abObjs[targetIdx].typeKey == RiveTypeKey.shape
-                    ? targetIdx
-                    : po.u32(RivePropKey.parentId, 0);
+            final int pShapeObj = abObjs[targetIdx].typeKey == RiveTypeKey.shape
+                ? targetIdx
+                : po.u32(RivePropKey.parentId, 0);
             final int? skinObjIdx = skinByPathObj[pObj];
             if (po.typeKey == RiveTypeKey.pointsPath) {
               final bool closed = po.u32(RivePropKey.isClosed, 0) != 0;
@@ -13693,7 +13873,8 @@ final class RiveFrontend {
                   sk.flt(RivePropKey.skinTy, 0.0),
                 );
                 final List<(int, Affine2D)> tList = <(int, Affine2D)>[];
-                for (final int tObj in tendonsBySkinObj[skinObjIdx] ?? const <int>[]) {
+                for (final int tObj
+                    in tendonsBySkinObj[skinObjIdx] ?? const <int>[]) {
                   final _RivObject to = abObjs[tObj];
                   final int bObj = to.u32(RivePropKey.tendonBoneId, 0);
                   final Affine2D bindM = Affine2D(
@@ -13712,7 +13893,9 @@ final class RiveFrontend {
                 final List<Affine2D> boneMats = <Affine2D>[
                   Affine2D.identity,
                   for (final (int bObj, Affine2D invB) in tList)
-                    ((bObj > 0 && bObj < sceneEnd) ? world[bObj] : Affine2D.identity)
+                    ((bObj > 0 && bObj < sceneEnd)
+                            ? world[bObj]
+                            : Affine2D.identity)
                         .multiply(invB),
                 ];
                 (double, double) deformToWorld(
@@ -13728,8 +13911,9 @@ final class RiveFrontend {
                     if (wByte == 0) continue;
                     final int bIdx = (idxWord >>> (slot * 8)) & 0xFF;
                     final double wf = wByte / 255.0;
-                    final Affine2D bm =
-                        (bIdx < boneMats.length) ? boneMats[bIdx] : Affine2D.identity;
+                    final Affine2D bm = (bIdx < boneMats.length)
+                        ? boneMats[bIdx]
+                        : Affine2D.identity;
                     final (double bx, double by) = bm.apply(sx, sy);
                     wx += bx * wf;
                     wy += by * wf;
@@ -13740,18 +13924,21 @@ final class RiveFrontend {
                   }
                   return (wx, wy);
                 }
+
                 for (final int vi in vIdxs) {
                   final _RiveVertex bv = _vertexFromObj(abObjs[vi]);
                   final int? wObj = weightByVertexObj[vi];
                   if (wObj == null) {
-                    final (double wx, double wy) = world[pShapeObj].apply(bv.x, bv.y);
+                    final (double wx, double wy) =
+                        world[pShapeObj].apply(bv.x, bv.y);
                     verts.add(_RiveVertex.straight(wx, wy, bv.radius));
                     continue;
                   }
                   final _RivObject wo = abObjs[wObj];
                   final int wVals = wo.u32(RivePropKey.weightValues, 255);
                   final int wIdxs = wo.u32(RivePropKey.weightIndices, 1);
-                  final (double wx, double wy) = deformToWorld(bv.x, bv.y, wIdxs, wVals);
+                  final (double wx, double wy) =
+                      deformToWorld(bv.x, bv.y, wIdxs, wVals);
                   if (bv.isCubic) {
                     final int inV = wo.typeKey == RiveTypeKey.cubicWeight
                         ? wo.u32(RivePropKey.cubicWeightInValues, 255)
@@ -13776,7 +13963,8 @@ final class RiveFrontend {
                 }
                 final (List<int> verbs, List<double> coords) =
                     _buildExactRiveVerticesPath(verts, closed);
-                final List<List<(double, double)>> polys = flattenGeometryToPolygons(
+                final List<List<(double, double)>> polys =
+                    flattenGeometryToPolygons(
                   IrGeometry(
                     kind: GeometryKind.staticPath,
                     verbs: verbs,
@@ -13791,7 +13979,8 @@ final class RiveFrontend {
                 final (List<int> verbs, List<double> coords) =
                     _buildExactRiveVerticesPath(verts, closed);
                 world[pObj].applyToCoordinates(coords);
-                final List<List<(double, double)>> polys = flattenGeometryToPolygons(
+                final List<List<(double, double)>> polys =
+                    flattenGeometryToPolygons(
                   IrGeometry(
                     kind: GeometryKind.staticPath,
                     verbs: verbs,
@@ -13812,8 +14001,9 @@ final class RiveFrontend {
                 }
               }
             }
-            final bool pathClosed = abObjs[pObj].typeKey != RiveTypeKey.pointsPath ||
-                abObjs[pObj].u32(RivePropKey.isClosed, 0) != 0;
+            final bool pathClosed =
+                abObjs[pObj].typeKey != RiveTypeKey.pointsPath ||
+                    abObjs[pObj].u32(RivePropKey.isClosed, 0) != 0;
             if (pathClosed && worldPts.length >= 2) {
               final double clDx = worldPts.last.$1 - worldPts.first.$1;
               final double clDy = worldPts.last.$2 - worldPts.first.$2;
@@ -13824,7 +14014,8 @@ final class RiveFrontend {
           }
 
           if (worldPts.length >= 2) {
-            final List<double> cumLen = List<double>.filled(worldPts.length, 0.0);
+            final List<double> cumLen =
+                List<double>.filled(worldPts.length, 0.0);
             double totalLen = 0.0;
             for (int pi = 1; pi < worldPts.length; pi++) {
               final double dx = worldPts[pi].$1 - worldPts[pi - 1].$1;
@@ -13848,17 +14039,18 @@ final class RiveFrontend {
                     : rawDist;
             final double targetDist = frac * totalLen;
             int seg = 0;
-            while (seg + 1 < worldPts.length - 1 && cumLen[seg + 1] < targetDist) {
+            while (
+                seg + 1 < worldPts.length - 1 && cumLen[seg + 1] < targetDist) {
               seg++;
             }
             final double segLen = cumLen[seg + 1] - cumLen[seg];
             final double u = segLen > 1e-6
                 ? ((targetDist - cumLen[seg]) / segLen).clamp(0.0, 1.0)
                 : 0.0;
-            final double wx =
-                worldPts[seg].$1 + (worldPts[seg + 1].$1 - worldPts[seg].$1) * u;
-            final double wy =
-                worldPts[seg].$2 + (worldPts[seg + 1].$2 - worldPts[seg].$2) * u;
+            final double wx = worldPts[seg].$1 +
+                (worldPts[seg + 1].$1 - worldPts[seg].$1) * u;
+            final double wy = worldPts[seg].$2 +
+                (worldPts[seg + 1].$2 - worldPts[seg].$2) * u;
             final double tanX = worldPts[seg + 1].$1 - worldPts[seg].$1;
             final double tanY = worldPts[seg + 1].$2 - worldPts[seg].$2;
             final bool orient = evalConstraintBool(
@@ -13877,8 +14069,8 @@ final class RiveFrontend {
             if (orient && (tanX * tanX + tanY * tanY) > 1e-8) {
               final compA = _decomposeAffine(ow);
               final double targetRot = math.atan2(tanY, tanX);
-              final double rot =
-                  compA.rotation + _wrapAngleDiff(compA.rotation, targetRot) * strength;
+              final double rot = compA.rotation +
+                  _wrapAngleDiff(compA.rotation, targetRot) * strength;
               commitWorld(
                 ownerIdx,
                 _composeAffine(
@@ -13913,7 +14105,8 @@ final class RiveFrontend {
     final List<List<Affine2D>> worldsByFrame = <List<Affine2D>>[
       for (final double f in sampleFrames) evalWorldMatricesAt(f),
     ];
-    final List<Affine2D> restWorld = evalWorldMatricesAt(0.0, ignoreTracks: true);
+    final List<Affine2D> restWorld =
+        evalWorldMatricesAt(0.0, ignoreTracks: true);
 
     // Measure post-skinning world arc lengths for Shapes/Paths with
     // target-to-source `prop 781` (pathLength) DataBindings (e.g. `Chest`
@@ -13957,7 +14150,8 @@ final class RiveFrontend {
                 sk.flt(RivePropKey.skinTy, 0.0),
               );
               final List<Affine2D> boneMats = <Affine2D>[Affine2D.identity];
-              for (final int tObj in tendonsBySkinObj[skinObjIdx] ?? const <int>[]) {
+              for (final int tObj
+                  in tendonsBySkinObj[skinObjIdx] ?? const <int>[]) {
                 final _RivObject to = abObjs[tObj];
                 final int bObj = to.u32(RivePropKey.tendonBoneId, 0);
                 final Affine2D bindM = Affine2D(
@@ -13997,6 +14191,7 @@ final class RiveFrontend {
                 if (wSum <= 1e-5) return restWorld[pShapeObj].apply(px, py);
                 return (wx, wy);
               }
+
               for (final int vi in vIdxs) {
                 final _RiveVertex bv = _vertexFromObj(abObjs[vi]);
                 final int? wObj = weightByVertexObj[vi];
@@ -14023,7 +14218,8 @@ final class RiveFrontend {
                   final int outI = wo.typeKey == RiveTypeKey.cubicWeight
                       ? wo.u32(RivePropKey.cubicWeightOutIndices, 1)
                       : wIdxs;
-                  final (double inX, double inY) = deform(bv.inX, bv.inY, inI, inV);
+                  final (double inX, double inY) =
+                      deform(bv.inX, bv.inY, inI, inV);
                   final (double outX, double outY) =
                       deform(bv.outX, bv.outY, outI, outV);
                   verts.add(_RiveVertex.cubic(wx, wy, inX, inY, outX, outY));
@@ -14034,7 +14230,8 @@ final class RiveFrontend {
             } else {
               for (final int vi in vIdxs) {
                 final _RiveVertex bv = _vertexFromObj(abObjs[vi]);
-                final (double wx, double wy) = restWorld[pObj].apply(bv.x, bv.y);
+                final (double wx, double wy) =
+                    restWorld[pObj].apply(bv.x, bv.y);
                 verts.add(_RiveVertex.straight(wx, wy, bv.radius));
               }
             }
@@ -14053,7 +14250,8 @@ final class RiveFrontend {
                 case PathVerb.lineTo:
                   if (ci + 2 <= coords.length) {
                     final double nx = coords[ci], ny = coords[ci + 1];
-                    totalLen += math.sqrt((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy));
+                    totalLen += math
+                        .sqrt((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy));
                     cx = nx;
                     cy = ny;
                   }
@@ -14076,7 +14274,8 @@ final class RiveFrontend {
                           3.0 * mt * mt * t * y1 +
                           3.0 * mt * t * t * y2 +
                           t * t * t * y3;
-                      totalLen += math.sqrt((bx - px) * (bx - px) + (by - py) * (by - py));
+                      totalLen += math
+                          .sqrt((bx - px) * (bx - px) + (by - py) * (by - py));
                       px = bx;
                       py = by;
                     }
@@ -14085,7 +14284,8 @@ final class RiveFrontend {
                   }
                   ci += 6;
                 case PathVerb.close:
-                  totalLen += math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
+                  totalLen +=
+                      math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
                   cx = sx;
                   cy = sy;
               }
@@ -14143,7 +14343,8 @@ final class RiveFrontend {
           common = List<int>.of(chain);
         } else {
           int k = 0;
-          while (k < common.length && k < chain.length && common[k] == chain[k]) {
+          while (
+              k < common.length && k < chain.length && common[k] == chain[k]) {
             k++;
           }
           common.length = k;
@@ -14172,19 +14373,26 @@ final class RiveFrontend {
       }
       if (!res) {
         final int p = abObjs[startObj].u32(RivePropKey.parentId, 0);
-        if (p > 0 && p < sceneEnd && p != stopAnc && isObjAffectedBelowLca(p, stopAnc)) {
+        if (p > 0 &&
+            p < sceneEnd &&
+            p != stopAnc &&
+            isObjAffectedBelowLca(p, stopAnc)) {
           res = true;
         }
       }
       if (!res) {
-        for (final int cIdx in constraintsByOwnerObj[startObj] ?? const <int>[]) {
+        for (final int cIdx
+            in constraintsByOwnerObj[startObj] ?? const <int>[]) {
           final int tgt = abObjs[cIdx].u32(RivePropKey.constraintTargetId, -1);
-          if (tgt > 0 && tgt < sceneEnd && isObjAffectedBelowLca(tgt, stopAnc)) {
+          if (tgt > 0 &&
+              tgt < sceneEnd &&
+              isObjAffectedBelowLca(tgt, stopAnc)) {
             res = true;
             break;
           }
           final List<int>? chain = ikChainByConstraintObj[cIdx];
-          if (chain != null && chain.any((int b) => isObjAffectedBelowLca(b, stopAnc))) {
+          if (chain != null &&
+              chain.any((int b) => isObjAffectedBelowLca(b, stopAnc))) {
             res = true;
             break;
           }
@@ -14193,10 +14401,14 @@ final class RiveFrontend {
       if (!res) {
         // Also check if this bone is part of any IK chain whose tip has a
         // constrained target animated in `anim`.
-        for (final MapEntry<int, List<int>> ce in ikChainByConstraintObj.entries) {
+        for (final MapEntry<int, List<int>> ce
+            in ikChainByConstraintObj.entries) {
           if (ce.value.contains(startObj)) {
-            final int tgt = abObjs[ce.key].u32(RivePropKey.constraintTargetId, -1);
-            if (tgt > 0 && tgt < sceneEnd && isObjAffectedBelowLca(tgt, stopAnc)) {
+            final int tgt =
+                abObjs[ce.key].u32(RivePropKey.constraintTargetId, -1);
+            if (tgt > 0 &&
+                tgt < sceneEnd &&
+                isObjAffectedBelowLca(tgt, stopAnc)) {
               res = true;
               break;
             }
@@ -14222,7 +14434,8 @@ final class RiveFrontend {
         skinObj.flt(RivePropKey.skinTx, 0.0),
         skinObj.flt(RivePropKey.skinTy, 0.0),
       );
-      final List<int> tendonObjs = tendonsBySkinObj[skinObjIdx] ?? const <int>[];
+      final List<int> tendonObjs =
+          tendonsBySkinObj[skinObjIdx] ?? const <int>[];
       if (tendonObjs.isEmpty) continue;
 
       final List<(int boneObjIdx, Affine2D invBind)> tendons =
@@ -14231,13 +14444,13 @@ final class RiveFrontend {
           (
             abObjs[tObj].u32(RivePropKey.tendonBoneId, 0),
             Affine2D(
-              abObjs[tObj].flt(RivePropKey.tendonXx, 1.0),
-              abObjs[tObj].flt(RivePropKey.tendonXy, 0.0),
-              abObjs[tObj].flt(RivePropKey.tendonYx, 0.0),
-              abObjs[tObj].flt(RivePropKey.tendonYy, 1.0),
-              abObjs[tObj].flt(RivePropKey.tendonTx, 0.0),
-              abObjs[tObj].flt(RivePropKey.tendonTy, 0.0),
-            ).invert() ??
+                  abObjs[tObj].flt(RivePropKey.tendonXx, 1.0),
+                  abObjs[tObj].flt(RivePropKey.tendonXy, 0.0),
+                  abObjs[tObj].flt(RivePropKey.tendonYx, 0.0),
+                  abObjs[tObj].flt(RivePropKey.tendonYy, 1.0),
+                  abObjs[tObj].flt(RivePropKey.tendonTx, 0.0),
+                  abObjs[tObj].flt(RivePropKey.tendonTy, 0.0),
+                ).invert() ??
                 Affine2D.identity,
           ),
       ];
@@ -14271,6 +14484,7 @@ final class RiveFrontend {
           }
           return found > 0 ? found : null;
         }
+
         for (final int vObjIdx in binding.vertexObjIdxs) {
           final int? wObjIdx = weightByVertexObj[vObjIdx];
           if (wObjIdx == null) {
@@ -14401,7 +14615,8 @@ final class RiveFrontend {
           final List<double> meshCoords = <double>[];
           for (final int vObjIdx in binding.vertexObjIdxs) {
             final _RiveVertex baseV = (vertexFrame != null && vTracks != null)
-                ? _vertexFromObjAtFrame(abObjs[vObjIdx], vTracks[vObjIdx], vertexFrame)
+                ? _vertexFromObjAtFrame(
+                    abObjs[vObjIdx], vTracks[vObjIdx], vertexFrame)
                 : _vertexFromObj(abObjs[vObjIdx]);
             final int? wObjIdx = weightByVertexObj[vObjIdx];
             if (wObjIdx == null) {
@@ -14425,7 +14640,8 @@ final class RiveFrontend {
         final List<_RiveVertex> deformedVerts = <_RiveVertex>[];
         for (final int vObjIdx in binding.vertexObjIdxs) {
           final _RiveVertex baseV = (vertexFrame != null && vTracks != null)
-              ? _vertexFromObjAtFrame(abObjs[vObjIdx], vTracks[vObjIdx], vertexFrame)
+              ? _vertexFromObjAtFrame(
+                  abObjs[vObjIdx], vTracks[vObjIdx], vertexFrame)
               : _vertexFromObj(abObjs[vObjIdx]);
           final int? wObjIdx = weightByVertexObj[vObjIdx];
           if (wObjIdx == null) {
@@ -14502,12 +14718,16 @@ final class RiveFrontend {
         final int vn = vIdxs.length;
         int wIdxOf(int vObj) {
           final int? wObj = weightByVertexObj[vObj];
-          return wObj == null ? 0 : abObjs[wObj].u32(RivePropKey.weightIndices, 1);
+          return wObj == null
+              ? 0
+              : abObjs[wObj].u32(RivePropKey.weightIndices, 1);
         }
 
         int wValOf(int vObj) {
           final int? wObj = weightByVertexObj[vObj];
-          return wObj == null ? 0 : abObjs[wObj].u32(RivePropKey.weightValues, 255);
+          return wObj == null
+              ? 0
+              : abObjs[wObj].u32(RivePropKey.weightValues, 255);
         }
 
         for (int i = 0; i < vn; i++) {
@@ -14613,7 +14833,8 @@ final class RiveFrontend {
             } else {
               final List<int> vIdxs = binding.vertexObjIdxs;
               final List<_RiveVertex> bVerts = <_RiveVertex>[
-                for (final int vObjIdx in vIdxs) _vertexFromObj(abObjs[vObjIdx]),
+                for (final int vObjIdx in vIdxs)
+                  _vertexFromObj(abObjs[vObjIdx]),
               ];
               final int n = bVerts.length;
               if (n >= 2) {
@@ -14746,7 +14967,8 @@ final class RiveFrontend {
             if (baseCoords.length == restCoords.length &&
                 baseCoords.isNotEmpty) {
               if (!isUvMesh) {
-                doc.geometries[binding.geometryId].kind = GeometryKind.morphPath;
+                doc.geometries[binding.geometryId].kind =
+                    GeometryKind.morphPath;
               }
               final int skinShapeNodeIndex =
                   (pathNids != null && pathNids.isNotEmpty)
@@ -14782,9 +15004,8 @@ final class RiveFrontend {
               ? world[shapeObjIdx]
               : Affine2D.identity;
           final Affine2D invShape = shapeW.invert() ?? Affine2D.identity;
-          final Affine2D boneW = (bObj > 0 && bObj < sceneEnd)
-              ? world[bObj]
-              : Affine2D.identity;
+          final Affine2D boneW =
+              (bObj > 0 && bObj < sceneEnd) ? world[bObj] : Affine2D.identity;
           return invShape.multiply(boneW.multiply(invBind)).multiply(skinMat);
         }
 
@@ -14974,10 +15195,10 @@ final class RiveFrontend {
         double skew,
       }) restDec = _decomposeAffine(
         (((parentObj > 0 && parentObj < sceneEnd)
-                    ? restWorld[parentObj]
-                    : Affine2D.identity)
-                .invert() ??
-            Affine2D.identity)
+                        ? restWorld[parentObj]
+                        : Affine2D.identity)
+                    .invert() ??
+                Affine2D.identity)
             .multiply(restWorld[ownerIdx]),
       );
       final List<IrKeyframe> pxKfs = <IrKeyframe>[];
@@ -14989,9 +15210,11 @@ final class RiveFrontend {
       for (int fi = 0; fi < sampleFrames.length; fi++) {
         final double f = sampleFrames[fi];
         final List<Affine2D> world = worldsByFrame[fi];
-        final Affine2D pw =
-            (parentObj > 0 && parentObj < sceneEnd) ? world[parentObj] : Affine2D.identity;
-        final Affine2D local = (pw.invert() ?? Affine2D.identity).multiply(world[ownerIdx]);
+        final Affine2D pw = (parentObj > 0 && parentObj < sceneEnd)
+            ? world[parentObj]
+            : Affine2D.identity;
+        final Affine2D local =
+            (pw.invert() ?? Affine2D.identity).multiply(world[ownerIdx]);
         final dec = _decomposeAffine(local);
         // Anchor frame 0 to `restDec.rotation` so every clip in a Blend1D
         // shares the exact same `2π` branch (eliminating 180° leg flips).
@@ -14999,15 +15222,23 @@ final class RiveFrontend {
             ? restDec.rotation + _wrapAngleDiff(restDec.rotation, dec.rotation)
             : prevRot + _wrapAngleDiff(prevRot, dec.rotation);
         prevRot = unwrappedRot;
-        pxKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.scalar, scalarValue: dec.x));
-        pyKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.scalar, scalarValue: dec.y));
+        pxKfs.add(IrKeyframe(
+            frame: f, valueType: KeyframeValueType.scalar, scalarValue: dec.x));
+        pyKfs.add(IrKeyframe(
+            frame: f, valueType: KeyframeValueType.scalar, scalarValue: dec.y));
         rotKfs.add(IrKeyframe(
           frame: f,
           valueType: KeyframeValueType.scalar,
           scalarValue: unwrappedRot,
         ));
-        sxKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.scalar, scalarValue: dec.scaleX));
-        syKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.scalar, scalarValue: dec.scaleY));
+        sxKfs.add(IrKeyframe(
+            frame: f,
+            valueType: KeyframeValueType.scalar,
+            scalarValue: dec.scaleX));
+        syKfs.add(IrKeyframe(
+            frame: f,
+            valueType: KeyframeValueType.scalar,
+            scalarValue: dec.scaleY));
       }
       if (pxKfs.isNotEmpty) {
         bool pxDiff = false;
@@ -15018,11 +15249,16 @@ final class RiveFrontend {
         for (int fi = 0; fi < pxKfs.length; fi++) {
           if ((pxKfs[fi].scalarValue - restDec.x).abs() > 1e-3) pxDiff = true;
           if ((pyKfs[fi].scalarValue - restDec.y).abs() > 1e-3) pyDiff = true;
-          if (_wrapAngleDiff(restDec.rotation, rotKfs[fi].scalarValue).abs() > 1e-3) {
+          if (_wrapAngleDiff(restDec.rotation, rotKfs[fi].scalarValue).abs() >
+              1e-3) {
             rotDiff = true;
           }
-          if ((sxKfs[fi].scalarValue - restDec.scaleX).abs() > 1e-3) sxDiff = true;
-          if ((syKfs[fi].scalarValue - restDec.scaleY).abs() > 1e-3) syDiff = true;
+          if ((sxKfs[fi].scalarValue - restDec.scaleX).abs() > 1e-3) {
+            sxDiff = true;
+          }
+          if ((syKfs[fi].scalarValue - restDec.scaleY).abs() > 1e-3) {
+            syDiff = true;
+          }
         }
         final bool localDiffersFromRest =
             pxDiff || pyDiff || rotDiff || sxDiff || syDiff;
@@ -15041,6 +15277,7 @@ final class RiveFrontend {
           }
           return false;
         }
+
         const List<AnimatedProperty> transProps = <AnimatedProperty>[
           AnimatedProperty.positionX,
           AnimatedProperty.positionY,
@@ -15059,7 +15296,8 @@ final class RiveFrontend {
           AnimatedProperty.scaleX,
           AnimatedProperty.scaleY,
         ];
-        for (final int cIdx in constraintsByOwnerObj[ownerIdx] ?? const <int>[]) {
+        for (final int cIdx
+            in constraintsByOwnerObj[ownerIdx] ?? const <int>[]) {
           final _RivObject co = abObjs[cIdx];
           final int tgt = co.u32(RivePropKey.constraintTargetId, -1);
           final bool validTgt = tgt > 0 && tgt < sceneEnd;
@@ -15098,10 +15336,14 @@ final class RiveFrontend {
                 if (objHasAnyTrack(tgt, scaleProps)) targetScaleKeyed = true;
               }
           }
-          if (rawConstraintTracks.containsKey((cIdx, RivePropKey.constraintStrength)) ||
-              rawConstraintTracks.containsKey((cIdx, RivePropKey.followPathDistance)) ||
-              rawConstraintTracks.containsKey((cIdx, RivePropKey.followPathOrient)) ||
-              rawConstraintTracks.containsKey((cIdx, RivePropKey.ikInvertDirection))) {
+          if (rawConstraintTracks
+                  .containsKey((cIdx, RivePropKey.constraintStrength)) ||
+              rawConstraintTracks
+                  .containsKey((cIdx, RivePropKey.followPathDistance)) ||
+              rawConstraintTracks
+                  .containsKey((cIdx, RivePropKey.followPathOrient)) ||
+              rawConstraintTracks
+                  .containsKey((cIdx, RivePropKey.ikInvertDirection))) {
             hasAnimatedConstraintProp = true;
           }
           if (!validTgt ||
@@ -15114,30 +15356,33 @@ final class RiveFrontend {
           final List<int>? chain = ikChainByConstraintObj[cIdx];
           if (chain != null) ownerGroupObjs.addAll(chain);
         }
-        for (final MapEntry<int, List<int>> ce in ikChainByConstraintObj.entries) {
+        for (final MapEntry<int, List<int>> ce
+            in ikChainByConstraintObj.entries) {
           if (ce.value.contains(ownerIdx)) {
             affectsRot = true;
             ownerGroupObjs.addAll(ce.value);
-            if (rawConstraintTracks.containsKey((ce.key, RivePropKey.constraintStrength)) ||
-                rawConstraintTracks.containsKey((ce.key, RivePropKey.ikInvertDirection))) {
+            if (rawConstraintTracks
+                    .containsKey((ce.key, RivePropKey.constraintStrength)) ||
+                rawConstraintTracks
+                    .containsKey((ce.key, RivePropKey.ikInvertDirection))) {
               hasAnimatedConstraintProp = true;
             }
-            final int tgt = abObjs[ce.key].u32(RivePropKey.constraintTargetId, -1);
+            final int tgt =
+                abObjs[ce.key].u32(RivePropKey.constraintTargetId, -1);
             if (tgt > 0 && tgt < sceneEnd) {
               ownerGroupObjs.add(tgt);
               if (objHasAnyTrack(tgt, allTfProps)) targetRotKeyed = true;
             }
           }
         }
-        final int ownerLca = hasLocalSpaceOrTargetless
-            ? 0
-            : lcaOfObjs(ownerGroupObjs);
-        final bool parentBoneLenKeyed =
-            abObjs[ownerIdx].typeKey == RiveTypeKey.bone &&
-                parentObj > 0 &&
-                rawObjTracks.containsKey((parentObj, AnimatedProperty.boneLength));
-        final bool ownerHasOwnTransformTrack =
-            rawObjTracks.containsKey((ownerIdx, AnimatedProperty.positionX)) ||
+        final int ownerLca =
+            hasLocalSpaceOrTargetless ? 0 : lcaOfObjs(ownerGroupObjs);
+        final bool parentBoneLenKeyed = abObjs[ownerIdx].typeKey ==
+                RiveTypeKey.bone &&
+            parentObj > 0 &&
+            rawObjTracks.containsKey((parentObj, AnimatedProperty.boneLength));
+        final bool ownerHasOwnTransformTrack = rawObjTracks
+                .containsKey((ownerIdx, AnimatedProperty.positionX)) ||
             rawObjTracks.containsKey((ownerIdx, AnimatedProperty.positionY)) ||
             rawObjTracks.containsKey((ownerIdx, AnimatedProperty.rotation)) ||
             rawObjTracks.containsKey((ownerIdx, AnimatedProperty.scaleX)) ||
@@ -15157,23 +15402,28 @@ final class RiveFrontend {
             parentBoneLenKeyed ||
             (affectsTrans &&
                 (targetTransKeyed ||
-                    rawObjTracks.containsKey((ownerIdx, AnimatedProperty.positionX))));
+                    rawObjTracks
+                        .containsKey((ownerIdx, AnimatedProperty.positionX))));
         final bool emitPy = pyDiff ||
             (affectsTrans &&
                 (targetTransKeyed ||
-                    rawObjTracks.containsKey((ownerIdx, AnimatedProperty.positionY))));
+                    rawObjTracks
+                        .containsKey((ownerIdx, AnimatedProperty.positionY))));
         final bool emitRot = rotDiff ||
             (affectsRot &&
                 (targetRotKeyed ||
-                    rawObjTracks.containsKey((ownerIdx, AnimatedProperty.rotation))));
+                    rawObjTracks
+                        .containsKey((ownerIdx, AnimatedProperty.rotation))));
         final bool emitSx = sxDiff ||
             (affectsScale &&
                 (targetScaleKeyed ||
-                    rawObjTracks.containsKey((ownerIdx, AnimatedProperty.scaleX))));
+                    rawObjTracks
+                        .containsKey((ownerIdx, AnimatedProperty.scaleX))));
         final bool emitSy = syDiff ||
             (affectsScale &&
                 (targetScaleKeyed ||
-                    rawObjTracks.containsKey((ownerIdx, AnimatedProperty.scaleY))));
+                    rawObjTracks
+                        .containsKey((ownerIdx, AnimatedProperty.scaleY))));
         for (final int nid in nids) {
           if (isPrimaryAnim && nid < comp.nodes.length) {
             comp.nodes[nid].transform.posX = restDec.x;
@@ -15204,6 +15454,7 @@ final class RiveFrontend {
                 ),
               );
             }
+
             if (emitPx) {
               replaceProp(
                 AnimatedProperty.positionX,
@@ -15256,8 +15507,9 @@ final class RiveFrontend {
           lcaObjIdx >= sceneEnd) {
         continue;
       }
-      final Affine2D restRel = (restWorld[parentObjIdx].invert() ?? Affine2D.identity)
-          .multiply(restWorld[lcaObjIdx]);
+      final Affine2D restRel =
+          (restWorld[parentObjIdx].invert() ?? Affine2D.identity)
+              .multiply(restWorld[lcaObjIdx]);
       if (isPrimaryAnim) {
         final dec = _decomposeAffine(restRel);
         comp.nodes[adjNodeId].transform
@@ -15404,8 +15656,7 @@ final class RiveFrontend {
     Map<int, List<int>> geoms,
     Map<int, int> effects,
   ) {
-    if (objIdx == 0 &&
-        (propKey == RivePropKey.x || propKey == RivePropKey.y)) {
+    if (objIdx == 0 && (propKey == RivePropKey.x || propKey == RivePropKey.y)) {
       return const <_RiveTrackTarget>[];
     }
     final List<int>? nids = nodeIdsByObjIdx[objIdx];
@@ -15432,7 +15683,9 @@ final class RiveFrontend {
       final AnimatedProperty? prop = switch (propKey) {
         RivePropKey.colorValue => AnimatedProperty.color,
         RivePropKey.thickness => AnimatedProperty.strokeWidth,
-        RivePropKey.opacity || RivePropKey.paintOpacity => AnimatedProperty.opacity,
+        RivePropKey.opacity ||
+        RivePropKey.paintOpacity =>
+          AnimatedProperty.opacity,
         _ => null,
       };
       if (prop != null) {
@@ -15605,13 +15858,25 @@ final class RiveFrontend {
         final double span = b.frame - a.frame;
         final double rawT = span > 1e-6 ? ((frame - a.frame) / span) : 0.0;
         final double t = a.interpolation == InterpolationMode.cubicBezier
-            ? _sampleCubicBezierY(rawT, a.easingX1, a.easingY1, a.easingX2, a.easingY2)
+            ? _sampleCubicBezierY(
+                rawT, a.easingX1, a.easingY1, a.easingX2, a.easingY2)
             : rawT;
         final int ca = a.colorValue, cb = b.colorValue;
-        final int oa = (((ca >>> 24) & 0xFF) + (((cb >>> 24) & 0xFF) - ((ca >>> 24) & 0xFF)) * t).round().clamp(0, 255);
-        final int or = (((ca >>> 16) & 0xFF) + (((cb >>> 16) & 0xFF) - ((ca >>> 16) & 0xFF)) * t).round().clamp(0, 255);
-        final int og = (((ca >>> 8) & 0xFF) + (((cb >>> 8) & 0xFF) - ((ca >>> 8) & 0xFF)) * t).round().clamp(0, 255);
-        final int ob = ((ca & 0xFF) + ((cb & 0xFF) - (ca & 0xFF)) * t).round().clamp(0, 255);
+        final int oa = (((ca >>> 24) & 0xFF) +
+                (((cb >>> 24) & 0xFF) - ((ca >>> 24) & 0xFF)) * t)
+            .round()
+            .clamp(0, 255);
+        final int or = (((ca >>> 16) & 0xFF) +
+                (((cb >>> 16) & 0xFF) - ((ca >>> 16) & 0xFF)) * t)
+            .round()
+            .clamp(0, 255);
+        final int og = (((ca >>> 8) & 0xFF) +
+                (((cb >>> 8) & 0xFF) - ((ca >>> 8) & 0xFF)) * t)
+            .round()
+            .clamp(0, 255);
+        final int ob = ((ca & 0xFF) + ((cb & 0xFF) - (ca & 0xFF)) * t)
+            .round()
+            .clamp(0, 255);
         return (oa << 24) | (or << 16) | (og << 8) | ob;
       }
     }
@@ -15635,9 +15900,11 @@ final class RiveFrontend {
           b = kfs[i + 1];
           if (a.interpolation != InterpolationMode.hold) {
             final double span = b.frame - a.frame;
-            final double rawT = span > 1e-6 ? ((srcFrame - a.frame) / span) : 0.0;
+            final double rawT =
+                span > 1e-6 ? ((srcFrame - a.frame) / span) : 0.0;
             t = a.interpolation == InterpolationMode.cubicBezier
-                ? _sampleCubicBezierY(rawT, a.easingX1, a.easingY1, a.easingX2, a.easingY2)
+                ? _sampleCubicBezierY(
+                    rawT, a.easingX1, a.easingY1, a.easingX2, a.easingY2)
                 : rawT;
           }
           break;
@@ -15708,7 +15975,8 @@ final class RiveFrontend {
         final double span = b.frame - a.frame;
         final double rawT = span > 1e-6 ? ((frame - a.frame) / span) : 0.0;
         final double t = a.interpolation == InterpolationMode.cubicBezier
-            ? _sampleCubicBezierY(rawT, a.easingX1, a.easingY1, a.easingX2, a.easingY2)
+            ? _sampleCubicBezierY(
+                rawT, a.easingX1, a.easingY1, a.easingX2, a.easingY2)
             : rawT;
         return a.scalarValue + (b.scalarValue - a.scalarValue) * t;
       }
@@ -15893,10 +16161,12 @@ final class RiveFrontend {
         final _RiveVertex next = vertices[(i + 1) % length];
         double toPrevX = (prev.isCubic ? prev.outX : prev.x) - v.x;
         double toPrevY = (prev.isCubic ? prev.outY : prev.y) - v.y;
-        final double toPrevLen = math.sqrt(toPrevX * toPrevX + toPrevY * toPrevY);
+        final double toPrevLen =
+            math.sqrt(toPrevX * toPrevX + toPrevY * toPrevY);
         double toNextX = (next.isCubic ? next.inX : next.x) - v.x;
         double toNextY = (next.isCubic ? next.inY : next.y) - v.y;
-        final double toNextLen = math.sqrt(toNextX * toNextX + toNextY * toNextY);
+        final double toNextLen =
+            math.sqrt(toNextX * toNextX + toNextY * toNextY);
         if (toPrevLen > 1e-6 && toNextLen > 1e-6) {
           toPrevX /= toPrevLen;
           toPrevY /= toPrevLen;
@@ -16016,16 +16286,19 @@ final class RiveFrontend {
         final _RiveVertex next = vertices[(i + 1) % n];
         double toPrevX = (prev.isCubic ? prev.outX : prev.x) - v.x;
         double toPrevY = (prev.isCubic ? prev.outY : prev.y) - v.y;
-        final double toPrevLen = math.sqrt(toPrevX * toPrevX + toPrevY * toPrevY);
+        final double toPrevLen =
+            math.sqrt(toPrevX * toPrevX + toPrevY * toPrevY);
         double toNextX = (next.isCubic ? next.inX : next.x) - v.x;
         double toNextY = (next.isCubic ? next.inY : next.y) - v.y;
-        final double toNextLen = math.sqrt(toNextX * toNextX + toNextY * toNextY);
+        final double toNextLen =
+            math.sqrt(toNextX * toNextX + toNextY * toNextY);
         if (toPrevLen > 1e-6 && toNextLen > 1e-6) {
           toPrevX /= toPrevLen;
           toPrevY /= toPrevLen;
           toNextX /= toNextLen;
           toNextY /= toNextLen;
-          final double r = math.min(toPrevLen / 2.0, math.min(toNextLen / 2.0, v.radius));
+          final double r =
+              math.min(toPrevLen / 2.0, math.min(toNextLen / 2.0, v.radius));
           final double ideal = _computeIdealControlPointDistance(
             toPrevX,
             toPrevY,
@@ -16056,7 +16329,8 @@ final class RiveFrontend {
     coords.addAll(<double>[enX[0], enY[0]]);
     if (useFillet[0]) {
       verbs.add(PathVerb.cubicTo);
-      coords.addAll(<double>[fc1X[0], fc1Y[0], fc2X[0], fc2Y[0], exX[0], exY[0]]);
+      coords
+          .addAll(<double>[fc1X[0], fc1Y[0], fc2X[0], fc2Y[0], exX[0], exY[0]]);
     }
 
     for (int i = 1; i < n; i++) {
@@ -16076,7 +16350,8 @@ final class RiveFrontend {
       }
       if (useFillet[i]) {
         verbs.add(PathVerb.cubicTo);
-        coords.addAll(<double>[fc1X[i], fc1Y[i], fc2X[i], fc2Y[i], exX[i], exY[i]]);
+        coords.addAll(
+            <double>[fc1X[i], fc1Y[i], fc2X[i], fc2Y[i], exX[i], exY[i]]);
       }
     }
 
@@ -16119,7 +16394,9 @@ final class RiveFrontend {
       (4.0 / 3.0) *
           math.tan(math.pi / (2.0 * ((2.0 * math.pi) / angle))) *
           radius *
-          (angle < math.pi / 2.0 ? 1.0 + math.cos(angle) : 2.0 - math.sin(angle)),
+          (angle < math.pi / 2.0
+              ? 1.0 + math.cos(angle)
+              : 2.0 - math.sin(angle)),
     );
   }
 
@@ -16179,7 +16456,8 @@ final class RiveFrontend {
         tk == RiveTypeKey.triangle ||
         tk == RiveTypeKey.polygon ||
         tk == RiveTypeKey.star) {
-      return Affine2D.fromTransform(_extractBoneOrNodeTransform(objIdx, abObjs));
+      return Affine2D.fromTransform(
+          _extractBoneOrNodeTransform(objIdx, abObjs));
     }
     return Affine2D.identity;
   }
@@ -16241,8 +16519,7 @@ final class RiveFrontend {
           entryAnimIndicesFor(targetCompIdx, nestedSmIdx);
       if (entryAnims.isEmpty) continue;
 
-      final (int pStart, int pEnd) =
-          animRangeByComp[parentCompIdx] ?? (0, 0);
+      final (int pStart, int pEnd) = animRangeByComp[parentCompIdx] ?? (0, 0);
       for (int pAi = pStart; pAi < pEnd; pAi++) {
         final IrAnimation parentAnim = doc.animations[pAi];
         final bool parentHadTargetTracks = parentAnim.tracks.any(
@@ -16434,10 +16711,10 @@ final class RiveFrontend {
       final bool isCol = flexDir == 0 || flexDir == 1;
       final bool isReverse = flexDir == 1 || flexDir == 3;
       final int alignType = stId != null ? u32Of(stId, 632, 0) : 0;
-      final int? explicitJustify = (stId != null &&
-              hasPropOf(stId, RivePropKey.layoutJustifyContent))
-          ? u32Of(stId, RivePropKey.layoutJustifyContent, 0)
-          : null;
+      final int? explicitJustify =
+          (stId != null && hasPropOf(stId, RivePropKey.layoutJustifyContent))
+              ? u32Of(stId, RivePropKey.layoutJustifyContent, 0)
+              : null;
       final (int hAlign, int vAlign, int justifyMode) =
           decodeAlign(alignType, explicitJustify: explicitJustify);
       final double padL = stId != null ? fltOf(stId, 512, 0.0) : 0.0;
@@ -16473,7 +16750,11 @@ final class RiveFrontend {
         } else if (ctk == RiveTypeKey.nSlicer) {
           final double sw = fltOf(c, 697, 0.0);
           final double sh = fltOf(c, 698, 0.0);
-          if (writeBack && sw > 1e-3 && sh > 1e-3 && innerW > 1e-3 && innerH > 1e-3) {
+          if (writeBack &&
+              sw > 1e-3 &&
+              sh > 1e-3 &&
+              innerW > 1e-3 &&
+              innerH > 1e-3) {
             abObjs[c].props[RivePropKey.scaleX] = innerW / sw;
             abObjs[c].props[RivePropKey.scaleY] = innerH / sh;
           }
@@ -16533,10 +16814,12 @@ final class RiveFrontend {
               }
               final double dw = tw * sx;
               final double dh = th * sy;
-              final double baseX =
-                  ctk == RiveTypeKey.nestedArtboardLeaf ? fltOf(c, RivePropKey.x, 0.0) : 0.0;
-              final double baseY =
-                  ctk == RiveTypeKey.nestedArtboardLeaf ? fltOf(c, RivePropKey.y, 0.0) : 0.0;
+              final double baseX = ctk == RiveTypeKey.nestedArtboardLeaf
+                  ? fltOf(c, RivePropKey.x, 0.0)
+                  : 0.0;
+              final double baseY = ctk == RiveTypeKey.nestedArtboardLeaf
+                  ? fltOf(c, RivePropKey.y, 0.0)
+                  : 0.0;
               final int effH;
               final int effV;
               if (ctk == RiveTypeKey.nestedArtboardLeaf) {
@@ -16586,22 +16869,34 @@ final class RiveFrontend {
       // `widthScaleType` (655) / `heightScaleType` (656): 0=fixed, 1=fill, 2=hug
       bool isFillW(int c) {
         final int? sid = styleIdFor(c);
-        return (sid != null ? u32Of(sid, RivePropKey.layoutWidthScaleType, 0) : 0) == 1;
+        return (sid != null
+                ? u32Of(sid, RivePropKey.layoutWidthScaleType, 0)
+                : 0) ==
+            1;
       }
 
       bool isFillH(int c) {
         final int? sid = styleIdFor(c);
-        return (sid != null ? u32Of(sid, RivePropKey.layoutHeightScaleType, 0) : 0) == 1;
+        return (sid != null
+                ? u32Of(sid, RivePropKey.layoutHeightScaleType, 0)
+                : 0) ==
+            1;
       }
 
       bool isHugW(int c) {
         final int? sid = styleIdFor(c);
-        return (sid != null ? u32Of(sid, RivePropKey.layoutWidthScaleType, 0) : 0) == 2;
+        return (sid != null
+                ? u32Of(sid, RivePropKey.layoutWidthScaleType, 0)
+                : 0) ==
+            2;
       }
 
       bool isHugH(int c) {
         final int? sid = styleIdFor(c);
-        return (sid != null ? u32Of(sid, RivePropKey.layoutHeightScaleType, 0) : 0) == 2;
+        return (sid != null
+                ? u32Of(sid, RivePropKey.layoutHeightScaleType, 0)
+                : 0) ==
+            2;
       }
 
       double estimateTextLineWidth(
@@ -16682,10 +16977,12 @@ final class RiveFrontend {
               fs = abObjs[sc].flt(RivePropKey.textStyleFontSize, 16.0);
               ls = abObjs[sc].flt(RivePropKey.textStyleLetterSpacing, 0.0);
               lhPx = abObjs[sc].flt(RivePropKey.textStyleLineHeight, -1.0);
-              fontAssetId = abObjs[sc].u32(RivePropKey.textStyleFontAssetId, -1);
+              fontAssetId =
+                  abObjs[sc].u32(RivePropKey.textStyleFontAssetId, -1);
               for (final int ax in childrenOf[sc] ?? const <int>[]) {
                 if (abObjs[ax].typeKey == RiveTypeKey.textStyleAxis) {
-                  final int axTag = abObjs[ax].u32(RivePropKey.textStyleAxisTag, 0);
+                  final int axTag =
+                      abObjs[ax].u32(RivePropKey.textStyleAxisTag, 0);
                   final double axVal =
                       abObjs[ax].flt(RivePropKey.textStyleAxisValue, 0.0);
                   if (axTag != 0) {
@@ -16882,7 +17179,8 @@ final class RiveFrontend {
             final int ktk = abObjs[k].typeKey;
             if (ktk == RiveTypeKey.layoutComponent) {
               final int? kst = styleIdFor(k);
-              if (kst != null && u32Of(kst, RivePropKey.layoutDisplay, 0) != 0) {
+              if (kst != null &&
+                  u32Of(kst, RivePropKey.layoutDisplay, 0) != 0) {
                 continue;
               }
               if (kst != null && u32Of(kst, 597, 1) == 2) continue;
@@ -16938,12 +17236,10 @@ final class RiveFrontend {
               hh = rawH;
             }
           } else {
-            final double? cInnerMaxW = availW != null
-                ? math.max(0.0, availW - cPadL - cPadR)
-                : null;
-            final double? cInnerMaxH = availH != null
-                ? math.max(0.0, availH - cPadT - cPadB)
-                : null;
+            final double? cInnerMaxW =
+                availW != null ? math.max(0.0, availW - cPadL - cPadR) : null;
+            final double? cInnerMaxH =
+                availH != null ? math.max(0.0, availH - cPadT - cPadB) : null;
             final List<double> kws = <double>[];
             final List<double> khs = <double>[];
             final List<double> kmls = <double>[];
@@ -16996,7 +17292,10 @@ final class RiveFrontend {
             final double mainGap = cIsCol ? cGapV : cGapH;
             final double crossGap = cIsCol ? cGapH : cGapV;
             final double? maxMain = cIsCol ? cInnerMaxH : cInnerMaxW;
-            if (cFlexWrap != 0 && maxMain != null && maxMain > 1e-3 && cRelKids.length > 1) {
+            if (cFlexWrap != 0 &&
+                maxMain != null &&
+                maxMain > 1e-3 &&
+                cRelKids.length > 1) {
               double curMain = 0.0;
               double curCross = 0.0;
               double maxLineMain = 0.0;
@@ -17151,14 +17450,14 @@ final class RiveFrontend {
           final double authoredGrow = cstId != null
               ? math.max(0.0, fltOf(cstId, RivePropKey.layoutFlexGrow, 0.0))
               : 0.0;
-          final double effGrow =
-              mainFill ? (authoredGrow > 0.0 ? authoredGrow : 1.0) : authoredGrow;
+          final double effGrow = mainFill
+              ? (authoredGrow > 0.0 ? authoredGrow : 1.0)
+              : authoredGrow;
           final double authoredShrink = cstId != null
               ? math.max(0.0, fltOf(cstId, RivePropKey.layoutFlexShrink, 0.0))
               : 0.0;
-          final int alignSelf = cstId != null
-              ? u32Of(cstId, RivePropKey.layoutAlignSelf, 0)
-              : 0;
+          final int alignSelf =
+              cstId != null ? u32Of(cstId, RivePropKey.layoutAlignSelf, 0) : 0;
           mws.add(mainFill && !isCol ? 0.0 : mw);
           mhs.add(mainFill && isCol ? 0.0 : mh);
           mls.add(ml);
@@ -17201,7 +17500,8 @@ final class RiveFrontend {
           double weightedShrink = 0.0;
           for (int idx = 0; idx < relLayoutKids.length; idx++) {
             final double sz = isCol ? mhs[idx] : mws[idx];
-            final double marg = isCol ? (mts[idx] + mbs[idx]) : (mls[idx] + mrs[idx]);
+            final double marg =
+                isCol ? (mts[idx] + mbs[idx]) : (mls[idx] + mrs[idx]);
             curMainTotal += sz + marg;
             if (flexShrinks[idx] > 1e-6 && sz > 1e-6) {
               weightedShrink += flexShrinks[idx] * sz;
@@ -17491,19 +17791,27 @@ final class RiveFrontend {
         final bool hasPL = cstId != null &&
             (uL == 1 ||
                 uL == 2 ||
-                (uL == 0 && uR == 0 && hasPropOf(cstId, RivePropKey.layoutPosLeft)));
+                (uL == 0 &&
+                    uR == 0 &&
+                    hasPropOf(cstId, RivePropKey.layoutPosLeft)));
         final bool hasPR = cstId != null &&
             (uR == 1 ||
                 uR == 2 ||
-                (uL == 0 && uR == 0 && hasPropOf(cstId, RivePropKey.layoutPosRight)));
+                (uL == 0 &&
+                    uR == 0 &&
+                    hasPropOf(cstId, RivePropKey.layoutPosRight)));
         final bool hasPT = cstId != null &&
             (uT == 1 ||
                 uT == 2 ||
-                (uT == 0 && uB == 0 && hasPropOf(cstId, RivePropKey.layoutPosTop)));
+                (uT == 0 &&
+                    uB == 0 &&
+                    hasPropOf(cstId, RivePropKey.layoutPosTop)));
         final bool hasPB = cstId != null &&
             (uB == 1 ||
                 uB == 2 ||
-                (uT == 0 && uB == 0 && hasPropOf(cstId, RivePropKey.layoutPosBottom)));
+                (uT == 0 &&
+                    uB == 0 &&
+                    hasPropOf(cstId, RivePropKey.layoutPosBottom)));
         final double rawPL =
             cstId != null ? fltOf(cstId, RivePropKey.layoutPosLeft, 0.0) : 0.0;
         final double rawPR =
@@ -17528,7 +17836,8 @@ final class RiveFrontend {
         final double mh = (hasPT && hasPB && (hu == 3 || isFillH(c)))
             ? math.max(0.0, ch - pT - pB - mt - mb)
             : rawMh;
-        final int cAlign = cstId != null ? u32Of(cstId, 632, alignType) : alignType;
+        final int cAlign =
+            cstId != null ? u32Of(cstId, 632, alignType) : alignType;
         final (int chA, int cvA, int _) = decodeAlign(cAlign);
         // Yoga anchors `position: absolute` edge insets (`left`, `right`,
         // `top`, `bottom`) against the parent's border box `(0..cw, 0..ch)`
@@ -17644,10 +17953,18 @@ final class RiveFrontend {
     double rBR = math.max(0.0, br);
     double rBL = math.max(0.0, bl);
     double scale = 1.0;
-    if (rTL + rTR > w && rTL + rTR > 1e-6) scale = math.min(scale, w / (rTL + rTR));
-    if (rBL + rBR > w && rBL + rBR > 1e-6) scale = math.min(scale, w / (rBL + rBR));
-    if (rTL + rBL > h && rTL + rBL > 1e-6) scale = math.min(scale, h / (rTL + rBL));
-    if (rTR + rBR > h && rTR + rBR > 1e-6) scale = math.min(scale, h / (rTR + rBR));
+    if (rTL + rTR > w && rTL + rTR > 1e-6) {
+      scale = math.min(scale, w / (rTL + rTR));
+    }
+    if (rBL + rBR > w && rBL + rBR > 1e-6) {
+      scale = math.min(scale, w / (rBL + rBR));
+    }
+    if (rTL + rBL > h && rTL + rBL > 1e-6) {
+      scale = math.min(scale, h / (rTL + rBL));
+    }
+    if (rTR + rBR > h && rTR + rBR > 1e-6) {
+      scale = math.min(scale, h / (rTR + rBR));
+    }
     rTL *= scale;
     rTR *= scale;
     rBR *= scale;
@@ -17660,28 +17977,32 @@ final class RiveFrontend {
     coords.addAll(<double>[w - rTR, 0.0]);
     if (rTR > 1e-4) {
       verbs.add(PathVerb.cubicTo);
-      coords.addAll(<double>[w - rTR * (1.0 - k), 0.0, w, rTR * (1.0 - k), w, rTR]);
+      coords.addAll(
+          <double>[w - rTR * (1.0 - k), 0.0, w, rTR * (1.0 - k), w, rTR]);
     }
     // Right edge + BR corner
     verbs.add(PathVerb.lineTo);
     coords.addAll(<double>[w, h - rBR]);
     if (rBR > 1e-4) {
       verbs.add(PathVerb.cubicTo);
-      coords.addAll(<double>[w, h - rBR * (1.0 - k), w - rBR * (1.0 - k), h, w - rBR, h]);
+      coords.addAll(
+          <double>[w, h - rBR * (1.0 - k), w - rBR * (1.0 - k), h, w - rBR, h]);
     }
     // Bottom edge + BL corner
     verbs.add(PathVerb.lineTo);
     coords.addAll(<double>[rBL, h]);
     if (rBL > 1e-4) {
       verbs.add(PathVerb.cubicTo);
-      coords.addAll(<double>[rBL * (1.0 - k), h, 0.0, h - rBL * (1.0 - k), 0.0, h - rBL]);
+      coords.addAll(
+          <double>[rBL * (1.0 - k), h, 0.0, h - rBL * (1.0 - k), 0.0, h - rBL]);
     }
     // Left edge + TL corner
     verbs.add(PathVerb.lineTo);
     coords.addAll(<double>[0.0, rTL]);
     if (rTL > 1e-4) {
       verbs.add(PathVerb.cubicTo);
-      coords.addAll(<double>[0.0, rTL * (1.0 - k), rTL * (1.0 - k), 0.0, rTL, 0.0]);
+      coords.addAll(
+          <double>[0.0, rTL * (1.0 - k), rTL * (1.0 - k), 0.0, rTL, 0.0]);
     }
     verbs.add(PathVerb.close);
     return IrGeometry(
@@ -17740,7 +18061,8 @@ final class RiveFrontend {
                 if (ci + 2 > coords.length) break;
                 final double nx = coords[ci];
                 final double ny = coords[ci + 1];
-                total += math.sqrt((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy));
+                total +=
+                    math.sqrt((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy));
                 cx = nx;
                 cy = ny;
                 ci += 2;
@@ -17754,9 +18076,12 @@ final class RiveFrontend {
                 for (int s = 1; s <= 12; s++) {
                   final double t = s / 12.0;
                   final double inv = 1.0 - t;
-                  final double ex = inv * inv * cx + 2 * inv * t * qx + t * t * nx;
-                  final double ey = inv * inv * cy + 2 * inv * t * qy + t * t * ny;
-                  total += math.sqrt((ex - px) * (ex - px) + (ey - py) * (ey - py));
+                  final double ex =
+                      inv * inv * cx + 2 * inv * t * qx + t * t * nx;
+                  final double ey =
+                      inv * inv * cy + 2 * inv * t * qy + t * t * ny;
+                  total +=
+                      math.sqrt((ex - px) * (ex - px) + (ey - py) * (ey - py));
                   px = ex;
                   py = ey;
                 }
@@ -17783,7 +18108,8 @@ final class RiveFrontend {
                       3 * inv * inv * t * c1y +
                       3 * inv * t * t * c2y +
                       t * t * t * ny;
-                  total += math.sqrt((ex - px) * (ex - px) + (ey - py) * (ey - py));
+                  total +=
+                      math.sqrt((ex - px) * (ex - px) + (ey - py) * (ey - py));
                   px = ex;
                   py = ey;
                 }
@@ -17791,7 +18117,8 @@ final class RiveFrontend {
                 cy = ny;
                 ci += 6;
               case PathVerb.close:
-                total += math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
+                total +=
+                    math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
                 cx = sx;
                 cy = sy;
             }
@@ -17844,54 +18171,427 @@ final class RiveFrontend {
         // Zero-byte callback properties
         395 || 401 => RiveBackingType.callback,
         // Length-prefixed string & byte buffer properties
-        4 || 55 || 138 || 203 || 212 || 223 || 246 || 248 || 268 || 280 ||
-        359 || 362 || 557 || 561 || 578 || 579 || 582 || 588 || 635 || 654 ||
-        662 || 674 =>
+        4 ||
+        55 ||
+        138 ||
+        203 ||
+        212 ||
+        223 ||
+        246 ||
+        248 ||
+        268 ||
+        280 ||
+        359 ||
+        362 ||
+        557 ||
+        561 ||
+        578 ||
+        579 ||
+        582 ||
+        588 ||
+        635 ||
+        654 ||
+        662 ||
+        674 =>
           RiveBackingType.string,
         // 32-bit ARGB color properties
         37 || 38 || 88 || 555 || 638 || 651 => RiveBackingType.color,
         // 32-bit IEEE 754 float properties
-        7 || 8 || 9 || 10 || 11 || 12 || 13 || 14 || 15 || 16 || 17 || 18 ||
-        20 || 21 || 24 || 25 || 26 || 31 || 33 || 34 || 35 || 39 || 42 || 46 ||
-        47 || 58 || 63 || 64 || 65 || 66 || 70 || 79 || 80 || 81 || 82 || 83 ||
-        84 || 85 || 86 || 87 || 89 || 90 || 91 || 96 || 97 || 98 || 99 ||
-        100 || 101 || 104 || 105 || 106 || 107 || 108 || 109 || 114 || 115 ||
-        116 || 123 || 124 || 126 || 127 || 140 || 157 || 161 || 162 || 163 ||
-        166 || 172 || 177 || 182 || 183 || 184 || 185 || 186 || 187 || 199 ||
-        200 || 202 || 207 || 208 || 215 || 216 || 229 || 239 || 243 || 274 ||
-        285 || 286 || 288 || 292 || 297 || 299 || 300 || 303 || 304 || 305 ||
-        306 || 307 || 308 || 317 || 318 || 319 || 321 || 322 || 323 || 324 ||
-        327 || 328 || 329 || 330 || 331 || 332 || 334 || 336 || 337 || 338 ||
-        339 || 340 || 363 || 366 || 367 || 370 || 371 || 372 || 373 || 380 ||
-        381 || 390 || 406 || 407 || 498 || 499 || 500 || 501 || 502 || 503 ||
-        504 || 505 || 506 || 507 || 508 || 509 || 510 || 511 || 512 || 513 ||
-        514 || 515 || 516 || 517 || 518 || 519 || 520 || 521 || 522 || 523 ||
-        524 || 530 || 575 || 592 || 636 || 640 || 641 || 642 || 643 || 652 ||
-        681 || 690 || 692 || 697 || 698 || 699 || 700 || 716 || 717 || 718 ||
-        719 || 749 || 750 || 751 || 756 || 777 || 907 =>
+        7 ||
+        8 ||
+        9 ||
+        10 ||
+        11 ||
+        12 ||
+        13 ||
+        14 ||
+        15 ||
+        16 ||
+        17 ||
+        18 ||
+        20 ||
+        21 ||
+        24 ||
+        25 ||
+        26 ||
+        31 ||
+        33 ||
+        34 ||
+        35 ||
+        39 ||
+        42 ||
+        46 ||
+        47 ||
+        58 ||
+        63 ||
+        64 ||
+        65 ||
+        66 ||
+        70 ||
+        79 ||
+        80 ||
+        81 ||
+        82 ||
+        83 ||
+        84 ||
+        85 ||
+        86 ||
+        87 ||
+        89 ||
+        90 ||
+        91 ||
+        96 ||
+        97 ||
+        98 ||
+        99 ||
+        100 ||
+        101 ||
+        104 ||
+        105 ||
+        106 ||
+        107 ||
+        108 ||
+        109 ||
+        114 ||
+        115 ||
+        116 ||
+        123 ||
+        124 ||
+        126 ||
+        127 ||
+        140 ||
+        157 ||
+        161 ||
+        162 ||
+        163 ||
+        166 ||
+        172 ||
+        177 ||
+        182 ||
+        183 ||
+        184 ||
+        185 ||
+        186 ||
+        187 ||
+        199 ||
+        200 ||
+        202 ||
+        207 ||
+        208 ||
+        215 ||
+        216 ||
+        229 ||
+        239 ||
+        243 ||
+        274 ||
+        285 ||
+        286 ||
+        288 ||
+        292 ||
+        297 ||
+        299 ||
+        300 ||
+        303 ||
+        304 ||
+        305 ||
+        306 ||
+        307 ||
+        308 ||
+        317 ||
+        318 ||
+        319 ||
+        321 ||
+        322 ||
+        323 ||
+        324 ||
+        327 ||
+        328 ||
+        329 ||
+        330 ||
+        331 ||
+        332 ||
+        334 ||
+        336 ||
+        337 ||
+        338 ||
+        339 ||
+        340 ||
+        363 ||
+        366 ||
+        367 ||
+        370 ||
+        371 ||
+        372 ||
+        373 ||
+        380 ||
+        381 ||
+        390 ||
+        406 ||
+        407 ||
+        498 ||
+        499 ||
+        500 ||
+        501 ||
+        502 ||
+        503 ||
+        504 ||
+        505 ||
+        506 ||
+        507 ||
+        508 ||
+        509 ||
+        510 ||
+        511 ||
+        512 ||
+        513 ||
+        514 ||
+        515 ||
+        516 ||
+        517 ||
+        518 ||
+        519 ||
+        520 ||
+        521 ||
+        522 ||
+        523 ||
+        524 ||
+        530 ||
+        575 ||
+        592 ||
+        636 ||
+        640 ||
+        641 ||
+        642 ||
+        643 ||
+        652 ||
+        681 ||
+        690 ||
+        692 ||
+        697 ||
+        698 ||
+        699 ||
+        700 ||
+        716 ||
+        717 ||
+        718 ||
+        719 ||
+        749 ||
+        750 ||
+        751 ||
+        756 ||
+        777 ||
+        907 =>
           RiveBackingType.float32,
         // Unsigned LEB128 varuint & bool properties
-        5 || 23 || 32 || 40 || 41 || 48 || 49 || 50 || 51 || 53 || 56 || 57 ||
-        59 || 60 || 61 || 62 || 67 || 68 || 69 || 92 || 93 || 94 || 95 ||
-        102 || 103 || 110 || 111 || 112 || 113 || 117 || 119 || 120 || 121 ||
-        122 || 125 || 128 || 129 || 141 || 149 || 151 || 152 || 155 || 156 ||
-        158 || 160 || 164 || 165 || 167 || 168 || 171 || 173 || 174 || 175 ||
-        178 || 179 || 180 || 181 || 188 || 189 || 190 || 191 || 192 || 193 ||
-        194 || 195 || 196 || 197 || 198 || 201 || 204 || 206 || 224 || 225 ||
-        227 || 228 || 236 || 237 || 238 || 240 || 245 || 249 || 272 || 279 ||
-        281 || 284 || 287 || 289 || 296 || 298 || 301 || 302 || 312 || 313 ||
-        316 || 320 || 325 || 326 || 333 || 335 || 349 || 350 || 356 || 357 ||
-        364 || 365 || 376 || 377 || 378 || 389 || 392 || 393 || 399 || 400 ||
-        405 || 408 || 494 || 536 || 537 || 538 || 539 || 541 || 546 || 547 ||
-        549 || 550 || 551 || 552 || 553 || 554 || 560 || 564 || 565 || 566 ||
-        567 || 574 || 577 || 583 || 586 || 587 || 589 || 590 || 591 || 593 ||
-        596 || 597 || 598 || 599 || 600 || 601 || 602 || 603 || 604 || 605 ||
-        606 || 607 || 608 || 609 || 610 || 611 || 612 || 613 || 614 || 615 ||
-        616 || 617 || 618 || 619 || 620 || 621 || 622 || 623 || 624 || 625 ||
-        626 || 627 || 628 || 629 || 630 || 631 || 632 || 634 || 637 || 644 ||
-        647 || 648 || 649 || 650 || 653 || 655 || 656 || 660 || 667 || 668 ||
-        672 || 673 || 679 || 683 || 685 || 691 || 693 || 703 || 720 || 721 ||
-        747 || 748 || 752 || 757 || 775 || 816 =>
+        5 ||
+        23 ||
+        32 ||
+        40 ||
+        41 ||
+        48 ||
+        49 ||
+        50 ||
+        51 ||
+        53 ||
+        56 ||
+        57 ||
+        59 ||
+        60 ||
+        61 ||
+        62 ||
+        67 ||
+        68 ||
+        69 ||
+        92 ||
+        93 ||
+        94 ||
+        95 ||
+        102 ||
+        103 ||
+        110 ||
+        111 ||
+        112 ||
+        113 ||
+        117 ||
+        119 ||
+        120 ||
+        121 ||
+        122 ||
+        125 ||
+        128 ||
+        129 ||
+        141 ||
+        149 ||
+        151 ||
+        152 ||
+        155 ||
+        156 ||
+        158 ||
+        160 ||
+        164 ||
+        165 ||
+        167 ||
+        168 ||
+        171 ||
+        173 ||
+        174 ||
+        175 ||
+        178 ||
+        179 ||
+        180 ||
+        181 ||
+        188 ||
+        189 ||
+        190 ||
+        191 ||
+        192 ||
+        193 ||
+        194 ||
+        195 ||
+        196 ||
+        197 ||
+        198 ||
+        201 ||
+        204 ||
+        206 ||
+        224 ||
+        225 ||
+        227 ||
+        228 ||
+        236 ||
+        237 ||
+        238 ||
+        240 ||
+        245 ||
+        249 ||
+        272 ||
+        279 ||
+        281 ||
+        284 ||
+        287 ||
+        289 ||
+        296 ||
+        298 ||
+        301 ||
+        302 ||
+        312 ||
+        313 ||
+        316 ||
+        320 ||
+        325 ||
+        326 ||
+        333 ||
+        335 ||
+        349 ||
+        350 ||
+        356 ||
+        357 ||
+        364 ||
+        365 ||
+        376 ||
+        377 ||
+        378 ||
+        389 ||
+        392 ||
+        393 ||
+        399 ||
+        400 ||
+        405 ||
+        408 ||
+        494 ||
+        536 ||
+        537 ||
+        538 ||
+        539 ||
+        541 ||
+        546 ||
+        547 ||
+        549 ||
+        550 ||
+        551 ||
+        552 ||
+        553 ||
+        554 ||
+        560 ||
+        564 ||
+        565 ||
+        566 ||
+        567 ||
+        574 ||
+        577 ||
+        583 ||
+        586 ||
+        587 ||
+        589 ||
+        590 ||
+        591 ||
+        593 ||
+        596 ||
+        597 ||
+        598 ||
+        599 ||
+        600 ||
+        601 ||
+        602 ||
+        603 ||
+        604 ||
+        605 ||
+        606 ||
+        607 ||
+        608 ||
+        609 ||
+        610 ||
+        611 ||
+        612 ||
+        613 ||
+        614 ||
+        615 ||
+        616 ||
+        617 ||
+        618 ||
+        619 ||
+        620 ||
+        621 ||
+        622 ||
+        623 ||
+        624 ||
+        625 ||
+        626 ||
+        627 ||
+        628 ||
+        629 ||
+        630 ||
+        631 ||
+        632 ||
+        634 ||
+        637 ||
+        644 ||
+        647 ||
+        648 ||
+        649 ||
+        650 ||
+        653 ||
+        655 ||
+        656 ||
+        660 ||
+        667 ||
+        668 ||
+        672 ||
+        673 ||
+        679 ||
+        683 ||
+        685 ||
+        691 ||
+        693 ||
+        703 ||
+        720 ||
+        721 ||
+        747 ||
+        748 ||
+        752 ||
+        757 ||
+        775 ||
+        816 =>
           RiveBackingType.uint,
         _ => null,
       };
@@ -18407,8 +19107,7 @@ final class _TtfMetrics {
       final int subOff = cmapOff + bd.getUint32(rec + 4, Endian.big);
       if (subOff + 4 > bytes.length) continue;
       final int fmt = bd.getUint16(subOff, Endian.big);
-      if ((plat == 3 && enc == 10 && fmt == 12) ||
-          (plat == 0 && fmt == 12)) {
+      if ((plat == 3 && enc == 10 && fmt == 12) || (plat == 0 && fmt == 12)) {
         bestSub = subOff;
         bestFmt = 12;
         break;
@@ -18554,8 +19253,8 @@ final class _TtfMetrics {
     int prevGid = -1;
     for (final int cp in line.runes) {
       final int gid = glyphIdForCodePoint(cp);
-      double adv = (gid < _advances.length ? _advances[gid] : _advances.last)
-          .toDouble();
+      double adv =
+          (gid < _advances.length ? _advances[gid] : _advances.last).toDouble();
       if (hvar != null && regionScalars != null) {
         adv += hvar.advanceDelta(gid, regionScalars);
       }
@@ -18620,7 +19319,9 @@ final class _TtfHvar {
     final int axisCount = bd.getUint16(fvarOff + 8, Endian.big);
     final int axisSize = bd.getUint16(fvarOff + 10, Endian.big);
     if (axisCount == 0 || axisSize < 20) return null;
-    if (fvarOff + axesRel + axisCount * axisSize > bd.lengthInBytes) return null;
+    if (fvarOff + axesRel + axisCount * axisSize > bd.lengthInBytes) {
+      return null;
+    }
     final List<int> tags = <int>[];
     final List<double> mins = <double>[];
     final List<double> defs = <double>[];
@@ -18633,8 +19334,10 @@ final class _TtfHvar {
       maxs.add(bd.getInt32(a + 12, Endian.big) / 65536.0);
     }
 
-    final List<List<double>?> avarFrom = List<List<double>?>.filled(axisCount, null);
-    final List<List<double>?> avarTo = List<List<double>?>.filled(axisCount, null);
+    final List<List<double>?> avarFrom =
+        List<List<double>?>.filled(axisCount, null);
+    final List<List<double>?> avarTo =
+        List<List<double>?>.filled(axisCount, null);
     if (avarOff >= 0 && avarLen >= 8) {
       final int avAxisCount = bd.getUint16(avarOff + 6, Endian.big);
       int pos = avarOff + 8;
@@ -18760,9 +19463,7 @@ final class _TtfHvar {
           s = 0.0;
           break;
         }
-        s *= c < peak
-            ? (c - start) / (peak - start)
-            : (end - c) / (end - peak);
+        s *= c < peak ? (c - start) / (peak - start) : (end - c) / (end - peak);
       }
       scalars[r] = s;
     }
@@ -18829,9 +19530,7 @@ final class _TtfHvar {
             : _bd.getInt16(pos, Endian.big);
         pos += wideBytes;
       } else {
-        d = longWords
-            ? _bd.getInt16(pos, Endian.big)
-            : _bd.getInt8(pos);
+        d = longWords ? _bd.getInt16(pos, Endian.big) : _bd.getInt8(pos);
         pos += narrowBytes;
       }
       if (regIdx < regionScalars.length) {

@@ -185,8 +185,9 @@ final class FlutterGpuAnimation {
   double get outPoint => data.outPoint;
 
   /// Duration in seconds.
-  double get durationSeconds =>
-      data.fps > 0 ? math.max(0.0, data.outPoint - data.inPoint) / data.fps : 0.0;
+  double get durationSeconds => data.fps > 0
+      ? math.max(0.0, data.outPoint - data.inPoint) / data.fps
+      : 0.0;
 
   /// Releases all references to GPU buffers, textures, and binding sets owned
   /// by this animation asset. Safe to call multiple times.
@@ -264,7 +265,8 @@ final class FlutterGpuAnimation {
     final gpu.Texture gradLutTex;
     final gpu.BindingSet fillLutSet;
     final gpu.BindingSet strokeLutSet;
-    if (data.gradLutRows > 0 && data.gradLutRgba.length >= 256 * data.gradLutRows * 4) {
+    if (data.gradLutRows > 0 &&
+        data.gradLutRgba.length >= 256 * data.gradLutRows * 4) {
       gradLutTex = ctx.createTexture(
         gpu.StorageMode.hostVisible,
         256,
@@ -411,12 +413,18 @@ final class FlutterGpuAnimation {
     // Fullscreen cover quad in design space with generous margin for inverted clips & stencil clear
     final double pad = math.max(data.width, data.height) * 4.0 + 1024.0;
     final Float32List fsVerts = Float32List.fromList(<double>[
-      -pad, -pad,
-      data.width + pad, -pad,
-      data.width + pad, data.height + pad,
-      -pad, -pad,
-      data.width + pad, data.height + pad,
-      -pad, data.height + pad,
+      -pad,
+      -pad,
+      data.width + pad,
+      -pad,
+      data.width + pad,
+      data.height + pad,
+      -pad,
+      -pad,
+      data.width + pad,
+      data.height + pad,
+      -pad,
+      data.height + pad,
     ]);
     final gpu.DeviceBuffer fsCoverBuf =
         ctx.createDeviceBufferWithCopy(fsVerts.buffer.asByteData());
@@ -476,10 +484,12 @@ final class FlutterGpuRenderer {
   }) : _useCompute =
             animation.pipelines.supportsCompute && !forceCpuComputeFallback {
     if (animation.isDisposed) {
-      throw StateError('Cannot create FlutterGpuRenderer for a disposed FlutterGpuAnimation.');
+      throw StateError(
+          'Cannot create FlutterGpuRenderer for a disposed FlutterGpuAnimation.');
     }
     if (animation.pipelines.isDisposed) {
-      throw StateError('Cannot create FlutterGpuRenderer with a disposed FlutterGpuPipelineCache.');
+      throw StateError(
+          'Cannot create FlutterGpuRenderer with a disposed FlutterGpuPipelineCache.');
     }
     final gpu.GpuContext ctx = animation.pipelines.gpuContext;
     final VgpuData d = animation.data;
@@ -569,8 +579,8 @@ final class FlutterGpuRenderer {
       final int off = ci * kVgpuCommandStride;
       switch (cmds[off]) {
         case VgpuCmdOp.drawStaticBatch:
-          _cmdIdxView0[ci] =
-              idxView(animation._staticIndicesBuf!, cmds[off + 1], cmds[off + 2]);
+          _cmdIdxView0[ci] = idxView(
+              animation._staticIndicesBuf!, cmds[off + 1], cmds[off + 2]);
         case VgpuCmdOp.drawFillDirect:
           _cmdIdxView0[ci] =
               idxView(animation._fillIndicesBuf!, cmds[off + 1], cmds[off + 2]);
@@ -584,20 +594,20 @@ final class FlutterGpuRenderer {
             _cmdInstView[ci] = instView(cmds[off + 5], 1);
           }
         case VgpuCmdOp.drawStroke:
-          _cmdIdxView0[ci] =
-              idxView(animation._strokeIndicesBuf!, cmds[off + 1], cmds[off + 2]);
+          _cmdIdxView0[ci] = idxView(
+              animation._strokeIndicesBuf!, cmds[off + 1], cmds[off + 2]);
           if (cmds[off + 7] == 0) {
             _cmdInstView[ci] = instView(cmds[off + 3], cmds[off + 4]);
           } else {
-            _cmdIdxView1[ci] =
-                idxView(animation._fillIndicesBuf!, cmds[off + 8], cmds[off + 9]);
+            _cmdIdxView1[ci] = idxView(
+                animation._fillIndicesBuf!, cmds[off + 8], cmds[off + 9]);
             if (cmds[off + 4] == 1) {
               _cmdInstView[ci] = instView(cmds[off + 3], 1);
             }
           }
         case VgpuCmdOp.drawImage:
-          _cmdIdxView0[ci] =
-              idxView(animation._imageIndicesBuf!, cmds[off + 1], cmds[off + 2]);
+          _cmdIdxView0[ci] = idxView(
+              animation._imageIndicesBuf!, cmds[off + 1], cmds[off + 2]);
           _cmdInstView[ci] = instView(cmds[off + 3], cmds[off + 4]);
       }
     }
@@ -791,6 +801,7 @@ final class FlutterGpuRenderer {
   void setActiveClips(List<(int clipIdx, double frame, double weight)> clips) {
     _activeClips = clips;
   }
+
   final Float32List _blitUniformScratch = Float32List(12);
   final Map<int, gpu.BindingSet> _imageOverrideSets = <int, gpu.BindingSet>{};
   final Set<int> _hiddenImageIndices = <int>{};
@@ -841,6 +852,7 @@ final class FlutterGpuRenderer {
     _imageOverrideSets.clear();
     _hiddenImageIndices.clear();
   }
+
   final ByteData _bitsScratch = ByteData(4);
 
   // Reusable stencil & blend configurations
@@ -917,7 +929,8 @@ final class FlutterGpuRenderer {
     writeMask: 0x00,
   );
 
-  static final gpu.StencilConfig _stencilFanEvenOddUnclipped = gpu.StencilConfig(
+  static final gpu.StencilConfig _stencilFanEvenOddUnclipped =
+      gpu.StencilConfig(
     compareFunction: gpu.CompareFunction.always,
     stencilFailureOperation: gpu.StencilOperation.keep,
     depthFailureOperation: gpu.StencilOperation.keep,
@@ -1120,8 +1133,7 @@ final class FlutterGpuRenderer {
         storageBuffers: <gpu.StorageBufferSlot, gpu.BufferView>{
           skinShader.getStorageBufferSlot('NodeStatics'):
               whole(animation._nodeStaticsBuf!),
-          skinShader.getStorageBufferSlot('NodeLocals'):
-              whole(_nodeLocalsBuf!),
+          skinShader.getStorageBufferSlot('NodeLocals'): whole(_nodeLocalsBuf!),
           skinShader.getStorageBufferSlot('SkinGroups'):
               whole(animation._skinGroupsBuf!),
           skinShader.getStorageBufferSlot('SkinTendons'):
@@ -1141,12 +1153,16 @@ final class FlutterGpuRenderer {
     final gpu.PixelFormat fmt = ctx.defaultColorFormat;
     // On Apple wide-gamut displays (macOS/iOS), Impeller's swapchain format can
     // be kB10G10R10A10XR, which Flutter GPU maps to PixelFormat.unknown.
-    return fmt != gpu.PixelFormat.unknown ? fmt : gpu.PixelFormat.r8g8b8a8UNormInt;
+    return fmt != gpu.PixelFormat.unknown
+        ? fmt
+        : gpu.PixelFormat.r8g8b8a8UNormInt;
   }
 
   static gpu.PixelFormat _resolveDepthStencilFormat(gpu.GpuContext ctx) {
     final gpu.PixelFormat fmt = ctx.defaultDepthStencilFormat;
-    return fmt != gpu.PixelFormat.unknown ? fmt : gpu.PixelFormat.d32FloatS8UInt;
+    return fmt != gpu.PixelFormat.unknown
+        ? fmt
+        : gpu.PixelFormat.d32FloatS8UInt;
   }
 
   void _ensureSurface(int width, int height) {
@@ -1481,7 +1497,8 @@ final class FlutterGpuRenderer {
       int boundSlot0Tag = 0;
       int boundTexTag = 0;
       int boundBlendTag = CodecBlendMode.srcOver.index;
-      int boundStencilTag = 0; // 0 = alwaysKeep, 1..255 = directClip, -1 = custom
+      int boundStencilTag =
+          0; // 0 = alwaysKeep, 1..255 = directClip, -1 = custom
 
       void resetPassState() {
         boundPipelineTag = 0;
@@ -1862,13 +1879,16 @@ final class FlutterGpuRenderer {
               rp.bindSet(overrideSet, slot: 0);
               boundTexTag = -1;
             } else {
-              ensurePipeline(pipeTag, desiredTexTag: 100 + imgIdx, imageIdx: imgIdx);
+              ensurePipeline(pipeTag,
+                  desiredTexTag: 100 + imgIdx, imageIdx: imgIdx);
             }
             if (isMorph) {
               final int posByteOff = morphOutBase * 8;
-              final int posByteLen = _dynamicMorphVertBuf!.sizeInBytes - posByteOff;
+              final int posByteLen =
+                  _dynamicMorphVertBuf!.sizeInBytes - posByteOff;
               final int uvByteOff = uvVertBase * 16;
-              final int uvByteLen = animation._imageVertsBuf!.sizeInBytes - uvByteOff;
+              final int uvByteLen =
+                  animation._imageVertsBuf!.sizeInBytes - uvByteOff;
               rp.bindVertexBuffer(
                 gpu.BufferView(
                   _dynamicMorphVertBuf!,
@@ -2288,8 +2308,7 @@ final class FlutterGpuRenderer {
                 final int c1 = cmds[cOff + 9];
                 final int c2 = cmds[cOff + 10];
                 final int c3 = cmds[cOff + 11];
-                final double designScale =
-                    d.width > 1e-3 ? (w / d.width) : 1.0;
+                final double designScale = d.width > 1e-3 ? (w / d.width) : 1.0;
 
                 double evalBlurSigmaPx() {
                   double sigma = param1;
@@ -2474,8 +2493,7 @@ final class FlutterGpuRenderer {
             dsTex: isLastChunk ? _depthStencilTex! : _offscreenDs!,
           );
           if (progCompIdx >= 0) {
-            final (gpu.Texture, gpu.Texture)? pair =
-                prebakedMap[progCompIdx];
+            final (gpu.Texture, gpu.Texture)? pair = prebakedMap[progCompIdx];
             final int cOff = progCompIdx * kVgpuCommandStride;
             final int blendIdx = cmds[cOff + 4];
             final double param0 = _i2f(cmds[cOff + 6]);
@@ -2746,7 +2764,8 @@ final class FlutterGpuRenderer {
         final int o0 = (mBase + i0) * 4;
         final int o1 = (mBase + i1) * 4;
         final double mx = motion[o0] + (motion[o1] - motion[o0]) * frac;
-        final double my = motion[o0 + 1] + (motion[o1 + 1] - motion[o0 + 1]) * frac;
+        final double my =
+            motion[o0 + 1] + (motion[o1 + 1] - motion[o0 + 1]) * frac;
         r02 = mx;
         r12 = my;
         if ((flags & 4) != 0) {
@@ -2773,7 +2792,8 @@ final class FlutterGpuRenderer {
         double tx = nodes[nb + 16];
         double ty = nodes[nb + 17];
         if (trAffine >= 0 && trAffine * 4 + 3 < d.trackHeaders.length) {
-          final (int k0, int k1, double u) = _findKeyframeSpanCpu(d, trAffine, f);
+          final (int k0, int k1, double u) =
+              _findKeyframeSpanCpu(d, trAffine, f);
           final Float32List kf = d.keyframeFloats;
           a = kf[k0 + 6] + (kf[k1 + 6] - kf[k0 + 6]) * u;
           b = kf[k0 + 7] + (kf[k1 + 7] - kf[k0 + 7]) * u;
@@ -2799,14 +2819,16 @@ final class FlutterGpuRenderer {
             _evalMultiClipVec2Track(d, trPos, f, nodes[nb + 0], nodes[nb + 1]);
         if (trPosX >= 0) px = _evalMultiClipScalarTrack(d, trPosX, f, px);
         if (trPosY >= 0) py = _evalMultiClipScalarTrack(d, trPosY, f, py);
-        final (double ax, double ay) =
-            _evalMultiClipVec2Track(d, trAnchor, f, nodes[nb + 2], nodes[nb + 3]);
-        var (double sx, double sy) =
-            _evalMultiClipVec2Track(d, trScale, f, nodes[nb + 4], nodes[nb + 5]);
+        final (double ax, double ay) = _evalMultiClipVec2Track(
+            d, trAnchor, f, nodes[nb + 2], nodes[nb + 3]);
+        var (double sx, double sy) = _evalMultiClipVec2Track(
+            d, trScale, f, nodes[nb + 4], nodes[nb + 5]);
         if (trScaleX >= 0) sx = _evalMultiClipScalarTrack(d, trScaleX, f, sx);
         if (trScaleY >= 0) sy = _evalMultiClipScalarTrack(d, trScaleY, f, sy);
-        final double rot = _evalMultiClipScalarTrack(d, trRot, f, nodes[nb + 6]);
-        final double skw = _evalMultiClipScalarTrack(d, trSkew, f, nodes[nb + 7]);
+        final double rot =
+            _evalMultiClipScalarTrack(d, trRot, f, nodes[nb + 6]);
+        final double skw =
+            _evalMultiClipScalarTrack(d, trSkew, f, nodes[nb + 7]);
         final double skwAx =
             _evalMultiClipScalarTrack(d, trSkewAxis, f, nodes[nb + 8]);
 
@@ -2915,8 +2937,10 @@ final class FlutterGpuRenderer {
         final int trCopies = _f2i(reps[rb + 11]);
         final int trOffset = _f2i(reps[rb + 12]);
         final double copies =
-            _evalMultiClipScalarTrack(d, trCopies, f, reps[rb + 0]).roundToDouble();
-        final double off = _evalMultiClipScalarTrack(d, trOffset, f, reps[rb + 1]);
+            _evalMultiClipScalarTrack(d, trCopies, f, reps[rb + 0])
+                .roundToDouble();
+        final double off =
+            _evalMultiClipScalarTrack(d, trOffset, f, reps[rb + 1]);
         if (copyIdx >= copies || copies <= 0.0) {
           visible = false;
         } else {
@@ -2961,7 +2985,9 @@ final class FlutterGpuRenderer {
       int cur = nodeIdx;
       int childOrdinal = -1;
       bool childNeedsSoloCheck = false;
-      for (int depth = 0; depth < 24 && cur >= 0 && cur < d.nodeCount; depth++) {
+      for (int depth = 0;
+          depth < 24 && cur >= 0 && cur < d.nodeCount;
+          depth++) {
         final int lo = cur * 8;
         final int lflags = _f2i(nodeLocals[lo + 7]);
         if ((lflags & 1) == 0) {
@@ -3067,10 +3093,10 @@ final class FlutterGpuRenderer {
         colB = (evalC & 0xFF) / 255.0;
       }
 
-      final (double gsx, double gsy) =
-          _evalMultiClipVec2Track(d, trGradStart, f, draws[db + 4], draws[db + 5]);
-      final (double gex, double gey) =
-          _evalMultiClipVec2Track(d, trGradEnd, f, draws[db + 6], draws[db + 7]);
+      final (double gsx, double gsy) = _evalMultiClipVec2Track(
+          d, trGradStart, f, draws[db + 4], draws[db + 5]);
+      final (double gex, double gey) = _evalMultiClipVec2Track(
+          d, trGradEnd, f, draws[db + 6], draws[db + 7]);
       double gRad = draws[db + 11];
       final int gradKind = (packedMeta >> 12) & 7;
       if (gradKind == 1 && (trGradStart >= 0 || trGradEnd >= 0)) {
@@ -3282,7 +3308,8 @@ final class FlutterGpuRenderer {
             if (ceTrack != 0xFFFFFFFF) {
               double f0 = mainFrame;
               if (trTimeRemap >= 0) {
-                f0 = _evalScalarTrack(d, trTimeRemap, mainFrame, 0.0) * timeSlot;
+                f0 =
+                    _evalScalarTrack(d, trTimeRemap, mainFrame, 0.0) * timeSlot;
                 final double nearInt = f0.roundToDouble();
                 if ((f0 - nearInt).abs() < 1e-3) f0 = nearInt;
               } else {
@@ -3357,7 +3384,9 @@ final class FlutterGpuRenderer {
         double w00 = 1.0, w01 = 0.0, w02 = 0.0;
         double w10 = 0.0, w11 = 1.0, w12 = 0.0;
         int cur = nodeIdx;
-        for (int depth = 0; depth < 24 && cur >= 0 && cur < d.nodeCount; depth++) {
+        for (int depth = 0;
+            depth < 24 && cur >= 0 && cur < d.nodeCount;
+            depth++) {
           final int lo = cur * 8;
           final double l00 = nodeLocals[lo + 0];
           final double l01 = nodeLocals[lo + 1];
@@ -3402,8 +3431,14 @@ final class FlutterGpuRenderer {
         double is00 = 1.0, is01 = 0.0, is02 = 0.0;
         double is10 = 0.0, is11 = 1.0, is12 = 0.0;
         if (shapeNodeIdx >= 0) {
-          final (double sw00, double sw01, double sw02, double sw10, double sw11, double sw12) =
-              computeWorld(shapeNodeIdx);
+          final (
+            double sw00,
+            double sw01,
+            double sw02,
+            double sw10,
+            double sw11,
+            double sw12
+          ) = computeWorld(shapeNodeIdx);
           final double det = sw00 * sw11 - sw01 * sw10;
           if (det.abs() > 1e-12) {
             final double invDet = 1.0 / det;
@@ -3441,8 +3476,14 @@ final class FlutterGpuRenderer {
           double bm00 = t00, bm01 = t01, bm02 = t02;
           double bm10 = t10, bm11 = t11, bm12 = t12;
           if (boneNode >= 0) {
-            final (double bw00, double bw01, double bw02, double bw10, double bw11, double bw12) =
-                computeWorld(boneNode);
+            final (
+              double bw00,
+              double bw01,
+              double bw02,
+              double bw10,
+              double bw11,
+              double bw12
+            ) = computeWorld(boneNode);
             bm00 = bw00 * t00 + bw01 * t10;
             bm01 = bw00 * t01 + bw01 * t11;
             bm02 = bw00 * t02 + bw01 * t12 + bw02;
@@ -3564,7 +3605,8 @@ final class FlutterGpuRenderer {
     for (final (int cid, double cFrame, double cw) in _activeClips) {
       if (cw <= 1e-4 || cid < 0 || cid >= d.clipCount) continue;
       final int ti = cid * stride + trackIdx;
-      if (ti * 4 + 1 < d.trackHeaders.length && d.trackHeaders[ti * 4 + 1] > 0) {
+      if (ti * 4 + 1 < d.trackHeaders.length &&
+          d.trackHeaders[ti * 4 + 1] > 0) {
         final double cv = _evalScalarTrack(d, ti, cFrame, fallback);
         val = val + (cv - val) * cw.clamp(0.0, 1.0);
       }
@@ -3592,7 +3634,8 @@ final class FlutterGpuRenderer {
     for (final (int cid, double cFrame, double cw) in _activeClips) {
       if (cw <= 1e-4 || cid < 0 || cid >= d.clipCount) continue;
       final int ti = cid * stride + trackIdx;
-      if (ti * 4 + 1 < d.trackHeaders.length && d.trackHeaders[ti * 4 + 1] > 0) {
+      if (ti * 4 + 1 < d.trackHeaders.length &&
+          d.trackHeaders[ti * 4 + 1] > 0) {
         final (double cx, double cy) =
             _evalVec2Track(d, ti, cFrame, fallbackX, fallbackY);
         final double w = cw.clamp(0.0, 1.0);
@@ -3624,7 +3667,8 @@ final class FlutterGpuRenderer {
     for (final (int cid, double cFrame, double cw) in _activeClips) {
       if (cw <= 1e-4 || cid < 0 || cid >= d.clipCount) continue;
       final int ti = cid * stride + trackIdx;
-      if (ti * 4 + 1 < d.trackHeaders.length && d.trackHeaders[ti * 4 + 1] > 0) {
+      if (ti * 4 + 1 < d.trackHeaders.length &&
+          d.trackHeaders[ti * 4 + 1] > 0) {
         final int c = _evalColorTrack(d, ti, cFrame, fallbackArgb);
         final double w = cw.clamp(0.0, 1.0);
         a = a + (((c >>> 24) & 0xFF) - a) * w;

@@ -454,8 +454,9 @@ final class _FlutterGpuAnimationWidgetState
   }
 
   void _syncTicker() {
-    final bool shouldRun =
-        _activeAnimation != null && widget.fixedFrame == null && widget.autoplay;
+    final bool shouldRun = _activeAnimation != null &&
+        widget.fixedFrame == null &&
+        widget.autoplay;
     if (shouldRun) {
       if (_ticker == null) {
         _lastElapsed = Duration.zero;
@@ -519,8 +520,8 @@ final class _FlutterGpuAnimationWidgetState
     final FlutterGpuRenderer? renderer = _renderer;
     if (anim == null || renderer == null || renderer.isDisposed) return;
 
-    final double dt =
-        (elapsed - _lastElapsed).inMicroseconds / Duration.microsecondsPerSecond;
+    final double dt = (elapsed - _lastElapsed).inMicroseconds /
+        Duration.microsecondsPerSecond;
     _lastElapsed = elapsed;
     if (dt <= 0.0) return;
 
@@ -534,9 +535,8 @@ final class _FlutterGpuAnimationWidgetState
     final double span = anim.outPoint - anim.inPoint;
     if (span <= 0.0) return;
     final AnimationLoopMode mode = _effectiveLoopMode;
-    final double dir = mode == AnimationLoopMode.pingPong
-        ? _pingPongDir.toDouble()
-        : 1.0;
+    final double dir =
+        mode == AnimationLoopMode.pingPong ? _pingPongDir.toDouble() : 1.0;
     double next = _frameNotifier.value + dt * anim.fps * widget.speed * dir;
     switch (mode) {
       case AnimationLoopMode.loop:

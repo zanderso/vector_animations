@@ -9,7 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_animations/vector_animations.dart';
 
 Future<CompiledAnimation> _compile(VectorAnimationData data) async {
-  return CompiledAnimation.fromBytes(const VectorAnimationsCodec().encode(data));
+  return CompiledAnimation.fromBytes(
+      const VectorAnimationsCodec().encode(data));
 }
 
 VectorAnimationData _minimalDoc({
@@ -30,8 +31,7 @@ VectorAnimationData _minimalDoc({
   List<DataBindData> dataBindings = const <DataBindData>[],
   List<VmTransitionConditionData> vmTransitionConditions =
       const <VmTransitionConditionData>[],
-  List<VmListenerActionData> vmListenerActions =
-      const <VmListenerActionData>[],
+  List<VmListenerActionData> vmListenerActions = const <VmListenerActionData>[],
   List<NestedStateMachineData> nestedStateMachines =
       const <NestedStateMachineData>[],
   List<LiveConstraintData> liveConstraints = const <LiveConstraintData>[],
@@ -74,7 +74,8 @@ VectorAnimationData _minimalDoc({
 
 void main() {
   group('AnimationEvaluator fixes (T3.3)', () {
-    test('DataBindTargetKind.shaderGradStartY updates startY and sets dirty = true',
+    test(
+        'DataBindTargetKind.shaderGradStartY updates startY and sets dirty = true',
         () async {
       final VectorAnimationData data = _minimalDoc(
         strings: const <String>['Main', 'VM', 'gradY', 'inst'],
@@ -90,7 +91,8 @@ void main() {
           ),
         ],
         animations: const <AnimationClipData>[
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
         ],
         viewModels: const <ViewModelDefData>[
           ViewModelDefData(
@@ -138,7 +140,8 @@ void main() {
       anim.dispose();
     });
 
-    test('GeometryKind.polystar position/positionX/positionY write params[2..3] without clobbering isStar/points',
+    test(
+        'GeometryKind.polystar position/positionX/positionY write params[2..3] without clobbering isStar/points',
         () async {
       final VectorAnimationData data = _minimalDoc(
         geometries: <GeometryData>[
@@ -193,8 +196,14 @@ void main() {
                 property: AnimatedProperty.positionX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 5),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 105),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 5),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 105),
                 ],
               ),
               TrackData(
@@ -203,8 +212,14 @@ void main() {
                 property: AnimatedProperty.positionY,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 15),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 215),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 15),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 215),
                 ],
               ),
               TrackData(
@@ -213,8 +228,16 @@ void main() {
                 property: AnimatedProperty.position,
                 valueType: KeyframeValueType.vec2,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.vec2, vec2X: 0, vec2Y: 0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.vec2, vec2X: 40, vec2Y: 60),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.vec2,
+                      vec2X: 0,
+                      vec2Y: 0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.vec2,
+                      vec2X: 40,
+                      vec2Y: 60),
                 ],
               ),
               TrackData(
@@ -223,8 +246,14 @@ void main() {
                 property: AnimatedProperty.positionX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 80),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 80),
                 ],
               ),
               TrackData(
@@ -233,8 +262,14 @@ void main() {
                 property: AnimatedProperty.positionY,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 90),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 90),
                 ],
               ),
             ],
@@ -268,7 +303,8 @@ void main() {
       anim.dispose();
     });
 
-    test('evaluateComposition keys track indices per clip instead of hardcoding animations.first',
+    test(
+        'evaluateComposition keys track indices per clip instead of hardcoding animations.first',
         () async {
       final VectorAnimationData data = _minimalDoc(
         strings: const <String>['Root', 'Sub', 'Clip0', 'Clip1'],
@@ -306,7 +342,10 @@ void main() {
                 property: AnimatedProperty.opacity,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 1.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 1.0),
                 ],
               ),
               TrackData(
@@ -316,8 +355,14 @@ void main() {
                 property: AnimatedProperty.positionX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 100.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 100.0),
                 ],
               ),
               TrackData(
@@ -327,8 +372,14 @@ void main() {
                 property: AnimatedProperty.rotation,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 2.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 2.0),
                 ],
               ),
             ],
@@ -349,8 +400,14 @@ void main() {
                 property: AnimatedProperty.positionY,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 200.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 200.0),
                 ],
               ),
             ],
@@ -374,7 +431,8 @@ void main() {
       anim.dispose();
     });
 
-    test('TrackTargetKind.effect supports AnimatedProperty.opacity on fillOverlay, tint, and dropShadow',
+    test(
+        'TrackTargetKind.effect supports AnimatedProperty.opacity on fillOverlay, tint, and dropShadow',
         () async {
       final VectorAnimationData data = _minimalDoc(
         effects: <EffectData>[
@@ -406,8 +464,14 @@ void main() {
                 property: AnimatedProperty.opacity,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.2),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 0.8),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.2),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.8),
                 ],
               ),
               TrackData(
@@ -416,8 +480,14 @@ void main() {
                 property: AnimatedProperty.opacity,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 1.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 1.0),
                 ],
               ),
               TrackData(
@@ -426,8 +496,14 @@ void main() {
                 property: AnimatedProperty.opacity,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 1.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 1.0),
                 ],
               ),
             ],
@@ -448,7 +524,8 @@ void main() {
       anim.dispose();
     });
 
-    test('partial-mix dashArray and gradientStops blend from base values instead of snapping',
+    test(
+        'partial-mix dashArray and gradientStops blend from base values instead of snapping',
         () async {
       final VectorAnimationData data = _minimalDoc(
         strings: const <String>['Main', 'SM', 'L', 'A', 'B', 'Go'],
@@ -521,8 +598,16 @@ void main() {
                     frame: 0,
                     valueType: KeyframeValueType.floatList,
                     floatListValue: Float32List.fromList(<double>[
-                      0.2, 1.0, 1.0, 1.0, 1.0,
-                      0.8, 1.0, 1.0, 1.0, 1.0,
+                      0.2,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
+                      0.8,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
                     ]),
                   ),
                 ],
@@ -537,9 +622,21 @@ void main() {
                     frame: 0,
                     valueType: KeyframeValueType.floatList,
                     floatListValue: Float32List.fromList(<double>[
-                      0.0, 1.0, 1.0, 1.0, 1.0,
-                      0.5, 1.0, 1.0, 1.0, 1.0,
-                      1.0, 1.0, 1.0, 1.0, 1.0,
+                      0.0,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
+                      0.5,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
+                      1.0,
                     ]),
                   ),
                 ],
@@ -551,15 +648,18 @@ void main() {
           StateMachineData(
             nameId: 1,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 5, kind: StateMachineInputKind.trigger),
+              StateMachineInputData(
+                  nameId: 5, kind: StateMachineInputKind.trigger),
             ],
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
                 nameId: 2,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 3, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 4, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -568,7 +668,8 @@ void main() {
                     toStateIndex: 2,
                     durationSeconds: 1.0,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal),
+                      TransitionConditionData(
+                          inputIndex: 0, op: ConditionOp.equal),
                     ],
                   ),
                 ],
@@ -611,7 +712,8 @@ void main() {
       anim.dispose();
     });
 
-    test('crossfade snapshot captures and restores motionPathProgress, timeRemap, flexOffsetX/Y, dashArray, and textRunModifiers',
+    test(
+        'crossfade snapshot captures and restores motionPathProgress, timeRemap, flexOffsetX/Y, dashArray, and textRunModifiers',
         () async {
       final VectorAnimationData data = _minimalDoc(
         strings: const <String>['Main', 'SM', 'L', 'A', 'B', 'Go', 'Hello'],
@@ -640,7 +742,10 @@ void main() {
                 property: AnimatedProperty.motionPathProgress,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.2),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.2),
                 ],
               ),
               const TrackData(
@@ -649,7 +754,10 @@ void main() {
                 property: AnimatedProperty.timeRemap,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 1.5),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 1.5),
                 ],
               ),
               const TrackData(
@@ -658,8 +766,14 @@ void main() {
                 property: AnimatedProperty.flexOffsetX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 10.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 10.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 10.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 10.0),
                 ],
               ),
               const TrackData(
@@ -668,8 +782,14 @@ void main() {
                 property: AnimatedProperty.flexOffsetY,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 20.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 20.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 20.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 20.0),
                 ],
               ),
               TrackData(
@@ -691,7 +811,10 @@ void main() {
                 property: AnimatedProperty.positionX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 10.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 10.0),
                 ],
               ),
               const TrackData(
@@ -700,7 +823,10 @@ void main() {
                 property: AnimatedProperty.opacity,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.2),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.2),
                 ],
               ),
             ],
@@ -718,7 +844,10 @@ void main() {
                 property: AnimatedProperty.motionPathProgress,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.8),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.8),
                 ],
               ),
               const TrackData(
@@ -727,8 +856,14 @@ void main() {
                 property: AnimatedProperty.flexOffsetX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 50.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 50.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 50.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 50.0),
                 ],
               ),
               const TrackData(
@@ -737,8 +872,14 @@ void main() {
                 property: AnimatedProperty.flexOffsetY,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 60.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 60.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 60.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 60.0),
                 ],
               ),
               TrackData(
@@ -760,7 +901,10 @@ void main() {
                 property: AnimatedProperty.positionX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 50.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 50.0),
                 ],
               ),
               const TrackData(
@@ -769,7 +913,10 @@ void main() {
                 property: AnimatedProperty.opacity,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 1.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 1.0),
                 ],
               ),
             ],
@@ -779,15 +926,18 @@ void main() {
           StateMachineData(
             nameId: 1,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 5, kind: StateMachineInputKind.trigger),
+              StateMachineInputData(
+                  nameId: 5, kind: StateMachineInputKind.trigger),
             ],
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
                 nameId: 2,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 3, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 4, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -796,7 +946,8 @@ void main() {
                     toStateIndex: 2,
                     durationSeconds: 0.4,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal),
+                      TransitionConditionData(
+                          inputIndex: 0, op: ConditionOp.equal),
                     ],
                   ),
                 ],
@@ -812,7 +963,8 @@ void main() {
 
       // Settle in State A
       eval.advanceStateMachine(0.1);
-      expect(eval.nodeStatesByComp[0][0].motionPathProgress, closeTo(0.2, 1e-4));
+      expect(
+          eval.nodeStatesByComp[0][0].motionPathProgress, closeTo(0.2, 1e-4));
       expect(eval.nodeStatesByComp[0][0].timeRemapSeconds, closeTo(1.5, 1e-4));
       expect(eval.nodeStatesByComp[0][0].posX, closeTo(10.0, 1e-4));
       expect(eval.nodeStatesByComp[0][0].posY, closeTo(20.0, 1e-4));
@@ -827,7 +979,8 @@ void main() {
       eval.advanceStateMachine(0.1); // mix = 0.25
       eval.advanceStateMachine(0.1); // mix = 0.50
 
-      expect(eval.nodeStatesByComp[0][0].motionPathProgress, closeTo(0.5, 1e-3));
+      expect(
+          eval.nodeStatesByComp[0][0].motionPathProgress, closeTo(0.5, 1e-3));
       expect(eval.nodeStatesByComp[0][0].timeRemapSeconds, closeTo(1.5, 1e-3));
       expect(eval.nodeStatesByComp[0][0].posX, closeTo(30.0, 1e-3));
       expect(eval.nodeStatesByComp[0][0].posY, closeTo(40.0, 1e-3));
@@ -902,12 +1055,13 @@ void main() {
       for (int i = 0; i < 20; i++) {
         final KeyframeData kf = tracks[i].keyframes.first;
         final double exact = AnimationEvaluator.solveCubicBezierY(
-          0.5,
-          kf.easingX1,
-          kf.easingY1,
-          kf.easingX2,
-          kf.easingY2,
-        ) * 100.0;
+              0.5,
+              kf.easingX1,
+              kf.easingY1,
+              kf.easingX2,
+              kf.easingY2,
+            ) *
+            100.0;
         expect(eval.nodeStatesByComp[0][i].posX, closeTo(exact, 0.5));
       }
 
@@ -953,7 +1107,8 @@ void main() {
           ),
         ],
         animations: const <AnimationClipData>[
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
         ],
         liveConstraints: const <LiveConstraintData>[
           LiveConstraintData(
@@ -1110,10 +1265,18 @@ void main() {
   });
 
   group('StateMachineRunner timing, speed & VM events (T3.3)', () {
-    test('StateData.speed honored in spilledTime, _exitTimeMet, and negative-speed playback',
+    test(
+        'StateData.speed honored in spilledTime, _exitTimeMet, and negative-speed playback',
         () {
       final VectorAnimationData data = _minimalDoc(
-        strings: const <String>['Main', 'SM', 'L', 'FastOne', 'NegTwo', 'LoopThree'],
+        strings: const <String>[
+          'Main',
+          'SM',
+          'L',
+          'FastOne',
+          'NegTwo',
+          'LoopThree'
+        ],
         animations: const <AnimationClipData>[
           AnimationClipData(
             nameId: 3,
@@ -1189,7 +1352,8 @@ void main() {
         ],
       );
 
-      final StateMachineRunner sm = StateMachineRunner(data, data.stateMachines.single);
+      final StateMachineRunner sm =
+          StateMachineRunner(data, data.stateMachines.single);
       expect(sm.activeStateName, 'FastOne');
 
       // 0.25s < 0.5s: stays in FastOne at frame 30 (2x speed)
@@ -1216,10 +1380,22 @@ void main() {
       expect(samples.single.$2, closeTo(54.0, 1e-3));
     });
 
-    test('negative StateData.speed pingPong and vmEventActionsByAnim (frame 0, speed, negative speed, loop wrap)',
+    test(
+        'negative StateData.speed pingPong and vmEventActionsByAnim (frame 0, speed, negative speed, loop wrap)',
         () {
       final VectorAnimationData data = _minimalDoc(
-        strings: const <String>['Main', 'SM', 'L', 'FwdLoop', 'RevLoop', 'PingPongNeg', 'VM', 'count', 'inst', 'Switch'],
+        strings: const <String>[
+          'Main',
+          'SM',
+          'L',
+          'FwdLoop',
+          'RevLoop',
+          'PingPongNeg',
+          'VM',
+          'count',
+          'inst',
+          'Switch'
+        ],
         animations: const <AnimationClipData>[
           AnimationClipData(
             nameId: 3,
@@ -1250,11 +1426,16 @@ void main() {
           ViewModelDefData(
             nameId: 6,
             properties: <ViewModelPropertyData>[
-              ViewModelPropertyData(nameId: 7, kind: ViewModelPropertyKind.number),
-              ViewModelPropertyData(nameId: 7, kind: ViewModelPropertyKind.number),
-              ViewModelPropertyData(nameId: 7, kind: ViewModelPropertyKind.number),
-              ViewModelPropertyData(nameId: 7, kind: ViewModelPropertyKind.number),
-              ViewModelPropertyData(nameId: 7, kind: ViewModelPropertyKind.number),
+              ViewModelPropertyData(
+                  nameId: 7, kind: ViewModelPropertyKind.number),
+              ViewModelPropertyData(
+                  nameId: 7, kind: ViewModelPropertyKind.number),
+              ViewModelPropertyData(
+                  nameId: 7, kind: ViewModelPropertyKind.number),
+              ViewModelPropertyData(
+                  nameId: 7, kind: ViewModelPropertyKind.number),
+              ViewModelPropertyData(
+                  nameId: 7, kind: ViewModelPropertyKind.number),
             ],
           ),
         ],
@@ -1312,16 +1493,29 @@ void main() {
           StateMachineData(
             nameId: 1,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 9, kind: StateMachineInputKind.number),
+              StateMachineInputData(
+                  nameId: 9, kind: StateMachineInputKind.number),
             ],
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
                 nameId: 2,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0, speed: 2.0),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1, speed: -2.0),
-                  StateData(kind: StateKind.animation, nameId: 5, animationIndex: 2, speed: -1.0),
+                  StateData(
+                      kind: StateKind.animation,
+                      nameId: 3,
+                      animationIndex: 0,
+                      speed: 2.0),
+                  StateData(
+                      kind: StateKind.animation,
+                      nameId: 4,
+                      animationIndex: 1,
+                      speed: -2.0),
+                  StateData(
+                      kind: StateKind.animation,
+                      nameId: 5,
+                      animationIndex: 2,
+                      speed: -1.0),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -1329,14 +1523,20 @@ void main() {
                     fromStateIndex: 1,
                     toStateIndex: 2,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal, numberValue: 1.0),
+                      TransitionConditionData(
+                          inputIndex: 0,
+                          op: ConditionOp.equal,
+                          numberValue: 1.0),
                     ],
                   ),
                   StateTransitionData(
                     fromStateIndex: 2,
                     toStateIndex: 3,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal, numberValue: 2.0),
+                      TransitionConditionData(
+                          inputIndex: 0,
+                          op: ConditionOp.equal,
+                          numberValue: 2.0),
                     ],
                   ),
                 ],
@@ -1384,26 +1584,49 @@ void main() {
       sm.advance(0.0);
       List<(int, double, double)> samples = sm.advance(0.25);
       expect(samples.single.$2, closeTo(45.0, 1e-3));
-      samples = sm.advance(1.0); // total 1.25s => raw = 60 - 75 = -15 => pingPong = 15
+      samples = sm
+          .advance(1.0); // total 1.25s => raw = 60 - 75 = -15 => pingPong = 15
       expect(samples.single.$2, closeTo(15.0, 1e-3));
     });
   });
 
   group('StateMachineRunner states, transitions, blends & events (T3.3)', () {
-    test('AnyState -> currentState re-triggers on trigger without looping on steady-state or empty conditions',
+    test(
+        'AnyState -> currentState re-triggers on trigger without looping on steady-state or empty conditions',
         () {
       final VectorAnimationData data = _minimalDoc(
-        strings: const <String>['Main', 'SM', 'L', 'Any', 'A', 'B', 'Pulse', 'HoldA'],
+        strings: const <String>[
+          'Main',
+          'SM',
+          'L',
+          'Any',
+          'A',
+          'B',
+          'Pulse',
+          'HoldA'
+        ],
         animations: const <AnimationClipData>[
-          AnimationClipData(nameId: 4, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(nameId: 5, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 4,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 5,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
         ],
         stateMachines: const <StateMachineData>[
           StateMachineData(
             nameId: 1,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 6, kind: StateMachineInputKind.trigger),
-              StateMachineInputData(nameId: 7, kind: StateMachineInputKind.boolean),
+              StateMachineInputData(
+                  nameId: 6, kind: StateMachineInputKind.trigger),
+              StateMachineInputData(
+                  nameId: 7, kind: StateMachineInputKind.boolean),
             ],
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
@@ -1411,8 +1634,10 @@ void main() {
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
                   StateData(kind: StateKind.any, nameId: 3),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 5, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 4, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 5, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 2),
@@ -1421,7 +1646,8 @@ void main() {
                     fromStateIndex: 1,
                     toStateIndex: 2,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal),
+                      TransitionConditionData(
+                          inputIndex: 0, op: ConditionOp.equal),
                     ],
                   ),
                   // AnyState -> A on steady bool 'HoldA == true' (must NOT reset A every frame)
@@ -1443,7 +1669,8 @@ void main() {
         ],
       );
 
-      final StateMachineRunner sm = StateMachineRunner(data, data.stateMachines.single);
+      final StateMachineRunner sm =
+          StateMachineRunner(data, data.stateMachines.single);
       expect(sm.activeStateName, 'A');
 
       // Enable steady bool HoldA = true; A must still advance normally without resetting!
@@ -1464,10 +1691,19 @@ void main() {
       expect(samples.single.$2, closeTo(12.0, 1e-3));
     });
 
-    test('StateKind.exit stops layer cleanly without permanent stall and allows AnyState re-entry',
+    test(
+        'StateKind.exit stops layer cleanly without permanent stall and allows AnyState re-entry',
         () {
       final VectorAnimationData data = _minimalDoc(
-        strings: const <String>['Main', 'SM', 'L', 'Any', 'Play', 'Exit', 'Restart'],
+        strings: const <String>[
+          'Main',
+          'SM',
+          'L',
+          'Any',
+          'Play',
+          'Exit',
+          'Restart'
+        ],
         animations: const <AnimationClipData>[
           AnimationClipData(
             nameId: 4,
@@ -1482,7 +1718,8 @@ void main() {
           StateMachineData(
             nameId: 1,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 6, kind: StateMachineInputKind.trigger),
+              StateMachineInputData(
+                  nameId: 6, kind: StateMachineInputKind.trigger),
             ],
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
@@ -1490,7 +1727,8 @@ void main() {
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
                   StateData(kind: StateKind.any, nameId: 3),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 4, animationIndex: 0),
                   StateData(kind: StateKind.exit, nameId: 5),
                 ],
                 transitions: <StateTransitionData>[
@@ -1505,7 +1743,8 @@ void main() {
                     fromStateIndex: 1,
                     toStateIndex: 2,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal),
+                      TransitionConditionData(
+                          inputIndex: 0, op: ConditionOp.equal),
                     ],
                   ),
                 ],
@@ -1515,7 +1754,8 @@ void main() {
         ],
       );
 
-      final StateMachineRunner sm = StateMachineRunner(data, data.stateMachines.single);
+      final StateMachineRunner sm =
+          StateMachineRunner(data, data.stateMachines.single);
       expect(sm.activeStateName, 'Play');
       expect(sm.isExited, isFalse);
 
@@ -1542,10 +1782,12 @@ void main() {
       expect(samples.single.$2, closeTo(15.0, 1e-3));
     });
 
-    test('onEvent callback, drainPendingEvents(), and bounded pending event queue cap',
+    test(
+        'onEvent callback, drainPendingEvents(), and bounded pending event queue cap',
         () {
       final List<String> strings = <String>['Main', 'SM', 'L', 'Idle'];
-      final List<StateMachineListenerData> listeners = <StateMachineListenerData>[];
+      final List<StateMachineListenerData> listeners =
+          <StateMachineListenerData>[];
       for (int i = 0; i < 300; i++) {
         strings.add('ev_$i');
         listeners.add(
@@ -1560,7 +1802,12 @@ void main() {
       final VectorAnimationData data = _minimalDoc(
         strings: strings,
         animations: const <AnimationClipData>[
-          AnimationClipData(nameId: 3, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 3,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
         ],
         stateMachines: <StateMachineData>[
           StateMachineData(
@@ -1571,7 +1818,8 @@ void main() {
                 nameId: 2,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 3, animationIndex: 0),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -1583,7 +1831,8 @@ void main() {
         ],
       );
 
-      final StateMachineRunner sm = StateMachineRunner(data, data.stateMachines.single);
+      final StateMachineRunner sm =
+          StateMachineRunner(data, data.stateMachines.single);
       final List<String> callbackLog = <String>[];
       sm.onEvent = callbackLog.add;
 
@@ -1602,35 +1851,55 @@ void main() {
       expect(callbackLog.length, equals(300));
       final List<String> drained = sm.drainPendingEvents();
       expect(drained.length, equals(StateMachineRunner.maxPendingEvents));
-      expect(drained.first, equals('ev_${300 - StateMachineRunner.maxPendingEvents}'));
+      expect(drained.first,
+          equals('ev_${300 - StateMachineRunner.maxPendingEvents}'));
       expect(drained.last, equals('ev_299'));
       expect(sm.hasPendingFiredEvents, isFalse);
     });
 
-    test('hasElasticEasing modes 0 (easeIn), 1 (easeOut), and 2 (easeInOut)', () {
+    test('hasElasticEasing modes 0 (easeIn), 1 (easeOut), and 2 (easeInOut)',
+        () {
       StateMachineRunner buildElastic(double mode) {
         final VectorAnimationData data = _minimalDoc(
           strings: const <String>['Main', 'SM', 'L', 'A', 'B', 'Go'],
           animations: const <AnimationClipData>[
-            AnimationClipData(nameId: 3, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-            AnimationClipData(nameId: 4, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+            AnimationClipData(
+                nameId: 3,
+                fps: 60,
+                inPoint: 0,
+                outPoint: 60,
+                tracks: <TrackData>[]),
+            AnimationClipData(
+                nameId: 4,
+                fps: 60,
+                inPoint: 0,
+                outPoint: 60,
+                tracks: <TrackData>[]),
           ],
           stateMachines: <StateMachineData>[
             StateMachineData(
               nameId: 1,
               inputs: const <StateMachineInputData>[
-                StateMachineInputData(nameId: 5, kind: StateMachineInputKind.trigger),
+                StateMachineInputData(
+                    nameId: 5, kind: StateMachineInputKind.trigger),
               ],
               layers: <StateMachineLayerData>[
                 StateMachineLayerData(
                   nameId: 2,
                   states: const <StateData>[
                     StateData(kind: StateKind.entry),
-                    StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                    StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1),
+                    StateData(
+                        kind: StateKind.animation,
+                        nameId: 3,
+                        animationIndex: 0),
+                    StateData(
+                        kind: StateKind.animation,
+                        nameId: 4,
+                        animationIndex: 1),
                   ],
                   transitions: <StateTransitionData>[
-                    const StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
+                    const StateTransitionData(
+                        fromStateIndex: 0, toStateIndex: 1),
                     StateTransitionData(
                       fromStateIndex: 1,
                       toStateIndex: 2,
@@ -1640,7 +1909,8 @@ void main() {
                       easingY1: 1.5, // amplitude
                       easingX2: 0.4, // period
                       conditions: const <TransitionConditionData>[
-                        TransitionConditionData(inputIndex: 0, op: ConditionOp.equal),
+                        TransitionConditionData(
+                            inputIndex: 0, op: ConditionOp.equal),
                       ],
                     ),
                   ],
@@ -1649,7 +1919,8 @@ void main() {
             ),
           ],
         );
-        final StateMachineRunner sm = StateMachineRunner(data, data.stateMachines.single);
+        final StateMachineRunner sm =
+            StateMachineRunner(data, data.stateMachines.single);
         sm.fireTrigger('Go');
         sm.advance(0.0);
         return sm;
@@ -1677,41 +1948,79 @@ void main() {
       expect(easeInOut.sublist(10).any((double w) => w > 1.01), isTrue);
     });
 
-    test('enableEarlyExit allows interrupting an in-flight crossfade while false blocks interruption',
+    test(
+        'enableEarlyExit allows interrupting an in-flight crossfade while false blocks interruption',
         () {
       StateMachineRunner buildRunner({required bool allowEarlyExit}) {
         final VectorAnimationData data = _minimalDoc(
-          strings: const <String>['Main', 'SM', 'L', 'A', 'B', 'C', 'ToB', 'ToC'],
+          strings: const <String>[
+            'Main',
+            'SM',
+            'L',
+            'A',
+            'B',
+            'C',
+            'ToB',
+            'ToC'
+          ],
           animations: const <AnimationClipData>[
-            AnimationClipData(nameId: 3, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-            AnimationClipData(nameId: 4, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-            AnimationClipData(nameId: 5, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+            AnimationClipData(
+                nameId: 3,
+                fps: 60,
+                inPoint: 0,
+                outPoint: 60,
+                tracks: <TrackData>[]),
+            AnimationClipData(
+                nameId: 4,
+                fps: 60,
+                inPoint: 0,
+                outPoint: 60,
+                tracks: <TrackData>[]),
+            AnimationClipData(
+                nameId: 5,
+                fps: 60,
+                inPoint: 0,
+                outPoint: 60,
+                tracks: <TrackData>[]),
           ],
           stateMachines: <StateMachineData>[
             StateMachineData(
               nameId: 1,
               inputs: const <StateMachineInputData>[
-                StateMachineInputData(nameId: 6, kind: StateMachineInputKind.trigger),
-                StateMachineInputData(nameId: 7, kind: StateMachineInputKind.trigger),
+                StateMachineInputData(
+                    nameId: 6, kind: StateMachineInputKind.trigger),
+                StateMachineInputData(
+                    nameId: 7, kind: StateMachineInputKind.trigger),
               ],
               layers: <StateMachineLayerData>[
                 StateMachineLayerData(
                   nameId: 2,
                   states: const <StateData>[
                     StateData(kind: StateKind.entry),
-                    StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                    StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1),
-                    StateData(kind: StateKind.animation, nameId: 5, animationIndex: 2),
+                    StateData(
+                        kind: StateKind.animation,
+                        nameId: 3,
+                        animationIndex: 0),
+                    StateData(
+                        kind: StateKind.animation,
+                        nameId: 4,
+                        animationIndex: 1),
+                    StateData(
+                        kind: StateKind.animation,
+                        nameId: 5,
+                        animationIndex: 2),
                   ],
                   transitions: <StateTransitionData>[
-                    const StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
+                    const StateTransitionData(
+                        fromStateIndex: 0, toStateIndex: 1),
                     StateTransitionData(
                       fromStateIndex: 1,
                       toStateIndex: 2,
                       durationSeconds: 1.0,
                       enableEarlyExit: allowEarlyExit,
                       conditions: const <TransitionConditionData>[
-                        TransitionConditionData(inputIndex: 0, op: ConditionOp.equal),
+                        TransitionConditionData(
+                            inputIndex: 0, op: ConditionOp.equal),
                       ],
                     ),
                     const StateTransitionData(
@@ -1719,7 +2028,8 @@ void main() {
                       toStateIndex: 3,
                       durationSeconds: 0.0,
                       conditions: <TransitionConditionData>[
-                        TransitionConditionData(inputIndex: 1, op: ConditionOp.equal),
+                        TransitionConditionData(
+                            inputIndex: 1, op: ConditionOp.equal),
                       ],
                     ),
                   ],
@@ -1752,21 +2062,53 @@ void main() {
       expect(early.activeStateName, 'C');
     });
 
-    test('multi-hop transitions chain non-trigger hops while ignoring triggers on hop > 0',
+    test(
+        'multi-hop transitions chain non-trigger hops while ignoring triggers on hop > 0',
         () {
       final VectorAnimationData data = _minimalDoc(
-        strings: const <String>['Main', 'SM', 'L', 'A', 'B', 'C', 'D', 'Go', 'Flag'],
+        strings: const <String>[
+          'Main',
+          'SM',
+          'L',
+          'A',
+          'B',
+          'C',
+          'D',
+          'Go',
+          'Flag'
+        ],
         animations: const <AnimationClipData>[
-          AnimationClipData(nameId: 3, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(nameId: 4, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(nameId: 5, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(nameId: 6, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 3,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 4,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 5,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 6,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
         ],
         stateMachines: const <StateMachineData>[
           StateMachineData(
             nameId: 1,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 7, kind: StateMachineInputKind.trigger),
+              StateMachineInputData(
+                  nameId: 7, kind: StateMachineInputKind.trigger),
               StateMachineInputData(
                 nameId: 8,
                 kind: StateMachineInputKind.boolean,
@@ -1778,10 +2120,14 @@ void main() {
                 nameId: 2,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1),
-                  StateData(kind: StateKind.animation, nameId: 5, animationIndex: 2),
-                  StateData(kind: StateKind.animation, nameId: 6, animationIndex: 3),
+                  StateData(
+                      kind: StateKind.animation, nameId: 3, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 4, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 5, animationIndex: 2),
+                  StateData(
+                      kind: StateKind.animation, nameId: 6, animationIndex: 3),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -1790,7 +2136,8 @@ void main() {
                     fromStateIndex: 1,
                     toStateIndex: 2,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal),
+                      TransitionConditionData(
+                          inputIndex: 0, op: ConditionOp.equal),
                     ],
                   ),
                   // B -> C on steady bool Flag == true (chains on hop 1!)
@@ -1810,7 +2157,8 @@ void main() {
                     fromStateIndex: 3,
                     toStateIndex: 4,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal),
+                      TransitionConditionData(
+                          inputIndex: 0, op: ConditionOp.equal),
                     ],
                   ),
                 ],
@@ -1820,7 +2168,8 @@ void main() {
         ],
       );
 
-      final StateMachineRunner sm = StateMachineRunner(data, data.stateMachines.single);
+      final StateMachineRunner sm =
+          StateMachineRunner(data, data.stateMachines.single);
       expect(sm.activeStateName, 'A');
 
       // Single 'Go' pulse chains A -> B -> C, stopping before C -> D
@@ -1834,14 +2183,25 @@ void main() {
       expect(sm.activeStateName, 'D');
     });
 
-    test('ConditionOp evaluates all 6 numeric variants and boolean equal/notEqual accurately',
+    test(
+        'ConditionOp evaluates all 6 numeric variants and boolean equal/notEqual accurately',
         () {
       bool testOp(ConditionOp op, double inputVal, double threshold) {
         final VectorAnimationData data = _minimalDoc(
           strings: const <String>['Main', 'SM', 'L', 'A', 'B', 'X'],
           animations: const <AnimationClipData>[
-            AnimationClipData(nameId: 3, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-            AnimationClipData(nameId: 4, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+            AnimationClipData(
+                nameId: 3,
+                fps: 60,
+                inPoint: 0,
+                outPoint: 60,
+                tracks: <TrackData>[]),
+            AnimationClipData(
+                nameId: 4,
+                fps: 60,
+                inPoint: 0,
+                outPoint: 60,
+                tracks: <TrackData>[]),
           ],
           stateMachines: <StateMachineData>[
             StateMachineData(
@@ -1858,11 +2218,18 @@ void main() {
                   nameId: 2,
                   states: const <StateData>[
                     StateData(kind: StateKind.entry),
-                    StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                    StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1),
+                    StateData(
+                        kind: StateKind.animation,
+                        nameId: 3,
+                        animationIndex: 0),
+                    StateData(
+                        kind: StateKind.animation,
+                        nameId: 4,
+                        animationIndex: 1),
                   ],
                   transitions: <StateTransitionData>[
-                    const StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
+                    const StateTransitionData(
+                        fromStateIndex: 0, toStateIndex: 1),
                     StateTransitionData(
                       fromStateIndex: 1,
                       toStateIndex: 2,
@@ -1880,7 +2247,8 @@ void main() {
             ),
           ],
         );
-        final StateMachineRunner sm = StateMachineRunner(data, data.stateMachines.single);
+        final StateMachineRunner sm =
+            StateMachineRunner(data, data.stateMachines.single);
         return sm.activeStateName == 'B';
       }
 
@@ -1901,8 +2269,18 @@ void main() {
       final VectorAnimationData boolData = _minimalDoc(
         strings: const <String>['Main', 'SM', 'L', 'A', 'B', 'Flag'],
         animations: const <AnimationClipData>[
-          AnimationClipData(nameId: 3, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(nameId: 4, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 3,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 4,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
         ],
         stateMachines: const <StateMachineData>[
           StateMachineData(
@@ -1919,8 +2297,10 @@ void main() {
                 nameId: 2,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 3, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 4, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -1949,20 +2329,37 @@ void main() {
       expect(boolSm.activeStateName, 'B');
     });
 
-    test('multi-child blend1D (pre-sorted unsorted children + blendVmPath) and blendDirect (input + static negative mix)',
+    test(
+        'multi-child blend1D (pre-sorted unsorted children + blendVmPath) and blendDirect (input + static negative mix)',
         () {
       final VectorAnimationData data = _minimalDoc(
-        strings: const <String>['Main', 'SM', 'L1D', 'LDir', 'B1D', 'BDir', 'Mix1D', 'MixA', 'VM', 'vmVal', 'inst'],
+        strings: const <String>[
+          'Main',
+          'SM',
+          'L1D',
+          'LDir',
+          'B1D',
+          'BDir',
+          'Mix1D',
+          'MixA',
+          'VM',
+          'vmVal',
+          'inst'
+        ],
         animations: const <AnimationClipData>[
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
         ],
         viewModels: const <ViewModelDefData>[
           ViewModelDefData(
             nameId: 8,
             properties: <ViewModelPropertyData>[
-              ViewModelPropertyData(nameId: 9, kind: ViewModelPropertyKind.number),
+              ViewModelPropertyData(
+                  nameId: 9, kind: ViewModelPropertyKind.number),
             ],
           ),
         ],
@@ -1980,8 +2377,12 @@ void main() {
           StateMachineData(
             nameId: 1,
             inputs: const <StateMachineInputData>[
-              StateMachineInputData(nameId: 6, kind: StateMachineInputKind.number),
-              StateMachineInputData(nameId: 7, kind: StateMachineInputKind.number, defaultNumber: 40.0),
+              StateMachineInputData(
+                  nameId: 6, kind: StateMachineInputKind.number),
+              StateMachineInputData(
+                  nameId: 7,
+                  kind: StateMachineInputKind.number,
+                  defaultNumber: 40.0),
             ],
             layers: <StateMachineLayerData>[
               // Layer 0: multi-child blend1D with intentionally UNSORTED children
@@ -2071,17 +2472,28 @@ void main() {
       expect(samples[1].$3, closeTo(0.5, 1e-4));
     });
 
-    test('structural detection replaces __nested_simple_ and *_x_blend name heuristics while preserving legacy compatibility',
+    test(
+        'structural detection replaces __nested_simple_ and *_x_blend name heuristics while preserving legacy compatibility',
         () {
       // 1. Structural nested simple animation WITHOUT __nested_simple_ prefix
       final VectorAnimationData nestedData = _minimalDoc(
-        strings: const <String>['Root', 'Child', 'FanDriver', 'speed', 'isPlaying', 'Simple', 'Spin'],
+        strings: const <String>[
+          'Root',
+          'Child',
+          'FanDriver',
+          'speed',
+          'isPlaying',
+          'Simple',
+          'Spin'
+        ],
         compositions: const <CompositionData>[
           CompositionData(
             nameId: 0,
             width: 100,
             height: 100,
-            nodes: <NodeData>[NodeData(id: 0, kind: NodeKind.precomp, precompIndex: 1)],
+            nodes: <NodeData>[
+              NodeData(id: 0, kind: NodeKind.precomp, precompIndex: 1)
+            ],
           ),
           CompositionData(
             nameId: 1,
@@ -2091,22 +2503,35 @@ void main() {
           ),
         ],
         animations: const <AnimationClipData>[
-          AnimationClipData(nameId: 6, compositionIndex: 1, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 6,
+              compositionIndex: 1,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
         ],
         stateMachines: const <StateMachineData>[
           StateMachineData(
             nameId: 2, // 'FanDriver' — NOT '__nested_simple_*'!
             compositionIndex: 1,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 3, kind: StateMachineInputKind.number, defaultNumber: 2.0),
-              StateMachineInputData(nameId: 4, kind: StateMachineInputKind.boolean, defaultBool: false),
+              StateMachineInputData(
+                  nameId: 3,
+                  kind: StateMachineInputKind.number,
+                  defaultNumber: 2.0),
+              StateMachineInputData(
+                  nameId: 4,
+                  kind: StateMachineInputKind.boolean,
+                  defaultBool: false),
             ],
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
                 nameId: 5,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 6, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 6, animationIndex: 0),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -2139,10 +2564,21 @@ void main() {
       // 2. Structural joystick axis via LiveConstraintKind.joystickHandle with
       // custom non-*_x_blend state names and custom non-*_x input names
       final VectorAnimationData joyData = _minimalDoc(
-        strings: const <String>['Main', 'JoySM', 'HorzLayer', 'AnimLayer', 'AimHorz', 'BaseAnim', 'horz', 'vert'],
+        strings: const <String>[
+          'Main',
+          'JoySM',
+          'HorzLayer',
+          'AnimLayer',
+          'AimHorz',
+          'BaseAnim',
+          'horz',
+          'vert'
+        ],
         animations: const <AnimationClipData>[
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
         ],
         liveConstraints: const <LiveConstraintData>[
           LiveConstraintData(
@@ -2161,8 +2597,14 @@ void main() {
           StateMachineData(
             nameId: 1,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 6, kind: StateMachineInputKind.number, defaultNumber: 0.0),
-              StateMachineInputData(nameId: 7, kind: StateMachineInputKind.number, defaultNumber: 0.0),
+              StateMachineInputData(
+                  nameId: 6,
+                  kind: StateMachineInputKind.number,
+                  defaultNumber: 0.0),
+              StateMachineInputData(
+                  nameId: 7,
+                  kind: StateMachineInputKind.number,
+                  defaultNumber: 0.0),
             ],
             layers: <StateMachineLayerData>[
               // Joystick layer comes BEFORE regular animation layer
@@ -2186,7 +2628,8 @@ void main() {
                 nameId: 3,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 5, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 5, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -2220,10 +2663,21 @@ void main() {
       expect(samples[1].$2, closeTo(60.0, 1e-3));
     });
 
-    test('Solo-hidden nested SM is destroyed when hidden and restarts fresh when re-shown',
+    test(
+        'Solo-hidden nested SM is destroyed when hidden and restarts fresh when re-shown',
         () async {
       final VectorAnimationData data = _minimalDoc(
-        strings: const <String>['Root', 'Child', 'RootSM', 'ChildSM', 'L', 'Show0', 'Show1', 'Run', 'Toggle'],
+        strings: const <String>[
+          'Root',
+          'Child',
+          'RootSM',
+          'ChildSM',
+          'L',
+          'Show0',
+          'Show1',
+          'Run',
+          'Toggle'
+        ],
         compositions: const <CompositionData>[
           CompositionData(
             nameId: 0,
@@ -2231,7 +2685,11 @@ void main() {
             height: 100,
             nodes: <NodeData>[
               NodeData(id: 0, kind: NodeKind.solo, soloActiveChild: 0),
-              NodeData(id: 1, kind: NodeKind.precomp, parentIndex: 0, precompIndex: 1),
+              NodeData(
+                  id: 1,
+                  kind: NodeKind.precomp,
+                  parentIndex: 0,
+                  precompIndex: 1),
               NodeData(id: 2, kind: NodeKind.group, parentIndex: 0),
             ],
           ),
@@ -2260,7 +2718,10 @@ void main() {
                 property: AnimatedProperty.soloActiveChild,
                 valueType: KeyframeValueType.intVal,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.intVal, intValue: 0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.intVal,
+                      intValue: 0),
                 ],
               ),
             ],
@@ -2280,7 +2741,10 @@ void main() {
                 property: AnimatedProperty.soloActiveChild,
                 valueType: KeyframeValueType.intVal,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.intVal, intValue: 1),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.intVal,
+                      intValue: 1),
                 ],
               ),
             ],
@@ -2301,8 +2765,14 @@ void main() {
                 property: AnimatedProperty.positionX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0.0),
-                  KeyframeData(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 60.0),
+                  KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.0),
+                  KeyframeData(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 60.0),
                 ],
               ),
             ],
@@ -2313,15 +2783,18 @@ void main() {
             nameId: 2,
             compositionIndex: 0,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 8, kind: StateMachineInputKind.boolean),
+              StateMachineInputData(
+                  nameId: 8, kind: StateMachineInputKind.boolean),
             ],
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
                 nameId: 4,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 5, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 6, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 5, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 6, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -2329,14 +2802,20 @@ void main() {
                     fromStateIndex: 1,
                     toStateIndex: 2,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal, boolValue: true),
+                      TransitionConditionData(
+                          inputIndex: 0,
+                          op: ConditionOp.equal,
+                          boolValue: true),
                     ],
                   ),
                   StateTransitionData(
                     fromStateIndex: 2,
                     toStateIndex: 1,
                     conditions: <TransitionConditionData>[
-                      TransitionConditionData(inputIndex: 0, op: ConditionOp.equal, boolValue: false),
+                      TransitionConditionData(
+                          inputIndex: 0,
+                          op: ConditionOp.equal,
+                          boolValue: false),
                     ],
                   ),
                 ],
@@ -2352,7 +2831,8 @@ void main() {
                 nameId: 4,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 7, animationIndex: 2),
+                  StateData(
+                      kind: StateKind.animation, nameId: 7, animationIndex: 2),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -2379,7 +2859,8 @@ void main() {
       eval.advanceStateMachine(0.5);
       final NestedPrecompRuntime? firstInst = eval.nestedInstanceFor(0, 1);
       expect(firstInst, isNotNull);
-      expect(firstInst!.evaluator.nodeStatesByComp[1][0].posX, closeTo(30.0, 1e-3));
+      expect(firstInst!.evaluator.nodeStatesByComp[1][0].posX,
+          closeTo(30.0, 1e-3));
 
       // Hide child 0 via Solo -> nested instance is discarded
       rootSm.setBool('Toggle', true);
@@ -2392,12 +2873,14 @@ void main() {
       final NestedPrecompRuntime? restarted = eval.nestedInstanceFor(0, 1);
       expect(restarted, isNotNull);
       expect(identical(restarted, firstInst), isFalse);
-      expect(restarted!.evaluator.nodeStatesByComp[1][0].posX, closeTo(6.0, 1e-3));
+      expect(
+          restarted!.evaluator.nodeStatesByComp[1][0].posX, closeTo(6.0, 1e-3));
 
       anim.dispose();
     });
 
-    test('ListenerFireEvent bubbles across 3 nested levels (Grandchild -> Child -> Root)',
+    test(
+        'ListenerFireEvent bubbles across 3 nested levels (Grandchild -> Child -> Root)',
         () async {
       final VectorAnimationData data = _minimalDoc(
         strings: const <String>[
@@ -2419,13 +2902,17 @@ void main() {
             nameId: 0,
             width: 100,
             height: 100,
-            nodes: <NodeData>[NodeData(id: 0, kind: NodeKind.precomp, precompIndex: 1)],
+            nodes: <NodeData>[
+              NodeData(id: 0, kind: NodeKind.precomp, precompIndex: 1)
+            ],
           ),
           CompositionData(
             nameId: 1,
             width: 100,
             height: 100,
-            nodes: <NodeData>[NodeData(id: 0, kind: NodeKind.precomp, precompIndex: 2)],
+            nodes: <NodeData>[
+              NodeData(id: 0, kind: NodeKind.precomp, precompIndex: 2)
+            ],
           ),
           CompositionData(
             nameId: 2,
@@ -2435,9 +2922,27 @@ void main() {
           ),
         ],
         animations: const <AnimationClipData>[
-          AnimationClipData(nameId: 7, compositionIndex: 0, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(nameId: 7, compositionIndex: 1, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-          AnimationClipData(nameId: 7, compositionIndex: 2, fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 7,
+              compositionIndex: 0,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 7,
+              compositionIndex: 1,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
+          AnimationClipData(
+              nameId: 7,
+              compositionIndex: 2,
+              fps: 60,
+              inPoint: 0,
+              outPoint: 60,
+              tracks: <TrackData>[]),
         ],
         stateMachines: const <StateMachineData>[
           // Root SM (comp 0): listens for 'ev_child' on precomp node 0 -> sets RootHit=true & fires 'ev_root'
@@ -2445,14 +2950,16 @@ void main() {
             nameId: 3,
             compositionIndex: 0,
             inputs: <StateMachineInputData>[
-              StateMachineInputData(nameId: 11, kind: StateMachineInputKind.boolean),
+              StateMachineInputData(
+                  nameId: 11, kind: StateMachineInputKind.boolean),
             ],
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
                 nameId: 6,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 7, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 7, animationIndex: 0),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -2480,7 +2987,8 @@ void main() {
                 nameId: 6,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 7, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 7, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -2507,7 +3015,8 @@ void main() {
                 nameId: 6,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 7, animationIndex: 2),
+                  StateData(
+                      kind: StateKind.animation, nameId: 7, animationIndex: 2),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),

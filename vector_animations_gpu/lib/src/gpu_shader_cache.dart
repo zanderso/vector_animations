@@ -123,16 +123,20 @@ final class FlutterGpuPipelineCache {
   final bool supportsCompute;
 
   /// Compute pipeline: evaluates node tracks & local 2D affine transforms.
-  gpu.ComputePipeline? get nodeEvalPipeline => _isDisposed ? null : _nodeEvalPipeline;
+  gpu.ComputePipeline? get nodeEvalPipeline =>
+      _isDisposed ? null : _nodeEvalPipeline;
 
   /// Compute pipeline: composes world transforms, repeaters & paint tracks.
-  gpu.ComputePipeline? get instanceEvalPipeline => _isDisposed ? null : _instanceEvalPipeline;
+  gpu.ComputePipeline? get instanceEvalPipeline =>
+      _isDisposed ? null : _instanceEvalPipeline;
 
   /// Compute pipeline: interpolates morph path vertices into vertex buffer.
-  gpu.ComputePipeline? get morphEvalPipeline => _isDisposed ? null : _morphEvalPipeline;
+  gpu.ComputePipeline? get morphEvalPipeline =>
+      _isDisposed ? null : _morphEvalPipeline;
 
   /// Compute pipeline: evaluates 4-bone 2D affine LBS skinning into vertex buffer.
-  gpu.ComputePipeline? get skinEvalPipeline => _isDisposed ? null : _skinEvalPipeline;
+  gpu.ComputePipeline? get skinEvalPipeline =>
+      _isDisposed ? null : _skinEvalPipeline;
 
   /// Render pipeline: direct convex fills & stencil cover quads (solid/gradient).
   gpu.RenderPipeline get fillPipeline => _require(_fillPipeline);
@@ -157,7 +161,8 @@ final class FlutterGpuPipelineCache {
   gpu.RenderPipeline get blitPipeline => _require(_blitPipeline);
 
   /// Fullscreen NDC quad (`pos.xy, uv.xy`, 6 vertices = 96 bytes).
-  gpu.DeviceBuffer get fullscreenQuadVertices => _require(_fullscreenQuadVertices);
+  gpu.DeviceBuffer get fullscreenQuadVertices =>
+      _require(_fullscreenQuadVertices);
 
   /// 1×1 opaque white texture used when an animation has no gradient LUT or matte.
   gpu.Texture get dummyTexture => _require(_dummyTexture);
@@ -166,22 +171,28 @@ final class FlutterGpuPipelineCache {
   gpu.DeviceBuffer get dummyStorageBuffer => _require(_dummyStorageBuffer);
 
   /// Pre-bound `grad_lut` binding set for `FillFrag` pointing to [dummyTexture].
-  gpu.BindingSet get dummyFillLutBindingSet => _require(_dummyFillLutBindingSet);
+  gpu.BindingSet get dummyFillLutBindingSet =>
+      _require(_dummyFillLutBindingSet);
 
   /// Pre-bound `grad_lut` binding set for `StrokeFrag` pointing to [dummyTexture].
-  gpu.BindingSet get dummyStrokeLutBindingSet => _require(_dummyStrokeLutBindingSet);
+  gpu.BindingSet get dummyStrokeLutBindingSet =>
+      _require(_dummyStrokeLutBindingSet);
 
   /// Cached `FrameParams` uniform slot for `NodeEval`.
-  gpu.UniformSlot? get nodeEvalFrameSlot => _isDisposed ? null : _nodeEvalFrameSlot;
+  gpu.UniformSlot? get nodeEvalFrameSlot =>
+      _isDisposed ? null : _nodeEvalFrameSlot;
 
   /// Cached `FrameParams` uniform slot for `InstanceEval`.
-  gpu.UniformSlot? get instanceEvalFrameSlot => _isDisposed ? null : _instanceEvalFrameSlot;
+  gpu.UniformSlot? get instanceEvalFrameSlot =>
+      _isDisposed ? null : _instanceEvalFrameSlot;
 
   /// Cached `FrameParams` uniform slot for `MorphEval`.
-  gpu.UniformSlot? get morphEvalFrameSlot => _isDisposed ? null : _morphEvalFrameSlot;
+  gpu.UniformSlot? get morphEvalFrameSlot =>
+      _isDisposed ? null : _morphEvalFrameSlot;
 
   /// Cached `FrameParams` uniform slot for `SkinEval`.
-  gpu.UniformSlot? get skinEvalFrameSlot => _isDisposed ? null : _skinEvalFrameSlot;
+  gpu.UniformSlot? get skinEvalFrameSlot =>
+      _isDisposed ? null : _skinEvalFrameSlot;
 
   /// Cached `BlitParams` uniform slot for `BlitFrag`.
   gpu.UniformSlot get blitParamsSlot => _require(_blitParamsSlot);
@@ -346,10 +357,9 @@ final class FlutterGpuPipelineCache {
         compute ? ctx.createComputePipeline(lib['InstanceEval']!) : null;
     final gpu.ComputePipeline? morphEval =
         compute ? ctx.createComputePipeline(lib['MorphEval']!) : null;
-    final gpu.ComputePipeline? skinEval =
-        compute && lib['SkinEval'] != null
-            ? ctx.createComputePipeline(lib['SkinEval']!)
-            : null;
+    final gpu.ComputePipeline? skinEval = compute && lib['SkinEval'] != null
+        ? ctx.createComputePipeline(lib['SkinEval']!)
+        : null;
 
     // Shared 96-byte InstanceOut vertex buffer attribute definitions
     const gpu.VertexAttribute attrXform0 = gpu.VertexAttribute(
@@ -608,12 +618,30 @@ final class FlutterGpuPipelineCache {
 
     // Fullscreen NDC quad: (-1,+1) top-left -> uv (0,0), (+1,-1) bottom-right -> uv (1,1)
     final Float32List quad = Float32List.fromList(<double>[
-      -1.0, 1.0, 0.0, 0.0,
-      1.0, 1.0, 1.0, 0.0,
-      1.0, -1.0, 1.0, 1.0,
-      -1.0, 1.0, 0.0, 0.0,
-      1.0, -1.0, 1.0, 1.0,
-      -1.0, -1.0, 0.0, 1.0,
+      -1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      1.0,
+      -1.0,
+      1.0,
+      1.0,
+      -1.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      -1.0,
+      1.0,
+      1.0,
+      -1.0,
+      -1.0,
+      0.0,
+      1.0,
     ]);
     final gpu.DeviceBuffer fullscreenQuad =
         ctx.createDeviceBufferWithCopy(quad.buffer.asByteData());
@@ -624,7 +652,8 @@ final class FlutterGpuPipelineCache {
       1,
       format: gpu.PixelFormat.r8g8b8a8UNormInt,
       enableShaderReadUsage: true,
-    )..overwrite(Uint8List.fromList(<int>[255, 255, 255, 255]).buffer.asByteData());
+    )..overwrite(
+        Uint8List.fromList(<int>[255, 255, 255, 255]).buffer.asByteData());
 
     final gpu.DeviceBuffer dummySsbo =
         ctx.createDeviceBufferWithCopy(ByteData(256));

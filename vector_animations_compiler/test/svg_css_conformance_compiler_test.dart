@@ -68,7 +68,9 @@ void main() {
       });
     }
 
-    test('package:csslib AST handles attribute selectors, !important, :not(), and CSS custom properties', () {
+    test(
+        'package:csslib AST handles attribute selectors, !important, :not(), and CSS custom properties',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <style>
@@ -99,8 +101,10 @@ void main() {
       final IrTrack colorTrack = ir.animations.first.tracks.firstWhere(
         (IrTrack t) => t.property == AnimatedProperty.color,
       );
-      expect(colorTrack.keyframes.first.colorValue & 0x00FFFFFF, equals(0x00FF006E));
-      expect(colorTrack.keyframes.last.colorValue & 0x00FFFFFF, equals(0x002A9D8F));
+      expect(colorTrack.keyframes.first.colorValue & 0x00FFFFFF,
+          equals(0x00FF006E));
+      expect(colorTrack.keyframes.last.colorValue & 0x00FFFFFF,
+          equals(0x002A9D8F));
       // Keyframe `translateX(var(--shift))` -> +40px
       final IrTrack posTrack = ir.animations.first.tracks.firstWhere(
         (IrTrack t) => t.property == AnimatedProperty.position,
@@ -114,7 +118,8 @@ void main() {
       expect(animatedNodes.length, equals(1));
     });
 
-    test('path_parsing, csslib color parsing, and image_size_getter utilities', () {
+    test('path_parsing, csslib color parsing, and image_size_getter utilities',
+        () {
       // package:path_parsing — compact arc flags without whitespace + quad + close
       final (List<int> verbs, List<double> coords) =
           parseSvgPathData('M10 20a25 25 0 0150 0Q40 50 10 20Z');

@@ -237,25 +237,45 @@ IrGeometry bakeParametricToPath(IrGeometry geom) {
         coords.addAll(<double>[x + w - rx, y]);
         verbs.add(PathVerb.cubicTo);
         coords.addAll(<double>[
-          x + w - rx + ox, y, x + w, y + ry - oy, x + w, y + ry,
+          x + w - rx + ox,
+          y,
+          x + w,
+          y + ry - oy,
+          x + w,
+          y + ry,
         ]);
         verbs.add(PathVerb.lineTo);
         coords.addAll(<double>[x + w, y + h - ry]);
         verbs.add(PathVerb.cubicTo);
         coords.addAll(<double>[
-          x + w, y + h - ry + oy, x + w - rx + ox, y + h, x + w - rx, y + h,
+          x + w,
+          y + h - ry + oy,
+          x + w - rx + ox,
+          y + h,
+          x + w - rx,
+          y + h,
         ]);
         verbs.add(PathVerb.lineTo);
         coords.addAll(<double>[x + rx, y + h]);
         verbs.add(PathVerb.cubicTo);
         coords.addAll(<double>[
-          x + rx - ox, y + h, x, y + h - ry + oy, x, y + h - ry,
+          x + rx - ox,
+          y + h,
+          x,
+          y + h - ry + oy,
+          x,
+          y + h - ry,
         ]);
         verbs.add(PathVerb.lineTo);
         coords.addAll(<double>[x, y + ry]);
         verbs.add(PathVerb.cubicTo);
         coords.addAll(<double>[
-          x, y + ry - oy, x + rx - ox, y, x + rx, y,
+          x,
+          y + ry - oy,
+          x + rx - ox,
+          y,
+          x + rx,
+          y,
         ]);
         verbs.add(PathVerb.close);
       }
@@ -284,7 +304,8 @@ IrGeometry bakeParametricToPath(IrGeometry geom) {
       final double cx = geom.params.length > 2 ? geom.params[2] : 0.0;
       final double cy = geom.params.length > 3 ? geom.params[3] : 0.0;
       final double outerR = geom.params.length > 4 ? geom.params[4] : 50.0;
-      final double innerR = geom.params.length > 5 ? geom.params[5] : outerR * 0.5;
+      final double innerR =
+          geom.params.length > 5 ? geom.params[5] : outerR * 0.5;
       final double outerRound = geom.params.length > 6 ? geom.params[6] : 0.0;
       final double innerRound = geom.params.length > 7 ? geom.params[7] : 0.0;
       final double rotation = geom.params.length > 8 ? geom.params[8] : 0.0;
@@ -810,8 +831,14 @@ List<IrKeyframe> resampleSpatialBezierKeyframes(List<IrKeyframe> kfs) {
       final double mu2 = mu * mu;
       final double u2 = u * u;
       return (
-        mu2 * mu * p0x + 3.0 * mu2 * u * p1x + 3.0 * mu * u2 * p2x + u2 * u * p3x,
-        mu2 * mu * p0y + 3.0 * mu2 * u * p1y + 3.0 * mu * u2 * p2y + u2 * u * p3y,
+        mu2 * mu * p0x +
+            3.0 * mu2 * u * p1x +
+            3.0 * mu * u2 * p2x +
+            u2 * u * p3x,
+        mu2 * mu * p0y +
+            3.0 * mu2 * u * p1y +
+            3.0 * mu * u2 * p2y +
+            u2 * u * p3y,
       );
     }
 
@@ -1137,8 +1164,9 @@ final class _CubicSeg {
   }
 
   // Pad shapes with fewer subpaths using degenerate zero-length subpaths.
-  for (final List<({List<_CubicSeg> segs, double sx, double sy, bool closed})>
-      sps in allShapeSubpaths) {
+  for (final List<
+          ({List<_CubicSeg> segs, double sx, double sy, bool closed})> sps
+      in allShapeSubpaths) {
     final ({List<_CubicSeg> segs, double sx, double sy, bool closed}) anchor =
         sps.last;
     while (sps.length < maxSubpaths) {
@@ -1202,7 +1230,8 @@ final class _CubicSeg {
       final List<_CubicSeg> segs = sub.segs;
       if (segs.isEmpty) {
         for (int k = 0; k < targetSegs; k++) {
-          segs.add(_CubicSeg(sub.sx, sub.sy, sub.sx, sub.sy, sub.sx, sub.sy, sub.sx, sub.sy));
+          segs.add(_CubicSeg(
+              sub.sx, sub.sy, sub.sx, sub.sy, sub.sx, sub.sy, sub.sx, sub.sy));
         }
       } else {
         while (segs.length < targetSegs) {
@@ -1241,10 +1270,10 @@ List<List<(double, double)>> flattenGeometryToPolygons(
   IrGeometry geom, {
   double tolerance = 0.35,
 }) {
-  final IrGeometry pathG =
-      (geom.kind == GeometryKind.staticPath || geom.kind == GeometryKind.morphPath)
-          ? geom
-          : bakeParametricToPath(geom);
+  final IrGeometry pathG = (geom.kind == GeometryKind.staticPath ||
+          geom.kind == GeometryKind.morphPath)
+      ? geom
+      : bakeParametricToPath(geom);
   final List<List<(double, double)>> polys = <List<(double, double)>>[];
   List<(double, double)> cur = <(double, double)>[];
   double cx = 0.0, cy = 0.0;
@@ -1316,14 +1345,13 @@ List<List<(double, double)>> flattenGeometryToPolygons(
           final double y2 = pathG.coordinates[ci + 3];
           final double nx = pathG.coordinates[ci + 4];
           final double ny = pathG.coordinates[ci + 5];
-          final double d1 =
-              (x1 - (cx + (nx - cx) / 3.0)).abs() + (y1 - (cy + (ny - cy) / 3.0)).abs();
-          final double d2 =
-              (x2 - (cx + 2.0 * (nx - cx) / 3.0)).abs() + (y2 - (cy + 2.0 * (ny - cy) / 3.0)).abs();
+          final double d1 = (x1 - (cx + (nx - cx) / 3.0)).abs() +
+              (y1 - (cy + (ny - cy) / 3.0)).abs();
+          final double d2 = (x2 - (cx + 2.0 * (nx - cx) / 3.0)).abs() +
+              (y2 - (cy + 2.0 * (ny - cy) / 3.0)).abs();
           final double dev = math.max(d1, d2);
-          final int steps = dev < 1e-4
-              ? 1
-              : math.sqrt(dev / tolerance).ceil().clamp(2, 24);
+          final int steps =
+              dev < 1e-4 ? 1 : math.sqrt(dev / tolerance).ceil().clamp(2, 24);
           for (int s = 1; s <= steps; s++) {
             final double t = s / steps;
             final double mt = 1.0 - t;
@@ -1356,16 +1384,16 @@ double _polygonSignedArea(List<(double, double)> poly) {
   return 0.5 * a;
 }
 
-bool _pointInPolygons(double px, double py, List<List<(double, double)>> polys) {
+bool _pointInPolygons(
+    double px, double py, List<List<(double, double)>> polys) {
   bool inside = false;
   for (final List<(double, double)> poly in polys) {
     final int n = poly.length;
     for (int i = 0, j = n - 1; i < n; j = i++) {
       final (double xi, double yi) = poly[i];
       final (double xj, double yj) = poly[j];
-      final bool crosses =
-          ((yi > py) != (yj > py)) &&
-              (px < (xj - xi) * (py - yi) / ((yj - yi) + 1e-18) + xi);
+      final bool crosses = ((yi > py) != (yj > py)) &&
+          (px < (xj - xi) * (py - yi) / ((yj - yi) + 1e-18) + xi);
       if (crosses) inside = !inside;
     }
   }
@@ -1496,7 +1524,8 @@ IrGeometry? booleanMergeGeometries(
       final double dx = ex - sx, dy = ey - sy;
       final double segLen = math.sqrt(dx * dx + dy * dy);
       if (segLen < 1e-9) return 0;
-      for (final (double ox0, double oy0, double ox1, double oy1) in otherSegs) {
+      for (final (double ox0, double oy0, double ox1, double oy1)
+          in otherSegs) {
         final double rx = ox1 - ox0, ry = oy1 - oy0;
         final double rLenSq = rx * rx + ry * ry;
         if (rLenSq < 1e-12) continue;
@@ -1537,7 +1566,9 @@ IrGeometry? booleanMergeGeometries(
           final double ey = y0 + (y1 - y0) * t1;
           final int shared = sharedBoundaryDir(sx, sy, ex, ey, otherSegs);
           if (shared != 0) {
-            if (!isA) continue; // Only emit shared boundary edges once (from A).
+            if (!isA) {
+              continue; // Only emit shared boundary edges once (from A).
+            }
             switch (mmMode) {
               case 2: // Union: keep same-direction outer shared walls only.
               case 4: // Intersect: keep same-direction shared walls only.
@@ -1688,10 +1719,10 @@ List<(List<(double, double)>, bool)> _flattenGeometrySubpaths(
   IrGeometry geom, {
   double tolerance = 0.25,
 }) {
-  final IrGeometry pathG =
-      (geom.kind == GeometryKind.staticPath || geom.kind == GeometryKind.morphPath)
-          ? geom
-          : bakeParametricToPath(geom);
+  final IrGeometry pathG = (geom.kind == GeometryKind.staticPath ||
+          geom.kind == GeometryKind.morphPath)
+      ? geom
+      : bakeParametricToPath(geom);
   final List<(List<(double, double)>, bool)> subpaths =
       <(List<(double, double)>, bool)>[];
   List<(double, double)> cur = <(double, double)>[];
@@ -1765,11 +1796,10 @@ List<(List<(double, double)>, bool)> _flattenGeometrySubpaths(
           final double y2 = pathG.coordinates[ci + 3];
           final double nx = pathG.coordinates[ci + 4];
           final double ny = pathG.coordinates[ci + 5];
-          final double d1 =
-              (x1 - (cx + (nx - cx) / 3.0)).abs() + (y1 - (cy + (ny - cy) / 3.0)).abs();
-          final double d2 =
-              (x2 - (cx + 2.0 * (nx - cx) / 3.0)).abs() +
-                  (y2 - (cy + 2.0 * (ny - cy) / 3.0)).abs();
+          final double d1 = (x1 - (cx + (nx - cx) / 3.0)).abs() +
+              (y1 - (cy + (ny - cy) / 3.0)).abs();
+          final double d2 = (x2 - (cx + 2.0 * (nx - cx) / 3.0)).abs() +
+              (y2 - (cy + 2.0 * (ny - cy) / 3.0)).abs();
           final int steps =
               math.sqrt(math.max(d1, d2) / tolerance).ceil().clamp(2, 40);
           for (int s = 1; s <= steps; s++) {
@@ -1836,10 +1866,10 @@ void _appendOffsetJoin(
   }
 
   if (lineJoin == 2) {
-    final double a1 = math.atan2(n1y * (offset >= 0 ? 1.0 : -1.0),
-        n1x * (offset >= 0 ? 1.0 : -1.0));
-    final double a2 = math.atan2(n2y * (offset >= 0 ? 1.0 : -1.0),
-        n2x * (offset >= 0 ? 1.0 : -1.0));
+    final double a1 = math.atan2(
+        n1y * (offset >= 0 ? 1.0 : -1.0), n1x * (offset >= 0 ? 1.0 : -1.0));
+    final double a2 = math.atan2(
+        n2y * (offset >= 0 ? 1.0 : -1.0), n2x * (offset >= 0 ? 1.0 : -1.0));
     double da = a2 - a1;
     while (da > math.pi) {
       da -= 2 * math.pi;
@@ -1915,7 +1945,8 @@ IrGeometry applyOffsetPathModifier(
         final (double n2x, double n2y) = normals[i];
         final (double vx, double vy) = poly[i];
         final double cross = n1x * n2y - n1y * n2x;
-        final bool isOuter = (cross * areaSign * (amount >= 0 ? 1.0 : -1.0)) > 0;
+        final bool isOuter =
+            (cross * areaSign * (amount >= 0 ? 1.0 : -1.0)) > 0;
         _appendOffsetJoin(
           outPts,
           vx: vx,
@@ -2065,22 +2096,64 @@ IrGeometry applyZigZagModifier(
   int pointType = 1, // 1=corner, 2=smooth
 }) {
   if (size.abs() < 1e-4) return geom;
-  final IrGeometry pathG =
-      (geom.kind == GeometryKind.staticPath || geom.kind == GeometryKind.morphPath)
-          ? geom
-          : bakeParametricToPath(geom);
+  final IrGeometry pathG = (geom.kind == GeometryKind.staticPath ||
+          geom.kind == GeometryKind.morphPath)
+      ? geom
+      : bakeParametricToPath(geom);
   final int ridgeCount = ridges.round();
   if (ridgeCount <= 0) return pathG;
   final int segSub = ridgeCount + 1;
 
   // Parse each subpath into explicit cubic segments so both polygonal and
   // curved paths zigzag accurately.
-  final List<(List<({double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1, double y1})>, bool)>
-      subpaths =
-      <(List<({double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1, double y1})>, bool)>[];
-  List<({double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1, double y1})>
-      curSegs =
-      <({double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1, double y1})>[];
+  final List<
+      (
+        List<
+            ({
+              double x0,
+              double y0,
+              double c1x,
+              double c1y,
+              double c2x,
+              double c2y,
+              double x1,
+              double y1
+            })>,
+        bool
+      )> subpaths = <(
+    List<
+        ({
+          double x0,
+          double y0,
+          double c1x,
+          double c1y,
+          double c2x,
+          double c2y,
+          double x1,
+          double y1
+        })>,
+    bool
+  )>[];
+  List<
+      ({
+        double x0,
+        double y0,
+        double c1x,
+        double c1y,
+        double c2x,
+        double c2y,
+        double x1,
+        double y1
+      })> curSegs = <({
+    double x0,
+    double y0,
+    double c1x,
+    double c1y,
+    double c2x,
+    double c2y,
+    double x1,
+    double y1
+  })>[];
   double sx = 0.0, sy = 0.0, px = 0.0, py = 0.0;
   int ci = 0;
 
@@ -2104,7 +2177,16 @@ IrGeometry applyZigZagModifier(
       case PathVerb.moveTo:
         if (curSegs.isNotEmpty) {
           subpaths.add((curSegs, false));
-          curSegs = <({double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1, double y1})>[];
+          curSegs = <({
+            double x0,
+            double y0,
+            double c1x,
+            double c1y,
+            double c2x,
+            double c2y,
+            double x1,
+            double y1
+          })>[];
         }
         if (ci + 2 <= pathG.coordinates.length) {
           sx = px = pathG.coordinates[ci];
@@ -2166,7 +2248,16 @@ IrGeometry applyZigZagModifier(
         addLineSeg(px, py, sx, sy);
         if (curSegs.isNotEmpty) {
           subpaths.add((curSegs, true));
-          curSegs = <({double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1, double y1})>[];
+          curSegs = <({
+            double x0,
+            double y0,
+            double c1x,
+            double c1y,
+            double c2x,
+            double c2y,
+            double x1,
+            double y1
+          })>[];
         }
         px = sx;
         py = sy;
@@ -2175,7 +2266,16 @@ IrGeometry applyZigZagModifier(
   if (curSegs.isNotEmpty) subpaths.add((curSegs, false));
 
   (double x, double y, double tx, double ty) evalSeg(
-    ({double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1, double y1}) s,
+    ({
+      double x0,
+      double y0,
+      double c1x,
+      double c1y,
+      double c2x,
+      double c2y,
+      double x1,
+      double y1
+    }) s,
     double t,
   ) {
     final double mt = 1.0 - t;
@@ -2206,8 +2306,20 @@ IrGeometry applyZigZagModifier(
   final List<int> verbs = <int>[];
   final List<double> coords = <double>[];
 
-  for (final (List<({double x0, double y0, double c1x, double c1y, double c2x, double c2y, double x1, double y1})> segs, bool closed)
-      in subpaths) {
+  for (final (
+        List<
+            ({
+              double x0,
+              double y0,
+              double c1x,
+              double c1y,
+              double c2x,
+              double c2y,
+              double x1,
+              double y1
+            })> segs,
+        bool closed
+      ) in subpaths) {
     if (segs.isEmpty) continue;
     final int nSegs = segs.length;
 
@@ -2236,7 +2348,8 @@ IrGeometry applyZigZagModifier(
       final double handleMag = stepLen * 0.5;
 
       // Corner vertex at s = 0: average incoming & outgoing unit tangents.
-      final (double ax, double ay, double outTx, double outTy) = evalSeg(seg, 0.0);
+      final (double ax, double ay, double outTx, double outTy) =
+          evalSeg(seg, 0.0);
       double cornerTx = outTx, cornerTy = outTy;
       if (closed || i > 0) {
         final prevSeg = segs[(i - 1 + nSegs) % nSegs];
@@ -2282,7 +2395,8 @@ IrGeometry applyZigZagModifier(
             (lastSeg.y1 - lastSeg.y0) * (lastSeg.y1 - lastSeg.y0),
       );
       final double handleMag = (segLen / segSub) * 0.5;
-      final (double ex, double ey, double tx, double ty) = evalSeg(lastSeg, 1.0);
+      final (double ex, double ey, double tx, double ty) =
+          evalSeg(lastSeg, 1.0);
       final double nx = areaSign * ty;
       final double ny = -areaSign * tx;
       zigPts.add((
@@ -2336,10 +2450,10 @@ IrGeometry applyPuckerBloatModifier(
   required double amountPercent,
 }) {
   if (amountPercent.abs() < 1e-4) return geom;
-  final IrGeometry pathG =
-      (geom.kind == GeometryKind.staticPath || geom.kind == GeometryKind.morphPath)
-          ? geom
-          : bakeParametricToPath(geom);
+  final IrGeometry pathG = (geom.kind == GeometryKind.staticPath ||
+          geom.kind == GeometryKind.morphPath)
+      ? geom
+      : bakeParametricToPath(geom);
   final double factor = amountPercent / 100.0;
 
   // After Effects Pucker & Bloat transforms anchors and handles relative to
@@ -2422,10 +2536,10 @@ IrGeometry applyPuckerBloatModifier(
           final double qy = pathG.coordinates[ci + 1];
           final double nx = pathG.coordinates[ci + 2];
           final double ny = pathG.coordinates[ci + 3];
-          final (double c1x, double c1y) =
-              moveHandle(px + 2.0 / 3.0 * (qx - px), py + 2.0 / 3.0 * (qy - py));
-          final (double c2x, double c2y) =
-              moveHandle(nx + 2.0 / 3.0 * (qx - nx), ny + 2.0 / 3.0 * (qy - ny));
+          final (double c1x, double c1y) = moveHandle(
+              px + 2.0 / 3.0 * (qx - px), py + 2.0 / 3.0 * (qy - py));
+          final (double c2x, double c2y) = moveHandle(
+              nx + 2.0 / 3.0 * (qx - nx), ny + 2.0 / 3.0 * (qy - ny));
           final (double ex, double ey) = moveAnchor(nx, ny);
           verbs.add(PathVerb.cubicTo);
           coords.addAll(<double>[c1x, c1y, c2x, c2y, ex, ey]);
@@ -2512,7 +2626,8 @@ IrGeometry applyTwistModifier(
     for (int i = 0; i < edgeCount; i++) {
       final (double x0, double y0) = poly[i];
       final (double x1, double y1) = poly[(i + 1) % poly.length];
-      final double len = math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+      final double len =
+          math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
       final int sub = (len / 6.0).ceil().clamp(1, 16);
       for (int s = 0; s < sub; s++) {
         final double t = s / sub;

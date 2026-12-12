@@ -27,7 +27,9 @@ void main() {
   ]);
 
   group('T6.6 — Gradients & tight Bézier bounds', () {
-    test('gradientTransform wires into IrShader.transform for userSpaceOnUse and OBB', () {
+    test(
+        'gradientTransform wires into IrShader.transform for userSpaceOnUse and OBB',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <defs>
@@ -63,7 +65,9 @@ void main() {
       expect(s2.transform![5], closeTo(20.0, 1e-4));
     });
 
-    test('href / xlink:href gradient inheritance copies stops, attrs, and guards cycles', () {
+    test(
+        'href / xlink:href gradient inheritance copies stops, attrs, and guards cycles',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100">
   <defs>
@@ -105,8 +109,8 @@ void main() {
 </svg>
 ''';
       final IrDocument doc = frontend.compile(svg);
-      final IrNode box =
-          doc.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'box');
+      final IrNode box = doc.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'box');
       final IrShader s = doc.shaders[doc.paints[box.paintIds.first].shaderId!];
       expect(s.kind, equals(ShaderKind.radialGradient));
       expect(s.startX, closeTo(70.0, 1e-4)); // 20 + 0.5*100
@@ -117,7 +121,9 @@ void main() {
       expect(s.focalRadius, closeTo(10.0, 1e-4)); // 0.1 * max(100, 80)
     });
 
-    test('<stop> supports stylesheet rules, CSS var(), currentColor, and monotonic offset clamping', () {
+    test(
+        '<stop> supports stylesheet rules, CSS var(), currentColor, and monotonic offset clamping',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" color="#112233">
   <style>
@@ -147,7 +153,9 @@ void main() {
       expect(s.colors[1], equals(0xFF112233));
     });
 
-    test('tight Bézier bounding box computes exact curve extrema instead of control-point hull', () {
+    test(
+        'tight Bézier bounding box computes exact curve extrema instead of control-point hull',
+        () {
       // Cubic Bézier from (0, 0) to (100, 0) with control points at (0, 200) and (100, 200).
       // Control hull maxY = 200, but true curve maxY at t=0.5 is 3*(0.25)*(0.5)*200*2 = 150!
       const String svg = '''
@@ -189,8 +197,8 @@ void main() {
       expect(link.kind, equals(NodeKind.group));
       expect(link.blendMode, equals(CodecBlendMode.multiply));
 
-      final IrNode box =
-          doc.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'box');
+      final IrNode box = doc.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'box');
       expect(box.parentId, equals(link.id));
       // paint-order="stroke fill" -> stroke paint comes BEFORE fill paint!
       expect(box.paintIds.length, equals(2));
@@ -199,7 +207,9 @@ void main() {
       expect(doc.paints[box.paintIds[1]].color, equals(0xFF123456));
     });
 
-    test('inherit keyword and visibility="visible" overriding ancestor visibility="hidden"', () {
+    test(
+        'inherit keyword and visibility="visible" overriding ancestor visibility="hidden"',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <g id="hidParent" visibility="hidden" opacity="0.5">
@@ -223,7 +233,8 @@ void main() {
       final IrNode staysHidden = doc.compositions.first.nodes
           .firstWhere((IrNode n) => n.name == 'staysHidden');
 
-      expect(hidParent.visible, isTrue, reason: 'Must stay traversable for visible descendant');
+      expect(hidParent.visible, isTrue,
+          reason: 'Must stay traversable for visible descendant');
       expect(stillHidden.visible, isFalse);
       expect(revealed.visible, isTrue);
       expect(revealed.opacity, closeTo(0.5, 1e-4));
@@ -231,7 +242,9 @@ void main() {
       expect(staysHidden.visible, isFalse);
     });
 
-    test('pathLength scaling, odd-length static stroke-dasharray doubling, % opacity & % dasharray', () {
+    test(
+        'pathLength scaling, odd-length static stroke-dasharray doubling, % opacity & % dasharray',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <line id="plLine" x1="0" y1="0" x2="100" y2="0" pathLength="10"
@@ -267,7 +280,9 @@ void main() {
       expect(pctStroke.dashOffset, closeTo(20.0, 1e-4));
     });
 
-    test('CSS length units convert px, pt, pc, in, cm, mm, em, rem, and % accurately', () {
+    test(
+        'CSS length units convert px, pt, pc, in, cm, mm, em, rem, and % accurately',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" font-size="20">
   <g font-size="10">
@@ -290,13 +305,17 @@ void main() {
       final IrGeometry g2 = doc.geometries[u2.geometryIds.first];
       expect(g2.params[0], closeTo(96.0, 1e-2)); // 25.4mm = 96px
       expect(g2.params[1], closeTo(20.0, 1e-3)); // 2em @ font-size 10 = 20px
-      expect(g2.params[2], closeTo(40.0, 1e-3)); // 2rem @ root font-size 20 = 40px
-      expect(g2.params[3], closeTo(50.0, 1e-3)); // 50% of viewport height 100 = 50px
+      expect(
+          g2.params[2], closeTo(40.0, 1e-3)); // 2rem @ root font-size 20 = 40px
+      expect(g2.params[3],
+          closeTo(50.0, 1e-3)); // 50% of viewport height 100 = 50px
     });
   });
 
   group('T6.6 — Clips, masks, CSS filters, images, fonts, text & markers', () {
-    test('clipPathUnits="objectBoundingBox", child transform, and <use> inside <clipPath>', () {
+    test(
+        'clipPathUnits="objectBoundingBox", child transform, and <use> inside <clipPath>',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
   <defs>
@@ -315,10 +334,12 @@ void main() {
       final IrGeometry clipG = doc.geometries[target.masks.first.geometryId];
       // [0.25..0.75] x [0.25..0.75] mapped to bbox (20, 40, 100, 80) -> [45..95] x [60..100]
       final List<double> xs = <double>[
-        for (int i = 0; i < clipG.coordinates.length; i += 2) clipG.coordinates[i],
+        for (int i = 0; i < clipG.coordinates.length; i += 2)
+          clipG.coordinates[i],
       ];
       final List<double> ys = <double>[
-        for (int i = 1; i < clipG.coordinates.length; i += 2) clipG.coordinates[i],
+        for (int i = 1; i < clipG.coordinates.length; i += 2)
+          clipG.coordinates[i],
       ];
       expect(xs.reduce(math.min), closeTo(45.0, 1e-3));
       expect(xs.reduce(math.max), closeTo(95.0, 1e-3));
@@ -326,7 +347,9 @@ void main() {
       expect(ys.reduce(math.max), closeTo(100.0, 1e-3));
     });
 
-    test('maskUnits, maskContentUnits="objectBoundingBox", and _resolveSvgMask alignment with shapeTf', () {
+    test(
+        'maskUnits, maskContentUnits="objectBoundingBox", and _resolveSvgMask alignment with shapeTf',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
   <style>
@@ -349,7 +372,8 @@ void main() {
           .firstWhere((IrNode n) => n.name == 'masked');
       expect(masked.matteMode, equals(MatteMode.luma));
       expect(masked.matteSourceNodeId, greaterThanOrEqualTo(0));
-      final IrNode matteSrc = doc.compositions.first.nodes[masked.matteSourceNodeId];
+      final IrNode matteSrc =
+          doc.compositions.first.nodes[masked.matteSourceNodeId];
       // Matte source must carry the exact same shapeTf (fill-box scale(2) around (70, 70))!
       expect(matteSrc.transform.affineMatrix, isNotNull);
       expect(
@@ -365,10 +389,13 @@ void main() {
       // maskContentUnits="objectBoundingBox" -> child group maps [0..1] to (50, 50, 40, 40)
       final IrNode obbGroup = doc.compositions.first.nodes
           .firstWhere((IrNode n) => n.parentId == matteSrc.id);
-      expect(obbGroup.transform.affineMatrix, equals(<double>[40, 0, 0, 40, 50, 50]));
+      expect(obbGroup.transform.affineMatrix,
+          equals(<double>[40, 0, 0, 40, 50, 50]));
     });
 
-    test('all 10 CSS filter: functions lower to gaussianBlur, dropShadow, and colorMatrix', () {
+    test(
+        'all 10 CSS filter: functions lower to gaussianBlur, dropShadow, and colorMatrix',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <rect id="fAll" x="0" y="0" width="50" height="50" fill="red"
@@ -408,7 +435,9 @@ void main() {
       expect(fxs[9].params[18], closeTo(0.5, 1e-4));
     });
 
-    test('<image preserveAspectRatio> handles meet, slice, and none alignment + clipping', () {
+    test(
+        '<image preserveAspectRatio> handles meet, slice, and none alignment + clipping',
+        () {
       final String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <image id="imgMeet" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,$png2x1B64"/>
@@ -448,10 +477,19 @@ void main() {
       expect(doc1.images.length, equals(1));
     });
 
-    test('inline @font-face base64 data URI parses into doc.fonts (IrFontAsset)', () {
+    test(
+        'inline @font-face base64 data URI parses into doc.fonts (IrFontAsset)',
+        () {
       // Synthetic SFNT header bytes encoded as base64
       final String fakeFontB64 = base64Encode(<int>[
-        0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x10,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x00,
+        0x10,
       ]);
       final String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
@@ -470,7 +508,9 @@ void main() {
       expect(doc.fonts.first.bytes.length, equals(8));
     });
 
-    test('<tspan> lowers into IrTextRun, honors dominant-baseline and root <text dx dy>', () {
+    test(
+        '<tspan> lowers into IrTextRun, honors dominant-baseline and root <text dx dy>',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">
   <text id="tInline" x="10" y="50" dx="5" dy="-2" font-size="20" dominant-baseline="middle" fill="#111111">
@@ -495,7 +535,9 @@ void main() {
       expect(doc.paints[cfg.runs[1].fillPaintId!].color, equals(0xFFFF0000));
     });
 
-    test('<marker> supports marker-start, marker-mid, marker-end with orient auto/auto-start-reverse/angle', () {
+    test(
+        '<marker> supports marker-start, marker-mid, marker-end with orient auto/auto-start-reverse/angle',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
   <defs>
@@ -518,7 +560,8 @@ void main() {
       final List<IrNode> dotMarkers = doc.compositions.first.nodes
           .where((IrNode n) => n.name == 'marker_dot')
           .toList();
-      expect(arrowMarkers.length, equals(2), reason: 'start + end arrow markers');
+      expect(arrowMarkers.length, equals(2),
+          reason: 'start + end arrow markers');
       expect(dotMarkers.length, equals(1), reason: 'mid dot marker');
 
       // Start marker at (10, 10) with orient="auto-start-reverse" along +X (0 rad) -> reversed to pi rad!

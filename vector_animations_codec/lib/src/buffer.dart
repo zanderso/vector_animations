@@ -343,7 +343,8 @@ final class AnimationReadBuffer {
   /// Reads [count] raw bytes as a view.
   Uint8List getBytes(int count) {
     _checkBounds(count);
-    final Uint8List slice = Uint8List.sublistView(_bytes, _offset, _offset + count);
+    final Uint8List slice =
+        Uint8List.sublistView(_bytes, _offset, _offset + count);
     _offset += count;
     return slice;
   }

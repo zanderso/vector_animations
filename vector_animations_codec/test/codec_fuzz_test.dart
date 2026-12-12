@@ -52,7 +52,16 @@ VectorAnimationData _buildFuzzSeedVanim({int flags = CodecFlags.none}) {
           PathVerb.close,
         ]),
         coordinates: Float32List.fromList(<double>[
-          0, 0, 50, 0, 60, 10, 70, 40, 50, 50,
+          0,
+          0,
+          50,
+          0,
+          60,
+          10,
+          70,
+          40,
+          50,
+          50,
         ]),
       ),
     ],
@@ -109,7 +118,9 @@ VectorAnimationData _buildFuzzSeedVanim({int flags = CodecFlags.none}) {
             geometryIds: Uint16List.fromList(<int>[0, 1]),
             paintIds: Uint16List.fromList(<int>[0, 1]),
             effectIds: Uint16List.fromList(<int>[0]),
-            masks: <MaskData>[const MaskData(geometryId: 0, mode: MaskMode.add)],
+            masks: <MaskData>[
+              const MaskData(geometryId: 0, mode: MaskMode.add)
+            ],
           ),
           NodeData(
             id: 2,
@@ -219,7 +230,18 @@ VgpuData _buildFuzzSeedVgpu() {
     imageIndices: Uint32List(0),
     gradLutRgba: Uint8List(256 * 4),
     commands: Int32List.fromList(<int>[
-      VgpuCmdOp.drawFillDirect, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      VgpuCmdOp.drawFillDirect,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
     ]),
     images: <VgpuImageAsset>[
       VgpuImageAsset(
@@ -268,7 +290,8 @@ void main() {
           } on FormatException {
             // Expected for malformed/truncated buffers
           } catch (e) {
-            fail('Unexpected non-FormatException on VANIM truncation len=$len: $e');
+            fail(
+                'Unexpected non-FormatException on VANIM truncation len=$len: $e');
           }
         }
       }
@@ -286,7 +309,8 @@ void main() {
               mutated[idx] ^= 1 << rng.nextInt(8);
             }
           case 1: // Extreme varuint injection (0xFF runs inside payload)
-            final int start = math.min(mutated.length - 1, 12 + rng.nextInt(math.max(1, mutated.length - 12)));
+            final int start = math.min(mutated.length - 1,
+                12 + rng.nextInt(math.max(1, mutated.length - 12)));
             final int run = math.min(10, mutated.length - start);
             for (int k = 0; k < run; k++) {
               mutated[start + k] = k == run - 1 ? 0x7F : 0xFF;
@@ -320,7 +344,8 @@ void main() {
         } on FormatException {
           // Expected
         } catch (e) {
-          fail('Unexpected non-FormatException on VANIM mutation #$i (mode=$mode): $e');
+          fail(
+              'Unexpected non-FormatException on VANIM mutation #$i (mode=$mode): $e');
         }
       }
 
@@ -347,7 +372,8 @@ void main() {
           } on FormatException {
             // Expected
           } catch (e) {
-            fail('Unexpected non-FormatException on VGPU truncation len=$len: $e');
+            fail(
+                'Unexpected non-FormatException on VGPU truncation len=$len: $e');
           }
         }
       }

@@ -60,8 +60,7 @@ class _VectorAnimationControlsState extends State<VectorAnimationControls> {
   bool get verticalStateMachineLayout => widget.verticalStateMachineLayout;
 
   _StateMachineMeta? _getCachedStateMachineMeta() {
-    final StateMachineData? sm =
-        controller.evaluator?.stateMachine?.machine;
+    final StateMachineData? sm = controller.evaluator?.stateMachine?.machine;
     final VectorAnimationData? data = controller.animation?.data;
     if (identical(sm, _cachedSm) && identical(data, _cachedData)) {
       return _cachedMeta;
@@ -307,7 +306,8 @@ class _VectorAnimationControlsState extends State<VectorAnimationControls> {
       case StateMachineInputKind.number:
         final double val = controller.getNumberInput(name) ?? 0.0;
         final double minVal = inp.minValue;
-        final double maxVal = inp.maxValue > minVal ? inp.maxValue : minVal + 1.0;
+        final double maxVal =
+            inp.maxValue > minVal ? inp.maxValue : minVal + 1.0;
         final int? divisions = inp.divisions;
         final String displayVal = divisions != null
             ? val.round().toString()

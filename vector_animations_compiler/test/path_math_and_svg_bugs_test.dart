@@ -11,7 +11,8 @@ void main() {
   const SvgAnimationFrontend frontend = SvgAnimationFrontend();
 
   group('T6.5 — path_math.dart bugs & hardening', () {
-    test('parseSvgTransform parses grad before rad (100grad == 90deg == pi/2)', () {
+    test('parseSvgTransform parses grad before rad (100grad == 90deg == pi/2)',
+        () {
       final Affine2D rotGrad = parseSvgTransform('rotate(100grad)');
       expect(rotGrad.a, closeTo(math.cos(math.pi / 2), 1e-6));
       expect(rotGrad.b, closeTo(math.sin(math.pi / 2), 1e-6));
@@ -30,7 +31,8 @@ void main() {
       expect(skewGrad.c, closeTo(math.tan(math.pi / 4), 1e-6));
     });
 
-    test('bakeParametricToPath safely rejects negative or zero rect dimensions', () {
+    test('bakeParametricToPath safely rejects negative or zero rect dimensions',
+        () {
       final IrGeometry negW = IrGeometry(
         kind: GeometryKind.rect,
         params: <double>[0, 0, -20, 40, 5, 5],
@@ -49,7 +51,9 @@ void main() {
       expect(bakedZeroH.coordinates, isEmpty);
     });
 
-    test('sampleCubicEasingCurve uses bisection fallback on steep/zero-slope curves', () {
+    test(
+        'sampleCubicEasingCurve uses bisection fallback on steep/zero-slope curves',
+        () {
       // Steep curve where derivative dX/dt = 0 at t=0.5 (x1=1, x2=0 -> x(t) = 3t^2 - 2t^3? Wait:
       // cubic-bezier(0.0, 1.0, 1.0, 0.0) has dX/dt = 0 at t=0 and t=1;
       // cubic-bezier(1.0, 0.0, 0.0, 1.0) has dX/dt = 0 at t=0.5!)
@@ -60,7 +64,8 @@ void main() {
         expect(y, inInclusiveRange(0.0, 1.0));
       }
       // At x=0.5, symmetric curve (1, 0, 0, 1) must evaluate to exactly 0.5.
-      expect(sampleCubicEasingCurve(0.5, 1.0, 0.0, 0.0, 1.0), closeTo(0.5, 1e-4));
+      expect(
+          sampleCubicEasingCurve(0.5, 1.0, 0.0, 0.0, 1.0), closeTo(0.5, 1e-4));
 
       // Verify exact inverse accuracy on very steep ease-in-out (0.99, 0, 0.01, 1)
       const double sx1 = 0.99, sy1 = 0.0, sx2 = 0.01, sy2 = 1.0;
@@ -75,19 +80,17 @@ void main() {
     test('harmonizeMorphPaths preserves multi-subpath moveTo contours', () {
       // Two-subpath shape (outer square + inner triangle) morphing to
       // two-subpath shape (outer triangle + inner square).
-      final (List<int> v1, List<double> c1) =
-          parseSvgPathData('M0 0 L100 0 L100 100 L0 100 Z M25 25 L75 25 L50 75 Z');
-      final (List<int> v2, List<double> c2) =
-          parseSvgPathData('M0 0 L100 0 L50 100 Z M20 20 L80 20 L80 80 L20 80 Z');
+      final (List<int> v1, List<double> c1) = parseSvgPathData(
+          'M0 0 L100 0 L100 100 L0 100 Z M25 25 L75 25 L50 75 Z');
+      final (List<int> v2, List<double> c2) = parseSvgPathData(
+          'M0 0 L100 0 L50 100 Z M20 20 L80 20 L80 80 L20 80 Z');
 
       final (List<int> verbs, List<List<double>> coords) = harmonizeMorphPaths(
         <(List<int>, List<double>)>[(v1, c1), (v2, c2)],
       );
 
-      final int moveCount =
-          verbs.where((int v) => v == PathVerb.moveTo).length;
-      final int closeCount =
-          verbs.where((int v) => v == PathVerb.close).length;
+      final int moveCount = verbs.where((int v) => v == PathVerb.moveTo).length;
+      final int closeCount = verbs.where((int v) => v == PathVerb.close).length;
       expect(moveCount, equals(2), reason: 'Both subpaths must stay distinct');
       expect(closeCount, equals(2), reason: 'Both closed subpaths must close');
       expect(coords.length, equals(2));
@@ -103,7 +106,8 @@ void main() {
       expect(coords[0].length, equals(expectedCoords));
     });
 
-    test('booleanMergeGeometries handles hole orientation and collinear edges', () {
+    test('booleanMergeGeometries handles hole orientation and collinear edges',
+        () {
       // 1. Subtract inner square from outer square -> 2 contours (outer CW, hole CCW)
       final IrGeometry outer = IrGeometry(
         kind: GeometryKind.rect,
@@ -183,7 +187,9 @@ void main() {
       expect(flattenGeometryToPolygons(emptyDiff!), isEmpty);
     });
 
-    test('applyZigZagModifier and applyPuckerBloatModifier bounds-check malformed coordinates', () {
+    test(
+        'applyZigZagModifier and applyPuckerBloatModifier bounds-check malformed coordinates',
+        () {
       final IrGeometry truncated = IrGeometry(
         kind: GeometryKind.staticPath,
         verbs: <int>[
@@ -227,7 +233,9 @@ void main() {
       expect(rotTrack.keyframes.last.scalarValue, closeTo(math.pi / 2, 1e-4));
     });
 
-    test('CSS alternate infinite and SMIL repeating loops preserve cubic-bezier easing on cycles 2+', () {
+    test(
+        'CSS alternate infinite and SMIL repeating loops preserve cubic-bezier easing on cycles 2+',
+        () {
       // Two animations: one with 1s alternate (=2s ping-pong cycle), one with 4s
       // duration so the 2s alternate animation gets tiled to cycle 2!
       const String cssSvg = '''
@@ -249,8 +257,8 @@ void main() {
 </svg>
 ''';
       final IrDocument doc = frontend.compile(cssSvg);
-      final IrNode nodeA = doc.compositions.first.nodes
-          .firstWhere((IrNode n) => n.name == 'a');
+      final IrNode nodeA =
+          doc.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'a');
       final IrTrack opTrack = doc.animations.first.tracks.firstWhere(
         (IrTrack t) =>
             t.targetId == nodeA.id && t.property == AnimatedProperty.opacity,
@@ -288,7 +296,9 @@ void main() {
       expect(smilSeam2.easingY1, closeTo(0.1, 1e-3));
     });
 
-    test('viewBox minX/minY, viewport scaling, preserveAspectRatio, % root dims & nested <svg>', () {
+    test(
+        'viewBox minX/minY, viewport scaling, preserveAspectRatio, % root dims & nested <svg>',
+        () {
       // 1. Non-zero minX/minY viewBox="-50 -50 100 100"
       const String centeredSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100">
@@ -389,7 +399,8 @@ void main() {
       // Child viewBox group scales 40x20 -> 80x40 (scale 2x, 2y)
       final IrNode childRect = docNested.compositions.first.nodes
           .firstWhere((IrNode n) => n.name == 'childRect');
-      final IrNode vbParent = docNested.compositions.first.nodes[childRect.parentId];
+      final IrNode vbParent =
+          docNested.compositions.first.nodes[childRect.parentId];
       expect(vbParent.parentId, equals(innerSvgNode.id));
       expect(vbParent.transform.affineMatrix![0], closeTo(2.0, 1e-4));
       expect(vbParent.transform.affineMatrix![3], closeTo(2.0, 1e-4));
@@ -411,7 +422,9 @@ void main() {
       expect(names, contains('ok'));
     });
 
-    test('<pattern patternTransform> separates clip mask group from patternTransform group and avoids resource leaks', () {
+    test(
+        '<pattern patternTransform> separates clip mask group from patternTransform group and avoids resource leaks',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <defs>
@@ -472,7 +485,9 @@ void main() {
       );
     });
 
-    test('<use> detects cycles safely, preserves <g> target attributes/animations, and root <svg> supports animations', () {
+    test(
+        '<use> detects cycles safely, preserves <g> target attributes/animations, and root <svg> supports animations',
+        () {
       // 1. Direct & mutual cyclic <use> does not overflow stack
       const String cyclicSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
@@ -540,7 +555,9 @@ void main() {
       );
     });
 
-    test('feDropShadow parses two-value stdDeviation and defaults flood-color to opaque black', () {
+    test(
+        'feDropShadow parses two-value stdDeviation and defaults flood-color to opaque black',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
   <defs>
@@ -552,8 +569,8 @@ void main() {
 </svg>
 ''';
       final IrDocument doc = frontend.compile(svg);
-      final IrEffect fx =
-          doc.effects.firstWhere((IrEffect e) => e.kind == EffectKind.dropShadow);
+      final IrEffect fx = doc.effects
+          .firstWhere((IrEffect e) => e.kind == EffectKind.dropShadow);
       expect(fx.params[0], closeTo(3.0, 1e-4));
       expect(fx.params[1], closeTo(5.0, 1e-4));
       expect(fx.params[2], closeTo(6.0, 1e-4)); // mean of 4 and 8
@@ -578,7 +595,9 @@ void main() {
       );
     });
 
-    test('_keyframesDiffer distinguishes boolVal keyframes on repeating/tiled tracks', () {
+    test(
+        '_keyframesDiffer distinguishes boolVal keyframes on repeating/tiled tracks',
+        () {
       // A <set> visibility toggle + an infinite animation triggers tiling/diff checks;
       // also test a multi-cycle boolVal difference directly via repeating <set> check.
       const String svg = '''

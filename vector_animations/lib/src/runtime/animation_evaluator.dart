@@ -391,6 +391,7 @@ final class AnimationEvaluator {
       gv[i] = lf.gapV;
     }
   }
+
   bool _hasFlexOffsets = false;
   List<List<int>>? _flexOffsetXNodesByComp;
   List<List<int>>? _flexOffsetYNodesByComp;
@@ -404,9 +405,8 @@ final class AnimationEvaluator {
     final List<LiveConstraintData> lcs = animation.data.liveConstraints;
     for (int i = 0; i < lcs.length; i++) {
       final LiveConstraintData lc = lcs[i];
-      strengths[i] = lc.kind == LiveConstraintKind.distance
-          ? lc.param1
-          : lc.param0;
+      strengths[i] =
+          lc.kind == LiveConstraintKind.distance ? lc.param1 : lc.param0;
     }
   }
 
@@ -605,7 +605,8 @@ final class AnimationEvaluator {
 
   /// Returns the dynamic `ArtboardList` item instances hosted at
   /// `(compIdx, hostNodeIdx)`, if any.
-  List<NestedPrecompRuntime>? artboardListItemsFor(int compIdx, int hostNodeIdx) =>
+  List<NestedPrecompRuntime>? artboardListItemsFor(
+          int compIdx, int hostNodeIdx) =>
       _artboardListItems[(compIdx, hostNodeIdx)];
 
   /// Ensures per-instance nested state machines and `ArtboardList` items exist
@@ -667,9 +668,10 @@ final class AnimationEvaluator {
           if (nsm.boundVmPath != null && nsm.boundVmPath!.length >= 2) {
             final LiveViewModelInstance? resolved = viewModelRuntime!
                 .resolveNestedInstance(nsm.boundVmPath!, context: parentCtx);
-            final int expectedVm = targetComp < data.compositionViewModelIds.length
-                ? data.compositionViewModelIds[targetComp]
-                : kNoResourceId;
+            final int expectedVm =
+                targetComp < data.compositionViewModelIds.length
+                    ? data.compositionViewModelIds[targetComp]
+                    : kNoResourceId;
             if (resolved != null &&
                 (expectedVm == kNoResourceId ||
                     resolved.viewModelIndex == expectedVm)) {
@@ -710,10 +712,10 @@ final class AnimationEvaluator {
         _nestedPrecomps[key] = inst;
       }
       if (_nestedInputOverrides.isNotEmpty) {
-        for (final MapEntry<(int, int, int), ({double? numVal, bool? boolVal})>
-            entry in _nestedInputOverrides.entries) {
-          if (entry.key.$1 == compIdx &&
-              entry.key.$2 == nsm.precompNodeIndex) {
+        for (final MapEntry<(int, int, int),
+                ({double? numVal, bool? boolVal})> entry
+            in _nestedInputOverrides.entries) {
+          if (entry.key.$1 == compIdx && entry.key.$2 == nsm.precompNodeIndex) {
             inst.runner.setInputByIndex(
               entry.key.$3,
               numberValue: entry.value.numVal,
@@ -890,7 +892,8 @@ final class AnimationEvaluator {
 
       switch (db.targetKind) {
         case DataBindTargetKind.textRun:
-          if (_hostTextRunOverrides.containsKey((db.targetId, db.targetSubId)) ||
+          if (_hostTextRunOverrides
+                  .containsKey((db.targetId, db.targetSubId)) ||
               _keyedTextRunsThisTick.contains((db.targetId, db.targetSubId))) {
             break;
           }
@@ -1053,7 +1056,8 @@ final class AnimationEvaluator {
             final int ownerNid =
                 animation.data.followPaths[db.targetId].ownerNodeIndex;
             if (ownerNid < nodeStatesByComp[compIdx].length) {
-              nodeStatesByComp[compIdx][ownerNid].motionPathProgress = evalNum();
+              nodeStatesByComp[compIdx][ownerNid].motionPathProgress =
+                  evalNum();
             }
           }
         case DataBindTargetKind.nestedInput:
@@ -1197,7 +1201,8 @@ final class AnimationEvaluator {
               final double lx = coords[ci], ly = coords[ci + 1];
               final double nx = sa * lx + sc * ly + stx;
               final double ny = sb * lx + sd * ly + sty;
-              totalLen += math.sqrt((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy));
+              totalLen +=
+                  math.sqrt((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy));
               cx = nx;
               cy = ny;
             }
@@ -1215,7 +1220,8 @@ final class AnimationEvaluator {
                 final double mt = 1.0 - t;
                 final double bx = mt * mt * cx + 2.0 * mt * t * qx + t * t * x2;
                 final double by = mt * mt * cy + 2.0 * mt * t * qy + t * t * y2;
-                totalLen += math.sqrt((bx - px) * (bx - px) + (by - py) * (by - py));
+                totalLen +=
+                    math.sqrt((bx - px) * (bx - px) + (by - py) * (by - py));
                 px = bx;
                 py = by;
               }
@@ -1244,7 +1250,8 @@ final class AnimationEvaluator {
                     3.0 * mt * mt * t * y1 +
                     3.0 * mt * t * t * y2 +
                     t * t * t * y3;
-                totalLen += math.sqrt((bx - px) * (bx - px) + (by - py) * (by - py));
+                totalLen +=
+                    math.sqrt((bx - px) * (bx - px) + (by - py) * (by - py));
                 px = bx;
                 py = by;
               }
@@ -1253,7 +1260,8 @@ final class AnimationEvaluator {
             }
             ci += 6;
           case PathVerb.close:
-            totalLen += math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
+            totalLen +=
+                math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
             cx = sx;
             cy = sy;
         }
@@ -1549,9 +1557,17 @@ final class AnimationEvaluator {
         (int ni) {
           final EvaluatedNodeState s = nodeStatesByComp[ci][ni];
           return Float64List.fromList(<double>[
-            s.posX, s.posY, s.anchorX, s.anchorY,
-            s.scaleX, s.scaleY, s.rotation, s.skew,
-            s.skewAxis, s.opacity, s.boneLength,
+            s.posX,
+            s.posY,
+            s.anchorX,
+            s.anchorY,
+            s.scaleX,
+            s.scaleY,
+            s.rotation,
+            s.skew,
+            s.skewAxis,
+            s.opacity,
+            s.boneLength,
             s.motionPathProgress,
             s.timeRemapSeconds,
           ]);
@@ -1561,7 +1577,8 @@ final class AnimationEvaluator {
     _snapNodeInts = List<List<int>>.generate(
       nodeStatesByComp.length,
       (int ci) => <int>[
-        for (final EvaluatedNodeState s in nodeStatesByComp[ci]) s.soloActiveChild,
+        for (final EvaluatedNodeState s in nodeStatesByComp[ci])
+          s.soloActiveChild,
       ],
     );
     _snapNodeBools = List<List<bool>>.generate(
@@ -1585,7 +1602,9 @@ final class AnimationEvaluator {
         paintStates[i].dashOffset,
       ]),
     );
-    _snapPaintColors = <int>[for (final EvaluatedPaintState p in paintStates) p.color];
+    _snapPaintColors = <int>[
+      for (final EvaluatedPaintState p in paintStates) p.color
+    ];
     _snapPaintDashArrays = <Float32List?>[
       for (final EvaluatedPaintState p in paintStates)
         p.dashArray != null ? Float32List.fromList(p.dashArray!) : null,
@@ -1612,8 +1631,10 @@ final class AnimationEvaluator {
     _snapShaderEndpoints = List<Float64List>.generate(
       shaderStates.length,
       (int i) => Float64List.fromList(<double>[
-        shaderStates[i].startX, shaderStates[i].startY,
-        shaderStates[i].endX, shaderStates[i].endY,
+        shaderStates[i].startX,
+        shaderStates[i].startY,
+        shaderStates[i].endX,
+        shaderStates[i].endY,
       ]),
     );
     _snapShaderColors = <Uint32List?>[
@@ -1624,7 +1645,8 @@ final class AnimationEvaluator {
       for (final EvaluatedShaderState s in shaderStates)
         s.stops != null ? Float32List.fromList(s.stops!) : null,
     ];
-    _snapNestedInputs = Map<(int, int, int), ({double? numVal, bool? boolVal})>.of(
+    _snapNestedInputs =
+        Map<(int, int, int), ({double? numVal, bool? boolVal})>.of(
       _nestedInputOverrides,
     );
     _snapTextRunModifiers = textRunModifiers.isEmpty
@@ -1663,32 +1685,57 @@ final class AnimationEvaluator {
       switch (tr.targetKind) {
         case TrackTargetKind.node:
           if (tr.compositionIndex >= nodeStatesByComp.length) continue;
-          if (tr.targetId >= nodeStatesByComp[tr.compositionIndex].length) continue;
-          final EvaluatedNodeState st = nodeStatesByComp[tr.compositionIndex][tr.targetId];
-          final Float64List sc = _snapNodeScalars![tr.compositionIndex][tr.targetId];
+          if (tr.targetId >= nodeStatesByComp[tr.compositionIndex].length) {
+            continue;
+          }
+          final EvaluatedNodeState st =
+              nodeStatesByComp[tr.compositionIndex][tr.targetId];
+          final Float64List sc =
+              _snapNodeScalars![tr.compositionIndex][tr.targetId];
           switch (tr.property) {
-            case AnimatedProperty.positionX: st.posX = sc[0];
-            case AnimatedProperty.positionY: st.posY = sc[1];
-            case AnimatedProperty.position: st.posX = sc[0]; st.posY = sc[1];
-            case AnimatedProperty.anchor: st.anchorX = sc[2]; st.anchorY = sc[3];
-            case AnimatedProperty.scale: st.scaleX = sc[4]; st.scaleY = sc[5];
-            case AnimatedProperty.scaleX: st.scaleX = sc[4];
-            case AnimatedProperty.scaleY: st.scaleY = sc[5];
-            case AnimatedProperty.rotation: st.rotation = sc[6];
-            case AnimatedProperty.skew: st.skew = sc[7];
-            case AnimatedProperty.skewAxis: st.skewAxis = sc[8];
-            case AnimatedProperty.opacity: st.opacity = sc[9];
-            case AnimatedProperty.boneLength: st.boneLength = sc[10];
-            case AnimatedProperty.motionPathProgress: st.motionPathProgress = sc[11];
-            case AnimatedProperty.timeRemap: st.timeRemapSeconds = sc[12];
-            case AnimatedProperty.flexOffsetX: st.posX = sc[0];
-            case AnimatedProperty.flexOffsetY: st.posY = sc[1];
+            case AnimatedProperty.positionX:
+              st.posX = sc[0];
+            case AnimatedProperty.positionY:
+              st.posY = sc[1];
+            case AnimatedProperty.position:
+              st.posX = sc[0];
+              st.posY = sc[1];
+            case AnimatedProperty.anchor:
+              st.anchorX = sc[2];
+              st.anchorY = sc[3];
+            case AnimatedProperty.scale:
+              st.scaleX = sc[4];
+              st.scaleY = sc[5];
+            case AnimatedProperty.scaleX:
+              st.scaleX = sc[4];
+            case AnimatedProperty.scaleY:
+              st.scaleY = sc[5];
+            case AnimatedProperty.rotation:
+              st.rotation = sc[6];
+            case AnimatedProperty.skew:
+              st.skew = sc[7];
+            case AnimatedProperty.skewAxis:
+              st.skewAxis = sc[8];
+            case AnimatedProperty.opacity:
+              st.opacity = sc[9];
+            case AnimatedProperty.boneLength:
+              st.boneLength = sc[10];
+            case AnimatedProperty.motionPathProgress:
+              st.motionPathProgress = sc[11];
+            case AnimatedProperty.timeRemap:
+              st.timeRemapSeconds = sc[12];
+            case AnimatedProperty.flexOffsetX:
+              st.posX = sc[0];
+            case AnimatedProperty.flexOffsetY:
+              st.posY = sc[1];
             case AnimatedProperty.visible:
               st.visible = _snapNodeBools![tr.compositionIndex][tr.targetId];
             case AnimatedProperty.soloActiveChild:
-              st.soloActiveChild = _snapNodeInts![tr.compositionIndex][tr.targetId];
+              st.soloActiveChild =
+                  _snapNodeInts![tr.compositionIndex][tr.targetId];
             case AnimatedProperty.affineMatrix:
-              final Float32List? a = _snapNodeAffines![tr.compositionIndex][tr.targetId];
+              final Float32List? a =
+                  _snapNodeAffines![tr.compositionIndex][tr.targetId];
               if (a != null) {
                 st.affineScratch.setAll(0, a);
                 st.affineMatrix = st.affineScratch;
@@ -1703,10 +1750,14 @@ final class AnimationEvaluator {
           final EvaluatedPaintState p = paintStates[tr.targetId];
           final Float64List sc = _snapPaintScalars![tr.targetId];
           switch (tr.property) {
-            case AnimatedProperty.color: p.color = _snapPaintColors![tr.targetId];
-            case AnimatedProperty.opacity: p.opacity = sc[0];
-            case AnimatedProperty.strokeWidth: p.strokeWidth = sc[1];
-            case AnimatedProperty.dashOffset: p.dashOffset = sc[2];
+            case AnimatedProperty.color:
+              p.color = _snapPaintColors![tr.targetId];
+            case AnimatedProperty.opacity:
+              p.opacity = sc[0];
+            case AnimatedProperty.strokeWidth:
+              p.strokeWidth = sc[1];
+            case AnimatedProperty.dashOffset:
+              p.dashOffset = sc[2];
             case AnimatedProperty.dashArray:
               final Float32List? snap = _snapPaintDashArrays?[tr.targetId];
               if (snap != null) {
@@ -1720,7 +1771,8 @@ final class AnimationEvaluator {
               } else {
                 p.dashArray = null;
               }
-            default: break;
+            default:
+              break;
           }
         case TrackTargetKind.geometry:
           if (tr.targetId >= geometryCoordOverrides.length) continue;
@@ -1741,13 +1793,19 @@ final class AnimationEvaluator {
           }
         case TrackTargetKind.effect:
           if (tr.targetId >= effectStates.length) continue;
-          effectStates[tr.targetId].params.setAll(0, _snapEffectParams![tr.targetId]);
-          effectStates[tr.targetId].colorOverride = _snapEffectColors![tr.targetId];
+          effectStates[tr.targetId]
+              .params
+              .setAll(0, _snapEffectParams![tr.targetId]);
+          effectStates[tr.targetId].colorOverride =
+              _snapEffectColors![tr.targetId];
         case TrackTargetKind.shader:
           if (tr.targetId >= shaderStates.length) continue;
           final EvaluatedShaderState s = shaderStates[tr.targetId];
           final Float64List ep = _snapShaderEndpoints![tr.targetId];
-          s.startX = ep[0]; s.startY = ep[1]; s.endX = ep[2]; s.endY = ep[3];
+          s.startX = ep[0];
+          s.startY = ep[1];
+          s.endX = ep[2];
+          s.endY = ep[3];
           final Uint32List? sc = _snapShaderColors![tr.targetId];
           final Float32List? ss = _snapShaderStops![tr.targetId];
           if (sc != null && ss != null) {
@@ -2079,7 +2137,8 @@ final class AnimationEvaluator {
       _boundSm = sm;
       _lastCrossfadeGen = -1;
       _snapNodeScalars = null;
-      sm.onNestedInputChange = (int precompNodeIdx, StateMachineListenerData l) {
+      sm.onNestedInputChange =
+          (int precompNodeIdx, StateMachineListenerData l) {
         final NestedPrecompRuntime? nested =
             nestedInstanceFor(sm.machine.compositionIndex, precompNodeIdx);
         if (nested == null) return;
@@ -2659,10 +2718,10 @@ final class AnimationEvaluator {
           lc.targetNodeIndex >= nodes.length) {
         continue;
       }
-      final double liveStr =
-          (liveStrengths != null && lcIdx < liveStrengths.length)
-              ? liveStrengths[lcIdx]
-              : (lc.kind == LiveConstraintKind.distance ? lc.param1 : lc.param0);
+      final double liveStr = (liveStrengths != null &&
+              lcIdx < liveStrengths.length)
+          ? liveStrengths[lcIdx]
+          : (lc.kind == LiveConstraintKind.distance ? lc.param1 : lc.param0);
       if (liveStr.abs() <= 1e-4) continue;
       done.fillRange(0, done.length, 0);
       _computeSkinNodeWorld(compIdx, lc.ownerNodeIndex, worlds, done);
@@ -2676,10 +2735,10 @@ final class AnimationEvaluator {
         final bool useOffset = (lc.flags & 1) != 0;
         final bool destLocal = (lc.flags & 2) != 0;
         final bool srcLocal = (lc.flags & 8) != 0;
-        final bool doesCopyX = (lc.flags & 16) == 0 &&
-            (copyX != 0.0 || lc.clampFlags != 0);
-        final bool doesCopyY = (lc.flags & 32) == 0 &&
-            (copyY != 0.0 || lc.clampFlags != 0);
+        final bool doesCopyX =
+            (lc.flags & 16) == 0 && (copyX != 0.0 || lc.clampFlags != 0);
+        final bool doesCopyY =
+            (lc.flags & 32) == 0 && (copyY != 0.0 || lc.clampFlags != 0);
         final int oo = lc.ownerNodeIndex * 6;
         final double ax = worlds[oo + 4];
         final double ay = worlds[oo + 5];
@@ -2857,10 +2916,14 @@ final class AnimationEvaluator {
           srcSy = compT.sy;
         }
         double sxB = doesCopyX
-            ? (srcSx * copyX * (useOffset ? states[lc.ownerNodeIndex].scaleX : 1.0))
+            ? (srcSx *
+                copyX *
+                (useOffset ? states[lc.ownerNodeIndex].scaleX : 1.0))
             : (destLocal ? 1.0 : compA.sx);
         double syB = doesCopyY
-            ? (srcSy * copyY * (useOffset ? states[lc.ownerNodeIndex].scaleY : 1.0))
+            ? (srcSy *
+                copyY *
+                (useOffset ? states[lc.ownerNodeIndex].scaleY : 1.0))
             : (destLocal ? 1.0 : compA.sy);
         if (destLocal) {
           final (pa, pb, pc, pd, ptx, pty) = parentWorldMat(lc.ownerNodeIndex);
@@ -3038,7 +3101,8 @@ final class AnimationEvaluator {
         final double ry = compA.y * ti + compB.y * strength;
         final double rsx = compA.sx * ti + compB.sx * strength;
         final double rsy = compA.sy * ti + compB.sy * strength;
-        final double rrot = compA.rot + wrapAngle(compA.rot, compB.rot) * strength;
+        final double rrot =
+            compA.rot + wrapAngle(compA.rot, compB.rot) * strength;
         final double rskew = compA.skew * ti + compB.skew * strength;
         final (wa, wb, wc, wd, wtx, wty) = compose2D(
           x: rx,
@@ -3152,8 +3216,8 @@ final class AnimationEvaluator {
             final double rwx = worlds[ro + 4], rwy = worlds[ro + 5];
             final double initEx = worlds[tipO] * tipLen + worlds[tipO + 4];
             final double initEy = worlds[tipO + 1] * tipLen + worlds[tipO + 5];
-            final double cross = (initEx - rwx) * (twy - rwy) -
-                (initEy - rwy) * (twx - rwx);
+            final double cross =
+                (initEx - rwx) * (twy - rwy) - (initEy - rwy) * (twx - rwx);
             if (cross.abs() < 1e-3) {
               final double nudge = invert ? -0.15 : 0.15;
               for (int i = 1; i < chain.length; i++) {
@@ -3184,8 +3248,8 @@ final class AnimationEvaluator {
                 final double angEnd = math.atan2(edy, edx);
                 final double angTgt = math.atan2(tdy, tdx);
                 double delta = wrapAngle(angEnd, angTgt);
-                final double det =
-                    worlds[bo] * worlds[bo + 3] - worlds[bo + 1] * worlds[bo + 2];
+                final double det = worlds[bo] * worlds[bo + 3] -
+                    worlds[bo + 1] * worlds[bo + 2];
                 if (det < 0.0) delta = -delta;
                 states[bNode].rotation += delta;
               }
@@ -3227,13 +3291,12 @@ final class AnimationEvaluator {
           );
           if (b1Len > 1e-4 && b2Eff > 1e-4 && d > 1e-4) {
             final double targetAngle = math.atan2(pBTy - pAy, pBTx - pAx);
-            double cosA = (b1Len * b1Len + d * d - b2Eff * b2Eff) /
-                (2.0 * b1Len * d);
+            double cosA =
+                (b1Len * b1Len + d * d - b2Eff * b2Eff) / (2.0 * b1Len * d);
             cosA = cosA.clamp(-1.0, 1.0);
             final double angleA = math.acos(cosA);
-            final double r1 = invert
-                ? (targetAngle - angleA)
-                : (targetAngle + angleA);
+            final double r1 =
+                invert ? (targetAngle - angleA) : (targetAngle + angleA);
             final double cur1 = states[b1].rotation;
             states[b1].rotation = cur1 + wrapAngle(cur1, r1) * strength;
             recompute(b2);
@@ -3866,7 +3929,8 @@ final class AnimationEvaluator {
       final double rawT =
           span > 1e-6 ? ((frame - a.frame) / span).clamp(0.0, 1.0) : 0.0;
       t = a.interpolation == InterpolationMode.cubicBezier
-          ? _sampleCubicEasing(rawT, a.easingX1, a.easingY1, a.easingX2, a.easingY2)
+          ? _sampleCubicEasing(
+              rawT, a.easingX1, a.easingY1, a.easingX2, a.easingY2)
           : rawT;
     }
     _applyKeyframeValue(track, a, b, t, mixWeight, additive: additive);
@@ -3894,15 +3958,17 @@ final class AnimationEvaluator {
             nodeStatesByComp[track.compositionIndex];
         if (track.targetId >= nodes.length) return;
         final EvaluatedNodeState st = nodes[track.targetId];
-        final NodeData restNode =
-            animation.data.compositions[track.compositionIndex].nodes[track.targetId];
+        final NodeData restNode = animation
+            .data.compositions[track.compositionIndex].nodes[track.targetId];
 
         switch (track.property) {
           case AnimatedProperty.positionX:
-            final double v = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
+            final double v =
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t;
             st.posX = blendProp(st.posX, v, restNode.transform.posX);
           case AnimatedProperty.positionY:
-            final double v = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
+            final double v =
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t;
             st.posY = blendProp(st.posY, v, restNode.transform.posY);
           case AnimatedProperty.position:
             double x, y;
@@ -3969,34 +4035,43 @@ final class AnimationEvaluator {
           case AnimatedProperty.opacity:
             st.opacity = blendProp(
               st.opacity,
-              (a.scalarValue + (b.scalarValue - a.scalarValue) * t).clamp(0.0, 1.0),
+              (a.scalarValue + (b.scalarValue - a.scalarValue) * t)
+                  .clamp(0.0, 1.0),
               restNode.opacity,
             ).clamp(0.0, 1.0);
           case AnimatedProperty.visible:
             st.visible = t < 1.0 ? a.boolValue : b.boolValue;
           case AnimatedProperty.motionPathProgress:
-            final double v = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
+            final double v =
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t;
             final double base =
                 st.motionPathProgress >= 0.0 ? st.motionPathProgress : v;
             st.motionPathProgress = blendScalar(base, v);
           case AnimatedProperty.timeRemap:
-            st.timeRemapSeconds = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
+            st.timeRemapSeconds =
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t;
           case AnimatedProperty.soloActiveChild:
             st.soloActiveChild = t < 1.0 ? a.intValue : b.intValue;
           case AnimatedProperty.boneLength:
-            st.boneLength = blendScalar(st.boneLength, a.scalarValue + (b.scalarValue - a.scalarValue) * t);
+            st.boneLength = blendScalar(st.boneLength,
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t);
           case AnimatedProperty.flexOffsetX:
-            final double v = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
+            final double v =
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t;
             final bool snap = track.keyframes.length == 1 &&
                 a.interpolation == InterpolationMode.hold;
             if (_deferFlexOffsets && _layerFlexAccum != null) {
-              _layerFlexAccum![(track.compositionIndex, track.targetId, false)] =
-                  (v, snap);
+              _layerFlexAccum![(
+                track.compositionIndex,
+                track.targetId,
+                false
+              )] = (v, snap);
             } else {
               st.posX += v * (snap ? 1.0 : mix);
             }
           case AnimatedProperty.flexOffsetY:
-            final double v = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
+            final double v =
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t;
             final bool snap = track.keyframes.length == 1 &&
                 a.interpolation == InterpolationMode.hold;
             if (_deferFlexOffsets && _layerFlexAccum != null) {
@@ -4108,11 +4183,13 @@ final class AnimationEvaluator {
               0.0,
               blendScalar(
                 p.strokeWidth,
-                math.max(0.0, a.scalarValue + (b.scalarValue - a.scalarValue) * t),
+                math.max(
+                    0.0, a.scalarValue + (b.scalarValue - a.scalarValue) * t),
               ),
             );
           case AnimatedProperty.dashOffset:
-            p.dashOffset = blendScalar(p.dashOffset, a.scalarValue + (b.scalarValue - a.scalarValue) * t);
+            p.dashOffset = blendScalar(p.dashOffset,
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t);
           case AnimatedProperty.dashArray:
             final Float32List? av = a.floatListValue;
             final Float32List? bv = b.floatListValue;
@@ -4127,7 +4204,8 @@ final class AnimationEvaluator {
                 p._dashScratch = out;
               }
               for (int i = 0; i < n; i++) {
-                final double bVal = (bv != null && i < bv.length) ? bv[i] : av[i];
+                final double bVal =
+                    (bv != null && i < bv.length) ? bv[i] : av[i];
                 final double v = math.max(0.0, av[i] + (bVal - av[i]) * t);
                 if (fullMix) {
                   out[i] = v;
@@ -4189,7 +4267,8 @@ final class AnimationEvaluator {
         } else {
           final Float32List? params = geometryParamOverrides[track.targetId];
           if (params == null) return;
-          final GeometryKind kind = animation.data.geometries[track.targetId].kind;
+          final GeometryKind kind =
+              animation.data.geometries[track.targetId].kind;
           if (track.property == AnimatedProperty.position) {
             final double x = a.vec2X + (b.vec2X - a.vec2X) * t;
             final double y = a.vec2Y + (b.vec2Y - a.vec2Y) * t;
@@ -4203,28 +4282,56 @@ final class AnimationEvaluator {
               params[1] = blendScalar(params[1], y);
             }
           } else {
-            final double v = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
+            final double v =
+                a.scalarValue + (b.scalarValue - a.scalarValue) * t;
             if (kind == GeometryKind.rect && params.length >= 6) {
-              if (track.property == AnimatedProperty.positionX) params[0] = blendScalar(params[0], v);
-              if (track.property == AnimatedProperty.positionY) params[1] = blendScalar(params[1], v);
-              if (track.property == AnimatedProperty.sizeX) params[2] = blendGeom(params[2], v);
-              if (track.property == AnimatedProperty.sizeY) params[3] = blendGeom(params[3], v);
+              if (track.property == AnimatedProperty.positionX) {
+                params[0] = blendScalar(params[0], v);
+              }
+              if (track.property == AnimatedProperty.positionY) {
+                params[1] = blendScalar(params[1], v);
+              }
+              if (track.property == AnimatedProperty.sizeX) {
+                params[2] = blendGeom(params[2], v);
+              }
+              if (track.property == AnimatedProperty.sizeY) {
+                params[3] = blendGeom(params[3], v);
+              }
               if (track.property == AnimatedProperty.cornerRadius) {
                 params[4] = blendScalar(params[4], v);
                 params[5] = blendScalar(params[5], v);
               }
             } else if (kind == GeometryKind.ellipse && params.length >= 4) {
-              if (track.property == AnimatedProperty.positionX) params[0] = blendScalar(params[0], v);
-              if (track.property == AnimatedProperty.positionY) params[1] = blendScalar(params[1], v);
-              if (track.property == AnimatedProperty.sizeX) params[2] = blendScalar(params[2], v);
-              if (track.property == AnimatedProperty.sizeY) params[3] = blendScalar(params[3], v);
+              if (track.property == AnimatedProperty.positionX) {
+                params[0] = blendScalar(params[0], v);
+              }
+              if (track.property == AnimatedProperty.positionY) {
+                params[1] = blendScalar(params[1], v);
+              }
+              if (track.property == AnimatedProperty.sizeX) {
+                params[2] = blendScalar(params[2], v);
+              }
+              if (track.property == AnimatedProperty.sizeY) {
+                params[3] = blendScalar(params[3], v);
+              }
             } else if (kind == GeometryKind.polystar && params.length >= 6) {
-              if (track.property == AnimatedProperty.starPoints) params[1] = blendScalar(params[1], v);
-              if (track.property == AnimatedProperty.positionX) params[2] = blendScalar(params[2], v);
-              if (track.property == AnimatedProperty.positionY) params[3] = blendScalar(params[3], v);
-              if (track.property == AnimatedProperty.outerRadius) params[4] = blendScalar(params[4], v);
-              if (track.property == AnimatedProperty.innerRadius) params[5] = blendScalar(params[5], v);
-              if (track.property == AnimatedProperty.starRotation && params.length > 8) {
+              if (track.property == AnimatedProperty.starPoints) {
+                params[1] = blendScalar(params[1], v);
+              }
+              if (track.property == AnimatedProperty.positionX) {
+                params[2] = blendScalar(params[2], v);
+              }
+              if (track.property == AnimatedProperty.positionY) {
+                params[3] = blendScalar(params[3], v);
+              }
+              if (track.property == AnimatedProperty.outerRadius) {
+                params[4] = blendScalar(params[4], v);
+              }
+              if (track.property == AnimatedProperty.innerRadius) {
+                params[5] = blendScalar(params[5], v);
+              }
+              if (track.property == AnimatedProperty.starRotation &&
+                  params.length > 8) {
                 params[8] = blendScalar(params[8], v);
               }
             }
@@ -4255,8 +4362,10 @@ final class AnimationEvaluator {
             if (params.length > 1) params[1] = blendScalar(params[1], v);
           case AnimatedProperty.position:
             if (params.length > 1) {
-              params[0] = blendScalar(params[0], a.vec2X + (b.vec2X - a.vec2X) * t);
-              params[1] = blendScalar(params[1], a.vec2Y + (b.vec2Y - a.vec2Y) * t);
+              params[0] =
+                  blendScalar(params[0], a.vec2X + (b.vec2X - a.vec2X) * t);
+              params[1] =
+                  blendScalar(params[1], a.vec2Y + (b.vec2Y - a.vec2Y) * t);
             }
           case AnimatedProperty.color:
             final int interp = _lerpArgb(a.colorValue, b.colorValue, t);
@@ -4316,12 +4425,12 @@ final class AnimationEvaluator {
                 ? math.min(av.length, bv.length) ~/ 5
                 : av.length ~/ 5;
             if (n > 0) {
-              final ShaderData baseShader = animation.data.shaders[track.targetId];
+              final ShaderData baseShader =
+                  animation.data.shaders[track.targetId];
               final Uint32List? prevColors = s.colors ?? baseShader.colors;
               final Float32List? prevStops = s.stops ?? baseShader.stops;
-              final bool hasPrev = !fullMix &&
-                  prevColors != null &&
-                  prevColors.isNotEmpty;
+              final bool hasPrev =
+                  !fullMix && prevColors != null && prevColors.isNotEmpty;
               final bool canBlendDirect = hasPrev &&
                   prevColors.length == n &&
                   (prevStops == null || prevStops.length == n);
@@ -4340,18 +4449,18 @@ final class AnimationEvaluator {
                 final double off =
                     (av[o] + ((hasB ? bv[o] : av[o]) - av[o]) * t)
                         .clamp(0.0, 1.0);
-                final double rf =
-                    (av[o + 1] + ((hasB ? bv[o + 1] : av[o + 1]) - av[o + 1]) * t)
-                        .clamp(0.0, 1.0);
-                final double gf =
-                    (av[o + 2] + ((hasB ? bv[o + 2] : av[o + 2]) - av[o + 2]) * t)
-                        .clamp(0.0, 1.0);
-                final double bf =
-                    (av[o + 3] + ((hasB ? bv[o + 3] : av[o + 3]) - av[o + 3]) * t)
-                        .clamp(0.0, 1.0);
-                final double af =
-                    (av[o + 4] + ((hasB ? bv[o + 4] : av[o + 4]) - av[o + 4]) * t)
-                        .clamp(0.0, 1.0);
+                final double rf = (av[o + 1] +
+                        ((hasB ? bv[o + 1] : av[o + 1]) - av[o + 1]) * t)
+                    .clamp(0.0, 1.0);
+                final double gf = (av[o + 2] +
+                        ((hasB ? bv[o + 2] : av[o + 2]) - av[o + 2]) * t)
+                    .clamp(0.0, 1.0);
+                final double bf = (av[o + 3] +
+                        ((hasB ? bv[o + 3] : av[o + 3]) - av[o + 3]) * t)
+                    .clamp(0.0, 1.0);
+                final double af = (av[o + 4] +
+                        ((hasB ? bv[o + 4] : av[o + 4]) - av[o + 4]) * t)
+                    .clamp(0.0, 1.0);
                 final int ri = (rf * 255.0).round().clamp(0, 255);
                 final int gi = (gf * 255.0).round().clamp(0, 255);
                 final int bi = (bf * 255.0).round().clamp(0, 255);
@@ -4393,7 +4502,8 @@ final class AnimationEvaluator {
           _nestedInputOverrides[nKey] = (numVal: null, boolVal: v);
         } else {
           if (mix.abs() <= 1e-6) return;
-          final double raw = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
+          final double raw =
+              a.scalarValue + (b.scalarValue - a.scalarValue) * t;
           final double prev = _nestedInputOverrides[nKey]?.numVal ??
               _defaultNestedInputNumber(
                 track.compositionIndex,
@@ -4445,7 +4555,8 @@ final class AnimationEvaluator {
           case AnimatedProperty.rotation:
             mod.rotation = blendScalar(mod.rotation, v);
           case AnimatedProperty.opacity:
-            mod.opacity = blendScalar(mod.opacity, v.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+            mod.opacity =
+                blendScalar(mod.opacity, v.clamp(0.0, 1.0)).clamp(0.0, 1.0);
           default:
             break;
         }
@@ -4606,7 +4717,8 @@ final class AnimationEvaluator {
     final Float64List lfGapV = _lfGapV!;
 
     void updateRectGeom(int rectGid, double w, double h) {
-      if (rectGid == kNoResourceId || rectGid >= geometryParamOverrides.length) {
+      if (rectGid == kNoResourceId ||
+          rectGid >= geometryParamOverrides.length) {
         return;
       }
       final Float32List? params = geometryParamOverrides[rectGid];
@@ -4712,7 +4824,9 @@ final class AnimationEvaluator {
                   for (int ri = 0; ri < tc.runs.length; ri++) {
                     final String? ov = textRunOverrides[(tcId, ri)];
                     if (ov != null &&
-                        ov != (animation.data.stringAt(tc.runs[ri].textId) ?? '')) {
+                        ov !=
+                            (animation.data.stringAt(tc.runs[ri].textId) ??
+                                '')) {
                       textChanged = true;
                       break;
                     }
@@ -4738,18 +4852,23 @@ final class AnimationEvaluator {
             if (m.width > 0.0 || m.height > 0.0) {
               double outW = lf.widthScaleType == 2
                   ? lf.padLeft + lf.padRight + m.width
-                  : (wrapW != null ? lf.padLeft + lf.padRight + wrapW : lfW[fi]);
+                  : (wrapW != null
+                      ? lf.padLeft + lf.padRight + wrapW
+                      : lfW[fi]);
               double outH = lf.heightScaleType == 2
                   ? ((wrapW == null &&
                           m.lineCount == 1 &&
                           lfH[fi] > 0.0 &&
-                          (lfH[fi] - (lf.padTop + lf.padBottom + m.height)).abs() <
+                          (lfH[fi] - (lf.padTop + lf.padBottom + m.height))
+                                  .abs() <
                               4.0)
                       ? lfH[fi]
                       : (lf.padTop + lf.padBottom + m.height))
                   : lfH[fi];
               if (lf.maxWidth > 0.0 && outW > lf.maxWidth) outW = lf.maxWidth;
-              if (lf.maxHeight > 0.0 && outH > lf.maxHeight) outH = lf.maxHeight;
+              if (lf.maxHeight > 0.0 && outH > lf.maxHeight) {
+                outH = lf.maxHeight;
+              }
               return (outW, outH);
             }
           }
@@ -5058,222 +5177,293 @@ final class AnimationEvaluator {
         final double availCross = isCol ? innerW : innerH;
         final double totalGap = gap * math.max(0, visKids.length - 1);
 
-      final List<double> mws = <double>[];
-      final List<double> mhs = <double>[];
-      final List<double> flexGrows = <double>[];
-      double baseMainSum = 0.0;
-      double totalGrow = 0.0;
+        final List<double> mws = <double>[];
+        final List<double> mhs = <double>[];
+        final List<double> flexGrows = <double>[];
+        double baseMainSum = 0.0;
+        double totalGrow = 0.0;
 
-      for (final int c in visKids) {
-        final LiveFlexNodeData clf = flexNodes[c];
-        final double ml = clf.marginLeft;
-        final double mr = clf.marginRight;
-        final double mt = clf.marginTop;
-        final double mb = clf.marginBottom;
-        final double availW = math.max(0.0, innerW - ml - mr);
-        final double availH = math.max(0.0, innerH - mt - mb);
-        final bool isFillW = clf.widthScaleType == 1;
-        final bool isFillH = clf.heightScaleType == 1;
-        final bool isHugW = clf.widthScaleType == 2;
-        final bool isHugH = clf.heightScaleType == 2;
-        final double rawW = lfW[c];
-        final double rawH = lfH[c];
+        for (final int c in visKids) {
+          final LiveFlexNodeData clf = flexNodes[c];
+          final double ml = clf.marginLeft;
+          final double mr = clf.marginRight;
+          final double mt = clf.marginTop;
+          final double mb = clf.marginBottom;
+          final double availW = math.max(0.0, innerW - ml - mr);
+          final double availH = math.max(0.0, innerH - mt - mb);
+          final bool isFillW = clf.widthScaleType == 1;
+          final bool isFillH = clf.heightScaleType == 1;
+          final bool isHugW = clf.widthScaleType == 2;
+          final bool isHugH = clf.heightScaleType == 2;
+          final double rawW = lfW[c];
+          final double rawH = lfH[c];
 
-        double mw;
-        if (isFillW) {
-          mw = availW;
-        } else if (clf.widthUnit == 2) {
-          mw = rawW > 0.0 ? innerW * (rawW / 100.0) : 0.0;
-        } else if (isHugW) {
-          final (double hw, double _) = measureHugSize(
-            c,
-            availW: availW > 0.0 ? availW : null,
-          );
-          mw = hw > 0.0 ? hw : (rawW > 0.0 ? rawW : availW);
-        } else {
-          mw = rawW;
-        }
-
-        double mh;
-        if (isFillH) {
-          mh = availH;
-        } else if (clf.heightUnit == 2) {
-          mh = rawH > 0.0 ? innerH * (rawH / 100.0) : 0.0;
-        } else if (isHugH) {
-          final (double _, double hh) = measureHugSize(
-            c,
-            availW: mw > 0.0 ? mw : (availW > 0.0 ? availW : null),
-            availH: availH > 0.0 ? availH : null,
-          );
-          mh = hh > 0.0 ? hh : rawH;
-        } else {
-          mh = rawH;
-        }
-
-        final bool mainFill = isCol ? isFillH : isFillW;
-        final double effGrow = mainFill
-            ? (clf.flexGrow > 0.0 ? clf.flexGrow : 1.0)
-            : clf.flexGrow;
-        mws.add(mainFill && !isCol ? 0.0 : mw);
-        mhs.add(mainFill && isCol ? 0.0 : mh);
-        flexGrows.add(effGrow);
-        totalGrow += effGrow;
-        if (mainFill) {
-          baseMainSum += isCol ? (mt + mb) : (ml + mr);
-        } else {
-          baseMainSum += isCol ? (mh + mt + mb) : (mw + ml + mr);
-        }
-      }
-
-      if (totalGrow > 1e-6) {
-        final double freeMain =
-            math.max(0.0, availMain - totalGap - baseMainSum);
-        for (int idx = 0; idx < visKids.length; idx++) {
-          final double g = flexGrows[idx];
-          if (g <= 1e-6) continue;
-          final double add = freeMain * (g / totalGrow);
-          if (isCol) {
-            mhs[idx] += add;
+          double mw;
+          if (isFillW) {
+            mw = availW;
+          } else if (clf.widthUnit == 2) {
+            mw = rawW > 0.0 ? innerW * (rawW / 100.0) : 0.0;
+          } else if (isHugW) {
+            final (double hw, double _) = measureHugSize(
+              c,
+              availW: availW > 0.0 ? availW : null,
+            );
+            mw = hw > 0.0 ? hw : (rawW > 0.0 ? rawW : availW);
           } else {
-            mws[idx] += add;
+            mw = rawW;
           }
-        }
-      }
 
-      if (lf.wrap == 0 && availMain > 1e-3) {
-        double curMainTotal = totalGap;
-        double weightedShrink = 0.0;
-        for (int idx = 0; idx < visKids.length; idx++) {
-          final LiveFlexNodeData clf = flexNodes[visKids[idx]];
-          final double sz = isCol ? mhs[idx] : mws[idx];
-          final double marg = isCol
-              ? (clf.marginTop + clf.marginBottom)
-              : (clf.marginLeft + clf.marginRight);
-          curMainTotal += sz + marg;
-          if (clf.flexShrink > 1e-6 && sz > 1e-6) {
-            weightedShrink += clf.flexShrink * sz;
+          double mh;
+          if (isFillH) {
+            mh = availH;
+          } else if (clf.heightUnit == 2) {
+            mh = rawH > 0.0 ? innerH * (rawH / 100.0) : 0.0;
+          } else if (isHugH) {
+            final (double _, double hh) = measureHugSize(
+              c,
+              availW: mw > 0.0 ? mw : (availW > 0.0 ? availW : null),
+              availH: availH > 0.0 ? availH : null,
+            );
+            mh = hh > 0.0 ? hh : rawH;
+          } else {
+            mh = rawH;
+          }
+
+          final bool mainFill = isCol ? isFillH : isFillW;
+          final double effGrow = mainFill
+              ? (clf.flexGrow > 0.0 ? clf.flexGrow : 1.0)
+              : clf.flexGrow;
+          mws.add(mainFill && !isCol ? 0.0 : mw);
+          mhs.add(mainFill && isCol ? 0.0 : mh);
+          flexGrows.add(effGrow);
+          totalGrow += effGrow;
+          if (mainFill) {
+            baseMainSum += isCol ? (mt + mb) : (ml + mr);
+          } else {
+            baseMainSum += isCol ? (mh + mt + mb) : (mw + ml + mr);
           }
         }
-        final double overflow = curMainTotal - availMain;
-        if (overflow > 1e-3 && weightedShrink > 1e-6) {
+
+        if (totalGrow > 1e-6) {
+          final double freeMain =
+              math.max(0.0, availMain - totalGap - baseMainSum);
           for (int idx = 0; idx < visKids.length; idx++) {
-            final double sh = flexNodes[visKids[idx]].flexShrink;
-            if (sh <= 1e-6) continue;
-            final double sz = isCol ? mhs[idx] : mws[idx];
-            if (sz <= 1e-6) continue;
-            final double delta = overflow * (sh * sz / weightedShrink);
-            final double shrunk = math.max(0.0, sz - delta);
+            final double g = flexGrows[idx];
+            if (g <= 1e-6) continue;
+            final double add = freeMain * (g / totalGrow);
             if (isCol) {
-              mhs[idx] = shrunk;
+              mhs[idx] += add;
             } else {
-              mws[idx] = shrunk;
+              mws[idx] += add;
             }
           }
         }
-      }
 
-      (double cursor, double stepGap) computeLineJustify(
-        int count,
-        double rawMainSum,
-        double totalMainWithGap,
-        int mainAlign,
-      ) {
-        if (lf.justifyMode == 1 && count > 1 && availMain > rawMainSum) {
-          return (0.0, (availMain - rawMainSum) / (count - 1));
+        if (lf.wrap == 0 && availMain > 1e-3) {
+          double curMainTotal = totalGap;
+          double weightedShrink = 0.0;
+          for (int idx = 0; idx < visKids.length; idx++) {
+            final LiveFlexNodeData clf = flexNodes[visKids[idx]];
+            final double sz = isCol ? mhs[idx] : mws[idx];
+            final double marg = isCol
+                ? (clf.marginTop + clf.marginBottom)
+                : (clf.marginLeft + clf.marginRight);
+            curMainTotal += sz + marg;
+            if (clf.flexShrink > 1e-6 && sz > 1e-6) {
+              weightedShrink += clf.flexShrink * sz;
+            }
+          }
+          final double overflow = curMainTotal - availMain;
+          if (overflow > 1e-3 && weightedShrink > 1e-6) {
+            for (int idx = 0; idx < visKids.length; idx++) {
+              final double sh = flexNodes[visKids[idx]].flexShrink;
+              if (sh <= 1e-6) continue;
+              final double sz = isCol ? mhs[idx] : mws[idx];
+              if (sz <= 1e-6) continue;
+              final double delta = overflow * (sh * sz / weightedShrink);
+              final double shrunk = math.max(0.0, sz - delta);
+              if (isCol) {
+                mhs[idx] = shrunk;
+              } else {
+                mws[idx] = shrunk;
+              }
+            }
+          }
         }
-        if (lf.justifyMode == 2 && count >= 1 && availMain > rawMainSum) {
-          final double slot = (availMain - rawMainSum) / count;
-          return (slot * 0.5, slot);
-        }
-        if (lf.justifyMode == 3 && count >= 1 && availMain > rawMainSum) {
-          final double slot = (availMain - rawMainSum) / (count + 1);
-          return (slot, slot);
-        }
-        final double cur = switch (mainAlign) {
-          1 => (availMain - totalMainWithGap) * 0.5,
-          2 => availMain - totalMainWithGap,
-          _ => 0.0,
-        };
-        return (cur, gap);
-      }
 
-      int resolveCrossAlign(int alignSelf, int defaultCrossAlign) {
-        return switch (alignSelf) {
-          1 => 0,
-          2 => 1,
-          3 => 2,
-          4 => 0,
-          _ => defaultCrossAlign,
-        };
-      }
+        (double cursor, double stepGap) computeLineJustify(
+          int count,
+          double rawMainSum,
+          double totalMainWithGap,
+          int mainAlign,
+        ) {
+          if (lf.justifyMode == 1 && count > 1 && availMain > rawMainSum) {
+            return (0.0, (availMain - rawMainSum) / (count - 1));
+          }
+          if (lf.justifyMode == 2 && count >= 1 && availMain > rawMainSum) {
+            final double slot = (availMain - rawMainSum) / count;
+            return (slot * 0.5, slot);
+          }
+          if (lf.justifyMode == 3 && count >= 1 && availMain > rawMainSum) {
+            final double slot = (availMain - rawMainSum) / (count + 1);
+            return (slot, slot);
+          }
+          final double cur = switch (mainAlign) {
+            1 => (availMain - totalMainWithGap) * 0.5,
+            2 => availMain - totalMainWithGap,
+            _ => 0.0,
+          };
+          return (cur, gap);
+        }
 
-      if (lf.wrap != 0 && visKids.length > 1 && availMain > 1e-3) {
-        final List<List<int>> lines = <List<int>>[];
-        final List<double> lineMainSums = <double>[];
-        final List<double> lineCrossMaxes = <double>[];
-        List<int> curLine = <int>[];
-        double curMain = 0.0;
-        double curCross = 0.0;
-        for (int idx = 0; idx < visKids.length; idx++) {
-          final LiveFlexNodeData clf = flexNodes[visKids[idx]];
-          final double im = isCol
-              ? (mhs[idx] + clf.marginTop + clf.marginBottom)
-              : (mws[idx] + clf.marginLeft + clf.marginRight);
-          final double ic = isCol
-              ? (mws[idx] + clf.marginLeft + clf.marginRight)
-              : (mhs[idx] + clf.marginTop + clf.marginBottom);
-          final double addMain = curLine.isEmpty ? im : (gap + im);
-          if (curLine.isNotEmpty && curMain + addMain > availMain + 0.5) {
+        int resolveCrossAlign(int alignSelf, int defaultCrossAlign) {
+          return switch (alignSelf) {
+            1 => 0,
+            2 => 1,
+            3 => 2,
+            4 => 0,
+            _ => defaultCrossAlign,
+          };
+        }
+
+        if (lf.wrap != 0 && visKids.length > 1 && availMain > 1e-3) {
+          final List<List<int>> lines = <List<int>>[];
+          final List<double> lineMainSums = <double>[];
+          final List<double> lineCrossMaxes = <double>[];
+          List<int> curLine = <int>[];
+          double curMain = 0.0;
+          double curCross = 0.0;
+          for (int idx = 0; idx < visKids.length; idx++) {
+            final LiveFlexNodeData clf = flexNodes[visKids[idx]];
+            final double im = isCol
+                ? (mhs[idx] + clf.marginTop + clf.marginBottom)
+                : (mws[idx] + clf.marginLeft + clf.marginRight);
+            final double ic = isCol
+                ? (mws[idx] + clf.marginLeft + clf.marginRight)
+                : (mhs[idx] + clf.marginTop + clf.marginBottom);
+            final double addMain = curLine.isEmpty ? im : (gap + im);
+            if (curLine.isNotEmpty && curMain + addMain > availMain + 0.5) {
+              lines.add(curLine);
+              lineMainSums.add(curMain);
+              lineCrossMaxes.add(curCross);
+              curLine = <int>[idx];
+              curMain = im;
+              curCross = ic;
+            } else {
+              curLine.add(idx);
+              curMain += addMain;
+              if (ic > curCross) curCross = ic;
+            }
+          }
+          if (curLine.isNotEmpty) {
             lines.add(curLine);
             lineMainSums.add(curMain);
             lineCrossMaxes.add(curCross);
-            curLine = <int>[idx];
-            curMain = im;
-            curCross = ic;
-          } else {
-            curLine.add(idx);
-            curMain += addMain;
-            if (ic > curCross) curCross = ic;
           }
-        }
-        if (curLine.isNotEmpty) {
-          lines.add(curLine);
-          lineMainSums.add(curMain);
-          lineCrossMaxes.add(curCross);
-        }
 
-        double totalCross = 0.0;
-        for (int li = 0; li < lines.length; li++) {
-          totalCross += lineCrossMaxes[li];
-          if (li > 0) totalCross += crossGap;
-        }
-        final int crossAlign = isCol ? lf.hAlign : lf.vAlign;
-        double crossCursor = switch (crossAlign) {
-          1 => (availCross - totalCross) * 0.5,
-          2 => availCross - totalCross,
-          _ => 0.0,
-        };
+          double totalCross = 0.0;
+          for (int li = 0; li < lines.length; li++) {
+            totalCross += lineCrossMaxes[li];
+            if (li > 0) totalCross += crossGap;
+          }
+          final int crossAlign = isCol ? lf.hAlign : lf.vAlign;
+          double crossCursor = switch (crossAlign) {
+            1 => (availCross - totalCross) * 0.5,
+            2 => availCross - totalCross,
+            _ => 0.0,
+          };
 
-        for (int li = 0; li < lines.length; li++) {
-          final List<int> line = lines[li];
-          final double lineCross = lineCrossMaxes[li];
-          double rawItemMainSum = 0.0;
-          for (final int idx in line) {
+          for (int li = 0; li < lines.length; li++) {
+            final List<int> line = lines[li];
+            final double lineCross = lineCrossMaxes[li];
+            double rawItemMainSum = 0.0;
+            for (final int idx in line) {
+              final LiveFlexNodeData clf = flexNodes[visKids[idx]];
+              rawItemMainSum += isCol
+                  ? (mhs[idx] + clf.marginTop + clf.marginBottom)
+                  : (mws[idx] + clf.marginLeft + clf.marginRight);
+            }
+            final int mainAlign = isCol ? lf.vAlign : lf.hAlign;
+            double lineCursor;
+            final double lineStepGap;
+            (lineCursor, lineStepGap) = computeLineJustify(
+              line.length,
+              rawItemMainSum,
+              lineMainSums[li],
+              mainAlign,
+            );
+            for (final int idx in line) {
+              final int c = visKids[idx];
+              final LiveFlexNodeData clf = flexNodes[c];
+              double mw = mws[idx];
+              double mh = mhs[idx];
+              final double ml = clf.marginLeft;
+              final double mr = clf.marginRight;
+              final double mt = clf.marginTop;
+              final double mb = clf.marginBottom;
+              if (clf.alignSelf == 4) {
+                if (isCol) {
+                  mw = math.max(0.0, lineCross - ml - mr);
+                } else {
+                  mh = math.max(0.0, lineCross - mt - mb);
+                }
+              }
+              final double cx;
+              final double cy;
+              if (isCol) {
+                cy = isReverse
+                    ? padT + (availMain - lineCursor - mb - mh)
+                    : padT + lineCursor + mt;
+                final int effH = resolveCrossAlign(clf.alignSelf, lf.hAlign);
+                cx = padL +
+                    crossCursor +
+                    ml +
+                    switch (effH) {
+                      1 => (lineCross - ml - mr - mw) * 0.5,
+                      2 => lineCross - ml - mr - mw,
+                      _ => 0.0,
+                    };
+                lineCursor += mh + mt + mb + lineStepGap;
+              } else {
+                cx = isReverse
+                    ? padL + (availMain - lineCursor - mr - mw)
+                    : padL + lineCursor + ml;
+                final int effV = resolveCrossAlign(clf.alignSelf, lf.vAlign);
+                cy = padT +
+                    crossCursor +
+                    mt +
+                    switch (effV) {
+                      1 => (lineCross - mt - mb - mh) * 0.5,
+                      2 => lineCross - mt - mb - mh,
+                      _ => 0.0,
+                    };
+                lineCursor += mw + ml + mr + lineStepGap;
+              }
+              states[clf.nodeIndex].posX = cx;
+              states[clf.nodeIndex].posY = cy;
+              layoutContainer(c, mw, mh);
+            }
+            crossCursor += lineCross + crossGap;
+          }
+        } else {
+          double mainSum = 0.0;
+          for (int idx = 0; idx < visKids.length; idx++) {
             final LiveFlexNodeData clf = flexNodes[visKids[idx]];
-            rawItemMainSum += isCol
+            mainSum += isCol
                 ? (mhs[idx] + clf.marginTop + clf.marginBottom)
                 : (mws[idx] + clf.marginLeft + clf.marginRight);
           }
+          final double totalMain = mainSum + totalGap;
           final int mainAlign = isCol ? lf.vAlign : lf.hAlign;
-          double lineCursor;
-          final double lineStepGap;
-          (lineCursor, lineStepGap) = computeLineJustify(
-            line.length,
-            rawItemMainSum,
-            lineMainSums[li],
+          double cursor;
+          final double stepGap;
+          (cursor, stepGap) = computeLineJustify(
+            visKids.length,
+            mainSum,
+            totalMain,
             mainAlign,
           );
-          for (final int idx in line) {
+          for (int idx = 0; idx < visKids.length; idx++) {
             final int c = visKids[idx];
             final LiveFlexNodeData clf = flexNodes[c];
             double mw = mws[idx];
@@ -5284,116 +5474,45 @@ final class AnimationEvaluator {
             final double mb = clf.marginBottom;
             if (clf.alignSelf == 4) {
               if (isCol) {
-                mw = math.max(0.0, lineCross - ml - mr);
+                mw = math.max(0.0, innerW - ml - mr);
               } else {
-                mh = math.max(0.0, lineCross - mt - mb);
+                mh = math.max(0.0, innerH - mt - mb);
               }
             }
             final double cx;
             final double cy;
             if (isCol) {
               cy = isReverse
-                  ? padT + (availMain - lineCursor - mb - mh)
-                  : padT + lineCursor + mt;
+                  ? padT + (availMain - cursor - mb - mh)
+                  : padT + cursor + mt;
               final int effH = resolveCrossAlign(clf.alignSelf, lf.hAlign);
               cx = padL +
-                  crossCursor +
                   ml +
                   switch (effH) {
-                    1 => (lineCross - ml - mr - mw) * 0.5,
-                    2 => lineCross - ml - mr - mw,
+                    1 => (innerW - ml - mr - mw) * 0.5,
+                    2 => innerW - ml - mr - mw,
                     _ => 0.0,
                   };
-              lineCursor += mh + mt + mb + lineStepGap;
+              cursor += mh + mt + mb + stepGap;
             } else {
               cx = isReverse
-                  ? padL + (availMain - lineCursor - mr - mw)
-                  : padL + lineCursor + ml;
+                  ? padL + (availMain - cursor - mr - mw)
+                  : padL + cursor + ml;
               final int effV = resolveCrossAlign(clf.alignSelf, lf.vAlign);
               cy = padT +
-                  crossCursor +
                   mt +
                   switch (effV) {
-                    1 => (lineCross - mt - mb - mh) * 0.5,
-                    2 => lineCross - mt - mb - mh,
+                    1 => (innerH - mt - mb - mh) * 0.5,
+                    2 => innerH - mt - mb - mh,
                     _ => 0.0,
                   };
-              lineCursor += mw + ml + mr + lineStepGap;
+              cursor += mw + ml + mr + stepGap;
             }
             states[clf.nodeIndex].posX = cx;
             states[clf.nodeIndex].posY = cy;
             layoutContainer(c, mw, mh);
           }
-          crossCursor += lineCross + crossGap;
         }
-      } else {
-        double mainSum = 0.0;
-        for (int idx = 0; idx < visKids.length; idx++) {
-          final LiveFlexNodeData clf = flexNodes[visKids[idx]];
-          mainSum += isCol
-              ? (mhs[idx] + clf.marginTop + clf.marginBottom)
-              : (mws[idx] + clf.marginLeft + clf.marginRight);
-        }
-        final double totalMain = mainSum + totalGap;
-        final int mainAlign = isCol ? lf.vAlign : lf.hAlign;
-        double cursor;
-        final double stepGap;
-        (cursor, stepGap) = computeLineJustify(
-          visKids.length,
-          mainSum,
-          totalMain,
-          mainAlign,
-        );
-        for (int idx = 0; idx < visKids.length; idx++) {
-          final int c = visKids[idx];
-          final LiveFlexNodeData clf = flexNodes[c];
-          double mw = mws[idx];
-          double mh = mhs[idx];
-          final double ml = clf.marginLeft;
-          final double mr = clf.marginRight;
-          final double mt = clf.marginTop;
-          final double mb = clf.marginBottom;
-          if (clf.alignSelf == 4) {
-            if (isCol) {
-              mw = math.max(0.0, innerW - ml - mr);
-            } else {
-              mh = math.max(0.0, innerH - mt - mb);
-            }
-          }
-          final double cx;
-          final double cy;
-          if (isCol) {
-            cy = isReverse
-                ? padT + (availMain - cursor - mb - mh)
-                : padT + cursor + mt;
-            final int effH = resolveCrossAlign(clf.alignSelf, lf.hAlign);
-            cx = padL +
-                ml +
-                switch (effH) {
-                  1 => (innerW - ml - mr - mw) * 0.5,
-                  2 => innerW - ml - mr - mw,
-                  _ => 0.0,
-                };
-            cursor += mh + mt + mb + stepGap;
-          } else {
-            cx = isReverse
-                ? padL + (availMain - cursor - mr - mw)
-                : padL + cursor + ml;
-            final int effV = resolveCrossAlign(clf.alignSelf, lf.vAlign);
-            cy = padT +
-                mt +
-                switch (effV) {
-                  1 => (innerH - mt - mb - mh) * 0.5,
-                  2 => innerH - mt - mb - mh,
-                  _ => 0.0,
-                };
-            cursor += mw + ml + mr + stepGap;
-          }
-          states[clf.nodeIndex].posX = cx;
-          states[clf.nodeIndex].posY = cy;
-          layoutContainer(c, mw, mh);
-        }
-      }
       }
 
       for (final int c in absKids) {
@@ -5540,7 +5659,8 @@ final class AnimationEvaluator {
       final double s1 = stopAt(i + 1);
       if (offset <= s1) {
         final double span = s1 - s0;
-        final double f = span > 1e-6 ? ((offset - s0) / span).clamp(0.0, 1.0) : 0.0;
+        final double f =
+            span > 1e-6 ? ((offset - s0) / span).clamp(0.0, 1.0) : 0.0;
         return _lerpArgb(colors[i], colors[i + 1], f);
       }
     }
@@ -5560,14 +5680,22 @@ final class AnimationEvaluator {
     final double u = 1.0 - ct;
     final double u2 = u * u;
     final double t2 = ct * ct;
-    final double x = u2 * u * p0x + 3 * u2 * ct * p1x + 3 * u * t2 * p2x + t2 * ct * p3x;
-    final double y = u2 * u * p0y + 3 * u2 * ct * p1y + 3 * u * t2 * p2y + t2 * ct * p3y;
+    final double x =
+        u2 * u * p0x + 3 * u2 * ct * p1x + 3 * u * t2 * p2x + t2 * ct * p3x;
+    final double y =
+        u2 * u * p0y + 3 * u2 * ct * p1y + 3 * u * t2 * p2y + t2 * ct * p3y;
     return (x, y);
   }
 
   static int _lerpArgb(int a, int b, double t) {
-    final int aa = (a >>> 24) & 0xFF, ar = (a >>> 16) & 0xFF, ag = (a >>> 8) & 0xFF, ab = a & 0xFF;
-    final int ba = (b >>> 24) & 0xFF, br = (b >>> 16) & 0xFF, bg = (b >>> 8) & 0xFF, bb = b & 0xFF;
+    final int aa = (a >>> 24) & 0xFF,
+        ar = (a >>> 16) & 0xFF,
+        ag = (a >>> 8) & 0xFF,
+        ab = a & 0xFF;
+    final int ba = (b >>> 24) & 0xFF,
+        br = (b >>> 16) & 0xFF,
+        bg = (b >>> 8) & 0xFF,
+        bb = b & 0xFF;
     final int oa = (aa + (ba - aa) * t).round().clamp(0, 255);
     final int or = (ar + (br - ar) * t).round().clamp(0, 255);
     final int og = (ag + (bg - ag) * t).round().clamp(0, 255);
@@ -5629,6 +5757,9 @@ final class AnimationEvaluator {
 /// Mutable evaluated transform & opacity modifier for a single run of a
 /// multi-run [TextConfigData] (Rive `TextModifierGroup` + `TextModifierRange`).
 final class EvaluatedTextRunModifier {
+  /// Creates an identity [EvaluatedTextRunModifier].
+  EvaluatedTextRunModifier();
+
   /// Horizontal offset delta in artboard units.
   double dx = 0.0;
 
@@ -5740,9 +5871,8 @@ final class StateMachineRunner {
       for (int ci = 0; ci < data.vmTransitionConditions.length; ci++) {
         final VmTransitionConditionData vc = data.vmTransitionConditions[ci];
         if (vc.stateMachineIndex == this.stateMachineIndex) {
-          _vmCondsByLayerTrans
-              .putIfAbsent((vc.layerIndex, vc.transitionIndex), () => <(int, VmTransitionConditionData)>[])
-              .add((ci, vc));
+          _vmCondsByLayerTrans.putIfAbsent((vc.layerIndex, vc.transitionIndex),
+              () => <(int, VmTransitionConditionData)>[]).add((ci, vc));
         }
       }
     }
@@ -5961,8 +6091,8 @@ final class StateMachineRunner {
   /// 0-based `ArtboardList` item index (for `Counter > List Index` conditions).
   final int listIndex;
 
-  final Map<(int layerIdx, int trIdx), List<(int condKey, VmTransitionConditionData)>>
-      _vmCondsByLayerTrans =
+  final Map<(int layerIdx, int trIdx),
+          List<(int condKey, VmTransitionConditionData)>> _vmCondsByLayerTrans =
       <(int, int), List<(int, VmTransitionConditionData)>>{};
   final Map<int, List<VmListenerActionData>> _vmEventActionsByAnim =
       <int, List<VmListenerActionData>>{};
@@ -6379,12 +6509,12 @@ final class StateMachineRunner {
             includeStart: isFirstStep,
           ),
         AnimationLoopMode.pingPong => _didPeriodicIntervalCross(
-            dist0,
-            dist1,
-            dur * 2.0,
-            clampedEv,
-            includeStart: isFirstStep,
-          ) ||
+              dist0,
+              dist1,
+              dur * 2.0,
+              clampedEv,
+              includeStart: isFirstStep,
+            ) ||
             _didPeriodicIntervalCross(
               dist0,
               dist1,
@@ -6414,12 +6544,12 @@ final class StateMachineRunner {
           includeStart: isFirstStep,
         ),
       AnimationLoopMode.pingPong => _didPeriodicIntervalCross(
-          dist0,
-          dist1,
-          dur * 2.0,
-          evFromEnd,
-          includeStart: isFirstStep,
-        ) ||
+            dist0,
+            dist1,
+            dur * 2.0,
+            evFromEnd,
+            includeStart: isFirstStep,
+          ) ||
           _didPeriodicIntervalCross(
             dist0,
             dist1,
@@ -6681,9 +6811,8 @@ final class StateMachineRunner {
         }
       }
 
-      final double rawWeight = lr.blendDuration > 0.0
-          ? lr.blendMix.clamp(0.0, 1.0)
-          : 1.0;
+      final double rawWeight =
+          lr.blendDuration > 0.0 ? lr.blendMix.clamp(0.0, 1.0) : 1.0;
       final double curWeight = lr.blendDuration > 0.0
           ? (lr.blendHasElastic
               ? _evalRiveElastic(
@@ -7017,7 +7146,8 @@ final class StateMachineRunner {
         for (int i = 0; i < kids.length - 1; i++) {
           if (val >= kids[i].value && val <= kids[i + 1].value) {
             final double span = kids[i + 1].value - kids[i].value;
-            final double frac = span > 1e-6 ? (val - kids[i].value) / span : 0.0;
+            final double frac =
+                span > 1e-6 ? (val - kids[i].value) / span : 0.0;
             final int a0 = kids[i].animationIndex;
             final int a1 = kids[i + 1].animationIndex;
             if (a0 < data.animations.length) {
@@ -7085,9 +7215,8 @@ final class StateMachineRunner {
           } else {
             rawMix = -(child.value + 1.0);
           }
-          final double w = isAdditive
-              ? (rawMix / 100.0)
-              : (rawMix / 100.0).clamp(0.0, 1.0);
+          final double w =
+              isAdditive ? (rawMix / 100.0) : (rawMix / 100.0).clamp(0.0, 1.0);
           if ((w * weight).abs() > 1e-4) {
             addSample(
               aIdx,
@@ -7119,10 +7248,8 @@ final class StateMachineRunner {
     if (effSpeed < 0.0) {
       final double raw = dur + timeSec * clip.fps * effSpeed;
       return switch (clip.loopMode) {
-        AnimationLoopMode.oneShot =>
-          clip.inPoint + raw.clamp(0.0, dur),
-        AnimationLoopMode.loop =>
-          clip.inPoint + (((raw % dur) + dur) % dur),
+        AnimationLoopMode.oneShot => clip.inPoint + raw.clamp(0.0, dur),
+        AnimationLoopMode.loop => clip.inPoint + (((raw % dur) + dur) % dur),
         AnimationLoopMode.pingPong => () {
             final double period = dur * 2.0;
             final double cycle = ((raw % period) + period) % period;
@@ -7132,10 +7259,8 @@ final class StateMachineRunner {
     }
     final double raw = timeSec * clip.fps * effSpeed;
     return switch (clip.loopMode) {
-      AnimationLoopMode.oneShot =>
-        clip.inPoint + raw.clamp(0.0, dur),
-      AnimationLoopMode.loop =>
-        clip.inPoint + (raw % dur),
+      AnimationLoopMode.oneShot => clip.inPoint + raw.clamp(0.0, dur),
+      AnimationLoopMode.loop => clip.inPoint + (raw % dur),
       AnimationLoopMode.pingPong => () {
           final double cycle = raw % (dur * 2.0);
           return clip.inPoint + (cycle <= dur ? cycle : (dur * 2.0 - cycle));
@@ -7195,7 +7320,8 @@ final class _LayerRuntime {
             }
             return st.blendChildren.length == 1 &&
                 st.blendChildren.first.value >= 0.0 &&
-                joystickAxisInputs.contains(st.blendChildren.first.value.round());
+                joystickAxisInputs
+                    .contains(st.blendChildren.first.value.round());
           },
           growable: false,
         ),

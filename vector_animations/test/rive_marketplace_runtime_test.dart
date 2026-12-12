@@ -99,8 +99,8 @@ void main() {
                 anim.data.stateMachines[nsm.targetStateMachineIndex];
             final String smName = anim.data.stringAt(sm.nameId) ?? '';
             if (!smName.startsWith('__nested_simple_')) return false;
-            final String compName =
-                anim.data.stringAt(anim.data.compositions[sm.compositionIndex].nameId) ??
+            final String compName = anim.data.stringAt(
+                    anim.data.compositions[sm.compositionIndex].nameId) ??
                 '';
             return compName.contains('FAN');
           },
@@ -117,11 +117,11 @@ void main() {
               rootNsm.compositionIndex,
               rootNsm.precompNodeIndex,
             );
-            final NestedPrecompRuntime? child = pInst?.evaluator
-                .nestedInstanceFor(
-                  fanNsm.compositionIndex,
-                  fanNsm.precompNodeIndex,
-                );
+            final NestedPrecompRuntime? child =
+                pInst?.evaluator.nestedInstanceFor(
+              fanNsm.compositionIndex,
+              fanNsm.precompNodeIndex,
+            );
             if (child != null) {
               fanInst = child;
               break;
@@ -173,7 +173,8 @@ void main() {
         final String? initialState = eval.stateMachine!.activeStateName;
         expect(initialState, equals('Selection Menu'));
 
-        final List<int> clickAPath = _vmPath(anim.data, 'Menu', 'clickTrigger_A');
+        final List<int> clickAPath =
+            _vmPath(anim.data, 'Menu', 'clickTrigger_A');
         final List<int> hoverAPath = _vmPath(anim.data, 'Menu', 'hoverBoole_A');
         vm.setBool(hoverAPath, true);
         vm.fireTrigger(clickAPath);
@@ -491,7 +492,8 @@ void main() {
         );
         // Also check nested precomp evaluators where the title text runs live.
         if (!hasNonEmptyOverride) {
-          for (final NestedStateMachineData nsm in anim.data.nestedStateMachines) {
+          for (final NestedStateMachineData nsm
+              in anim.data.nestedStateMachines) {
             final NestedPrecompRuntime? inst = eval.nestedInstanceFor(
               nsm.compositionIndex,
               nsm.precompNodeIndex,
@@ -507,7 +509,8 @@ void main() {
         expect(
           hasNonEmptyOverride,
           isTrue,
-          reason: 'KeyFrameString text runs must not be clobbered by empty DataBind defaults',
+          reason:
+              'KeyFrameString text runs must not be clobbered by empty DataBind defaults',
         );
       },
     );
@@ -515,7 +518,8 @@ void main() {
     test(
       'Auto-Wrapping Pill Menu: live runtime Flexbox grows card height cleanly and prevents pill overlap when all 4 menus open simultaneously',
       () {
-        final CompiledAnimation anim = _loadAsset('rive_mp_auto_wrapping_pill_menu');
+        final CompiledAnimation anim =
+            _loadAsset('rive_mp_auto_wrapping_pill_menu');
         expect(anim.data.liveFlexNodes, isNotEmpty);
         final AnimationEvaluator eval = AnimationEvaluator(anim);
         eval.stateMachine = eval.createStateMachineRunner(0);
@@ -570,7 +574,8 @@ void main() {
         for (final LiveFlexNodeData p in pillLfs) {
           final EvaluatedNodeState st = states[p.nodeIndex];
           expect(st.visible, isTrue);
-          final ui.Rect r = ui.Rect.fromLTWH(st.posX, st.posY, p.baseWidth, p.baseHeight);
+          final ui.Rect r =
+              ui.Rect.fromLTWH(st.posX, st.posY, p.baseWidth, p.baseHeight);
           expect(r.left, greaterThanOrEqualTo(21.0));
           expect(r.right, lessThanOrEqualTo(431.0));
           expect(r.top, greaterThanOrEqualTo(27.0));
@@ -579,7 +584,8 @@ void main() {
             expect(
               r.overlaps(prev),
               isFalse,
-              reason: 'Pills $r and $prev must never overlap when all 4 menus are open',
+              reason:
+                  'Pills $r and $prev must never overlap when all 4 menus are open',
             );
           }
           rects.add(r);
@@ -599,7 +605,8 @@ void main() {
       () {
         final CompiledAnimation anim = _loadAsset('rive_mp_sobo');
         final int m2Idx = anim.data.compositions.indexWhere(
-          (CompositionData c) => anim.data.stringAt(c.nameId) == 'SOBO-Motion-V02',
+          (CompositionData c) =>
+              anim.data.stringAt(c.nameId) == 'SOBO-Motion-V02',
         );
         expect(m2Idx, greaterThanOrEqualTo(0));
         final int smIdx = anim.data.stateMachines.indexWhere(
@@ -619,7 +626,8 @@ void main() {
         final CompositionData comp = anim.data.compositions[m2Idx];
         final AnimationClipData helloClip = anim.data.animations.firstWhere(
           (AnimationClipData a) =>
-              a.compositionIndex == m2Idx && anim.data.stringAt(a.nameId) == 'Hello',
+              a.compositionIndex == m2Idx &&
+              anim.data.stringAt(a.nameId) == 'Hello',
         );
         final Set<int> helloAffineNodes = <int>{
           for (final TrackData tr in helloClip.tracks)
@@ -635,13 +643,15 @@ void main() {
         for (int i = 0; i < 36; i++) {
           eval.advanceStateMachine(1.0 / 60.0);
           for (final int nid in helloAffineNodes) {
-            final Float32List? m = eval.nodeStatesByComp[m2Idx][nid].affineMatrix;
+            final Float32List? m =
+                eval.nodeStatesByComp[m2Idx][nid].affineMatrix;
             if (m != null) {
               final double det = (m[0] * m[3] - m[1] * m[2]).abs();
               expect(
                 det,
                 inInclusiveRange(0.7, 1.3),
-                reason: 'Leaf-shadow clip-space affineMatrix n$nid collapsed (det=$det) at step $i',
+                reason:
+                    'Leaf-shadow clip-space affineMatrix n$nid collapsed (det=$det) at step $i',
               );
             }
           }
@@ -662,11 +672,13 @@ void main() {
         // Locate the two Solo eye gate nodes toggled by Yes vs Talk.
         final AnimationClipData yesClip = anim.data.animations.firstWhere(
           (AnimationClipData a) =>
-              a.compositionIndex == m2Idx && anim.data.stringAt(a.nameId) == 'Yes',
+              a.compositionIndex == m2Idx &&
+              anim.data.stringAt(a.nameId) == 'Yes',
         );
         final AnimationClipData talkClip = anim.data.animations.firstWhere(
           (AnimationClipData a) =>
-              a.compositionIndex == m2Idx && anim.data.stringAt(a.nameId) == 'Talk',
+              a.compositionIndex == m2Idx &&
+              anim.data.stringAt(a.nameId) == 'Talk',
         );
         final int normalEyeGate = talkClip.tracks
             .firstWhere(

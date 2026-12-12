@@ -39,15 +39,30 @@ String _minimalLottieJson({
         'ks': <String, Object?>{
           'o': <String, Object?>{'a': 0, 'k': 100},
           'r': <String, Object?>{'a': 0, 'k': 0},
-          'p': <String, Object?>{'a': 0, 'k': <double>[50, 50, 0]},
-          'a': <String, Object?>{'a': 0, 'k': <double>[0, 0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[100, 100, 100]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[50, 50, 0]
+          },
+          'a': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0, 0]
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[100, 100, 100]
+          },
         },
         'shapes': <Object?>[
           <String, Object?>{
             'ty': 'rc',
-            'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-            's': <String, Object?>{'a': 0, 'k': <double>[40, 40]},
+            'p': <String, Object?>{
+              'a': 0,
+              'k': <double>[0, 0]
+            },
+            's': <String, Object?>{
+              'a': 0,
+              'k': <double>[40, 40]
+            },
             'r': <String, Object?>{'a': 0, 'k': 0},
           },
           <String, Object?>{
@@ -207,7 +222,8 @@ void main() {
       }
     });
 
-    test('corrupt input files exit 65 with clean stderr (no raw stack trace)', () {
+    test('corrupt input files exit 65 with clean stderr (no raw stack trace)',
+        () {
       final File corruptSvg = File('${tmpDir.path}/corrupt.svg')
         ..writeAsStringSync('<svg><rect');
       final File corruptZip = File('${tmpDir.path}/corrupt.lottie')
@@ -217,7 +233,12 @@ void main() {
       final File unknownBin = File('${tmpDir.path}/mystery.bin')
         ..writeAsBytesSync(<int>[0x00, 0x01, 0x02, 0x03]);
 
-      for (final File f in <File>[corruptSvg, corruptZip, corruptRiv, unknownBin]) {
+      for (final File f in <File>[
+        corruptSvg,
+        corruptZip,
+        corruptRiv,
+        unknownBin
+      ]) {
         final ProcessResult res = runCli(<String>[
           '-i',
           f.path,
@@ -237,7 +258,8 @@ void main() {
   });
 
   group('CLI compilation modes & feature flags', () {
-    test('compiles valid SVG across vanim, glsl, vgpu, flutter_gpu, and auto', () {
+    test('compiles valid SVG across vanim, glsl, vgpu, flutter_gpu, and auto',
+        () {
       final String vanimOut = '${tmpDir.path}/out.vanim';
       final ProcessResult vanimRes = runCli(<String>[
         '-i',
@@ -249,8 +271,8 @@ void main() {
         '--dump-ir',
       ]);
       expect(vanimRes.exitCode, equals(0), reason: '${vanimRes.stderr}');
-      final VectorAnimationData decodedVanim =
-          const VectorAnimationsCodec().decode(File(vanimOut).readAsBytesSync());
+      final VectorAnimationData decodedVanim = const VectorAnimationsCodec()
+          .decode(File(vanimOut).readAsBytesSync());
       expect(decodedVanim.width, equals(128.0));
       expect(vanimRes.stdout as String, contains('IrDocument('));
       expect(vanimRes.stdout as String, contains('Size:'));
@@ -302,8 +324,10 @@ void main() {
         '--dump-ir',
         '--stats',
       ]);
-      expect(autoDesktopRes.exitCode, equals(0), reason: '${autoDesktopRes.stderr}');
-      expect(File(autoFragOut).readAsStringSync(), contains('#version 460 core'));
+      expect(autoDesktopRes.exitCode, equals(0),
+          reason: '${autoDesktopRes.stderr}');
+      expect(
+          File(autoFragOut).readAsStringSync(), contains('#version 460 core'));
       expect(autoDesktopRes.stdout as String, contains('IrDocument('));
       expect(autoDesktopRes.stdout as String, contains('Auto-selected:'));
 
@@ -321,14 +345,16 @@ void main() {
         '--using-flutter-gpu',
         '--stats',
       ]);
-      expect(autoMobileRes.exitCode, equals(0), reason: '${autoMobileRes.stderr}');
+      expect(autoMobileRes.exitCode, equals(0),
+          reason: '${autoMobileRes.stderr}');
       final VectorAnimationData autoDecoded = const VectorAnimationsCodec()
           .decode(File(autoVanimOut).readAsBytesSync());
       expect(autoDecoded.width, equals(128.0));
       expect(autoMobileRes.stdout as String, contains('Selected vanim'));
     });
 
-    test('--optimize=none with --image-format=webp never forces coalescing', () {
+    test('--optimize=none with --image-format=webp never forces coalescing',
+        () {
       final String noneOut = '${tmpDir.path}/two_none.vanim';
       final ProcessResult noneRes = runCli(<String>[
         '-i',
@@ -352,7 +378,8 @@ void main() {
       expect(noneRes.stdout as String, contains('goal=none'));
     });
 
-    test('--list-animations, --animation-id, --theme-id, and --input-format', () {
+    test('--list-animations, --animation-id, --theme-id, and --input-format',
+        () {
       final ProcessResult listRes = runCli(<String>[
         '-i',
         dotLottieFile.path,
@@ -413,7 +440,11 @@ void main() {
     test(
       'invoked via `dart run vector_animations_compiler --input=... --output=...` preserves source extension and emits quiet VANIM',
       () {
-        for (final String mode in const <String>['debug', 'profile', 'release']) {
+        for (final String mode in const <String>[
+          'debug',
+          'profile',
+          'release'
+        ]) {
           final String outPath =
               '${tmpDir.path}/transformer_$mode/nested/tiny.svg';
           final ProcessResult res = runAsTransformer(
@@ -445,8 +476,11 @@ void main() {
     test(
       'supports --output-format=flutter_gpu, flutter-gpu, and vgpu with source extension output',
       () {
-        for (final String fmt
-            in const <String>['flutter_gpu', 'flutter-gpu', 'vgpu']) {
+        for (final String fmt in const <String>[
+          'flutter_gpu',
+          'flutter-gpu',
+          'vgpu'
+        ]) {
           final String outPath = '${tmpDir.path}/transformer_$fmt/tiny.svg';
           final ProcessResult res = runAsTransformer(<String>[
             '--input=${tinySvgFile.path}',

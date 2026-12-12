@@ -236,7 +236,9 @@ void main() {
   });
 
   group('Real compiled .frag rendering, pixels, BoxFit & Alignment', () {
-    test('VectorAnimationShaderPainter renders non-empty pixels varying with uFrame', () async {
+    test(
+        'VectorAnimationShaderPainter renders non-empty pixels varying with uFrame',
+        () async {
       final VectorAnimationShaderPainter painterF0 =
           VectorAnimationShaderPainter(program: progA, frame: 0.0);
       final Uint8List rgba0 =
@@ -269,7 +271,8 @@ void main() {
       expect(bRight, inInclusiveRange(40, 62));
     });
 
-    test('BoxFit and Alignment position and scale shader output accurately', () async {
+    test('BoxFit and Alignment position and scale shader output accurately',
+        () async {
       const Size design = Size(40, 40);
 
       final VectorAnimationShaderPainter leftPainter =
@@ -319,7 +322,9 @@ void main() {
       expect(_px(rgbaFill, 80, 70, 20).$4, equals(255));
     });
 
-    testWidgets('VectorAnimationShader.asset loads real .frag and paints non-empty pixels', (
+    testWidgets(
+        'VectorAnimationShader.asset loads real .frag and paints non-empty pixels',
+        (
       WidgetTester tester,
     ) async {
       final GlobalKey boundaryKey = GlobalKey();
@@ -353,14 +358,15 @@ void main() {
       expect(painter.shader, isNotNull);
 
       final Uint8List rgba = await tester.runAsync(() async {
-        final RenderRepaintBoundary boundary = boundaryKey.currentContext!
-            .findRenderObject()! as RenderRepaintBoundary;
-        final ui.Image img = await boundary.toImage(pixelRatio: 1.0);
-        final ByteData? bd =
-            await img.toByteData(format: ui.ImageByteFormat.rawRgba);
-        img.dispose();
-        return bd!.buffer.asUint8List();
-      }) ?? Uint8List(0);
+            final RenderRepaintBoundary boundary = boundaryKey.currentContext!
+                .findRenderObject()! as RenderRepaintBoundary;
+            final ui.Image img = await boundary.toImage(pixelRatio: 1.0);
+            final ByteData? bd =
+                await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+            img.dispose();
+            return bd!.buffer.asUint8List();
+          }) ??
+          Uint8List(0);
 
       // Verify at least one painted pixel has high red & full alpha (frame 60).
       bool foundRedPixel = false;
@@ -373,7 +379,8 @@ void main() {
       expect(foundRedPixel, isTrue);
     });
 
-    testWidgets('VectorAnimationShader.program renders synchronously on first frame', (
+    testWidgets(
+        'VectorAnimationShader.program renders synchronously on first frame', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -404,7 +411,9 @@ void main() {
   });
 
   group('Shader lifecycle, caching & dispose() cleanup', () {
-    test('VectorAnimationShaderPainter reuses owned FragmentShader across paint() calls and disposes cleanly', () {
+    test(
+        'VectorAnimationShaderPainter reuses owned FragmentShader across paint() calls and disposes cleanly',
+        () {
       final VectorAnimationShaderPainter painter =
           VectorAnimationShaderPainter(program: progA, frame: 0.0);
       expect(painter.ownedShader, isNull);
@@ -428,7 +437,9 @@ void main() {
       expect(firstOwned.debugDisposed, isTrue);
     });
 
-    test('VectorAnimationShaderPainter.dispose() does not dispose externally owned shader', () {
+    test(
+        'VectorAnimationShaderPainter.dispose() does not dispose externally owned shader',
+        () {
       final ui.FragmentShader externalShader = progA.fragmentShader();
       final VectorAnimationShaderPainter painter = VectorAnimationShaderPainter(
         program: progA,
@@ -446,7 +457,9 @@ void main() {
       expect(externalShader.debugDisposed, isTrue);
     });
 
-    testWidgets('VectorAnimationShader reuses one FragmentShader across ticks and disposes on unmount', (
+    testWidgets(
+        'VectorAnimationShader reuses one FragmentShader across ticks and disposes on unmount',
+        (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -505,10 +518,10 @@ void main() {
         ),
       );
 
-      double currentFrame() => (tester
-              .widget<CustomPaint>(find.byType(CustomPaint))
-              .painter! as VectorAnimationShaderPainter)
-          .frame;
+      double currentFrame() =>
+          (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+                  as VectorAnimationShaderPainter)
+              .frame;
 
       expect(currentFrame(), closeTo(10.0, 1e-4));
 
@@ -521,13 +534,14 @@ void main() {
       expect(currentFrame(), closeTo(60.0, 1e-4));
     });
 
-    testWidgets('updates autoPlay, repeat, duration, and progress dynamically', (
+    testWidgets('updates autoPlay, repeat, duration, and progress dynamically',
+        (
       WidgetTester tester,
     ) async {
-      double currentFrame() => (tester
-              .widget<CustomPaint>(find.byType(CustomPaint))
-              .painter! as VectorAnimationShaderPainter)
-          .frame;
+      double currentFrame() =>
+          (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+                  as VectorAnimationShaderPainter)
+              .frame;
 
       // 1. autoPlay: false stays pinned at inPoint.
       await tester.pumpWidget(
@@ -610,7 +624,8 @@ void main() {
   });
 
   group('didUpdateWidget hot-swap & async load-generation race', () {
-    testWidgets('hot-swapping program disposes old shader and mounts new program', (
+    testWidgets(
+        'hot-swapping program disposes old shader and mounts new program', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
@@ -649,7 +664,9 @@ void main() {
       expect(newPainter.shader!.debugDisposed, isFalse);
     });
 
-    testWidgets('load-generation counter prevents stale async asset load from overwriting newer swap', (
+    testWidgets(
+        'load-generation counter prevents stale async asset load from overwriting newer swap',
+        (
       WidgetTester tester,
     ) async {
       final Completer<ui.FragmentProgram> slowA =
@@ -660,7 +677,8 @@ void main() {
       Future<ui.FragmentProgram> loader(String asset) {
         if (asset == 'slow_a.frag') return slowA.future;
         if (asset == 'fast_b.frag') return fastB.future;
-        return Future<ui.FragmentProgram>.error(StateError('unexpected $asset'));
+        return Future<ui.FragmentProgram>.error(
+            StateError('unexpected $asset'));
       }
 
       // 1. Mount asset A -> shows placeholder while slowA is pending.
@@ -713,7 +731,8 @@ void main() {
       expect(shaderB.debugDisposed, isFalse);
     });
 
-    testWidgets('stale async asset failure cannot overwrite newer successful load', (
+    testWidgets(
+        'stale async asset failure cannot overwrite newer successful load', (
       WidgetTester tester,
     ) async {
       final Completer<ui.FragmentProgram> failingOld =
@@ -761,7 +780,9 @@ void main() {
   });
 
   group('errorBuilder, placeholderBuilder & Directionality-free fallback', () {
-    testWidgets('default error fallback does not crash without Directionality or DefaultTextStyle', (
+    testWidgets(
+        'default error fallback does not crash without Directionality or DefaultTextStyle',
+        (
       WidgetTester tester,
     ) async {
       // Notice: NO MaterialApp, NO Directionality, NO DefaultTextStyle!
@@ -786,7 +807,9 @@ void main() {
       expect(boxSize, equals(const Size(64, 64)));
     });
 
-    testWidgets('renders placeholderBuilder while loading and errorBuilder on failure', (
+    testWidgets(
+        'renders placeholderBuilder while loading and errorBuilder on failure',
+        (
       WidgetTester tester,
     ) async {
       final Completer<ui.FragmentProgram> pending =

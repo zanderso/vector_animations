@@ -558,7 +558,8 @@ final class AnimationRenderer {
   final ui.Paint _scratchPaint = ui.Paint()..isAntiAlias = true;
   final ui.Paint _layerPaint = ui.Paint();
   final Float64List _mat4 = Float64List(16);
-  final Map<int, _CachedMotionPath> _motionPathCache = <int, _CachedMotionPath>{};
+  final Map<int, _CachedMotionPath> _motionPathCache =
+      <int, _CachedMotionPath>{};
   final Map<int, ui.Paragraph> _paragraphCache = <int, ui.Paragraph>{};
   final Map<AnimationEvaluator, AnimationRenderer> _nestedRenderers =
       <AnimationEvaluator, AnimationRenderer>{};
@@ -750,7 +751,8 @@ final class AnimationRenderer {
       for (final MaskData m in node.masks) {
         if (m.mode == MaskMode.none) continue;
         hasRestricting = true;
-        final bool inPath = _resolveGeometryPath(m.geometryId).contains(localPt);
+        final bool inPath =
+            _resolveGeometryPath(m.geometryId).contains(localPt);
         if (m.inverted ? !inPath : inPath) {
           insideMask = true;
           break;
@@ -765,7 +767,8 @@ final class AnimationRenderer {
     if (node.geometryIds.isEmpty && node.masks.isNotEmpty) {
       for (final MaskData m in node.masks) {
         if (m.mode == MaskMode.none) continue;
-        final bool inPath = _resolveGeometryPath(m.geometryId).contains(localPt);
+        final bool inPath =
+            _resolveGeometryPath(m.geometryId).contains(localPt);
         if (m.inverted ? !inPath : inPath) {
           return true;
         }
@@ -782,7 +785,8 @@ final class AnimationRenderer {
     }
     if (node.kind == NodeKind.precomp &&
         node.precompIndex < animation.data.compositions.length) {
-      final CompositionData sub = animation.data.compositions[node.precompIndex];
+      final CompositionData sub =
+          animation.data.compositions[node.precompIndex];
       if (lx >= 0.0 && ly >= 0.0 && lx <= sub.width && ly <= sub.height) {
         return true;
       }
@@ -933,7 +937,8 @@ final class AnimationRenderer {
                     localPoint.dy,
                   )
                 : (localPoint.dx, localPoint.dy);
-            evaluator.setAlignedNodePosition(compositionIndex, alignNid, px, py);
+            evaluator.setAlignedNodePosition(
+                compositionIndex, alignNid, px, py);
             handled = true;
           }
         }
@@ -1046,6 +1051,7 @@ final class AnimationRenderer {
     }
     return handled;
   }
+
   Map<String, ui.Image>? _activeImageOverrides;
   Set<String>? _activeHiddenNodeNames;
 
@@ -1455,12 +1461,11 @@ final class AnimationRenderer {
         (useCachedBlurredShape || directMaskBlurSigma != null)
             ? null
             : _buildNodeImageFilter(node);
-    final ui.ColorFilter? colFilter =
-        _buildNodeColorFilter(node, skipTint: animation.tintEffectProgram != null);
+    final ui.ColorFilter? colFilter = _buildNodeColorFilter(node,
+        skipTint: animation.tintEffectProgram != null);
     final bool canFoldOpacity = (_canFoldOpacityByComp[compIdx][nodeIdx] ||
             useCachedBlurredShape ||
-            (directMaskBlurSigma != null &&
-                node.paintIds.length == 1)) &&
+            (directMaskBlurSigma != null && node.paintIds.length == 1)) &&
         imgFilter == null &&
         colFilter == null;
     final bool canFoldBlend = _canFoldBlendByComp[compIdx][nodeIdx] &&
@@ -1468,12 +1473,12 @@ final class AnimationRenderer {
         imgFilter == null &&
         colFilter == null &&
         node.masks.isEmpty;
-    final double combinedOpacity = (st.opacity * inheritedOpacity).clamp(0.0, 1.0);
-    final bool needsLayer =
-        (!canFoldOpacity && combinedOpacity < 0.9999) ||
-            (!canFoldBlend && effectiveBlendMode != CodecBlendMode.srcOver) ||
-            imgFilter != null ||
-            colFilter != null;
+    final double combinedOpacity =
+        (st.opacity * inheritedOpacity).clamp(0.0, 1.0);
+    final bool needsLayer = (!canFoldOpacity && combinedOpacity < 0.9999) ||
+        (!canFoldBlend && effectiveBlendMode != CodecBlendMode.srcOver) ||
+        imgFilter != null ||
+        colFilter != null;
 
     // Build combined vector mask path once so it can be applied BEFORE a
     // blur-carrying saveLayer (matching Rive ClippingShape clipping outside
@@ -1630,8 +1635,7 @@ final class AnimationRenderer {
           if (!st.timeRemapSeconds.isNaN) {
             if (node.precompAnimationIndex != kNoResourceId &&
                 node.precompAnimationIndex >= 0 &&
-                node.precompAnimationIndex <
-                    animation.data.animations.length) {
+                node.precompAnimationIndex < animation.data.animations.length) {
               remapAnimIdx = node.precompAnimationIndex;
               remapClip = animation.data.animations[remapAnimIdx];
             } else {
@@ -2136,10 +2140,26 @@ final class AnimationRenderer {
       ..blendMode = isInverted ? ui.BlendMode.dstOut : ui.BlendMode.dstIn
       ..colorFilter = isLuma
           ? const ui.ColorFilter.matrix(<double>[
-              0, 0, 0, 0, 0,
-              0, 0, 0, 0, 0,
-              0, 0, 0, 0, 0,
-              0.2126, 0.7152, 0.0722, 0, 0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.2126,
+              0.7152,
+              0.0722,
+              0,
+              0,
             ])
           : null;
     canvas.saveLayer(matteLayerBounds, _matteLayerPaint);
@@ -2155,8 +2175,14 @@ final class AnimationRenderer {
     canvas.restore();
   }
 
-  static const (double, double, double, double, double, double)
-      _kIdentityAffine = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+  static const (
+    double,
+    double,
+    double,
+    double,
+    double,
+    double
+  ) _kIdentityAffine = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
 
   static (double, double, double, double, double, double) _mulAffine(
     (double, double, double, double, double, double) m1,
@@ -2335,7 +2361,9 @@ final class AnimationRenderer {
     final List<int> kids = animation.childrenByComp[compIdx][nodeIdx];
 
     if (node.kind == NodeKind.shape) {
-      if (kids.isNotEmpty || node.geometryIds.isEmpty || node.paintIds.isEmpty) {
+      if (kids.isNotEmpty ||
+          node.geometryIds.isEmpty ||
+          node.paintIds.isEmpty) {
         return (false, null);
       }
       bool hasOpaqueFill = false;
@@ -2469,8 +2497,10 @@ final class AnimationRenderer {
             // width or height (`gb.isEmpty == true`) before stroke inflation!
             final bool hasGeometry = gid >= 0 &&
                 gid < animation.data.geometries.length &&
-                (animation.data.geometries[gid].kind != GeometryKind.staticPath ||
-                    (animation.data.geometries[gid].verbs?.isNotEmpty ?? false));
+                (animation.data.geometries[gid].kind !=
+                        GeometryKind.staticPath ||
+                    (animation.data.geometries[gid].verbs?.isNotEmpty ??
+                        false));
             if (!gb.isEmpty || hasGeometry) {
               expand(gb.inflate(strokePad));
             }
@@ -2658,9 +2688,8 @@ final class AnimationRenderer {
     final double sigma = p.isNotEmpty ? p[0] : 0.0;
     final double offX = p.length >= 4 ? p[2] : 0.0;
     final double offY = p.length >= 4 ? p[3] : 0.0;
-    final double pad = math.max(sigma * 3.5, 4.0) +
-        math.max(offX.abs(), offY.abs()) +
-        4.0;
+    final double pad =
+        math.max(sigma * 3.5, 4.0) + math.max(offX.abs(), offY.abs()) + 4.0;
     final ui.Path compPath = ui.Path()
       ..fillType = ui.PathFillType.evenOdd
       ..addRect(sb.inflate(pad))
@@ -2852,7 +2881,8 @@ final class AnimationRenderer {
   }) {
     final int key = (compIdx << 20) | nodeIdx;
     final PaintData pd = animation.data.paints[node.paintIds.first];
-    final double desiredScale = _canvasCtmScale(canvas).ceilToDouble().clamp(1.0, 4.0);
+    final double desiredScale =
+        _canvasCtmScale(canvas).ceilToDouble().clamp(1.0, 4.0);
     ({ui.Image image, ui.Rect dstRect, double rasterScale})? entry =
         animation.cachedBlurredShapes[key];
     if (entry == null || entry.rasterScale < desiredScale - 1e-3) {
@@ -3123,10 +3153,10 @@ final class AnimationRenderer {
     }
 
     // Build combined or individual paths (with optional roundCorners filleting)
-    final double roundRadius = roundFxId != null &&
-            evaluator.effectStates[roundFxId].params.isNotEmpty
-        ? evaluator.effectStates[roundFxId].params[0]
-        : 0.0;
+    final double roundRadius =
+        roundFxId != null && evaluator.effectStates[roundFxId].params.isNotEmpty
+            ? evaluator.effectStates[roundFxId].params[0]
+            : 0.0;
 
     final ui.Path drawPath = _buildNodeCombinedShapePath(
       compIdx,
@@ -3175,7 +3205,8 @@ final class AnimationRenderer {
           if (ax != 0.0 || ay != 0.0) canvas.translate(ax, ay);
           if (rot != 0.0) canvas.rotate(rot * k);
           if (sx != 1.0 || sy != 1.0) {
-            canvas.scale(math.pow(sx, k).toDouble(), math.pow(sy, k).toDouble());
+            canvas.scale(
+                math.pow(sx, k).toDouble(), math.pow(sy, k).toDouble());
           }
           if (ax != 0.0 || ay != 0.0) canvas.translate(-ax, -ay);
           drawRepeaterAt(depth - 1, op * accOpacity);
@@ -3223,11 +3254,10 @@ final class AnimationRenderer {
         final EvaluatedShaderState ss = evaluator.shaderStates[pd.shaderId];
         if (ss.dirty) {
           final ShaderData base = animation.data.shaders[pd.shaderId];
-          final bool pointsChanged =
-              (ss.startX - base.startX).abs() > 1e-6 ||
-                  (ss.startY - base.startY).abs() > 1e-6 ||
-                  (ss.endX - base.endX).abs() > 1e-6 ||
-                  (ss.endY - base.endY).abs() > 1e-6;
+          final bool pointsChanged = (ss.startX - base.startX).abs() > 1e-6 ||
+              (ss.startY - base.startY).abs() > 1e-6 ||
+              (ss.endX - base.endX).abs() > 1e-6 ||
+              (ss.endY - base.endY).abs() > 1e-6;
           resolvedShader = buildShaderFromData(
             ShaderData(
               kind: base.kind,
@@ -3264,8 +3294,8 @@ final class AnimationRenderer {
           blendModeOverride != CodecBlendMode.srcOver
               ? blendModeOverride
               : pd.blendMode;
-      final bool isolateBlurBlend =
-          maskBlurSigma != null && effectivePaintBlend != CodecBlendMode.srcOver;
+      final bool isolateBlurBlend = maskBlurSigma != null &&
+          effectivePaintBlend != CodecBlendMode.srcOver;
       _scratchPaint
         ..style = pd.style == CodecPaintStyle.stroke
             ? ui.PaintingStyle.stroke
@@ -3284,9 +3314,8 @@ final class AnimationRenderer {
       void drawTarget(ui.Path targetPath) {
         if (isolateBlurBlend) {
           final ui.Rect pb = targetPath.getBounds();
-          final ui.Rect? layerRect = pb.isFinite
-              ? pb.inflate(maskBlurSigma * 3.5 + 2.0)
-              : null;
+          final ui.Rect? layerRect =
+              pb.isFinite ? pb.inflate(maskBlurSigma * 3.5 + 2.0) : null;
           _layerPaint
             ..color = const ui.Color(0xFFFFFFFF)
             ..blendMode = _toUiBlendMode(effectivePaintBlend)
@@ -3318,8 +3347,7 @@ final class AnimationRenderer {
 
         final Float32List? dashArr = ps.dashArray ?? pd.dashArray;
         if (dashArr != null && dashArr.isNotEmpty) {
-          final ui.Path dashed =
-              _applyDashPath(path, dashArr, ps.dashOffset);
+          final ui.Path dashed = _applyDashPath(path, dashArr, ps.dashOffset);
           drawTarget(dashed);
           continue;
         }
@@ -3389,10 +3417,22 @@ final class AnimationRenderer {
               ui.TileMode.clamp,
               ui.TileMode.clamp,
               Float64List.fromList(<double>[
-                invW, 0.0, 0.0, 0.0,
-                0.0, invH, 0.0, 0.0,
-                0.0, 0.0, 1.0, 0.0,
-                0.0, 0.0, 0.0, 1.0,
+                invW,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                invH,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
               ]),
             );
             _currFrameVertices.add(verts);
@@ -3482,246 +3522,585 @@ final class AnimationRenderer {
       );
     }
     try {
-
-    int resolvePaintArgb(int paintId, int fallback) {
-      if (paintId != kNoResourceId && paintId < evaluator.paintStates.length) {
-        final EvaluatedPaintState ps = evaluator.paintStates[paintId];
-        final int a =
-            (((ps.color >>> 24) & 0xFF) * ps.opacity).round().clamp(0, 255);
-        return (a << 24) | (ps.color & 0x00FFFFFF);
-      }
-      return fallback;
-    }
-
-    (ui.Shader? shader, int shaderId, bool isDynamic) resolvePaintShader(
-      int paintId,
-    ) {
-      if (paintId == kNoResourceId || paintId >= animation.data.paints.length) {
-        return (null, kNoResourceId, false);
-      }
-      final PaintData pd = animation.data.paints[paintId];
-      if (pd.shaderId == kNoResourceId ||
-          pd.shaderId >= animation.staticShaders.length) {
-        return (null, kNoResourceId, false);
-      }
-      final EvaluatedShaderState ss = evaluator.shaderStates[pd.shaderId];
-      if (ss.dirty) {
-        final ShaderData base = animation.data.shaders[pd.shaderId];
-        final bool pointsChanged =
-            (ss.startX - base.startX).abs() > 1e-6 ||
-                (ss.startY - base.startY).abs() > 1e-6 ||
-                (ss.endX - base.endX).abs() > 1e-6 ||
-                (ss.endY - base.endY).abs() > 1e-6;
-        final ui.Shader? dyn = buildShaderFromData(
-          ShaderData(
-            kind: base.kind,
-            tileMode: base.tileMode,
-            startX: ss.startX,
-            startY: ss.startY,
-            endX: ss.endX,
-            endY: ss.endY,
-            radius: (base.kind == ShaderKind.radialGradient && pointsChanged)
-                ? math.sqrt(
-                    (ss.endX - ss.startX) * (ss.endX - ss.startX) +
-                        (ss.endY - ss.startY) * (ss.endY - ss.startY),
-                  )
-                : base.radius,
-            focalX: base.focalX,
-            focalY: base.focalY,
-            focalRadius: base.focalRadius,
-            colors: ss.colors ?? base.colors,
-            stops: ss.stops ?? base.stops,
-            transform: base.transform,
-          ),
-          data: animation.data,
-          customShaderResolver: animation.customShaderResolver,
-        );
-        if (dyn != null) {
-          _currFrameShaders.add(dyn);
+      int resolvePaintArgb(int paintId, int fallback) {
+        if (paintId != kNoResourceId &&
+            paintId < evaluator.paintStates.length) {
+          final EvaluatedPaintState ps = evaluator.paintStates[paintId];
+          final int a =
+              (((ps.color >>> 24) & 0xFF) * ps.opacity).round().clamp(0, 255);
+          return (a << 24) | (ps.color & 0x00FFFFFF);
         }
-        return (dyn, pd.shaderId, true);
+        return fallback;
       }
-      return (animation.staticShaders[pd.shaderId], pd.shaderId, false);
-    }
 
-    (ui.FontWeight? weight, List<ui.FontVariation>? variations) resolveFontWeight(
-      String? family,
-      int rawWeight,
-    ) =>
-        animation.resolveFontWeight(family, rawWeight);
-
-    String preserveTrailingSpaces(String s, {bool isLastRun = true}) =>
-        CompiledAnimation.prepareRiveText(
-          s,
-          isRive: tc.baselineMode == 1,
-          hasBox: hasBox,
-          textAlign: tc.textAlign,
-          isLastRun: isLastRun,
-        );
-
-    double computeRiveTopLead(ui.Paragraph p, String? fam) {
-      final List<ui.LineMetrics> metrics = p.computeLineMetrics();
-      if (metrics.isEmpty) return 0.0;
-      final ui.LineMetrics m = metrics.first;
-      final double? hbRatio =
-          fam != null ? animation.fontAscentRatioByFamily[fam] : null;
-      double targetBaseline =
-          hbRatio != null ? hbRatio * tc.fontSize : m.unscaledAscent;
-      // When an explicit custom lineHeight on unboxed (autoWidth) text is
-      // tighter than the font's natural ascent (e.g. Amiri 1.124*79=88.8px
-      // with 68px lineHeight in Treasure Valley), Rive anchors line 0 baseline
-      // to lhPx; boxed text (hasBox) passes `height: tc.lineHeight` directly
-      // to SkParagraph and uses natural `realAscent`.
-      if (!hasBox && tc.lineHeight > 0.0) {
-        final double lhPx = tc.lineHeight * tc.fontSize;
-        if (targetBaseline > lhPx) {
-          targetBaseline = lhPx;
+      (ui.Shader? shader, int shaderId, bool isDynamic) resolvePaintShader(
+        int paintId,
+      ) {
+        if (paintId == kNoResourceId ||
+            paintId >= animation.data.paints.length) {
+          return (null, kNoResourceId, false);
         }
-      }
-      return m.baseline - targetBaseline;
-    }
-
-    double computeVerticalAlignDelta(ui.Paragraph p, double leadOffset) {
-      if (tc.boxHeight <= 0.0 || tc.verticalAlign == 0) return 0.0;
-      final List<ui.LineMetrics> vMetrics = p.computeLineMetrics();
-      double contentH;
-      if (vMetrics.isNotEmpty) {
-        final ui.LineMetrics last = vMetrics.last;
-        // When an explicit Rive lineHeight is larger than natural ascent+descent,
-        // Rive computes line bottom as `realAscent + lineHeight * descRatio`
-        // rather than inflating descent by the full line box height.
-        final double rawSpan = last.unscaledAscent + last.descent;
-        final double effectiveDescent = (tc.baselineMode == 1 &&
-                tc.lineHeight > 0.0 &&
-                rawSpan > 1e-3)
-            ? (tc.lineHeight * tc.fontSize * (last.descent / rawSpan))
-            : last.descent;
-        contentH = last.baseline + effectiveDescent - leadOffset;
-      } else {
-        contentH = p.height - leadOffset;
-      }
-      final double extraH = tc.boxHeight - contentH;
-      if (tc.verticalAlign == 1) return extraH * 0.5;
-      if (tc.verticalAlign == 2) return extraH;
-      return 0.0;
-    }
-
-    void applyPaintStyleAttributes(
-      ui.Paint fg,
-      int paintId, {
-      bool isStroke = false,
-      double strokeW = 0.0,
-    }) {
-      if (paintId != kNoResourceId && paintId < animation.data.paints.length) {
         final PaintData pd = animation.data.paints[paintId];
-        fg.blendMode = _toUiBlendMode(pd.blendMode);
-        if (isStroke) {
+        if (pd.shaderId == kNoResourceId ||
+            pd.shaderId >= animation.staticShaders.length) {
+          return (null, kNoResourceId, false);
+        }
+        final EvaluatedShaderState ss = evaluator.shaderStates[pd.shaderId];
+        if (ss.dirty) {
+          final ShaderData base = animation.data.shaders[pd.shaderId];
+          final bool pointsChanged = (ss.startX - base.startX).abs() > 1e-6 ||
+              (ss.startY - base.startY).abs() > 1e-6 ||
+              (ss.endX - base.endX).abs() > 1e-6 ||
+              (ss.endY - base.endY).abs() > 1e-6;
+          final ui.Shader? dyn = buildShaderFromData(
+            ShaderData(
+              kind: base.kind,
+              tileMode: base.tileMode,
+              startX: ss.startX,
+              startY: ss.startY,
+              endX: ss.endX,
+              endY: ss.endY,
+              radius: (base.kind == ShaderKind.radialGradient && pointsChanged)
+                  ? math.sqrt(
+                      (ss.endX - ss.startX) * (ss.endX - ss.startX) +
+                          (ss.endY - ss.startY) * (ss.endY - ss.startY),
+                    )
+                  : base.radius,
+              focalX: base.focalX,
+              focalY: base.focalY,
+              focalRadius: base.focalRadius,
+              colors: ss.colors ?? base.colors,
+              stops: ss.stops ?? base.stops,
+              transform: base.transform,
+            ),
+            data: animation.data,
+            customShaderResolver: animation.customShaderResolver,
+          );
+          if (dyn != null) {
+            _currFrameShaders.add(dyn);
+          }
+          return (dyn, pd.shaderId, true);
+        }
+        return (animation.staticShaders[pd.shaderId], pd.shaderId, false);
+      }
+
+      (ui.FontWeight? weight, List<ui.FontVariation>? variations)
+          resolveFontWeight(
+        String? family,
+        int rawWeight,
+      ) =>
+              animation.resolveFontWeight(family, rawWeight);
+
+      String preserveTrailingSpaces(String s, {bool isLastRun = true}) =>
+          CompiledAnimation.prepareRiveText(
+            s,
+            isRive: tc.baselineMode == 1,
+            hasBox: hasBox,
+            textAlign: tc.textAlign,
+            isLastRun: isLastRun,
+          );
+
+      double computeRiveTopLead(ui.Paragraph p, String? fam) {
+        final List<ui.LineMetrics> metrics = p.computeLineMetrics();
+        if (metrics.isEmpty) return 0.0;
+        final ui.LineMetrics m = metrics.first;
+        final double? hbRatio =
+            fam != null ? animation.fontAscentRatioByFamily[fam] : null;
+        double targetBaseline =
+            hbRatio != null ? hbRatio * tc.fontSize : m.unscaledAscent;
+        // When an explicit custom lineHeight on unboxed (autoWidth) text is
+        // tighter than the font's natural ascent (e.g. Amiri 1.124*79=88.8px
+        // with 68px lineHeight in Treasure Valley), Rive anchors line 0 baseline
+        // to lhPx; boxed text (hasBox) passes `height: tc.lineHeight` directly
+        // to SkParagraph and uses natural `realAscent`.
+        if (!hasBox && tc.lineHeight > 0.0) {
+          final double lhPx = tc.lineHeight * tc.fontSize;
+          if (targetBaseline > lhPx) {
+            targetBaseline = lhPx;
+          }
+        }
+        return m.baseline - targetBaseline;
+      }
+
+      double computeVerticalAlignDelta(ui.Paragraph p, double leadOffset) {
+        if (tc.boxHeight <= 0.0 || tc.verticalAlign == 0) return 0.0;
+        final List<ui.LineMetrics> vMetrics = p.computeLineMetrics();
+        double contentH;
+        if (vMetrics.isNotEmpty) {
+          final ui.LineMetrics last = vMetrics.last;
+          // When an explicit Rive lineHeight is larger than natural ascent+descent,
+          // Rive computes line bottom as `realAscent + lineHeight * descRatio`
+          // rather than inflating descent by the full line box height.
+          final double rawSpan = last.unscaledAscent + last.descent;
+          final double effectiveDescent =
+              (tc.baselineMode == 1 && tc.lineHeight > 0.0 && rawSpan > 1e-3)
+                  ? (tc.lineHeight * tc.fontSize * (last.descent / rawSpan))
+                  : last.descent;
+          contentH = last.baseline + effectiveDescent - leadOffset;
+        } else {
+          contentH = p.height - leadOffset;
+        }
+        final double extraH = tc.boxHeight - contentH;
+        if (tc.verticalAlign == 1) return extraH * 0.5;
+        if (tc.verticalAlign == 2) return extraH;
+        return 0.0;
+      }
+
+      void applyPaintStyleAttributes(
+        ui.Paint fg,
+        int paintId, {
+        bool isStroke = false,
+        double strokeW = 0.0,
+      }) {
+        if (paintId != kNoResourceId &&
+            paintId < animation.data.paints.length) {
+          final PaintData pd = animation.data.paints[paintId];
+          fg.blendMode = _toUiBlendMode(pd.blendMode);
+          if (isStroke) {
+            fg
+              ..style = ui.PaintingStyle.stroke
+              ..strokeWidth = strokeW
+              ..strokeCap = switch (pd.strokeCap) {
+                CodecStrokeCap.butt => ui.StrokeCap.butt,
+                CodecStrokeCap.round => ui.StrokeCap.round,
+                CodecStrokeCap.square => ui.StrokeCap.square,
+              }
+              ..strokeJoin = switch (pd.strokeJoin) {
+                CodecStrokeJoin.miter => ui.StrokeJoin.miter,
+                CodecStrokeJoin.round => ui.StrokeJoin.round,
+                CodecStrokeJoin.bevel => ui.StrokeJoin.bevel,
+              }
+              ..strokeMiterLimit = pd.miterLimit;
+          }
+        } else if (isStroke) {
           fg
             ..style = ui.PaintingStyle.stroke
-            ..strokeWidth = strokeW
-            ..strokeCap = switch (pd.strokeCap) {
-              CodecStrokeCap.butt => ui.StrokeCap.butt,
-              CodecStrokeCap.round => ui.StrokeCap.round,
-              CodecStrokeCap.square => ui.StrokeCap.square,
-            }
-            ..strokeJoin = switch (pd.strokeJoin) {
-              CodecStrokeJoin.miter => ui.StrokeJoin.miter,
-              CodecStrokeJoin.round => ui.StrokeJoin.round,
-              CodecStrokeJoin.bevel => ui.StrokeJoin.bevel,
-            }
-            ..strokeMiterLimit = pd.miterLimit;
+            ..strokeWidth = strokeW;
         }
-      } else if (isStroke) {
-        fg
-          ..style = ui.PaintingStyle.stroke
-          ..strokeWidth = strokeW;
       }
-    }
 
-    // Multi-run styled text (e.g. Rive Text with multiple TextValueRun / TextStyle spans)
-    if (tc.runs.isNotEmpty) {
-      final List<String> runTexts = <String>[
-        for (int ri = 0; ri < tc.runs.length; ri++)
-          evaluator.textRunOverrides[(node.textConfigId, ri)] ??
-              animation.data.stringAt(tc.runs[ri].textId) ??
-              '',
-      ];
-      final List<int> runColors = <int>[
-        for (final TextRunData r in tc.runs)
-          resolvePaintArgb(
-            r.fillPaintId != kNoResourceId ? r.fillPaintId : tc.fillPaintId,
-            0xFF000000,
-          ),
-      ];
-      final List<int> runStrokePaintIds = <int>[
-        for (final TextRunData r in tc.runs)
-          r.strokePaintId != kNoResourceId ? r.strokePaintId : tc.strokePaintId,
-      ];
-      final bool anyRunStroke = runStrokePaintIds.any(
-        (int pid) =>
-            pid != kNoResourceId &&
-            pid < evaluator.paintStates.length &&
-            evaluator.paintStates[pid].strokeWidth > 1e-4,
-      );
-      bool hasActiveRunModifier = false;
-      for (int ri = 0; ri < tc.runs.length; ri++) {
-        final EvaluatedTextRunModifier? mod =
-            evaluator.textRunModifiers[(node.textConfigId, ri)];
-        if (mod != null && !mod.isIdentity) {
-          hasActiveRunModifier = true;
-          break;
-        }
-      }
-      if (hasActiveRunModifier) {
-        final List<ui.Paragraph?> runParas = List<ui.Paragraph?>.filled(
-          tc.runs.length,
-          null,
+      // Multi-run styled text (e.g. Rive Text with multiple TextValueRun / TextStyle spans)
+      if (tc.runs.isNotEmpty) {
+        final List<String> runTexts = <String>[
+          for (int ri = 0; ri < tc.runs.length; ri++)
+            evaluator.textRunOverrides[(node.textConfigId, ri)] ??
+                animation.data.stringAt(tc.runs[ri].textId) ??
+                '',
+        ];
+        final List<int> runColors = <int>[
+          for (final TextRunData r in tc.runs)
+            resolvePaintArgb(
+              r.fillPaintId != kNoResourceId ? r.fillPaintId : tc.fillPaintId,
+              0xFF000000,
+            ),
+        ];
+        final List<int> runStrokePaintIds = <int>[
+          for (final TextRunData r in tc.runs)
+            r.strokePaintId != kNoResourceId
+                ? r.strokePaintId
+                : tc.strokePaintId,
+        ];
+        final bool anyRunStroke = runStrokePaintIds.any(
+          (int pid) =>
+              pid != kNoResourceId &&
+              pid < evaluator.paintStates.length &&
+              evaluator.paintStates[pid].strokeWidth > 1e-4,
         );
-        final List<List<(ui.Paragraph, bool)>> runExtraFillParas =
-            List<List<(ui.Paragraph, bool)>>.generate(
-          tc.runs.length,
-          (_) => <(ui.Paragraph, bool)>[],
-        );
-        final List<ui.Paragraph?> runStrokeParas = List<ui.Paragraph?>.filled(
-          tc.runs.length,
-          null,
-        );
-        final List<bool> runParaIsDyn = List<bool>.filled(
-          tc.runs.length,
-          false,
-        );
-        final List<bool> runStrokeIsDyn = List<bool>.filled(
-          tc.runs.length,
-          false,
-        );
-        double totalWidth = 0.0;
-        double baseDy = tc.baselineMode == 1 ? 0.0 : -tc.fontSize;
-        double leadOffset = 0.0;
-        bool computedBaseDy = false;
-        ui.Paragraph? firstParaForAlign;
+        bool hasActiveRunModifier = false;
         for (int ri = 0; ri < tc.runs.length; ri++) {
-          final String runText = runTexts[ri];
-          if (runText.isEmpty) continue;
-          final TextRunData r = tc.runs[ri];
-          final int runPaintId =
-              r.fillPaintId != kNoResourceId ? r.fillPaintId : tc.fillPaintId;
-          final (ui.Shader? rShader, int rShaderId, bool rDynShader) =
-              resolvePaintShader(runPaintId);
-          final String? rFamily = animation.data.stringAt(
-            r.fontFamilyId != kNoResourceId ? r.fontFamilyId : tc.fontFamilyId,
+          final EvaluatedTextRunModifier? mod =
+              evaluator.textRunModifiers[(node.textConfigId, ri)];
+          if (mod != null && !mod.isIdentity) {
+            hasActiveRunModifier = true;
+            break;
+          }
+        }
+        if (hasActiveRunModifier) {
+          final List<ui.Paragraph?> runParas = List<ui.Paragraph?>.filled(
+            tc.runs.length,
+            null,
           );
-          final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
-              resolveFontWeight(rFamily, r.fontWeight);
-          final int rKey = Object.hash(
-            node.textConfigId,
-            0x52554E31, // 'RUN1'
-            ri,
-            runText,
-            runColors[ri],
-            rShaderId,
+          final List<List<(ui.Paragraph, bool)>> runExtraFillParas =
+              List<List<(ui.Paragraph, bool)>>.generate(
+            tc.runs.length,
+            (_) => <(ui.Paragraph, bool)>[],
           );
-          ui.Paragraph? rp = rDynShader ? null : _paragraphCache[rKey];
-          if (rp == null) {
+          final List<ui.Paragraph?> runStrokeParas = List<ui.Paragraph?>.filled(
+            tc.runs.length,
+            null,
+          );
+          final List<bool> runParaIsDyn = List<bool>.filled(
+            tc.runs.length,
+            false,
+          );
+          final List<bool> runStrokeIsDyn = List<bool>.filled(
+            tc.runs.length,
+            false,
+          );
+          double totalWidth = 0.0;
+          double baseDy = tc.baselineMode == 1 ? 0.0 : -tc.fontSize;
+          double leadOffset = 0.0;
+          bool computedBaseDy = false;
+          ui.Paragraph? firstParaForAlign;
+          for (int ri = 0; ri < tc.runs.length; ri++) {
+            final String runText = runTexts[ri];
+            if (runText.isEmpty) continue;
+            final TextRunData r = tc.runs[ri];
+            final int runPaintId =
+                r.fillPaintId != kNoResourceId ? r.fillPaintId : tc.fillPaintId;
+            final (ui.Shader? rShader, int rShaderId, bool rDynShader) =
+                resolvePaintShader(runPaintId);
+            final String? rFamily = animation.data.stringAt(
+              r.fontFamilyId != kNoResourceId
+                  ? r.fontFamilyId
+                  : tc.fontFamilyId,
+            );
+            final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
+                resolveFontWeight(rFamily, r.fontWeight);
+            final int rKey = Object.hash(
+              node.textConfigId,
+              0x52554E31, // 'RUN1'
+              ri,
+              runText,
+              runColors[ri],
+              rShaderId,
+            );
+            ui.Paragraph? rp = rDynShader ? null : _paragraphCache[rKey];
+            if (rp == null) {
+              final ui.Paint fg = ui.Paint()
+                ..color = rShader != null
+                    ? ui.Color.fromARGB(
+                        (runColors[ri] >>> 24) & 0xFF,
+                        255,
+                        255,
+                        255,
+                      )
+                    : ui.Color(runColors[ri])
+                ..shader = rShader;
+              applyPaintStyleAttributes(fg, runPaintId);
+              if (r.blurSigma > 1e-3) {
+                fg.maskFilter = ui.MaskFilter.blur(
+                  ui.BlurStyle.normal,
+                  r.blurSigma,
+                );
+              }
+              final ui.ParagraphBuilder pb = ui.ParagraphBuilder(
+                ui.ParagraphStyle(
+                  textAlign: ui.TextAlign.left,
+                  fontSize: r.fontSize,
+                ),
+              )
+                ..pushStyle(
+                  ui.TextStyle(
+                    foreground: fg,
+                    fontSize: r.fontSize,
+                    fontFamily: rFamily,
+                    fontWeight: rWeight,
+                    fontVariations: rVars,
+                    fontStyle:
+                        r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+                    letterSpacing: r.letterSpacing,
+                    height:
+                        tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
+                            ? tc.lineHeight
+                            : null,
+                  ),
+                )
+                ..addText(runText)
+                ..pop();
+              rp = pb.build()
+                ..layout(const ui.ParagraphConstraints(width: double.infinity));
+              if (!rDynShader) {
+                if (_paragraphCache.length >= 256) {
+                  for (final ui.Paragraph p in _paragraphCache.values) {
+                    p.dispose();
+                  }
+                  _paragraphCache.clear();
+                }
+                _paragraphCache[rKey] = rp;
+              }
+            }
+            runParas[ri] = rp;
+            runParaIsDyn[ri] = rDynShader;
+            firstParaForAlign ??= rp;
+            totalWidth += rp.maxIntrinsicWidth;
+            if (!computedBaseDy && tc.baselineMode == 1) {
+              computedBaseDy = true;
+              leadOffset = computeRiveTopLead(
+                rp,
+                animation.data.stringAt(tc.fontFamilyId),
+              );
+              baseDy -= leadOffset;
+            }
+
+            // Multi-fill TextStyle extra stacked fill passes (`TextRunData.extraFillPaintIds`).
+            for (int ei = 0; ei < r.extraFillPaintIds.length; ei++) {
+              final int epid = r.extraFillPaintIds[ei];
+              if (epid == kNoResourceId ||
+                  epid >= evaluator.paintStates.length) {
+                continue;
+              }
+              final int eArgb = resolvePaintArgb(epid, 0x00000000);
+              final (ui.Shader? eShader, int eShaderId, bool eDynShader) =
+                  resolvePaintShader(epid);
+              final double eBlur = ei < r.extraFillBlurSigmas.length
+                  ? r.extraFillBlurSigmas[ei]
+                  : 0.0;
+              final int eKey = Object.hash(
+                node.textConfigId,
+                0x52455831, // 'REX1'
+                ri,
+                ei,
+                runText,
+                eArgb,
+                eShaderId,
+                (eBlur * 100).round(),
+              );
+              ui.Paragraph? ep = eDynShader ? null : _paragraphCache[eKey];
+              if (ep == null) {
+                final ui.Paint efg = ui.Paint()
+                  ..color = eShader != null
+                      ? ui.Color.fromARGB((eArgb >>> 24) & 0xFF, 255, 255, 255)
+                      : ui.Color(eArgb)
+                  ..shader = eShader;
+                applyPaintStyleAttributes(efg, epid);
+                if (eBlur > 1e-3) {
+                  efg.maskFilter = ui.MaskFilter.blur(
+                    ui.BlurStyle.normal,
+                    eBlur,
+                  );
+                }
+                final ui.ParagraphBuilder epb = ui.ParagraphBuilder(
+                  ui.ParagraphStyle(
+                    textAlign: ui.TextAlign.left,
+                    fontSize: r.fontSize,
+                  ),
+                )
+                  ..pushStyle(
+                    ui.TextStyle(
+                      foreground: efg,
+                      fontSize: r.fontSize,
+                      fontFamily: rFamily,
+                      fontWeight: rWeight,
+                      fontVariations: rVars,
+                      fontStyle:
+                          r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+                      letterSpacing: r.letterSpacing,
+                      height: tc.lineHeight > 0.0 &&
+                              (hasBox || tc.baselineMode == 0)
+                          ? tc.lineHeight
+                          : null,
+                    ),
+                  )
+                  ..addText(runText)
+                  ..pop();
+                ep = epb.build()
+                  ..layout(
+                      const ui.ParagraphConstraints(width: double.infinity));
+                if (!eDynShader) {
+                  if (_paragraphCache.length >= 256) {
+                    for (final ui.Paragraph p in _paragraphCache.values) {
+                      p.dispose();
+                    }
+                    _paragraphCache.clear();
+                  }
+                  _paragraphCache[eKey] = ep;
+                }
+              }
+              runExtraFillParas[ri].add((ep, eDynShader));
+            }
+
+            final int spid = runStrokePaintIds[ri];
+            if (spid != kNoResourceId &&
+                spid < evaluator.paintStates.length &&
+                evaluator.paintStates[spid].strokeWidth > 1e-4) {
+              final double sw = evaluator.paintStates[spid].strokeWidth;
+              final int sArgb = resolvePaintArgb(spid, 0xFF000000);
+              final (ui.Shader? sShader, int sShaderId, bool sDynShader) =
+                  resolvePaintShader(spid);
+              final int sKey = Object.hash(
+                node.textConfigId,
+                0x52535431, // 'RST1'
+                ri,
+                runText,
+                sArgb,
+                sShaderId,
+                (sw * 100).round(),
+              );
+              ui.Paragraph? sp = sDynShader ? null : _paragraphCache[sKey];
+              if (sp == null) {
+                final ui.Paint sfg = ui.Paint()
+                  ..color = sShader != null
+                      ? ui.Color.fromARGB((sArgb >>> 24) & 0xFF, 255, 255, 255)
+                      : ui.Color(sArgb)
+                  ..shader = sShader;
+                applyPaintStyleAttributes(
+                  sfg,
+                  spid,
+                  isStroke: true,
+                  strokeW: sw,
+                );
+                final ui.ParagraphBuilder spb = ui.ParagraphBuilder(
+                  ui.ParagraphStyle(
+                    textAlign: ui.TextAlign.left,
+                    fontSize: r.fontSize,
+                  ),
+                )
+                  ..pushStyle(
+                    ui.TextStyle(
+                      foreground: sfg,
+                      fontSize: r.fontSize,
+                      fontFamily: rFamily,
+                      fontWeight: rWeight,
+                      fontVariations: rVars,
+                      fontStyle:
+                          r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+                      letterSpacing: r.letterSpacing,
+                      height: tc.lineHeight > 0.0 &&
+                              (hasBox || tc.baselineMode == 0)
+                          ? tc.lineHeight
+                          : null,
+                    ),
+                  )
+                  ..addText(runText)
+                  ..pop();
+                sp = spb.build()
+                  ..layout(
+                      const ui.ParagraphConstraints(width: double.infinity));
+                if (!sDynShader) {
+                  if (_paragraphCache.length >= 256) {
+                    for (final ui.Paragraph p in _paragraphCache.values) {
+                      p.dispose();
+                    }
+                    _paragraphCache.clear();
+                  }
+                  _paragraphCache[sKey] = sp;
+                }
+              }
+              runStrokeParas[ri] = sp;
+              runStrokeIsDyn[ri] = sDynShader;
+            }
+          }
+          if (firstParaForAlign != null) {
+            baseDy += computeVerticalAlignDelta(firstParaForAlign, leadOffset);
+          }
+          double curX = hasBox
+              ? switch (tc.textAlign) {
+                  1 => (tc.boxWidth - totalWidth) * 0.5,
+                  2 => tc.boxWidth - totalWidth,
+                  _ => 0.0,
+                }
+              : switch (tc.textAlign) {
+                  1 => -totalWidth / 2.0,
+                  2 => -totalWidth,
+                  _ => 0.0,
+                };
+          for (int ri = 0; ri < tc.runs.length; ri++) {
+            final ui.Paragraph? rp = runParas[ri];
+            final List<(ui.Paragraph, bool)> extraFills = runExtraFillParas[ri];
+            final ui.Paragraph? sp = runStrokeParas[ri];
+            if (rp == null) continue;
+            final double rw = rp.maxIntrinsicWidth;
+            final EvaluatedTextRunModifier? mod =
+                evaluator.textRunModifiers[(node.textConfigId, ri)];
+            if (mod == null || mod.isIdentity) {
+              canvas.drawParagraph(rp, ui.Offset(curX, baseDy));
+              for (final (ui.Paragraph ep, bool _) in extraFills) {
+                canvas.drawParagraph(ep, ui.Offset(curX, baseDy));
+              }
+              if (sp != null) {
+                canvas.drawParagraph(sp, ui.Offset(curX, baseDy));
+              }
+            } else if (mod.opacity > 1e-4) {
+              final List<ui.LineMetrics> metrics = rp.computeLineMetrics();
+              final double runBaseline =
+                  metrics.isNotEmpty ? metrics.first.baseline : tc.fontSize;
+              final double pivotX = rw * 0.5;
+              final double pivotY = runBaseline;
+              canvas.save();
+              canvas.translate(
+                  curX + pivotX + mod.dx, baseDy + pivotY + mod.dy);
+              if (mod.rotation != 0.0) canvas.rotate(mod.rotation);
+              if (mod.scaleX != 1.0 || mod.scaleY != 1.0) {
+                canvas.scale(mod.scaleX, mod.scaleY);
+              }
+              canvas.translate(-pivotX, -pivotY);
+              if (mod.opacity < 0.999) {
+                final ui.Paint opPaint = ui.Paint()
+                  ..color = ui.Color.fromARGB(
+                    (mod.opacity * 255.0).round().clamp(0, 255),
+                    255,
+                    255,
+                    255,
+                  );
+                canvas.saveLayer(null, opPaint);
+                canvas.drawParagraph(rp, ui.Offset.zero);
+                for (final (ui.Paragraph ep, bool _) in extraFills) {
+                  canvas.drawParagraph(ep, ui.Offset.zero);
+                }
+                if (sp != null) canvas.drawParagraph(sp, ui.Offset.zero);
+                canvas.restore();
+              } else {
+                canvas.drawParagraph(rp, ui.Offset.zero);
+                for (final (ui.Paragraph ep, bool _) in extraFills) {
+                  canvas.drawParagraph(ep, ui.Offset.zero);
+                }
+                if (sp != null) canvas.drawParagraph(sp, ui.Offset.zero);
+              }
+              canvas.restore();
+            }
+            curX += rw;
+            if (runParaIsDyn[ri]) {
+              rp.dispose();
+            }
+            for (final (ui.Paragraph ep, bool isDyn) in extraFills) {
+              if (isDyn) ep.dispose();
+            }
+            if (sp != null && runStrokeIsDyn[ri]) {
+              sp.dispose();
+            }
+          }
+          return;
+        }
+        bool anyDynShader = false;
+        final List<(ui.Shader?, int, bool)> runShaders =
+            <(ui.Shader?, int, bool)>[
+          for (final TextRunData r in tc.runs)
+            resolvePaintShader(
+              r.fillPaintId != kNoResourceId ? r.fillPaintId : tc.fillPaintId,
+            ),
+        ];
+        for (final (_, _, bool dyn) in runShaders) {
+          if (dyn) {
+            anyDynShader = true;
+            break;
+          }
+        }
+        final int key = Object.hash(
+          node.textConfigId,
+          0x52554E53, // 'RUNS'
+          layoutWidthQ,
+          Object.hashAll(runTexts),
+          Object.hashAll(runColors),
+          Object.hashAll(<int>[for (final (_, int sid, _) in runShaders) sid]),
+        );
+        ui.Paragraph? paragraph = anyDynShader ? null : _paragraphCache[key];
+        if (paragraph == null) {
+          final ui.ParagraphBuilder pb = ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: hasBox ? align : ui.TextAlign.left,
+              fontSize: tc.fontSize,
+              maxLines: overflowMaxLines,
+              ellipsis: overflowEllipsis,
+            ),
+          );
+          for (int ri = 0; ri < tc.runs.length; ri++) {
+            final TextRunData r = tc.runs[ri];
+            final String runText = runTexts[ri];
+            if (runText.isEmpty) continue;
+            final int runPaintId =
+                r.fillPaintId != kNoResourceId ? r.fillPaintId : tc.fillPaintId;
+            final ui.Shader? rShader = runShaders[ri].$1;
             final ui.Paint fg = ui.Paint()
               ..color = rShader != null
                   ? ui.Color.fromARGB(
@@ -3739,590 +4118,6 @@ final class AnimationRenderer {
                 r.blurSigma,
               );
             }
-            final ui.ParagraphBuilder pb = ui.ParagraphBuilder(
-              ui.ParagraphStyle(
-                textAlign: ui.TextAlign.left,
-                fontSize: r.fontSize,
-              ),
-            )
-              ..pushStyle(
-                ui.TextStyle(
-                  foreground: fg,
-                  fontSize: r.fontSize,
-                  fontFamily: rFamily,
-                  fontWeight: rWeight,
-                  fontVariations: rVars,
-                  fontStyle:
-                      r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-                  letterSpacing: r.letterSpacing,
-                  height: tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
-                      ? tc.lineHeight
-                      : null,
-                ),
-              )
-              ..addText(runText)
-              ..pop();
-            rp = pb.build()
-              ..layout(const ui.ParagraphConstraints(width: double.infinity));
-            if (!rDynShader) {
-              if (_paragraphCache.length >= 256) {
-                for (final ui.Paragraph p in _paragraphCache.values) {
-                  p.dispose();
-                }
-                _paragraphCache.clear();
-              }
-              _paragraphCache[rKey] = rp;
-            }
-          }
-          runParas[ri] = rp;
-          runParaIsDyn[ri] = rDynShader;
-          firstParaForAlign ??= rp;
-          totalWidth += rp.maxIntrinsicWidth;
-          if (!computedBaseDy && tc.baselineMode == 1) {
-            computedBaseDy = true;
-            leadOffset = computeRiveTopLead(
-              rp,
-              animation.data.stringAt(tc.fontFamilyId),
-            );
-            baseDy -= leadOffset;
-          }
-
-          // Multi-fill TextStyle extra stacked fill passes (`TextRunData.extraFillPaintIds`).
-          for (int ei = 0; ei < r.extraFillPaintIds.length; ei++) {
-            final int epid = r.extraFillPaintIds[ei];
-            if (epid == kNoResourceId || epid >= evaluator.paintStates.length) {
-              continue;
-            }
-            final int eArgb = resolvePaintArgb(epid, 0x00000000);
-            final (ui.Shader? eShader, int eShaderId, bool eDynShader) =
-                resolvePaintShader(epid);
-            final double eBlur = ei < r.extraFillBlurSigmas.length
-                ? r.extraFillBlurSigmas[ei]
-                : 0.0;
-            final int eKey = Object.hash(
-              node.textConfigId,
-              0x52455831, // 'REX1'
-              ri,
-              ei,
-              runText,
-              eArgb,
-              eShaderId,
-              (eBlur * 100).round(),
-            );
-            ui.Paragraph? ep = eDynShader ? null : _paragraphCache[eKey];
-            if (ep == null) {
-              final ui.Paint efg = ui.Paint()
-                ..color = eShader != null
-                    ? ui.Color.fromARGB((eArgb >>> 24) & 0xFF, 255, 255, 255)
-                    : ui.Color(eArgb)
-                ..shader = eShader;
-              applyPaintStyleAttributes(efg, epid);
-              if (eBlur > 1e-3) {
-                efg.maskFilter = ui.MaskFilter.blur(
-                  ui.BlurStyle.normal,
-                  eBlur,
-                );
-              }
-              final ui.ParagraphBuilder epb = ui.ParagraphBuilder(
-                ui.ParagraphStyle(
-                  textAlign: ui.TextAlign.left,
-                  fontSize: r.fontSize,
-                ),
-              )
-                ..pushStyle(
-                  ui.TextStyle(
-                    foreground: efg,
-                    fontSize: r.fontSize,
-                    fontFamily: rFamily,
-                    fontWeight: rWeight,
-                    fontVariations: rVars,
-                    fontStyle:
-                        r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-                    letterSpacing: r.letterSpacing,
-                    height:
-                        tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
-                            ? tc.lineHeight
-                            : null,
-                  ),
-                )
-                ..addText(runText)
-                ..pop();
-              ep = epb.build()
-                ..layout(const ui.ParagraphConstraints(width: double.infinity));
-              if (!eDynShader) {
-                if (_paragraphCache.length >= 256) {
-                  for (final ui.Paragraph p in _paragraphCache.values) {
-                    p.dispose();
-                  }
-                  _paragraphCache.clear();
-                }
-                _paragraphCache[eKey] = ep;
-              }
-            }
-            runExtraFillParas[ri].add((ep, eDynShader));
-          }
-
-          final int spid = runStrokePaintIds[ri];
-          if (spid != kNoResourceId &&
-              spid < evaluator.paintStates.length &&
-              evaluator.paintStates[spid].strokeWidth > 1e-4) {
-            final double sw = evaluator.paintStates[spid].strokeWidth;
-            final int sArgb = resolvePaintArgb(spid, 0xFF000000);
-            final (ui.Shader? sShader, int sShaderId, bool sDynShader) =
-                resolvePaintShader(spid);
-            final int sKey = Object.hash(
-              node.textConfigId,
-              0x52535431, // 'RST1'
-              ri,
-              runText,
-              sArgb,
-              sShaderId,
-              (sw * 100).round(),
-            );
-            ui.Paragraph? sp = sDynShader ? null : _paragraphCache[sKey];
-            if (sp == null) {
-              final ui.Paint sfg = ui.Paint()
-                ..color = sShader != null
-                    ? ui.Color.fromARGB((sArgb >>> 24) & 0xFF, 255, 255, 255)
-                    : ui.Color(sArgb)
-                ..shader = sShader;
-              applyPaintStyleAttributes(
-                sfg,
-                spid,
-                isStroke: true,
-                strokeW: sw,
-              );
-              final ui.ParagraphBuilder spb = ui.ParagraphBuilder(
-                ui.ParagraphStyle(
-                  textAlign: ui.TextAlign.left,
-                  fontSize: r.fontSize,
-                ),
-              )
-                ..pushStyle(
-                  ui.TextStyle(
-                    foreground: sfg,
-                    fontSize: r.fontSize,
-                    fontFamily: rFamily,
-                    fontWeight: rWeight,
-                    fontVariations: rVars,
-                    fontStyle:
-                        r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-                    letterSpacing: r.letterSpacing,
-                    height:
-                        tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
-                            ? tc.lineHeight
-                            : null,
-                  ),
-                )
-                ..addText(runText)
-                ..pop();
-              sp = spb.build()
-                ..layout(const ui.ParagraphConstraints(width: double.infinity));
-              if (!sDynShader) {
-                if (_paragraphCache.length >= 256) {
-                  for (final ui.Paragraph p in _paragraphCache.values) {
-                    p.dispose();
-                  }
-                  _paragraphCache.clear();
-                }
-                _paragraphCache[sKey] = sp;
-              }
-            }
-            runStrokeParas[ri] = sp;
-            runStrokeIsDyn[ri] = sDynShader;
-          }
-        }
-        if (firstParaForAlign != null) {
-          baseDy += computeVerticalAlignDelta(firstParaForAlign, leadOffset);
-        }
-        double curX = hasBox
-            ? switch (tc.textAlign) {
-                1 => (tc.boxWidth - totalWidth) * 0.5,
-                2 => tc.boxWidth - totalWidth,
-                _ => 0.0,
-              }
-            : switch (tc.textAlign) {
-                1 => -totalWidth / 2.0,
-                2 => -totalWidth,
-                _ => 0.0,
-              };
-        for (int ri = 0; ri < tc.runs.length; ri++) {
-          final ui.Paragraph? rp = runParas[ri];
-          final List<(ui.Paragraph, bool)> extraFills = runExtraFillParas[ri];
-          final ui.Paragraph? sp = runStrokeParas[ri];
-          if (rp == null) continue;
-          final double rw = rp.maxIntrinsicWidth;
-          final EvaluatedTextRunModifier? mod =
-              evaluator.textRunModifiers[(node.textConfigId, ri)];
-          if (mod == null || mod.isIdentity) {
-            canvas.drawParagraph(rp, ui.Offset(curX, baseDy));
-            for (final (ui.Paragraph ep, bool _) in extraFills) {
-              canvas.drawParagraph(ep, ui.Offset(curX, baseDy));
-            }
-            if (sp != null) {
-              canvas.drawParagraph(sp, ui.Offset(curX, baseDy));
-            }
-          } else if (mod.opacity > 1e-4) {
-            final List<ui.LineMetrics> metrics = rp.computeLineMetrics();
-            final double runBaseline =
-                metrics.isNotEmpty ? metrics.first.baseline : tc.fontSize;
-            final double pivotX = rw * 0.5;
-            final double pivotY = runBaseline;
-            canvas.save();
-            canvas.translate(curX + pivotX + mod.dx, baseDy + pivotY + mod.dy);
-            if (mod.rotation != 0.0) canvas.rotate(mod.rotation);
-            if (mod.scaleX != 1.0 || mod.scaleY != 1.0) {
-              canvas.scale(mod.scaleX, mod.scaleY);
-            }
-            canvas.translate(-pivotX, -pivotY);
-            if (mod.opacity < 0.999) {
-              final ui.Paint opPaint = ui.Paint()
-                ..color = ui.Color.fromARGB(
-                  (mod.opacity * 255.0).round().clamp(0, 255),
-                  255,
-                  255,
-                  255,
-                );
-              canvas.saveLayer(null, opPaint);
-              canvas.drawParagraph(rp, ui.Offset.zero);
-              for (final (ui.Paragraph ep, bool _) in extraFills) {
-                canvas.drawParagraph(ep, ui.Offset.zero);
-              }
-              if (sp != null) canvas.drawParagraph(sp, ui.Offset.zero);
-              canvas.restore();
-            } else {
-              canvas.drawParagraph(rp, ui.Offset.zero);
-              for (final (ui.Paragraph ep, bool _) in extraFills) {
-                canvas.drawParagraph(ep, ui.Offset.zero);
-              }
-              if (sp != null) canvas.drawParagraph(sp, ui.Offset.zero);
-            }
-            canvas.restore();
-          }
-          curX += rw;
-          if (runParaIsDyn[ri]) {
-            rp.dispose();
-          }
-          for (final (ui.Paragraph ep, bool isDyn) in extraFills) {
-            if (isDyn) ep.dispose();
-          }
-          if (sp != null && runStrokeIsDyn[ri]) {
-            sp.dispose();
-          }
-        }
-        return;
-      }
-      bool anyDynShader = false;
-      final List<(ui.Shader?, int, bool)> runShaders = <(ui.Shader?, int, bool)>[
-        for (final TextRunData r in tc.runs)
-          resolvePaintShader(
-            r.fillPaintId != kNoResourceId ? r.fillPaintId : tc.fillPaintId,
-          ),
-      ];
-      for (final (_, _, bool dyn) in runShaders) {
-        if (dyn) {
-          anyDynShader = true;
-          break;
-        }
-      }
-      final int key = Object.hash(
-        node.textConfigId,
-        0x52554E53, // 'RUNS'
-        layoutWidthQ,
-        Object.hashAll(runTexts),
-        Object.hashAll(runColors),
-        Object.hashAll(<int>[for (final (_, int sid, _) in runShaders) sid]),
-      );
-      ui.Paragraph? paragraph = anyDynShader ? null : _paragraphCache[key];
-      if (paragraph == null) {
-        final ui.ParagraphBuilder pb = ui.ParagraphBuilder(
-          ui.ParagraphStyle(
-            textAlign: hasBox ? align : ui.TextAlign.left,
-            fontSize: tc.fontSize,
-            maxLines: overflowMaxLines,
-            ellipsis: overflowEllipsis,
-          ),
-        );
-        for (int ri = 0; ri < tc.runs.length; ri++) {
-          final TextRunData r = tc.runs[ri];
-          final String runText = runTexts[ri];
-          if (runText.isEmpty) continue;
-          final int runPaintId =
-              r.fillPaintId != kNoResourceId ? r.fillPaintId : tc.fillPaintId;
-          final ui.Shader? rShader = runShaders[ri].$1;
-          final ui.Paint fg = ui.Paint()
-            ..color = rShader != null
-                ? ui.Color.fromARGB(
-                    (runColors[ri] >>> 24) & 0xFF,
-                    255,
-                    255,
-                    255,
-                  )
-                : ui.Color(runColors[ri])
-            ..shader = rShader;
-          applyPaintStyleAttributes(fg, runPaintId);
-          if (r.blurSigma > 1e-3) {
-            fg.maskFilter = ui.MaskFilter.blur(
-              ui.BlurStyle.normal,
-              r.blurSigma,
-            );
-          }
-          final String? rFamily = animation.data.stringAt(
-            r.fontFamilyId != kNoResourceId ? r.fontFamilyId : tc.fontFamilyId,
-          );
-          final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
-              resolveFontWeight(rFamily, r.fontWeight);
-          final String effectiveRunText = (ri == tc.runs.length - 1)
-              ? preserveTrailingSpaces(runText)
-              : runText;
-          pb
-            ..pushStyle(
-              ui.TextStyle(
-                foreground: fg,
-                fontSize: r.fontSize,
-                fontFamily: rFamily,
-                fontWeight: rWeight,
-                fontVariations: rVars,
-                fontStyle: r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-                letterSpacing: r.letterSpacing,
-                height: tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
-                    ? tc.lineHeight
-                    : null,
-              ),
-            )
-            ..addText(effectiveRunText)
-            ..pop();
-        }
-        paragraph = pb.build()
-          ..layout(ui.ParagraphConstraints(width: layoutWidth));
-        if (!anyDynShader) {
-          if (_paragraphCache.length >= 256) {
-            for (final ui.Paragraph p in _paragraphCache.values) {
-              p.dispose();
-            }
-            _paragraphCache.clear();
-          }
-          _paragraphCache[key] = paragraph;
-        }
-      }
-      final double dx = hasBox
-          ? 0.0
-          : switch (tc.textAlign) {
-              1 => -paragraph.maxIntrinsicWidth / 2.0,
-              2 => -paragraph.maxIntrinsicWidth,
-              _ => 0.0,
-            };
-      double dy = tc.baselineMode == 1 ? 0.0 : -tc.fontSize;
-      double leadOffset = 0.0;
-      if (tc.baselineMode == 1) {
-        leadOffset = computeRiveTopLead(
-          paragraph,
-          animation.data.stringAt(tc.fontFamilyId),
-        );
-        dy -= leadOffset;
-      }
-      dy += computeVerticalAlignDelta(paragraph, leadOffset);
-      canvas.drawParagraph(paragraph, ui.Offset(dx, dy));
-
-      // Multi-fill TextStyle extra stacked fill passes (`TextRunData.extraFillPaintIds`).
-      int maxExtraFills = 0;
-      for (final TextRunData r in tc.runs) {
-        if (r.extraFillPaintIds.length > maxExtraFills) {
-          maxExtraFills = r.extraFillPaintIds.length;
-        }
-      }
-      for (int extraIdx = 0; extraIdx < maxExtraFills; extraIdx++) {
-        bool extraDynShader = false;
-        final List<int> extraColors = <int>[];
-        final List<(ui.Shader?, int, bool)> extraShaders =
-            <(ui.Shader?, int, bool)>[];
-        for (final TextRunData r in tc.runs) {
-          final int epid = extraIdx < r.extraFillPaintIds.length
-              ? r.extraFillPaintIds[extraIdx]
-              : kNoResourceId;
-          if (epid != kNoResourceId) {
-            extraColors.add(resolvePaintArgb(epid, 0x00000000));
-            final (ui.Shader?, int, bool) sh = resolvePaintShader(epid);
-            extraShaders.add(sh);
-            if (sh.$3) extraDynShader = true;
-          } else {
-            extraColors.add(0x00000000);
-            extraShaders.add((null, kNoResourceId, false));
-          }
-        }
-        final int extraKey = Object.hash(
-          node.textConfigId,
-          0x45464C30 + extraIdx,
-          layoutWidthQ,
-          Object.hashAll(runTexts),
-          Object.hashAll(extraColors),
-          Object.hashAll(<int>[for (final (_, int sid, _) in extraShaders) sid]),
-        );
-        ui.Paragraph? extraPara =
-            extraDynShader ? null : _paragraphCache[extraKey];
-        if (extraPara == null) {
-          final ui.ParagraphBuilder epb = ui.ParagraphBuilder(
-            ui.ParagraphStyle(
-              textAlign: hasBox ? align : ui.TextAlign.left,
-              fontSize: tc.fontSize,
-              maxLines: overflowMaxLines,
-              ellipsis: overflowEllipsis,
-            ),
-          );
-          for (int ri = 0; ri < tc.runs.length; ri++) {
-            final TextRunData r = tc.runs[ri];
-            final String runText = runTexts[ri];
-            if (runText.isEmpty) continue;
-            final int epid = extraIdx < r.extraFillPaintIds.length
-                ? r.extraFillPaintIds[extraIdx]
-                : kNoResourceId;
-            final ui.Paint efg = ui.Paint();
-            if (epid != kNoResourceId) {
-              final ui.Shader? eShader = extraShaders[ri].$1;
-              efg
-                ..color = eShader != null
-                    ? ui.Color.fromARGB(
-                        (extraColors[ri] >>> 24) & 0xFF,
-                        255,
-                        255,
-                        255,
-                      )
-                    : ui.Color(extraColors[ri])
-                ..shader = eShader;
-              applyPaintStyleAttributes(efg, epid);
-              final double eBlur = extraIdx < r.extraFillBlurSigmas.length
-                  ? r.extraFillBlurSigmas[extraIdx]
-                  : 0.0;
-              if (eBlur > 1e-3) {
-                efg.maskFilter = ui.MaskFilter.blur(
-                  ui.BlurStyle.normal,
-                  eBlur,
-                );
-              }
-            } else {
-              efg.color = const ui.Color(0x00000000);
-            }
-            final String? rFamily = animation.data.stringAt(
-              r.fontFamilyId != kNoResourceId ? r.fontFamilyId : tc.fontFamilyId,
-            );
-            final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
-                resolveFontWeight(rFamily, r.fontWeight);
-            final String effectiveRunText = (ri == tc.runs.length - 1)
-                ? preserveTrailingSpaces(runText)
-                : runText;
-            epb
-              ..pushStyle(
-                ui.TextStyle(
-                  foreground: efg,
-                  fontSize: r.fontSize,
-                  fontFamily: rFamily,
-                  fontWeight: rWeight,
-                  fontVariations: rVars,
-                  fontStyle:
-                      r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-                  letterSpacing: r.letterSpacing,
-                  height: tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
-                      ? tc.lineHeight
-                      : null,
-                ),
-              )
-              ..addText(effectiveRunText)
-              ..pop();
-          }
-          extraPara = epb.build()
-            ..layout(ui.ParagraphConstraints(width: layoutWidth));
-          if (!extraDynShader) {
-            if (_paragraphCache.length >= 256) {
-              for (final ui.Paragraph p in _paragraphCache.values) {
-                p.dispose();
-              }
-              _paragraphCache.clear();
-            }
-            _paragraphCache[extraKey] = extraPara;
-          }
-        }
-        canvas.drawParagraph(extraPara, ui.Offset(dx, dy));
-        if (extraDynShader) {
-          extraPara.dispose();
-        }
-      }
-
-      if (anyRunStroke) {
-        bool anyDynStrokeShader = false;
-        final List<int> runStrokeColors = <int>[
-          for (final int spid in runStrokePaintIds)
-            spid != kNoResourceId
-                ? resolvePaintArgb(spid, 0x00000000)
-                : 0x00000000,
-        ];
-        final List<int> runStrokeWidthsQ = <int>[
-          for (final int spid in runStrokePaintIds)
-            (spid != kNoResourceId && spid < evaluator.paintStates.length)
-                ? (evaluator.paintStates[spid].strokeWidth * 100).round()
-                : 0,
-        ];
-        final List<(ui.Shader?, int, bool)> runStrokeShaders =
-            <(ui.Shader?, int, bool)>[
-          for (final int spid in runStrokePaintIds) resolvePaintShader(spid),
-        ];
-        for (final (_, _, bool dyn) in runStrokeShaders) {
-          if (dyn) {
-            anyDynStrokeShader = true;
-            break;
-          }
-        }
-        final int strokeKey = Object.hash(
-          node.textConfigId,
-          0x52535452, // 'RSTR'
-          layoutWidthQ,
-          Object.hashAll(runTexts),
-          Object.hashAll(runStrokeColors),
-          Object.hashAll(runStrokeWidthsQ),
-          Object.hashAll(
-            <int>[for (final (_, int sid, _) in runStrokeShaders) sid],
-          ),
-        );
-        ui.Paragraph? strokePara =
-            anyDynStrokeShader ? null : _paragraphCache[strokeKey];
-        if (strokePara == null) {
-          final ui.ParagraphBuilder spb = ui.ParagraphBuilder(
-            ui.ParagraphStyle(
-              textAlign: hasBox ? align : ui.TextAlign.left,
-              fontSize: tc.fontSize,
-              maxLines: overflowMaxLines,
-              ellipsis: overflowEllipsis,
-            ),
-          );
-          for (int ri = 0; ri < tc.runs.length; ri++) {
-            final TextRunData r = tc.runs[ri];
-            final String runText = runTexts[ri];
-            if (runText.isEmpty) continue;
-            final int spid = runStrokePaintIds[ri];
-            final bool hasRunStroke = spid != kNoResourceId &&
-                spid < evaluator.paintStates.length &&
-                evaluator.paintStates[spid].strokeWidth > 1e-4;
-            final ui.Paint sfg = ui.Paint();
-            if (hasRunStroke) {
-              final ui.Shader? sShader = runStrokeShaders[ri].$1;
-              sfg
-                ..color = sShader != null
-                    ? ui.Color.fromARGB(
-                        (runStrokeColors[ri] >>> 24) & 0xFF,
-                        255,
-                        255,
-                        255,
-                      )
-                    : ui.Color(runStrokeColors[ri])
-                ..shader = sShader;
-              applyPaintStyleAttributes(
-                sfg,
-                spid,
-                isStroke: true,
-                strokeW: evaluator.paintStates[spid].strokeWidth,
-              );
-            } else {
-              sfg.color = const ui.Color(0x00000000);
-            }
             final String? rFamily = animation.data.stringAt(
               r.fontFamilyId != kNoResourceId
                   ? r.fontFamilyId
@@ -4333,10 +4128,10 @@ final class AnimationRenderer {
             final String effectiveRunText = (ri == tc.runs.length - 1)
                 ? preserveTrailingSpaces(runText)
                 : runText;
-            spb
+            pb
               ..pushStyle(
                 ui.TextStyle(
-                  foreground: sfg,
+                  foreground: fg,
                   fontSize: r.fontSize,
                   fontFamily: rFamily,
                   fontWeight: rWeight,
@@ -4353,105 +4148,9 @@ final class AnimationRenderer {
               ..addText(effectiveRunText)
               ..pop();
           }
-          strokePara = spb.build()
-            ..layout(ui.ParagraphConstraints(width: layoutWidth));
-          if (!anyDynStrokeShader) {
-            if (_paragraphCache.length >= 256) {
-              for (final ui.Paragraph p in _paragraphCache.values) {
-                p.dispose();
-              }
-              _paragraphCache.clear();
-            }
-            _paragraphCache[strokeKey] = strokePara;
-          }
-        }
-        canvas.drawParagraph(strokePara, ui.Offset(dx, dy));
-        if (anyDynStrokeShader) {
-          strokePara.dispose();
-        }
-      }
-
-      if (anyDynShader) {
-        paragraph.dispose();
-      }
-      return;
-    }
-
-    final String text =
-        evaluator.textRunOverrides[(node.textConfigId, 0)] ??
-        animation.data.stringAt(tc.textId) ??
-        '';
-    if (text.isEmpty) return;
-
-    final String? baseFamily = animation.data.stringAt(tc.fontFamilyId);
-    final (ui.FontWeight? weight, List<ui.FontVariation>? variations) =
-        resolveFontWeight(baseFamily, tc.fontWeight);
-
-    void drawPass(
-      int passTag,
-      int argb, {
-      int paintId = kNoResourceId,
-      bool isStroke = false,
-      double strokeW = 0.0,
-    }) {
-      final (ui.Shader? passShader, int passShaderId, bool passDynShader) =
-          resolvePaintShader(paintId);
-      final List<String> lines =
-          hasBox ? <String>[text] : text.split('\n');
-      final double lineStep =
-          (tc.lineHeight > 0.0 ? tc.lineHeight : 1.2) * tc.fontSize;
-      double leadOffset = 0.0;
-      for (int li = 0; li < lines.length; li++) {
-        final String lineText = lines[li];
-        if (lineText.isEmpty) continue;
-        final int key = Object.hash(
-          node.textConfigId,
-          passTag,
-          li,
-          layoutWidthQ,
-          lineText,
-          argb,
-          passShaderId,
-          isStroke ? (strokeW * 100).round() : 0,
-        );
-        ui.Paragraph? paragraph = passDynShader ? null : _paragraphCache[key];
-        if (paragraph == null) {
-          final ui.Paint fg = ui.Paint()
-            ..color = passShader != null
-                ? ui.Color.fromARGB((argb >>> 24) & 0xFF, 255, 255, 255)
-                : ui.Color(argb)
-            ..shader = passShader;
-          applyPaintStyleAttributes(
-            fg,
-            paintId,
-            isStroke: isStroke,
-            strokeW: strokeW,
-          );
-          final ui.ParagraphBuilder pb = ui.ParagraphBuilder(
-            ui.ParagraphStyle(
-              textAlign: hasBox ? align : ui.TextAlign.left,
-              fontSize: tc.fontSize,
-              maxLines: overflowMaxLines,
-              ellipsis: overflowEllipsis,
-            ),
-          )..pushStyle(
-              ui.TextStyle(
-                foreground: fg,
-                fontSize: tc.fontSize,
-                fontFamily: baseFamily,
-                fontWeight: weight,
-                fontVariations: variations,
-                fontStyle: tc.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-                letterSpacing: tc.letterSpacing,
-                height: hasBox && tc.lineHeight > 0.0 ? tc.lineHeight : null,
-              ),
-            )
-            ..addText(preserveTrailingSpaces(lineText));
-
           paragraph = pb.build()
             ..layout(ui.ParagraphConstraints(width: layoutWidth));
-          // Bound cache size to avoid unbounded growth on dynamically color-animated text
-          if (!passDynShader) {
+          if (!anyDynShader) {
             if (_paragraphCache.length >= 256) {
               for (final ui.Paragraph p in _paragraphCache.values) {
                 p.dispose();
@@ -4461,7 +4160,6 @@ final class AnimationRenderer {
             _paragraphCache[key] = paragraph;
           }
         }
-
         final double dx = hasBox
             ? 0.0
             : switch (tc.textAlign) {
@@ -4469,58 +4167,419 @@ final class AnimationRenderer {
                 2 => -paragraph.maxIntrinsicWidth,
                 _ => 0.0,
               };
-        // Match Lottie's `-fontSize` baseline convention (baselineMode == 0),
-        // or Rive's top-origin paragraph layout (`baseline = -realAscent`,
-        // no extra top half-leading; baselineMode == 1).
-        double dy;
+        double dy = tc.baselineMode == 1 ? 0.0 : -tc.fontSize;
+        double leadOffset = 0.0;
         if (tc.baselineMode == 1) {
-          if (li == 0) {
-            leadOffset = computeRiveTopLead(
-              paragraph,
-              animation.data.stringAt(tc.fontFamilyId),
-            );
-          }
-          dy = li * lineStep - leadOffset;
-        } else {
-          final double boxTopLead = hasBox && tc.lineHeight > 0.0
-              ? (tc.lineHeight - 1.0) * tc.fontSize * 0.5
-              : 0.0;
-          dy = li * lineStep - tc.fontSize - boxTopLead;
+          leadOffset = computeRiveTopLead(
+            paragraph,
+            animation.data.stringAt(tc.fontFamilyId),
+          );
+          dy -= leadOffset;
         }
-        if (hasBox) {
-          dy += computeVerticalAlignDelta(paragraph, leadOffset);
-        }
+        dy += computeVerticalAlignDelta(paragraph, leadOffset);
         canvas.drawParagraph(paragraph, ui.Offset(dx, dy));
-        if (passDynShader) {
+
+        // Multi-fill TextStyle extra stacked fill passes (`TextRunData.extraFillPaintIds`).
+        int maxExtraFills = 0;
+        for (final TextRunData r in tc.runs) {
+          if (r.extraFillPaintIds.length > maxExtraFills) {
+            maxExtraFills = r.extraFillPaintIds.length;
+          }
+        }
+        for (int extraIdx = 0; extraIdx < maxExtraFills; extraIdx++) {
+          bool extraDynShader = false;
+          final List<int> extraColors = <int>[];
+          final List<(ui.Shader?, int, bool)> extraShaders =
+              <(ui.Shader?, int, bool)>[];
+          for (final TextRunData r in tc.runs) {
+            final int epid = extraIdx < r.extraFillPaintIds.length
+                ? r.extraFillPaintIds[extraIdx]
+                : kNoResourceId;
+            if (epid != kNoResourceId) {
+              extraColors.add(resolvePaintArgb(epid, 0x00000000));
+              final (ui.Shader?, int, bool) sh = resolvePaintShader(epid);
+              extraShaders.add(sh);
+              if (sh.$3) extraDynShader = true;
+            } else {
+              extraColors.add(0x00000000);
+              extraShaders.add((null, kNoResourceId, false));
+            }
+          }
+          final int extraKey = Object.hash(
+            node.textConfigId,
+            0x45464C30 + extraIdx,
+            layoutWidthQ,
+            Object.hashAll(runTexts),
+            Object.hashAll(extraColors),
+            Object.hashAll(
+                <int>[for (final (_, int sid, _) in extraShaders) sid]),
+          );
+          ui.Paragraph? extraPara =
+              extraDynShader ? null : _paragraphCache[extraKey];
+          if (extraPara == null) {
+            final ui.ParagraphBuilder epb = ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: hasBox ? align : ui.TextAlign.left,
+                fontSize: tc.fontSize,
+                maxLines: overflowMaxLines,
+                ellipsis: overflowEllipsis,
+              ),
+            );
+            for (int ri = 0; ri < tc.runs.length; ri++) {
+              final TextRunData r = tc.runs[ri];
+              final String runText = runTexts[ri];
+              if (runText.isEmpty) continue;
+              final int epid = extraIdx < r.extraFillPaintIds.length
+                  ? r.extraFillPaintIds[extraIdx]
+                  : kNoResourceId;
+              final ui.Paint efg = ui.Paint();
+              if (epid != kNoResourceId) {
+                final ui.Shader? eShader = extraShaders[ri].$1;
+                efg
+                  ..color = eShader != null
+                      ? ui.Color.fromARGB(
+                          (extraColors[ri] >>> 24) & 0xFF,
+                          255,
+                          255,
+                          255,
+                        )
+                      : ui.Color(extraColors[ri])
+                  ..shader = eShader;
+                applyPaintStyleAttributes(efg, epid);
+                final double eBlur = extraIdx < r.extraFillBlurSigmas.length
+                    ? r.extraFillBlurSigmas[extraIdx]
+                    : 0.0;
+                if (eBlur > 1e-3) {
+                  efg.maskFilter = ui.MaskFilter.blur(
+                    ui.BlurStyle.normal,
+                    eBlur,
+                  );
+                }
+              } else {
+                efg.color = const ui.Color(0x00000000);
+              }
+              final String? rFamily = animation.data.stringAt(
+                r.fontFamilyId != kNoResourceId
+                    ? r.fontFamilyId
+                    : tc.fontFamilyId,
+              );
+              final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
+                  resolveFontWeight(rFamily, r.fontWeight);
+              final String effectiveRunText = (ri == tc.runs.length - 1)
+                  ? preserveTrailingSpaces(runText)
+                  : runText;
+              epb
+                ..pushStyle(
+                  ui.TextStyle(
+                    foreground: efg,
+                    fontSize: r.fontSize,
+                    fontFamily: rFamily,
+                    fontWeight: rWeight,
+                    fontVariations: rVars,
+                    fontStyle:
+                        r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+                    letterSpacing: r.letterSpacing,
+                    height:
+                        tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
+                            ? tc.lineHeight
+                            : null,
+                  ),
+                )
+                ..addText(effectiveRunText)
+                ..pop();
+            }
+            extraPara = epb.build()
+              ..layout(ui.ParagraphConstraints(width: layoutWidth));
+            if (!extraDynShader) {
+              if (_paragraphCache.length >= 256) {
+                for (final ui.Paragraph p in _paragraphCache.values) {
+                  p.dispose();
+                }
+                _paragraphCache.clear();
+              }
+              _paragraphCache[extraKey] = extraPara;
+            }
+          }
+          canvas.drawParagraph(extraPara, ui.Offset(dx, dy));
+          if (extraDynShader) {
+            extraPara.dispose();
+          }
+        }
+
+        if (anyRunStroke) {
+          bool anyDynStrokeShader = false;
+          final List<int> runStrokeColors = <int>[
+            for (final int spid in runStrokePaintIds)
+              spid != kNoResourceId
+                  ? resolvePaintArgb(spid, 0x00000000)
+                  : 0x00000000,
+          ];
+          final List<int> runStrokeWidthsQ = <int>[
+            for (final int spid in runStrokePaintIds)
+              (spid != kNoResourceId && spid < evaluator.paintStates.length)
+                  ? (evaluator.paintStates[spid].strokeWidth * 100).round()
+                  : 0,
+          ];
+          final List<(ui.Shader?, int, bool)> runStrokeShaders =
+              <(ui.Shader?, int, bool)>[
+            for (final int spid in runStrokePaintIds) resolvePaintShader(spid),
+          ];
+          for (final (_, _, bool dyn) in runStrokeShaders) {
+            if (dyn) {
+              anyDynStrokeShader = true;
+              break;
+            }
+          }
+          final int strokeKey = Object.hash(
+            node.textConfigId,
+            0x52535452, // 'RSTR'
+            layoutWidthQ,
+            Object.hashAll(runTexts),
+            Object.hashAll(runStrokeColors),
+            Object.hashAll(runStrokeWidthsQ),
+            Object.hashAll(
+              <int>[for (final (_, int sid, _) in runStrokeShaders) sid],
+            ),
+          );
+          ui.Paragraph? strokePara =
+              anyDynStrokeShader ? null : _paragraphCache[strokeKey];
+          if (strokePara == null) {
+            final ui.ParagraphBuilder spb = ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: hasBox ? align : ui.TextAlign.left,
+                fontSize: tc.fontSize,
+                maxLines: overflowMaxLines,
+                ellipsis: overflowEllipsis,
+              ),
+            );
+            for (int ri = 0; ri < tc.runs.length; ri++) {
+              final TextRunData r = tc.runs[ri];
+              final String runText = runTexts[ri];
+              if (runText.isEmpty) continue;
+              final int spid = runStrokePaintIds[ri];
+              final bool hasRunStroke = spid != kNoResourceId &&
+                  spid < evaluator.paintStates.length &&
+                  evaluator.paintStates[spid].strokeWidth > 1e-4;
+              final ui.Paint sfg = ui.Paint();
+              if (hasRunStroke) {
+                final ui.Shader? sShader = runStrokeShaders[ri].$1;
+                sfg
+                  ..color = sShader != null
+                      ? ui.Color.fromARGB(
+                          (runStrokeColors[ri] >>> 24) & 0xFF,
+                          255,
+                          255,
+                          255,
+                        )
+                      : ui.Color(runStrokeColors[ri])
+                  ..shader = sShader;
+                applyPaintStyleAttributes(
+                  sfg,
+                  spid,
+                  isStroke: true,
+                  strokeW: evaluator.paintStates[spid].strokeWidth,
+                );
+              } else {
+                sfg.color = const ui.Color(0x00000000);
+              }
+              final String? rFamily = animation.data.stringAt(
+                r.fontFamilyId != kNoResourceId
+                    ? r.fontFamilyId
+                    : tc.fontFamilyId,
+              );
+              final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
+                  resolveFontWeight(rFamily, r.fontWeight);
+              final String effectiveRunText = (ri == tc.runs.length - 1)
+                  ? preserveTrailingSpaces(runText)
+                  : runText;
+              spb
+                ..pushStyle(
+                  ui.TextStyle(
+                    foreground: sfg,
+                    fontSize: r.fontSize,
+                    fontFamily: rFamily,
+                    fontWeight: rWeight,
+                    fontVariations: rVars,
+                    fontStyle:
+                        r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+                    letterSpacing: r.letterSpacing,
+                    height:
+                        tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
+                            ? tc.lineHeight
+                            : null,
+                  ),
+                )
+                ..addText(effectiveRunText)
+                ..pop();
+            }
+            strokePara = spb.build()
+              ..layout(ui.ParagraphConstraints(width: layoutWidth));
+            if (!anyDynStrokeShader) {
+              if (_paragraphCache.length >= 256) {
+                for (final ui.Paragraph p in _paragraphCache.values) {
+                  p.dispose();
+                }
+                _paragraphCache.clear();
+              }
+              _paragraphCache[strokeKey] = strokePara;
+            }
+          }
+          canvas.drawParagraph(strokePara, ui.Offset(dx, dy));
+          if (anyDynStrokeShader) {
+            strokePara.dispose();
+          }
+        }
+
+        if (anyDynShader) {
           paragraph.dispose();
         }
+        return;
       }
-    }
 
-    if (tc.fillPaintId != kNoResourceId &&
-        tc.fillPaintId < evaluator.paintStates.length) {
-      drawPass(
-        0,
-        resolvePaintArgb(tc.fillPaintId, 0xFF000000),
-        paintId: tc.fillPaintId,
-      );
-    } else if (tc.strokePaintId == kNoResourceId) {
-      drawPass(0, 0xFF000000);
-    }
+      final String text = evaluator.textRunOverrides[(node.textConfigId, 0)] ??
+          animation.data.stringAt(tc.textId) ??
+          '';
+      if (text.isEmpty) return;
 
-    if (tc.strokePaintId != kNoResourceId &&
-        tc.strokePaintId < evaluator.paintStates.length) {
-      final EvaluatedPaintState ps = evaluator.paintStates[tc.strokePaintId];
-      if (ps.strokeWidth > 1e-4) {
+      final String? baseFamily = animation.data.stringAt(tc.fontFamilyId);
+      final (ui.FontWeight? weight, List<ui.FontVariation>? variations) =
+          resolveFontWeight(baseFamily, tc.fontWeight);
+
+      void drawPass(
+        int passTag,
+        int argb, {
+        int paintId = kNoResourceId,
+        bool isStroke = false,
+        double strokeW = 0.0,
+      }) {
+        final (ui.Shader? passShader, int passShaderId, bool passDynShader) =
+            resolvePaintShader(paintId);
+        final List<String> lines = hasBox ? <String>[text] : text.split('\n');
+        final double lineStep =
+            (tc.lineHeight > 0.0 ? tc.lineHeight : 1.2) * tc.fontSize;
+        double leadOffset = 0.0;
+        for (int li = 0; li < lines.length; li++) {
+          final String lineText = lines[li];
+          if (lineText.isEmpty) continue;
+          final int key = Object.hash(
+            node.textConfigId,
+            passTag,
+            li,
+            layoutWidthQ,
+            lineText,
+            argb,
+            passShaderId,
+            isStroke ? (strokeW * 100).round() : 0,
+          );
+          ui.Paragraph? paragraph = passDynShader ? null : _paragraphCache[key];
+          if (paragraph == null) {
+            final ui.Paint fg = ui.Paint()
+              ..color = passShader != null
+                  ? ui.Color.fromARGB((argb >>> 24) & 0xFF, 255, 255, 255)
+                  : ui.Color(argb)
+              ..shader = passShader;
+            applyPaintStyleAttributes(
+              fg,
+              paintId,
+              isStroke: isStroke,
+              strokeW: strokeW,
+            );
+            final ui.ParagraphBuilder pb = ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: hasBox ? align : ui.TextAlign.left,
+                fontSize: tc.fontSize,
+                maxLines: overflowMaxLines,
+                ellipsis: overflowEllipsis,
+              ),
+            )
+              ..pushStyle(
+                ui.TextStyle(
+                  foreground: fg,
+                  fontSize: tc.fontSize,
+                  fontFamily: baseFamily,
+                  fontWeight: weight,
+                  fontVariations: variations,
+                  fontStyle:
+                      tc.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+                  letterSpacing: tc.letterSpacing,
+                  height: hasBox && tc.lineHeight > 0.0 ? tc.lineHeight : null,
+                ),
+              )
+              ..addText(preserveTrailingSpaces(lineText));
+
+            paragraph = pb.build()
+              ..layout(ui.ParagraphConstraints(width: layoutWidth));
+            // Bound cache size to avoid unbounded growth on dynamically color-animated text
+            if (!passDynShader) {
+              if (_paragraphCache.length >= 256) {
+                for (final ui.Paragraph p in _paragraphCache.values) {
+                  p.dispose();
+                }
+                _paragraphCache.clear();
+              }
+              _paragraphCache[key] = paragraph;
+            }
+          }
+
+          final double dx = hasBox
+              ? 0.0
+              : switch (tc.textAlign) {
+                  1 => -paragraph.maxIntrinsicWidth / 2.0,
+                  2 => -paragraph.maxIntrinsicWidth,
+                  _ => 0.0,
+                };
+          // Match Lottie's `-fontSize` baseline convention (baselineMode == 0),
+          // or Rive's top-origin paragraph layout (`baseline = -realAscent`,
+          // no extra top half-leading; baselineMode == 1).
+          double dy;
+          if (tc.baselineMode == 1) {
+            if (li == 0) {
+              leadOffset = computeRiveTopLead(
+                paragraph,
+                animation.data.stringAt(tc.fontFamilyId),
+              );
+            }
+            dy = li * lineStep - leadOffset;
+          } else {
+            final double boxTopLead = hasBox && tc.lineHeight > 0.0
+                ? (tc.lineHeight - 1.0) * tc.fontSize * 0.5
+                : 0.0;
+            dy = li * lineStep - tc.fontSize - boxTopLead;
+          }
+          if (hasBox) {
+            dy += computeVerticalAlignDelta(paragraph, leadOffset);
+          }
+          canvas.drawParagraph(paragraph, ui.Offset(dx, dy));
+          if (passDynShader) {
+            paragraph.dispose();
+          }
+        }
+      }
+
+      if (tc.fillPaintId != kNoResourceId &&
+          tc.fillPaintId < evaluator.paintStates.length) {
         drawPass(
-          1,
-          resolvePaintArgb(tc.strokePaintId, 0xFF000000),
-          paintId: tc.strokePaintId,
-          isStroke: true,
-          strokeW: ps.strokeWidth,
+          0,
+          resolvePaintArgb(tc.fillPaintId, 0xFF000000),
+          paintId: tc.fillPaintId,
         );
+      } else if (tc.strokePaintId == kNoResourceId) {
+        drawPass(0, 0xFF000000);
       }
-    }
+
+      if (tc.strokePaintId != kNoResourceId &&
+          tc.strokePaintId < evaluator.paintStates.length) {
+        final EvaluatedPaintState ps = evaluator.paintStates[tc.strokePaintId];
+        if (ps.strokeWidth > 1e-4) {
+          drawPass(
+            1,
+            resolvePaintArgb(tc.strokePaintId, 0xFF000000),
+            paintId: tc.strokePaintId,
+            isStroke: true,
+            strokeW: ps.strokeWidth,
+          );
+        }
+      }
     } finally {
       if (hasOverflowClip) {
         canvas.restore();
@@ -4534,8 +4593,9 @@ final class AnimationRenderer {
     }
     final GeometryData g = animation.data.geometries[geomId];
     if (g.kind == GeometryKind.rect) {
-      final Float32List base =
-          evaluator.geometryParamOverrides[geomId] ?? g.params ?? Float32List(6);
+      final Float32List base = evaluator.geometryParamOverrides[geomId] ??
+          g.params ??
+          Float32List(6);
       if (base.length >= 4) {
         final Float32List rounded = Float32List.fromList(<double>[
           base[0],
@@ -4549,7 +4609,8 @@ final class AnimationRenderer {
       }
     }
     if (g.kind == GeometryKind.polystar) {
-      final Float32List? p = evaluator.geometryParamOverrides[geomId] ?? g.params;
+      final Float32List? p =
+          evaluator.geometryParamOverrides[geomId] ?? g.params;
       if (p != null && p.length >= 6) {
         final bool isStar = p[0] >= 0.5;
         final int numPts = math.max(3, p[1].round());
@@ -4564,15 +4625,21 @@ final class AnimationRenderer {
           final List<(double, double)> pts = <(double, double)>[
             for (int i = 0; i < total; i++)
               (
-                cx + math.cos(rot - math.pi / 2 + i * step) * ((isStar && i.isOdd) ? innerR : outerR),
-                cy + math.sin(rot - math.pi / 2 + i * step) * ((isStar && i.isOdd) ? innerR : outerR),
+                cx +
+                    math.cos(rot - math.pi / 2 + i * step) *
+                        ((isStar && i.isOdd) ? innerR : outerR),
+                cy +
+                    math.sin(rot - math.pi / 2 + i * step) *
+                        ((isStar && i.isOdd) ? innerR : outerR),
               ),
           ];
-          return _roundPolygonPoints(pts, radius, closed: true, fillRule: g.fillRule);
+          return _roundPolygonPoints(pts, radius,
+              closed: true, fillRule: g.fillRule);
         }
       }
     }
-    if ((g.kind == GeometryKind.staticPath || g.kind == GeometryKind.morphPath) &&
+    if ((g.kind == GeometryKind.staticPath ||
+            g.kind == GeometryKind.morphPath) &&
         g.verbs != null &&
         g.coordinates != null) {
       final Uint8List verbs = g.verbs!;
@@ -4795,16 +4862,33 @@ final class AnimationRenderer {
       final double dr = wr - br, dg = wg - bg, db = wb - bb;
       final double inv = 1.0 - amt;
       return ui.ColorFilter.matrix(<double>[
-        inv + amt * 0.2126 * dr, amt * 0.7152 * dr, amt * 0.0722 * dr, 0, amt * br * 255,
-        amt * 0.2126 * dg, inv + amt * 0.7152 * dg, amt * 0.0722 * dg, 0, amt * bg * 255,
-        amt * 0.2126 * db, amt * 0.7152 * db, inv + amt * 0.0722 * db, 0, amt * bb * 255,
-        0, 0, 0, 1, 0,
+        inv + amt * 0.2126 * dr,
+        amt * 0.7152 * dr,
+        amt * 0.0722 * dr,
+        0,
+        amt * br * 255,
+        amt * 0.2126 * dg,
+        inv + amt * 0.7152 * dg,
+        amt * 0.0722 * dg,
+        0,
+        amt * bg * 255,
+        amt * 0.2126 * db,
+        amt * 0.7152 * db,
+        inv + amt * 0.0722 * db,
+        0,
+        amt * bb * 255,
+        0,
+        0,
+        0,
+        1,
+        0,
       ]);
     }
     return null;
   }
 
-  ui.ColorFilter? _buildNodeColorFilter(NodeData node, {bool skipTint = false}) {
+  ui.ColorFilter? _buildNodeColorFilter(NodeData node,
+      {bool skipTint = false}) {
     // If multi-effect composition folded color filters into `_buildNodeImageFilter`,
     // avoid double-applying them here.
     int colorFxCount = 0;
@@ -4933,9 +5017,8 @@ final class AnimationRenderer {
     if (rawLen == 0) return source;
     // Per SVG/Canvas2D spec, an odd-length dasharray is repeated once so the
     // on/off parity wraps cleanly across the pattern period.
-    final List<double> pattern = rawLen.isOdd
-        ? <double>[...dashArray, ...dashArray]
-        : dashArray;
+    final List<double> pattern =
+        rawLen.isOdd ? <double>[...dashArray, ...dashArray] : dashArray;
     final int len = pattern.length;
     double totalPattern = 0.0;
     for (int i = 0; i < len; i++) {

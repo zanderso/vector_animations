@@ -255,7 +255,8 @@ void main() {
     });
   });
 
-  group('T5.5 — SVGA placeholders, hybrid, varying clipPath, shape tracks & cuts',
+  group(
+      'T5.5 — SVGA placeholders, hybrid, varying clipPath, shape tracks & cuts',
       () {
     test(
         'emits dynamic imageKey placeholder, hybrid bitmap+shape sprite, and varying clipPath on vector shapes',
@@ -475,7 +476,8 @@ void main() {
             t.targetId == smoothNode.id &&
             t.property == AnimatedProperty.affineMatrix,
       );
-      expect(teleMat.keyframes[0].interpolation, equals(InterpolationMode.hold));
+      expect(
+          teleMat.keyframes[0].interpolation, equals(InterpolationMode.hold));
       expect(
         smoothMat.keyframes[0].interpolation,
         equals(InterpolationMode.linear),

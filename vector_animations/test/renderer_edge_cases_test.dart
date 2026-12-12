@@ -196,8 +196,8 @@ void main() {
         ],
       );
 
-      final CompiledAnimation anim =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final Uint8List rgba =
           await _renderToRgba(anim, AnimationEvaluator(anim));
       anim.dispose();
@@ -251,8 +251,8 @@ void main() {
         ],
       );
 
-      final CompiledAnimation anim =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final Uint8List rgba =
           await _renderToRgba(anim, AnimationEvaluator(anim));
       anim.dispose();
@@ -312,8 +312,8 @@ void main() {
       );
 
       final ui.Image blueImg = await _solidImage(4, 4, 0, 0, 255, 255);
-      final CompiledAnimation anim =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final Uint8List rgba = await _renderToRgba(
         anim,
         AnimationEvaluator(anim),
@@ -369,8 +369,8 @@ void main() {
         ],
       );
 
-      final CompiledAnimation anim =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final Uint8List rgba =
           await _renderToRgba(anim, AnimationEvaluator(anim));
       anim.dispose();
@@ -389,12 +389,34 @@ void main() {
           kind: GeometryKind.staticPath,
           fillRule: rule,
           verbs: Uint8List.fromList(<int>[
-            PathVerb.moveTo, PathVerb.lineTo, PathVerb.lineTo, PathVerb.lineTo, PathVerb.close,
-            PathVerb.moveTo, PathVerb.lineTo, PathVerb.lineTo, PathVerb.lineTo, PathVerb.close,
+            PathVerb.moveTo,
+            PathVerb.lineTo,
+            PathVerb.lineTo,
+            PathVerb.lineTo,
+            PathVerb.close,
+            PathVerb.moveTo,
+            PathVerb.lineTo,
+            PathVerb.lineTo,
+            PathVerb.lineTo,
+            PathVerb.close,
           ]),
           coordinates: Float32List.fromList(<double>[
-            ox, 10, ox + 40, 10, ox + 40, 50, ox, 50,
-            ox + 10, 20, ox + 30, 20, ox + 30, 40, ox + 10, 40,
+            ox,
+            10,
+            ox + 40,
+            10,
+            ox + 40,
+            50,
+            ox,
+            50,
+            ox + 10,
+            20,
+            ox + 30,
+            20,
+            ox + 30,
+            40,
+            ox + 10,
+            40,
           ]),
         );
       }
@@ -418,8 +440,8 @@ void main() {
         ],
       );
 
-      final CompiledAnimation anim =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final Uint8List rgba =
           await _renderToRgba(anim, AnimationEvaluator(anim));
       anim.dispose();
@@ -532,8 +554,8 @@ void main() {
         ],
       );
 
-      final CompiledAnimation anim =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final Uint8List rgba =
           await _renderToRgba(anim, AnimationEvaluator(anim));
       anim.dispose();
@@ -564,7 +586,8 @@ void main() {
           ),
         ],
         paints: <PaintData>[
-          PaintData(style: CodecPaintStyle.fill, color: 0xFFFFFFFF, shaderId: 0),
+          PaintData(
+              style: CodecPaintStyle.fill, color: 0xFFFFFFFF, shaderId: 0),
         ],
         nodes: <NodeData>[
           NodeData(
@@ -601,8 +624,16 @@ void main() {
                     frame: 30,
                     valueType: KeyframeValueType.floatList,
                     floatListValue: Float32List.fromList(<double>[
-                      0.0, 1.0, 0.0, 0.0, 1.0,
-                      1.0, 0.0, 0.0, 1.0, 1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      1.0,
                     ]),
                   ),
                 ],
@@ -612,8 +643,8 @@ void main() {
         ],
       );
 
-      final CompiledAnimation anim =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final Uint8List rgba =
           await _renderToRgba(anim, AnimationEvaluator(anim), frame: 0.0);
       anim.dispose();
@@ -694,8 +725,8 @@ void main() {
         ],
       );
 
-      final CompiledAnimation anim =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final Uint8List rgba = await _renderToRgba(
         anim,
         AnimationEvaluator(anim),
@@ -730,7 +761,8 @@ void main() {
           ),
         ],
         paints: <PaintData>[
-          PaintData(style: CodecPaintStyle.fill, color: 0xFFFFFFFF, shaderId: 0),
+          PaintData(
+              style: CodecPaintStyle.fill, color: 0xFFFFFFFF, shaderId: 0),
         ],
         nodes: <NodeData>[
           NodeData(
@@ -788,11 +820,32 @@ void main() {
             PathVerb.close,
           ]),
           coordinates: Float32List.fromList(<double>[
-            0.0, -rad,
-            k, -rad, rad, -k, rad, 0.0,
-            rad, k, k, rad, 0.0, rad,
-            -k, rad, -rad, k, -rad, 0.0,
-            -rad, -k, -k, -rad, 0.0, -rad,
+            0.0,
+            -rad,
+            k,
+            -rad,
+            rad,
+            -k,
+            rad,
+            0.0,
+            rad,
+            k,
+            k,
+            rad,
+            0.0,
+            rad,
+            -k,
+            rad,
+            -rad,
+            k,
+            -rad,
+            0.0,
+            -rad,
+            -k,
+            -k,
+            -rad,
+            0.0,
+            -rad,
           ]),
         );
 
@@ -911,26 +964,30 @@ void main() {
 
         // 1) Node-level lighten + sigma=2.5 at (25, 25) must be bright warm white!
         final (int r1, int g1, int b1, _) = _px(rgba, 100, 25, 25);
-        expect(r1, greaterThan(220), reason: 'Node lighten+blur dropped under Impeller');
+        expect(r1, greaterThan(220),
+            reason: 'Node lighten+blur dropped under Impeller');
         expect(g1, greaterThan(220));
         expect(b1, greaterThan(190));
 
         // 2) Node-level softLight + sigma=6.0 at (75, 25) must noticeably brighten backdrop!
         final (int r2, int g2, int b2, _) = _px(rgba, 100, 75, 25);
-        expect(r2, greaterThan(bgR + 25), reason: 'Node softLight+blur dropped under Impeller');
+        expect(r2, greaterThan(bgR + 25),
+            reason: 'Node softLight+blur dropped under Impeller');
         expect(g2, greaterThan(bgG + 25));
         expect(b2, greaterThan(bgB + 15));
 
         // 3) Paint-level softLight + sigma=6.0 at (25, 75) must noticeably brighten backdrop!
         final (int r3, int g3, int b3, _) = _px(rgba, 100, 25, 75);
-        expect(r3, greaterThan(bgR + 25), reason: 'Paint softLight+blur dropped under Impeller');
+        expect(r3, greaterThan(bgR + 25),
+            reason: 'Paint softLight+blur dropped under Impeller');
         expect(g3, greaterThan(bgG + 25));
         expect(b3, greaterThan(bgB + 15));
 
         // 4) Small live inner feather with lighten + offset=(10,10) at (75, 75):
         //    top-left quadrant (71, 71) inside the circle must be brightly lit!
         final (int r4, int g4, _, _) = _px(rgba, 100, 71, 71);
-        expect(r4, greaterThan(bgR + 50), reason: 'Small live inner feather lighten dropped under Impeller');
+        expect(r4, greaterThan(bgR + 50),
+            reason: 'Small live inner feather lighten dropped under Impeller');
         expect(g4, greaterThan(bgG + 40));
       },
     );

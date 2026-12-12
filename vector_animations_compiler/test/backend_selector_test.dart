@@ -80,7 +80,8 @@ Uint8List _makeDotLottieZip({
 }) {
   final Archive archive = Archive();
   final List<int> manifestBytes = utf8.encode(jsonEncode(manifest));
-  archive.addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes));
+  archive.addFile(
+      ArchiveFile('manifest.json', manifestBytes.length, manifestBytes));
   for (final MapEntry<String, String> e in files.entries) {
     final List<int> bytes = utf8.encode(e.value);
     archive.addFile(ArchiveFile(e.key, bytes.length, bytes));
@@ -117,15 +118,30 @@ String _minimalLottieJson({
         'ks': <String, Object?>{
           'o': <String, Object?>{'a': 0, 'k': 100},
           'r': <String, Object?>{'a': 0, 'k': 0},
-          'p': <String, Object?>{'a': 0, 'k': <double>[50, 50, 0]},
-          'a': <String, Object?>{'a': 0, 'k': <double>[0, 0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[100, 100, 100]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[50, 50, 0]
+          },
+          'a': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0, 0]
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[100, 100, 100]
+          },
         },
         'shapes': <Object?>[
           <String, Object?>{
             'ty': 'rc',
-            'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-            's': <String, Object?>{'a': 0, 'k': <double>[40, 40]},
+            'p': <String, Object?>{
+              'a': 0,
+              'k': <double>[0, 0]
+            },
+            's': <String, Object?>{
+              'a': 0,
+              'k': <double>[40, 40]
+            },
             'r': <String, Object?>{'a': 0, 'k': 0},
           },
           <String, Object?>{
@@ -184,7 +200,9 @@ void main() {
       expect(res.eligible, contains(OutputFormat.vanim));
     });
 
-    test('GeometryKind.uvMesh disqualifies GLSL while keeping Flutter GPU eligible', () {
+    test(
+        'GeometryKind.uvMesh disqualifies GLSL while keeping Flutter GPU eligible',
+        () {
       final IrDocument doc = _minimalEligibleDoc(
         extraGeometries: <IrGeometry>[
           IrGeometry(
@@ -201,7 +219,8 @@ void main() {
       expect(res.eligible, contains(OutputFormat.flutterGpu));
     });
 
-    test('NodeKind.solo disqualifies GLSL while keeping Flutter GPU eligible', () {
+    test('NodeKind.solo disqualifies GLSL while keeping Flutter GPU eligible',
+        () {
       final IrDocument doc = _minimalEligibleDoc(
         compositions: <IrComposition>[
           IrComposition(
@@ -227,7 +246,8 @@ void main() {
       expect(res.eligible, contains(OutputFormat.flutterGpu));
     });
 
-    test('NodeKind.bone disqualifies GLSL while keeping Flutter GPU eligible', () {
+    test('NodeKind.bone disqualifies GLSL while keeping Flutter GPU eligible',
+        () {
       final IrDocument doc = _minimalEligibleDoc(
         compositions: <IrComposition>[
           IrComposition(
@@ -295,7 +315,8 @@ void main() {
       expect(res.eligible, equals(<OutputFormat>{OutputFormat.vanim}));
     });
 
-    test('doc.vmTransitionConditions disqualifies both GLSL and Flutter GPU', () {
+    test('doc.vmTransitionConditions disqualifies both GLSL and Flutter GPU',
+        () {
       final IrDocument doc = _minimalEligibleDoc(
         vmTransitionConditions: <IrVmTransitionCondition>[
           IrVmTransitionCondition(
@@ -312,7 +333,9 @@ void main() {
       expect(res.eligible, equals(<OutputFormat>{OutputFormat.vanim}));
     });
 
-    test('doc.vmListenerActions (non-pointer & pointer) disqualifies GLSL and Flutter GPU', () {
+    test(
+        'doc.vmListenerActions (non-pointer & pointer) disqualifies GLSL and Flutter GPU',
+        () {
       final IrDocument eventDoc = _minimalEligibleDoc(
         vmListenerActions: <IrVmListenerAction>[
           IrVmListenerAction(
@@ -396,7 +419,8 @@ void main() {
   });
 
   group('BackendSelector Flutter GPU blend gate', () {
-    test('allows top-level unclipped W3C programmable blend on shape and paint', () {
+    test('allows top-level unclipped W3C programmable blend on shape and paint',
+        () {
       final IrDocument nodeBlendDoc = _minimalEligibleDoc(
         compositions: <IrComposition>[
           IrComposition(
@@ -464,7 +488,9 @@ void main() {
                 id: 0,
                 kind: NodeKind.shape,
                 blendMode: CodecBlendMode.overlay,
-                masks: <IrMask>[IrMask(mode: MaskMode.intersect, geometryId: 0)],
+                masks: <IrMask>[
+                  IrMask(mode: MaskMode.intersect, geometryId: 0)
+                ],
                 geometryIds: <int>[0],
                 paintIds: <int>[0],
               ),
@@ -488,7 +514,9 @@ void main() {
               IrNode(
                 id: 0,
                 kind: NodeKind.group,
-                masks: <IrMask>[IrMask(mode: MaskMode.intersect, geometryId: 0)],
+                masks: <IrMask>[
+                  IrMask(mode: MaskMode.intersect, geometryId: 0)
+                ],
               ),
               IrNode(
                 id: 1,
@@ -508,7 +536,8 @@ void main() {
       expect(resAnc.disqualifiedReasons, contains(OutputFormat.flutterGpu));
     });
 
-    test('disqualifies nested offscreen W3C programmable blend on Flutter GPU', () {
+    test('disqualifies nested offscreen W3C programmable blend on Flutter GPU',
+        () {
       final IrDocument nestedOpacityGroup = _minimalEligibleDoc(
         compositions: <IrComposition>[
           IrComposition(
@@ -574,7 +603,8 @@ void main() {
       expect(resPrecomp.disqualifiedReasons, contains(OutputFormat.flutterGpu));
     });
 
-    test('disqualifies non-W3C Porter-Duff blends (srcIn/clear) on Flutter GPU', () {
+    test('disqualifies non-W3C Porter-Duff blends (srcIn/clear) on Flutter GPU',
+        () {
       final IrDocument doc = _minimalEligibleDoc(
         compositions: <IrComposition>[
           IrComposition(
@@ -600,7 +630,8 @@ void main() {
     });
   });
 
-  group('BackendSelector multi-composition isolation & all-clips inspection', () {
+  group('BackendSelector multi-composition isolation & all-clips inspection',
+      () {
     test('keys animatedNodes by (compositionIndex, nodeId)', () {
       final IrDocument doc = _minimalEligibleDoc(
         compositions: <IrComposition>[
@@ -645,8 +676,14 @@ void main() {
                 property: AnimatedProperty.rotation,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <IrKeyframe>[
-                  IrKeyframe(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0),
-                  IrKeyframe(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 3.14),
+                  IrKeyframe(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  IrKeyframe(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 3.14),
                 ],
               ),
             ],
@@ -676,8 +713,14 @@ void main() {
                 property: AnimatedProperty.timeRemap,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <IrKeyframe>[
-                  IrKeyframe(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 0),
-                  IrKeyframe(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 1),
+                  IrKeyframe(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  IrKeyframe(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 1),
                 ],
               ),
               IrTrack(
@@ -687,8 +730,14 @@ void main() {
                 property: AnimatedProperty.roundRadius,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <IrKeyframe>[
-                  IrKeyframe(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 2),
-                  IrKeyframe(frame: 60, valueType: KeyframeValueType.scalar, scalarValue: 12),
+                  IrKeyframe(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 2),
+                  IrKeyframe(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 12),
                 ],
               ),
             ],
@@ -707,7 +756,8 @@ void main() {
 
   group('VectorAnimationCompiler.detectFormat edge cases', () {
     test('does not misdetect ASCII text starting with x as SVGA', () {
-      final Uint8List xmlText = Uint8List.fromList(utf8.encode('xml version="1.0"'));
+      final Uint8List xmlText =
+          Uint8List.fromList(utf8.encode('xml version="1.0"'));
       expect(
         () => compiler.detectFormat(xmlText),
         throwsA(isA<FormatException>()),
@@ -739,11 +789,14 @@ void main() {
       }
     });
 
-    test('handles UTF-8 BOM for SVG and Lottie JSON detection and compilation', () {
+    test('handles UTF-8 BOM for SVG and Lottie JSON detection and compilation',
+        () {
       const String svg =
           '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="10" fill="#ff0000"/></svg>';
       final Uint8List svgBom = Uint8List.fromList(<int>[
-        0xEF, 0xBB, 0xBF,
+        0xEF,
+        0xBB,
+        0xBF,
         ...utf8.encode(svg),
       ]);
       expect(compiler.detectFormat(svgBom), equals(InputAnimationFormat.svg));
@@ -751,7 +804,9 @@ void main() {
       expect(svgRes.bytes, isNotEmpty);
 
       final Uint8List jsonBom = Uint8List.fromList(<int>[
-        0xEF, 0xBB, 0xBF,
+        0xEF,
+        0xBB,
+        0xBF,
         ...utf8.encode(_minimalLottieJson()),
       ]);
       expect(
@@ -762,7 +817,9 @@ void main() {
       expect(jsonRes.bytes, isNotEmpty);
     });
 
-    test('distinguishes ZIP SVGA 1.x vs dotLottie and rejects corrupt payloads on compile', () {
+    test(
+        'distinguishes ZIP SVGA 1.x vs dotLottie and rejects corrupt payloads on compile',
+        () {
       final Archive svgaZip = Archive()
         ..addFile(ArchiveFile('movie.spec', 2, utf8.encode('{}')));
       final Uint8List svgaZipBytes =
@@ -821,7 +878,9 @@ void main() {
     });
   });
 
-  group('VectorAnimationCompiler single-parse auto, injected backends & WebP warnings', () {
+  group(
+      'VectorAnimationCompiler single-parse auto, injected backends & WebP warnings',
+      () {
     test('selectBackend & compileBytesAuto evaluate post-optimization IR', () {
       // Dead invisible <text opacity="0"> is eliminated by DCE under balanced
       // optimization, allowing GLSL to win; under OptimizationGoal.none it
@@ -867,7 +926,8 @@ void main() {
       );
     });
 
-    test('uses injected glslBackend and flutterGpuBackend when options omitted', () {
+    test('uses injected glslBackend and flutterGpuBackend when options omitted',
+        () {
       // 10 circles triggers GLSL tile grid when enableTileGrid=true, omitted when false.
       final StringBuffer sb = StringBuffer(
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">',
@@ -916,7 +976,8 @@ void main() {
       expect(compFlags & 1, equals(1));
     });
 
-    test('compileBytesAuto forwards dotLottieAnimationId and dotLottieThemeId', () {
+    test('compileBytesAuto forwards dotLottieAnimationId and dotLottieThemeId',
+        () {
       final Uint8List zipBytes = _makeDotLottieZip(
         manifest: <String, Object?>{
           'version': '2.0',
@@ -962,7 +1023,9 @@ void main() {
       expect(auto.ir.paints.first.color, equals(0xFF00FF00));
     });
 
-    test('skips WebP re-encoding for GLSL and warns when cwebp/magick are missing', () {
+    test(
+        'skips WebP re-encoding for GLSL and warns when cwebp/magick are missing',
+        () {
       final IrDocument docWithPng = _minimalEligibleDoc();
       docWithPng.images.add(
         IrImageAsset(

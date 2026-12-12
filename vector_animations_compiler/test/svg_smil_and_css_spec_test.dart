@@ -14,7 +14,9 @@ void main() {
   const VectorAnimationCompiler compiler = VectorAnimationCompiler();
 
   group('T6.7 — SMIL Animation Spec Completeness', () {
-    test('<animate attributeName="d"> harmonizes topology, updates geom.verbs, supports leading-hold and fill="remove"', () {
+    test(
+        '<animate attributeName="d"> harmonizes topology, updates geom.verbs, supports leading-hold and fill="remove"',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <path id="morph" d="M 10 10 L 90 10 L 50 90 Z" fill="#e63946">
@@ -57,7 +59,8 @@ void main() {
         expect(kf.floatListValue!.length, equals(expectedCoords));
       }
       expect(dTrack.keyframes.first.frame, closeTo(0.0, 1e-4));
-      expect(dTrack.keyframes.first.interpolation, equals(InterpolationMode.hold));
+      expect(
+          dTrack.keyframes.first.interpolation, equals(InterpolationMode.hold));
       expect(dTrack.keyframes.first.floatListValue, equals(geom.coordinates));
       expect(dTrack.keyframes[1].frame, closeTo(30.0, 1e-3));
       expect(dTrack.keyframes[2].frame, closeTo(90.0, 1e-3));
@@ -69,7 +72,9 @@ void main() {
       expect(compiler.compileBytes(bytes).bytes, isNotEmpty);
     });
 
-    test('calcMode="discrete" uses i/N timestamps and holds final value for full 1/N of dur', () {
+    test(
+        'calcMode="discrete" uses i/N timestamps and holds final value for full 1/N of dur',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
   <rect id="r1" x="0" y="0" width="20" height="20" opacity="0.1" fill="#111">
@@ -84,10 +89,11 @@ void main() {
       // Full duration must be 3s = 180 frames (not 2s = 120 frames!)
       expect(ir.animations.first.outPoint, closeTo(180.0, 1e-2));
 
-      final IrNode r1 = ir.compositions.first.nodes
-          .firstWhere((IrNode n) => n.name == 'r1');
+      final IrNode r1 =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'r1');
       final IrTrack t1 = ir.animations.first.tracks.firstWhere(
-        (IrTrack t) => t.targetId == r1.id && t.property == AnimatedProperty.opacity,
+        (IrTrack t) =>
+            t.targetId == r1.id && t.property == AnimatedProperty.opacity,
       );
       // 0s -> 0.2, 1s (60f) -> 0.5, 2s (120f) -> 1.0, 3s (180f) -> revert to 0.1!
       expect(t1.keyframes.length, equals(4));
@@ -102,19 +108,23 @@ void main() {
       expect(t1.keyframes[3].scalarValue, closeTo(0.1, 1e-3));
 
       // Indefinitely repeating 2-step discrete animation over 3s -> 0, 30, 60, 90, 120, 150
-      final IrNode r2 = ir.compositions.first.nodes
-          .firstWhere((IrNode n) => n.name == 'r2');
+      final IrNode r2 =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'r2');
       final IrTrack t2 = ir.animations.first.tracks.firstWhere(
-        (IrTrack t) => t.targetId == r2.id && t.property == AnimatedProperty.opacity,
+        (IrTrack t) =>
+            t.targetId == r2.id && t.property == AnimatedProperty.opacity,
       );
       expect(t2.keyframes.length, equals(6));
       for (int i = 0; i < 6; i++) {
         expect(t2.keyframes[i].frame, closeTo(i * 30.0, 1e-2));
-        expect(t2.keyframes[i].scalarValue, closeTo(i.isEven ? 0.2 : 0.8, 1e-3));
+        expect(
+            t2.keyframes[i].scalarValue, closeTo(i.isEven ? 0.2 : 0.8, 1e-3));
       }
     });
 
-    test('additive="sum" + accumulate="sum" does not double-count base value across repeat cycles', () {
+    test(
+        'additive="sum" + accumulate="sum" does not double-count base value across repeat cycles',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100">
   <rect id="box" x="10" y="10" width="20" height="20" fill="#2a9d8f">
@@ -131,19 +141,23 @@ void main() {
       expect(xTrack.keyframes.first.scalarValue, closeTo(10.0, 1e-3));
       expect(
         xTrack.keyframes.any((IrKeyframe k) =>
-            (k.frame - 60.0).abs() < 0.1 && (k.scalarValue - 30.0).abs() < 1e-2),
+            (k.frame - 60.0).abs() < 0.1 &&
+            (k.scalarValue - 30.0).abs() < 1e-2),
         isTrue,
       );
       expect(
         xTrack.keyframes.any((IrKeyframe k) =>
-            (k.frame - 120.0).abs() < 0.1 && (k.scalarValue - 50.0).abs() < 1e-2),
+            (k.frame - 120.0).abs() < 0.1 &&
+            (k.scalarValue - 50.0).abs() < 1e-2),
         isTrue,
       );
       expect(xTrack.keyframes.last.frame, closeTo(180.0, 0.1));
       expect(xTrack.keyframes.last.scalarValue, closeTo(70.0, 1e-3));
     });
 
-    test('x/y/cx/cy animation preserves objectBoundingBox gradient coordinates and static transform', () {
+    test(
+        'x/y/cx/cy animation preserves objectBoundingBox gradient coordinates and static transform',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <defs>
@@ -180,12 +194,15 @@ void main() {
       expect(rectNode.parentId, greaterThanOrEqualTo(0));
       final IrNode rectOuter = ir.compositions.first.nodes[rectNode.parentId];
       expect(rectOuter.transform.affineMatrix, isNotNull);
-      expect(rectOuter.transform.affineMatrix![0], closeTo(math.cos(math.pi / 4), 1e-3));
+      expect(rectOuter.transform.affineMatrix![0],
+          closeTo(math.cos(math.pi / 4), 1e-3));
       // Inner shape node has posX=20 and NO affineMatrix so positionX track works!
       expect(rectNode.transform.affineMatrix, isNull);
       expect(rectNode.transform.posX, closeTo(20.0, 1e-3));
       final IrTrack rxTrack = ir.animations.first.tracks.firstWhere(
-        (IrTrack t) => t.targetId == rectNode.id && t.property == AnimatedProperty.positionX,
+        (IrTrack t) =>
+            t.targetId == rectNode.id &&
+            t.property == AnimatedProperty.positionX,
       );
       expect(rxTrack.keyframes.first.scalarValue, closeTo(20.0, 1e-3));
       expect(rxTrack.keyframes.last.scalarValue, closeTo(120.0, 1e-3));
@@ -195,14 +212,17 @@ void main() {
           .firstWhere((IrNode n) => n.name == 'gradCircle');
       final IrGeometry circGeom = ir.geometries[circNode.geometryIds.first];
       expect(circGeom.params[1], closeTo(0.0, 1e-6));
-      final IrShader circShader = ir.shaders[ir.paints[circNode.paintIds.first].shaderId!];
+      final IrShader circShader =
+          ir.shaders[ir.paints[circNode.paintIds.first].shaderId!];
       expect(circShader.startY, closeTo(0.0, 1e-3));
       final IrNode circOuter = ir.compositions.first.nodes[circNode.parentId];
       expect(circOuter.transform.affineMatrix![0], closeTo(2.0, 1e-3));
       expect(circNode.transform.posY, closeTo(50.0, 1e-3));
     });
 
-    test('<animateTransform type="skewY"> sets skewAxis=pi/2, negated radians, and fill="remove" reversion', () {
+    test(
+        '<animateTransform type="skewY"> sets skewAxis=pi/2, negated radians, and fill="remove" reversion',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
   <rect id="sk" x="10" y="10" width="40" height="40" fill="#457b9d">
@@ -215,11 +235,12 @@ void main() {
 </svg>
 ''';
       final IrDocument ir = frontend.compile(svg);
-      final IrNode skNode = ir.compositions.first.nodes
-          .firstWhere((IrNode n) => n.name == 'sk');
+      final IrNode skNode =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'sk');
       expect(skNode.transform.skewAxis, closeTo(math.pi / 2.0, 1e-5));
       final IrTrack skewTrack = ir.animations.first.tracks.firstWhere(
-        (IrTrack t) => t.targetId == skNode.id && t.property == AnimatedProperty.skew,
+        (IrTrack t) =>
+            t.targetId == skNode.id && t.property == AnimatedProperty.skew,
       );
       // Leading hold at 0.0 (0.0), start at 30.0 (0.0), end at 90.0 (-30deg), revert at ~90.0 (0.0)
       expect(skewTrack.keyframes.length, equals(4));
@@ -230,7 +251,9 @@ void main() {
       expect(skewTrack.keyframes[3].scalarValue, closeTo(0.0, 1e-4));
     });
 
-    test('<animateMotion> supports inline from/to/values, rotate="auto-reverse", explicit angle, paced keyPoints, and fill="remove"', () {
+    test(
+        '<animateMotion> supports inline from/to/values, rotate="auto-reverse", explicit angle, paced keyPoints, and fill="remove"',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <rect id="m1" width="10" height="10" fill="#e63946">
@@ -247,8 +270,8 @@ void main() {
       final IrDocument ir = frontend.compile(svg);
 
       // m1: inline from/to, rotate="auto-reverse", leading hold -1.0, revert -1.0
-      final IrNode m1 = ir.compositions.first.nodes
-          .firstWhere((IrNode n) => n.name == 'm1');
+      final IrNode m1 =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'm1');
       expect(m1.motionPathGeometryId, greaterThanOrEqualTo(0));
       expect(m1.motionAutoOrient, isTrue);
       final IrGeometry g1 = ir.geometries[m1.motionPathGeometryId!];
@@ -256,7 +279,8 @@ void main() {
       expect(g1.coordinates, equals(<double>[10.0, 20.0, 110.0, 70.0]));
       final IrTrack p1 = ir.animations.first.tracks.firstWhere(
         (IrTrack t) =>
-            t.targetId == m1.id && t.property == AnimatedProperty.motionPathProgress,
+            t.targetId == m1.id &&
+            t.property == AnimatedProperty.motionPathProgress,
       );
       expect(p1.keyframes.first.frame, closeTo(0.0, 1e-4));
       expect(p1.keyframes.first.scalarValue, closeTo(-1.0, 1e-4));
@@ -267,19 +291,21 @@ void main() {
       expect(p1.keyframes.last.scalarValue, closeTo(-1.0, 1e-4));
       // auto-reverse emits pi rotation during active interval and reverts to 0
       final IrTrack r1 = ir.animations.first.tracks.firstWhere(
-        (IrTrack t) => t.targetId == m1.id && t.property == AnimatedProperty.rotation,
+        (IrTrack t) =>
+            t.targetId == m1.id && t.property == AnimatedProperty.rotation,
       );
       expect(r1.keyframes[1].scalarValue, closeTo(math.pi, 1e-4));
       expect(r1.keyframes.last.scalarValue, closeTo(0.0, 1e-4));
 
       // m2: inline values="0,0; 20,0; 100,0" with calcMode="linear" & rotate="45"
-      final IrNode m2 = ir.compositions.first.nodes
-          .firstWhere((IrNode n) => n.name == 'm2');
+      final IrNode m2 =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'm2');
       expect(m2.motionAutoOrient, isFalse);
       expect(m2.transform.rotation, closeTo(math.pi / 4.0, 1e-4));
       final IrTrack p2 = ir.animations.first.tracks.firstWhere(
         (IrTrack t) =>
-            t.targetId == m2.id && t.property == AnimatedProperty.motionPathProgress,
+            t.targetId == m2.id &&
+            t.property == AnimatedProperty.motionPathProgress,
       );
       expect(p2.keyframes.length, equals(3));
       // At midpoint time (60f), progress is 20/100 = 0.2!
@@ -287,18 +313,21 @@ void main() {
       expect(p2.keyframes[1].scalarValue, closeTo(0.2, 1e-3));
 
       // m3: paced keyPoints="0; 0.2; 1.0" over 1s (60f) -> frame 12.0 at 0.2!
-      final IrNode m3 = ir.compositions.first.nodes
-          .firstWhere((IrNode n) => n.name == 'm3');
+      final IrNode m3 =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'm3');
       final IrTrack p3 = ir.animations.first.tracks.firstWhere(
         (IrTrack t) =>
-            t.targetId == m3.id && t.property == AnimatedProperty.motionPathProgress,
+            t.targetId == m3.id &&
+            t.property == AnimatedProperty.motionPathProgress,
       );
       expect(p3.keyframes.length, equals(3));
       expect(p3.keyframes[1].frame, closeTo(12.0, 1e-2));
       expect(p3.keyframes[1].scalarValue, closeTo(0.2, 1e-4));
     });
 
-    test('generic <set> supports opacity, stroke, stroke-width, stroke-dashoffset, r, rx, x, y, cx, cy', () {
+    test(
+        'generic <set> supports opacity, stroke, stroke-width, stroke-dashoffset, r, rx, x, y, cx, cy',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <circle id="c" cx="30" cy="40" r="10" fill="#111" stroke="#222" stroke-width="2" stroke-dashoffset="0">
@@ -320,9 +349,11 @@ void main() {
       final IrDocument ir = frontend.compile(svg);
       final List<IrTrack> tracks = ir.animations.first.tracks;
 
-      final IrNode c = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'c');
+      final IrNode c =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'c');
       final IrTrack opT = tracks.firstWhere(
-        (IrTrack t) => t.targetId == c.id && t.property == AnimatedProperty.opacity,
+        (IrTrack t) =>
+            t.targetId == c.id && t.property == AnimatedProperty.opacity,
       );
       expect(opT.keyframes.length, equals(3));
       expect(opT.keyframes[0].scalarValue, closeTo(1.0, 1e-4));
@@ -356,11 +387,13 @@ void main() {
       expect(rT.keyframes.last.scalarValue, closeTo(25.0, 1e-4));
 
       final IrTrack cxT = tracks.firstWhere(
-        (IrTrack t) => t.targetId == c.id && t.property == AnimatedProperty.positionX,
+        (IrTrack t) =>
+            t.targetId == c.id && t.property == AnimatedProperty.positionX,
       );
       expect(cxT.keyframes.last.scalarValue, closeTo(90.0, 1e-4));
 
-      final IrNode b = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'b');
+      final IrNode b =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'b');
       final IrTrack rxT = tracks.firstWhere(
         (IrTrack t) =>
             t.targetKind == TrackTargetKind.geometry &&
@@ -370,7 +403,9 @@ void main() {
       expect(rxT.keyframes.last.scalarValue, closeTo(10.0, 1e-4));
     });
 
-    test('by, from+by, and underlying-value to-only animations work across scalar, color, and transform', () {
+    test(
+        'by, from+by, and underlying-value to-only animations work across scalar, color, and transform',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <circle id="c1" cx="20" cy="20" r="15" opacity="0.2" fill="#102030">
@@ -386,7 +421,8 @@ void main() {
 ''';
       final IrDocument ir = frontend.compile(svg);
       final List<IrTrack> tracks = ir.animations.first.tracks;
-      final IrNode c1 = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'c1');
+      final IrNode c1 =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'c1');
 
       // to-only r: 15 -> 45
       final IrTrack rT = tracks.firstWhere(
@@ -401,7 +437,8 @@ void main() {
       // by-only opacity with accumulate="sum" repeatCount="2":
       // cycle 0: 0.2 -> 0.5, cycle 1: 0.5 -> 0.8 (base 0.2 added ONCE!)
       final IrTrack opT = tracks.firstWhere(
-        (IrTrack t) => t.targetId == c1.id && t.property == AnimatedProperty.opacity,
+        (IrTrack t) =>
+            t.targetId == c1.id && t.property == AnimatedProperty.opacity,
       );
       expect(opT.keyframes.first.scalarValue, closeTo(0.2, 1e-3));
       expect(opT.keyframes.last.scalarValue, closeTo(0.8, 1e-3));
@@ -414,7 +451,8 @@ void main() {
       expect(fillT.keyframes.last.colorValue, equals(0xFFFF0000));
 
       // from+by width: 10 -> 35
-      final IrNode r1 = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'r1');
+      final IrNode r1 =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'r1');
       final IrTrack wT = tracks.firstWhere(
         (IrTrack t) =>
             t.targetKind == TrackTargetKind.geometry &&
@@ -426,14 +464,17 @@ void main() {
 
       // by-only translate: (0,0) -> (40,15)
       final IrTrack posT = tracks.firstWhere(
-        (IrTrack t) => t.targetId == r1.id && t.property == AnimatedProperty.position,
+        (IrTrack t) =>
+            t.targetId == r1.id && t.property == AnimatedProperty.position,
       );
       expect(posT.keyframes.first.vec2X, closeTo(0.0, 1e-3));
       expect(posT.keyframes.last.vec2X, closeTo(40.0, 1e-3));
       expect(posT.keyframes.last.vec2Y, closeTo(15.0, 1e-3));
     });
 
-    test('timing completeness: repeatDur, end, begin="indefinite", clock values (hh:mm:ss/mm:ss/h/min), and fractional repeatCount', () {
+    test(
+        'timing completeness: repeatDur, end, begin="indefinite", clock values (hh:mm:ss/mm:ss/h/min), and fractional repeatCount',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <rect id="repDur" width="10" height="10" fill="#111">
@@ -475,8 +516,10 @@ void main() {
       final IrTrack endCutT = tracks.firstWhere(
         (IrTrack t) => t.targetId == endCut.geometryIds.first,
       );
-      expect(endCutT.keyframes[endCutT.keyframes.length - 2].frame, closeTo(120.0, 0.1));
-      expect(endCutT.keyframes[endCutT.keyframes.length - 2].scalarValue, closeTo(50.0, 0.5));
+      expect(endCutT.keyframes[endCutT.keyframes.length - 2].frame,
+          closeTo(120.0, 0.1));
+      expect(endCutT.keyframes[endCutT.keyframes.length - 2].scalarValue,
+          closeTo(50.0, 0.5));
       expect(endCutT.keyframes.last.scalarValue, closeTo(10.0, 1e-3));
 
       // 3. begin="indefinite" -> ZERO tracks emitted and motionPath not bound!
@@ -513,27 +556,35 @@ void main() {
 </svg>
 ''';
       final IrDocument clockIr = frontend.compile(clockSvg);
-      final IrNode c1 = clockIr.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'c1');
-      final IrTrack tC1 = clockIr.animations.first.tracks.firstWhere((IrTrack t) => t.targetId == c1.id);
+      final IrNode c1 = clockIr.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'c1');
+      final IrTrack tC1 = clockIr.animations.first.tracks
+          .firstWhere((IrTrack t) => t.targetId == c1.id);
       // begin=1s (60f), dur=62.5s (3750f) -> ends at 3810f
       expect(tC1.keyframes[1].frame, closeTo(60.0, 1e-2));
       expect(tC1.keyframes.last.frame, closeTo(3810.0, 1e-2));
 
-      final IrNode c2 = clockIr.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'c2');
-      final IrTrack tC2 = clockIr.animations.first.tracks.firstWhere((IrTrack t) => t.targetId == c2.id);
+      final IrNode c2 = clockIr.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'c2');
+      final IrTrack tC2 = clockIr.animations.first.tracks
+          .firstWhere((IrTrack t) => t.targetId == c2.id);
       // begin=60s (3600f), dur=60s (3600f) -> ends at 7200f
       expect(tC2.keyframes[1].frame, closeTo(3600.0, 1e-2));
       expect(tC2.keyframes.last.frame, closeTo(7200.0, 1e-2));
 
-      final IrNode c3 = clockIr.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'c3');
-      final IrTrack tC3 = clockIr.animations.first.tracks.firstWhere((IrTrack t) => t.targetId == c3.id);
+      final IrNode c3 = clockIr.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'c3');
+      final IrTrack tC3 = clockIr.animations.first.tracks
+          .firstWhere((IrTrack t) => t.targetId == c3.id);
       // dur=0.01h = 36s = 2160f
       expect(tC3.keyframes.last.frame, closeTo(2160.0, 1e-2));
     });
   });
 
   group('T6.7 — CSS Animation Spec Completeness', () {
-    test('steps(n, start|end|jump-start|jump-end|jump-both|jump-none), step-start, step-end emit hold keyframes', () {
+    test(
+        'steps(n, start|end|jump-start|jump-end|jump-both|jump-none), step-start, step-end emit hold keyframes',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <style>
@@ -557,9 +608,11 @@ void main() {
 ''';
       final IrDocument ir = frontend.compile(svg);
       IrTrack trackFor(String id) {
-        final IrNode n = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == id);
+        final IrNode n =
+            ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == id);
         return ir.animations.first.tracks.firstWhere(
-          (IrTrack t) => t.targetId == n.id && t.property == AnimatedProperty.opacity,
+          (IrTrack t) =>
+              t.targetId == n.id && t.property == AnimatedProperty.opacity,
         );
       }
 
@@ -616,7 +669,9 @@ void main() {
       expect(tRev.keyframes[3].scalarValue, closeTo(0.25, 1e-3));
     });
 
-    test('animation-play-state: paused freezes static frame, and fractional/zero iteration-count are honored', () {
+    test(
+        'animation-play-state: paused freezes static frame, and fractional/zero iteration-count are honored',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <style>
@@ -640,9 +695,11 @@ void main() {
 ''';
       final IrDocument ir = frontend.compile(svg);
       IrTrack? maybeTrackFor(String id) {
-        final IrNode n = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == id);
+        final IrNode n =
+            ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == id);
         return ir.animations.first.tracks
-            .where((IrTrack t) => t.targetId == n.id && t.property == AnimatedProperty.opacity)
+            .where((IrTrack t) =>
+                t.targetId == n.id && t.property == AnimatedProperty.opacity)
             .firstOrNull;
       }
 
@@ -679,7 +736,9 @@ void main() {
       expect(zFwd.keyframes.first.scalarValue, closeTo(0.2, 1e-3));
     });
 
-    test('merges duplicate @keyframes offsets, preserves alpha in colorToCssHex, % opacity, and fill/stroke from none', () {
+    test(
+        'merges duplicate @keyframes offsets, preserves alpha in colorToCssHex, % opacity, and fill/stroke from none',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <style>
@@ -708,9 +767,11 @@ void main() {
       final List<IrTrack> tracks = ir.animations.first.tracks;
 
       // 1. Duplicate @keyframes offset merging + % opacity
-      final IrNode dup = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'dup');
+      final IrNode dup =
+          ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'dup');
       final IrTrack dupOp = tracks.firstWhere(
-        (IrTrack t) => t.targetId == dup.id && t.property == AnimatedProperty.opacity,
+        (IrTrack t) =>
+            t.targetId == dup.id && t.property == AnimatedProperty.opacity,
       );
       expect(dupOp.keyframes.length, equals(3));
       expect(dupOp.keyframes[0].scalarValue, closeTo(0.2, 1e-3));
@@ -728,23 +789,28 @@ void main() {
       expect(dupFill.keyframes.last.colorValue, equals(0xFF0000FF));
 
       final IrTrack dupPos = tracks.firstWhere(
-        (IrTrack t) => t.targetId == dup.id && t.property == AnimatedProperty.position,
+        (IrTrack t) =>
+            t.targetId == dup.id && t.property == AnimatedProperty.position,
       );
       expect(dupPos.keyframes[1].vec2X, closeTo(40.0, 1e-3));
 
       // 2. Alpha preserved in colorToCssHex when 0% stop is synthesized
-      final IrNode alphaNode = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'alpha');
+      final IrNode alphaNode = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'alpha');
       final IrTrack alphaTrack = tracks.firstWhere(
         (IrTrack t) =>
             t.targetKind == TrackTargetKind.paint &&
             t.targetId == alphaNode.paintIds.first,
       );
-      expect((alphaTrack.keyframes.first.colorValue >>> 24) & 0xFF, closeTo(0x80, 1));
-      expect(alphaTrack.keyframes.first.colorValue & 0x00FFFFFF, equals(0x00FF0000));
+      expect((alphaTrack.keyframes.first.colorValue >>> 24) & 0xFF,
+          closeTo(0x80, 1));
+      expect(alphaTrack.keyframes.first.colorValue & 0x00FFFFFF,
+          equals(0x00FF0000));
       expect(alphaTrack.keyframes.last.colorValue, equals(0xFF00FF00));
 
       // 3. Animating fill and stroke starting from initial `none`
-      final IrNode noneNode = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'noneShape');
+      final IrNode noneNode = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'noneShape');
       expect(noneNode.paintIds.length, equals(2));
       final IrPaint fillP = ir.paints[noneNode.paintIds[0]];
       final IrPaint strokeP = ir.paints[noneNode.paintIds[1]];
@@ -755,19 +821,25 @@ void main() {
       expect(strokeP.strokeWidth, closeTo(4.0, 1e-3));
 
       final IrTrack noneFillT = tracks.firstWhere(
-        (IrTrack t) => t.targetKind == TrackTargetKind.paint && t.targetId == noneNode.paintIds[0],
+        (IrTrack t) =>
+            t.targetKind == TrackTargetKind.paint &&
+            t.targetId == noneNode.paintIds[0],
       );
       expect(noneFillT.keyframes.first.colorValue, equals(0x00000000));
       expect(noneFillT.keyframes.last.colorValue, equals(0xFFFF0066));
 
       final IrTrack noneStrokeT = tracks.firstWhere(
-        (IrTrack t) => t.targetKind == TrackTargetKind.paint && t.targetId == noneNode.paintIds[1],
+        (IrTrack t) =>
+            t.targetKind == TrackTargetKind.paint &&
+            t.targetId == noneNode.paintIds[1],
       );
       expect(noneStrokeT.keyframes.first.colorValue, equals(0x00000000));
       expect(noneStrokeT.keyframes.last.colorValue, equals(0xFF00CCFF));
     });
 
-    test('case-sensitive CSS custom properties resolve BEFORE animation shorthand expansion, and color-named @keyframes work', () {
+    test(
+        'case-sensitive CSS custom properties resolve BEFORE animation shorthand expansion, and color-named @keyframes work',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <style>
@@ -811,32 +883,40 @@ void main() {
       final List<IrTrack> tracks = ir.animations.first.tracks;
 
       // --Dur (2s = 120f) != --dur (0.5s = 30f), and `@keyframes gold` works while `fill: gold` stays #FFD700!
-      final IrNode rGold = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'rGold');
+      final IrNode rGold = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'rGold');
       expect(ir.paints[rGold.paintIds.first].color, equals(0xFFFFD700));
       final IrTrack tGold = tracks.firstWhere(
-        (IrTrack t) => t.targetId == rGold.id && t.property == AnimatedProperty.opacity,
+        (IrTrack t) =>
+            t.targetId == rGold.id && t.property == AnimatedProperty.opacity,
       );
       expect(tGold.keyframes.last.frame, closeTo(120.0, 0.5));
       expect(tGold.keyframes.last.scalarValue, closeTo(1.0, 1e-3));
 
       // `@keyframes red` via `animation-name: red`
-      final IrNode rRed = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'rRed');
+      final IrNode rRed = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'rRed');
       final IrTrack tRed = tracks.firstWhere(
-        (IrTrack t) => t.targetId == rRed.id && t.property == AnimatedProperty.opacity,
+        (IrTrack t) =>
+            t.targetId == rRed.id && t.property == AnimatedProperty.opacity,
       );
       expect(tRed.keyframes.first.scalarValue, closeTo(0.3, 1e-3));
       expect(tRed.keyframes.last.scalarValue, closeTo(0.9, 1e-3));
 
       // `@keyframes cyan` via `var(--CyanName)` and `--dur` (0.5s = 30f)
-      final IrNode rCyan = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'rCyan');
+      final IrNode rCyan = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'rCyan');
       final IrTrack tCyan = tracks.firstWhere(
-        (IrTrack t) => t.targetId == rCyan.id && t.property == AnimatedProperty.position,
+        (IrTrack t) =>
+            t.targetId == rCyan.id && t.property == AnimatedProperty.position,
       );
       expect(tCyan.keyframes.last.frame, closeTo(30.0, 0.5));
       expect(tCyan.keyframes.last.vec2X, closeTo(50.0, 1e-3));
     });
 
-    test('transform-origin single vertical keyword, fill-box length offset, static transform wrapper, and 3D/skew/space-tolerant transforms', () {
+    test(
+        'transform-origin single vertical keyword, fill-box length offset, static transform wrapper, and 3D/skew/space-tolerant transforms',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <style>
@@ -889,28 +969,33 @@ void main() {
       final List<IrTrack> tracks = ir.animations.first.tracks;
 
       // transform-origin: top on rect(100, 50, 40, 20) -> (120, 50)
-      final IrNode topN = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'topOrigin');
+      final IrNode topN = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'topOrigin');
       expect(topN.transform.anchorX, closeTo(120.0, 1e-3));
       expect(topN.transform.anchorY, closeTo(50.0, 1e-3));
 
       // transform-origin: bottom on rect(100, 50, 40, 20) -> (120, 70)
-      final IrNode botN = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'botOrigin');
+      final IrNode botN = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'botOrigin');
       expect(botN.transform.anchorX, closeTo(120.0, 1e-3));
       expect(botN.transform.anchorY, closeTo(70.0, 1e-3));
 
       // transform-box: fill-box + transform-origin: 10px 5px -> (110, 55)
-      final IrNode lenN = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'fillBoxLen');
+      final IrNode lenN = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'fillBoxLen');
       expect(lenN.transform.anchorX, closeTo(110.0, 1e-3));
       expect(lenN.transform.anchorY, closeTo(55.0, 1e-3));
 
       // rotateZ( 90deg ) space-tolerant -> pi/2
       final IrTrack rotT = tracks.firstWhere(
-        (IrTrack t) => t.targetId == topN.id && t.property == AnimatedProperty.rotation,
+        (IrTrack t) =>
+            t.targetId == topN.id && t.property == AnimatedProperty.rotation,
       );
       expect(rotT.keyframes.last.scalarValue, closeTo(math.pi / 2.0, 1e-4));
 
       // Static SVG transform="translate(80, 40)" preserved on outer wrapper group!
-      final IrNode ws = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'withStatic');
+      final IrNode ws = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'withStatic');
       expect(ws.parentId, greaterThanOrEqualTo(0));
       final IrNode wsOuter = ir.compositions.first.nodes[ws.parentId];
       expect(wsOuter.transform.affineMatrix, isNotNull);
@@ -918,26 +1003,32 @@ void main() {
       expect(wsOuter.transform.affineMatrix![5], closeTo(40.0, 1e-3));
       // translate3d + scale3d tracks on inner node
       final IrTrack posT = tracks.firstWhere(
-        (IrTrack t) => t.targetId == ws.id && t.property == AnimatedProperty.position,
+        (IrTrack t) =>
+            t.targetId == ws.id && t.property == AnimatedProperty.position,
       );
       expect(posT.keyframes.last.vec2X, closeTo(30.0, 1e-3));
       expect(posT.keyframes.last.vec2Y, closeTo(40.0, 1e-3));
       final IrTrack scT = tracks.firstWhere(
-        (IrTrack t) => t.targetId == ws.id && t.property == AnimatedProperty.scale,
+        (IrTrack t) =>
+            t.targetId == ws.id && t.property == AnimatedProperty.scale,
       );
       expect(scT.keyframes.last.vec2X, closeTo(2.0, 1e-3));
       expect(scT.keyframes.last.vec2Y, closeTo(3.0, 1e-3));
 
       // skew(20deg, 15deg) emits exact QR-decomposed rotation + skew + scale tracks
-      final IrNode sk2 = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'skew2');
+      final IrNode sk2 = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'skew2');
       final IrTrack sk2Rot = tracks.firstWhere(
-        (IrTrack t) => t.targetId == sk2.id && t.property == AnimatedProperty.rotation,
+        (IrTrack t) =>
+            t.targetId == sk2.id && t.property == AnimatedProperty.rotation,
       );
       final IrTrack sk2Skew = tracks.firstWhere(
-        (IrTrack t) => t.targetId == sk2.id && t.property == AnimatedProperty.skew,
+        (IrTrack t) =>
+            t.targetId == sk2.id && t.property == AnimatedProperty.skew,
       );
       final IrTrack sk2Scale = tracks.firstWhere(
-        (IrTrack t) => t.targetId == sk2.id && t.property == AnimatedProperty.scale,
+        (IrTrack t) =>
+            t.targetId == sk2.id && t.property == AnimatedProperty.scale,
       );
       final double ax = 20.0 * math.pi / 180.0;
       final double ay = 15.0 * math.pi / 180.0;
@@ -955,13 +1046,16 @@ void main() {
       expect(recomposed.d, closeTo(1.0, 1e-4));
 
       // Static CSS translate3d + rotateZ + scale3d
-      final IrNode st3 = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'static3d');
+      final IrNode st3 = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'static3d');
       expect(st3.transform.affineMatrix, isNotNull);
       expect(st3.transform.affineMatrix![4], closeTo(12.0, 1e-3));
       expect(st3.transform.affineMatrix![5], closeTo(18.0, 1e-3));
     });
 
-    test('structural pseudo-classes (:first-of-type, :last-of-type, :only-child, :only-of-type, :nth-last-child, :empty) and @media screen/all/print', () {
+    test(
+        'structural pseudo-classes (:first-of-type, :last-of-type, :only-child, :only-of-type, :nth-last-child, :empty) and @media screen/all/print',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <style>
@@ -997,7 +1091,8 @@ void main() {
 ''';
       final IrDocument ir = frontend.compile(svg);
       int fillOf(String id) {
-        final IrNode n = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == id);
+        final IrNode n =
+            ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == id);
         return ir.paints[n.paintIds.first].color;
       }
 
@@ -1008,19 +1103,24 @@ void main() {
       expect(fillOf('rOnlyChild'), equals(0xFF550055));
 
       // rect:nth-last-child(2) matches rMid (2nd from last in #list!)
-      final IrNode rMid = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'rMid');
+      final IrNode rMid = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'rMid');
       expect(rMid.paintIds.length, equals(2));
       expect(ir.paints[rMid.paintIds[1]].color, equals(0xFF003300));
       expect(rMid.opacity, closeTo(1.0, 1e-4));
 
       // :empty matches emptyGroup (comments ignored) and NOT nonEmptyGroup
-      final IrNode emptyG = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'emptyGroup');
-      final IrNode nonEmptyG = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'nonEmptyGroup');
+      final IrNode emptyG = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'emptyGroup');
+      final IrNode nonEmptyG = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'nonEmptyGroup');
       expect(emptyG.opacity, closeTo(0.25, 1e-4));
       expect(nonEmptyG.opacity, closeTo(1.0, 1e-4));
     });
 
-    test('fill="remove" reverts all SMIL track types (translate/scale/rotate/skewX, color, scalar, to-only d) and var() fallbacks work with empty customProps', () {
+    test(
+        'fill="remove" reverts all SMIL track types (translate/scale/rotate/skewX, color, scalar, to-only d) and var() fallbacks work with empty customProps',
+        () {
       const String svg = '''
 <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
   <style>
@@ -1059,38 +1159,46 @@ void main() {
       final List<IrTrack> tracks = ir.animations.first.tracks;
 
       // All 4 animateTransform tracks have leading hold + fill="remove" reversion
-      final IrTrack trPos = tracks.firstWhere((IrTrack t) => t.property == AnimatedProperty.position);
+      final IrTrack trPos = tracks
+          .firstWhere((IrTrack t) => t.property == AnimatedProperty.position);
       expect(trPos.keyframes.first.vec2X, closeTo(0.0, 1e-4));
       expect(trPos.keyframes.last.vec2X, closeTo(0.0, 1e-4));
 
-      final IrTrack trScale = tracks.firstWhere((IrTrack t) => t.property == AnimatedProperty.scale);
+      final IrTrack trScale = tracks
+          .firstWhere((IrTrack t) => t.property == AnimatedProperty.scale);
       expect(trScale.keyframes.first.vec2X, closeTo(1.0, 1e-4));
       expect(trScale.keyframes.last.vec2X, closeTo(1.0, 1e-4));
 
-      final IrTrack trSkew = tracks.firstWhere((IrTrack t) => t.property == AnimatedProperty.skew);
+      final IrTrack trSkew =
+          tracks.firstWhere((IrTrack t) => t.property == AnimatedProperty.skew);
       expect(trSkew.keyframes.first.scalarValue, closeTo(0.0, 1e-4));
       expect(trSkew.keyframes.last.scalarValue, closeTo(0.0, 1e-4));
 
-      final IrTrack trColor = tracks.firstWhere((IrTrack t) => t.property == AnimatedProperty.color);
+      final IrTrack trColor = tracks
+          .firstWhere((IrTrack t) => t.property == AnimatedProperty.color);
       expect(trColor.keyframes.first.colorValue, equals(0xFF102030));
       expect(trColor.keyframes.last.colorValue, equals(0xFF102030));
 
       // to-only d morph harmonizes base -> to and reverts to base
-      final IrNode dNode = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'dToOnly');
+      final IrNode dNode = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'dToOnly');
       final IrGeometry dGeom = ir.geometries[dNode.geometryIds.first];
-      final IrTrack dTr = tracks.firstWhere((IrTrack t) => t.property == AnimatedProperty.pathVertices);
+      final IrTrack dTr = tracks.firstWhere(
+          (IrTrack t) => t.property == AnimatedProperty.pathVertices);
       expect(dTr.keyframes.first.floatListValue, equals(dGeom.coordinates));
       expect(dTr.keyframes.last.floatListValue, equals(dGeom.coordinates));
 
       // <g id="gStatic" transform="translate(25, 35)"> preserves static transform on wrapper parent
-      final IrNode gStatic = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'gStatic');
+      final IrNode gStatic = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'gStatic');
       final IrNode gWrap = ir.compositions.first.nodes[gStatic.parentId];
       expect(gWrap.transform.affineMatrix, isNotNull);
       expect(gWrap.transform.affineMatrix![4], closeTo(25.0, 1e-3));
       expect(gWrap.transform.affineMatrix![5], closeTo(35.0, 1e-3));
 
       // var(--missing, #abcdef) works even with zero custom properties defined
-      final IrNode vf = ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == 'varFallback');
+      final IrNode vf = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'varFallback');
       expect(ir.paints[vf.paintIds.first].color, equals(0xFFABCDEF));
 
       // Full compilation to all 3 backends succeeds cleanly

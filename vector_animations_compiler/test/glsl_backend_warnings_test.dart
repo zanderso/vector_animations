@@ -84,12 +84,17 @@ IrDocument _baseDoc({
 
 void main() {
   group('GlslShaderBackend MaskMode.difference codegen', () {
-    test('emits symmetric-difference XOR logic instead of intersect in non-tiled mode', () {
+    test(
+        'emits symmetric-difference XOR logic instead of intersect in non-tiled mode',
+        () {
       final IrDocument doc = _baseDoc(
         geometries: <IrGeometry>[
-          IrGeometry(kind: GeometryKind.rect, params: <double>[0, 0, 100, 100, 0, 0]),
-          IrGeometry(kind: GeometryKind.rect, params: <double>[10, 10, 50, 50, 0, 0]),
-          IrGeometry(kind: GeometryKind.rect, params: <double>[30, 30, 50, 50, 0, 0]),
+          IrGeometry(
+              kind: GeometryKind.rect, params: <double>[0, 0, 100, 100, 0, 0]),
+          IrGeometry(
+              kind: GeometryKind.rect, params: <double>[10, 10, 50, 50, 0, 0]),
+          IrGeometry(
+              kind: GeometryKind.rect, params: <double>[30, 30, 50, 50, 0, 0]),
         ],
         nodes: <IrNode>[
           IrNode(
@@ -118,9 +123,12 @@ void main() {
       expect(diffMatches, hasLength(1));
     });
 
-    test('emits symmetric-difference XOR logic in tiled mode and honors translucent mask opacity', () {
+    test(
+        'emits symmetric-difference XOR logic in tiled mode and honors translucent mask opacity',
+        () {
       final List<IrGeometry> geoms = <IrGeometry>[
-        IrGeometry(kind: GeometryKind.rect, params: <double>[0, 0, 10, 10, 0, 0]),
+        IrGeometry(
+            kind: GeometryKind.rect, params: <double>[0, 0, 10, 10, 0, 0]),
         IrGeometry(kind: GeometryKind.rect, params: <double>[0, 0, 8, 8, 0, 0]),
         IrGeometry(kind: GeometryKind.rect, params: <double>[2, 2, 8, 8, 0, 0]),
       ];
@@ -135,7 +143,8 @@ void main() {
           masks: i == 0
               ? <IrMask>[
                   IrMask(geometryId: 1, mode: MaskMode.add, opacity: 0.5),
-                  IrMask(geometryId: 2, mode: MaskMode.difference, inverted: true),
+                  IrMask(
+                      geometryId: 2, mode: MaskMode.difference, inverted: true),
                 ]
               : null,
         );
@@ -247,7 +256,9 @@ void main() {
       expect(out.warnings, contains(contains('NodeKind.text')));
     });
 
-    test('warns on ShaderKind.sweepGradient, non-clamp CodecTileMode, and radial focal offsets', () {
+    test(
+        'warns on ShaderKind.sweepGradient, non-clamp CodecTileMode, and radial focal offsets',
+        () {
       final IrDocument doc = _baseDoc(
         shaders: <IrShader>[
           IrShader(
@@ -303,16 +314,18 @@ void main() {
       final IrDocument doc = _baseDoc(
         effects: <IrEffect>[
           IrEffect(kind: EffectKind.gaussianBlur, params: <double>[4.0, 4.0]),
-          IrEffect(kind: EffectKind.dropShadow, params: <double>[2.0, 2.0, 4.0]),
-          IrEffect(kind: EffectKind.colorMatrix, params: List<double>.filled(20, 0)),
+          IrEffect(
+              kind: EffectKind.dropShadow, params: <double>[2.0, 2.0, 4.0]),
+          IrEffect(
+              kind: EffectKind.colorMatrix, params: List<double>.filled(20, 0)),
           IrEffect(kind: EffectKind.tint, params: <double>[0.5]),
           IrEffect(kind: EffectKind.fillOverlay, params: <double>[1.0]),
           IrEffect(kind: EffectKind.roundCorners, params: <double>[6.0]),
         ],
       );
       final GlslShaderOutput out = const GlslShaderBackend().emit(doc);
-      final String fxWarn =
-          out.warnings.firstWhere((String w) => w.contains('Unsupported effects'));
+      final String fxWarn = out.warnings
+          .firstWhere((String w) => w.contains('Unsupported effects'));
       for (final String name in <String>[
         'gaussianBlur',
         'dropShadow',
@@ -325,7 +338,9 @@ void main() {
       }
     });
 
-    test('warns on MatteMode.luma, MatteMode.lumaInverted, and non-tiled alpha mattes', () {
+    test(
+        'warns on MatteMode.luma, MatteMode.lumaInverted, and non-tiled alpha mattes',
+        () {
       final IrDocument lumaDoc = _baseDoc(
         nodes: <IrNode>[
           IrNode(
@@ -439,7 +454,9 @@ void main() {
       expect(out.warnings, contains(contains('clipToBounds == false')));
     });
 
-    test('warns on Rive SM, ViewModels, DataBindings, ArtboardLists, NestedSM, FollowPaths, and LiveConstraints', () {
+    test(
+        'warns on Rive SM, ViewModels, DataBindings, ArtboardLists, NestedSM, FollowPaths, and LiveConstraints',
+        () {
       final IrDocument doc = _baseDoc(
         stateMachines: <IrStateMachine>[
           IrStateMachine(name: 'MainSM'),
@@ -514,7 +531,9 @@ void main() {
         final List<double> pts = <double>[];
         for (int vi = 0; vi < nVerts; vi++) {
           final double ang = vi / nVerts * math.pi * 2.0;
-          final double r = 30.0 + 8.0 * math.sin(ang * 3.0 + phase) + 3.0 * math.cos(phase * 1.7 + vi * 0.4);
+          final double r = 30.0 +
+              8.0 * math.sin(ang * 3.0 + phase) +
+              3.0 * math.cos(phase * 1.7 + vi * 0.4);
           pts.add(50.0 + r * math.cos(ang));
           pts.add(50.0 + r * math.sin(ang));
         }

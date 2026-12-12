@@ -49,9 +49,16 @@ VectorAnimationData _buildRichSample({int flags = CodecFlags.none}) {
           PathVerb.close,
         ]),
         coordinates: Float32List.fromList(<double>[
-          10.0, 20.0,
-          100.0, 20.0,
-          120.0, 40.0, 120.0, 80.0, 100.0, 100.0,
+          10.0,
+          20.0,
+          100.0,
+          20.0,
+          120.0,
+          40.0,
+          120.0,
+          80.0,
+          100.0,
+          100.0,
         ]),
         fillRule: PathFillRule.evenOdd,
       ),
@@ -136,7 +143,8 @@ VectorAnimationData _buildRichSample({int flags = CodecFlags.none}) {
       EffectData(
         kind: EffectKind.trimPath,
         params: Float32List.fromList(<double>[0.0, 0.75, 0.0]),
-        intParams: Uint32List.fromList(<int>[TrimPathMode.simultaneously.index]),
+        intParams:
+            Uint32List.fromList(<int>[TrimPathMode.simultaneously.index]),
       ),
       EffectData(
         kind: EffectKind.gaussianBlur,
@@ -158,7 +166,8 @@ VectorAnimationData _buildRichSample({int flags = CodecFlags.none}) {
             id: 0,
             kind: NodeKind.group,
             nameId: 1,
-            transform: TransformData(posX: 256, posY: 256, scaleX: 1.2, scaleY: 1.2),
+            transform:
+                TransformData(posX: 256, posY: 256, scaleX: 1.2, scaleY: 1.2),
           ),
           NodeData(
             id: 1,
@@ -180,7 +189,8 @@ VectorAnimationData _buildRichSample({int flags = CodecFlags.none}) {
             motionPathGeometryId: 0,
             motionAutoOrient: true,
             skinBinding: SkinBindingData(
-              boneNodeIndices: Uint16List.fromList(<int>[3, kNoResourceId, kNoResourceId, kNoResourceId]),
+              boneNodeIndices: Uint16List.fromList(
+                  <int>[3, kNoResourceId, kNoResourceId, kNoResourceId]),
               weights: Float32List.fromList(<double>[1.0, 0.0, 0.0, 0.0]),
               bindMatrices: Float32List.fromList(<double>[1, 0, 0, 1, 0, 0]),
             ),
@@ -264,12 +274,14 @@ VectorAnimationData _buildRichSample({int flags = CodecFlags.none}) {
               KeyframeData(
                 frame: 0,
                 valueType: KeyframeValueType.floatList,
-                floatListValue: Float32List.fromList(<double>[0, 0, 50, 0, 25, 50]),
+                floatListValue:
+                    Float32List.fromList(<double>[0, 0, 50, 0, 25, 50]),
               ),
               KeyframeData(
                 frame: 60,
                 valueType: KeyframeValueType.floatList,
-                floatListValue: Float32List.fromList(<double>[10, 10, 60, 5, 30, 70]),
+                floatListValue:
+                    Float32List.fromList(<double>[10, 10, 60, 5, 30, 70]),
               ),
             ],
           ),
@@ -317,7 +329,8 @@ VectorAnimationData _buildRichSample({int flags = CodecFlags.none}) {
           StateMachineLayerData(
             states: <StateData>[
               StateData(kind: StateKind.entry),
-              StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
+              StateData(
+                  kind: StateKind.animation, nameId: 3, animationIndex: 0),
               StateData(
                 kind: StateKind.blend1D,
                 nameId: 4,
@@ -362,14 +375,25 @@ void main() {
 
   group('fp16 conversion', () {
     test('roundtrips representative float values within fp16 tolerance', () {
-      for (final double v in <double>[0.0, -0.0, 1.0, -1.0, 0.5, 42.25, 1024.0, 0.001]) {
+      for (final double v in <double>[
+        0.0,
+        -0.0,
+        1.0,
+        -1.0,
+        0.5,
+        42.25,
+        1024.0,
+        0.001
+      ]) {
         final double rt = halfToFloat(floatToHalf(v));
         expect(rt, closeTo(v, v.abs() * 0.002 + 1e-4));
       }
     });
-    test('roundtrips fp16 edge cases (NaN, Infinity, subnormals, overflow)', () {
+    test('roundtrips fp16 edge cases (NaN, Infinity, subnormals, overflow)',
+        () {
       expect(halfToFloat(floatToHalf(double.nan)).isNaN, isTrue);
-      expect(halfToFloat(floatToHalf(double.infinity)), equals(double.infinity));
+      expect(
+          halfToFloat(floatToHalf(double.infinity)), equals(double.infinity));
       expect(
         halfToFloat(floatToHalf(double.negativeInfinity)),
         equals(double.negativeInfinity),
@@ -394,29 +418,41 @@ void main() {
       expect(decoded.images.first.bytes, equals(original.images.first.bytes));
       expect(decoded.geometries.length, equals(5));
       expect(decoded.geometries.first.fillRule, equals(PathFillRule.evenOdd));
-      expect(decoded.geometries.first.coordinates, equals(original.geometries.first.coordinates));
+      expect(decoded.geometries.first.coordinates,
+          equals(original.geometries.first.coordinates));
       expect(decoded.shaders.length, equals(3));
       expect(decoded.shaders[1].focalX, closeTo(45.0, 1e-5));
       expect(decoded.shaders[2].customShaderNameId, equals(9));
       expect(decoded.paints.length, equals(2));
-      expect(decoded.paints[1].dashArray, equals(Float32List.fromList(<double>[6.0, 3.0])));
+      expect(decoded.paints[1].dashArray,
+          equals(Float32List.fromList(<double>[6.0, 3.0])));
       expect(decoded.textConfigs.length, equals(1));
       expect(decoded.effects.length, equals(3));
       expect(decoded.compositions.first.nodes.length, equals(6));
-      expect(decoded.compositions.first.nodes[1].matteMode, equals(MatteMode.luma));
-      expect(decoded.compositions.first.nodes[1].skinBinding?.boneNodeIndices.first, equals(3));
+      expect(decoded.compositions.first.nodes[1].matteMode,
+          equals(MatteMode.luma));
+      expect(
+          decoded
+              .compositions.first.nodes[1].skinBinding?.boneNodeIndices.first,
+          equals(3));
       expect(decoded.compositions.first.nodes[2].isStaticSubtree, isTrue);
       expect(decoded.animations.length, equals(1));
       expect(decoded.animations.first.tracks.length, equals(3));
-      expect(decoded.animations.first.tracks.first.keyframes.first.hasSpatialTangents, isTrue);
+      expect(
+          decoded
+              .animations.first.tracks.first.keyframes.first.hasSpatialTangents,
+          isTrue);
       expect(decoded.stateMachines.length, equals(1));
       expect(decoded.stateMachines.first.inputs.length, equals(3));
       expect(decoded.stateMachines.first.listeners.length, equals(1));
     });
 
-    test('size-optimized flags (compressed + fp16 + delta) shrink output and decode cleanly', () {
+    test(
+        'size-optimized flags (compressed + fp16 + delta) shrink output and decode cleanly',
+        () {
       final VectorAnimationData original = _buildRichSample();
-      final Uint8List rawBytes = codec.encode(original, flagsOverride: CodecFlags.none);
+      final Uint8List rawBytes =
+          codec.encode(original, flagsOverride: CodecFlags.none);
       final Uint8List compactBytes = codec.encode(
         original,
         flagsOverride: CodecFlags.compressed |
@@ -434,10 +470,13 @@ void main() {
           closeTo(original.geometries.first.coordinates![i], 0.5),
         );
       }
-      expect(decoded.animations.first.tracks.first.keyframes[1].vec2X, closeTo(200.0, 0.5));
+      expect(decoded.animations.first.tracks.first.keyframes[1].vec2X,
+          closeTo(200.0, 0.5));
     });
 
-    test('rejects corrupt magic header, unsupported version, truncated stream, and invalid enum', () {
+    test(
+        'rejects corrupt magic header, unsupported version, truncated stream, and invalid enum',
+        () {
       expect(() => codec.decode(Uint8List(4)), throwsFormatException);
       final Uint8List bad = Uint8List(16);
       expect(() => codec.decode(bad), throwsFormatException);
@@ -476,7 +515,8 @@ void main() {
         ..putUint8(0)
         ..putUint32(rawUnknown.length)
         ..putBytes(rawUnknown);
-      expect(() => codec.decode(unknownFrame.takeBytes()), throwsFormatException);
+      expect(
+          () => codec.decode(unknownFrame.takeBytes()), throwsFormatException);
 
       // Invalid enum index inside a section (ShaderKind = 0xFE)
       final AnimationWriteBuffer badEnumPayload = AnimationWriteBuffer()
@@ -501,10 +541,12 @@ void main() {
         ..putUint8(0)
         ..putUint32(rawBadEnum.length)
         ..putBytes(rawBadEnum);
-      expect(() => codec.decode(badEnumFrame.takeBytes()), throwsFormatException);
+      expect(
+          () => codec.decode(badEnumFrame.takeBytes()), throwsFormatException);
 
       // Truncated payload / size mismatch
-      final Uint8List truncated = Uint8List.sublistView(valid, 0, valid.length - 10);
+      final Uint8List truncated =
+          Uint8List.sublistView(valid, 0, valid.length - 10);
       expect(() => codec.decode(truncated), throwsFormatException);
 
       // Delta paths without fp16 roundtrips accurately
@@ -518,7 +560,9 @@ void main() {
       expect(decoded.geometries.first.coordinates![9], closeTo(100.0, 1e-4));
     });
 
-    test('deltaFloatLists and cross-animation floatListPool roundtrip accurately and share blobs', () {
+    test(
+        'deltaFloatLists and cross-animation floatListPool roundtrip accurately and share blobs',
+        () {
       final Float32List rest = Float32List.fromList(
         <double>[10.0, 20.0, 30.25, 40.5, 50.75, 60.0],
       );
@@ -546,7 +590,8 @@ void main() {
         geometries: <GeometryData>[
           GeometryData(
             kind: GeometryKind.morphPath,
-            verbs: Uint8List.fromList(<int>[PathVerb.moveTo, PathVerb.lineTo, PathVerb.lineTo]),
+            verbs: Uint8List.fromList(
+                <int>[PathVerb.moveTo, PathVerb.lineTo, PathVerb.lineTo]),
             coordinates: rest,
           ),
         ],
@@ -564,8 +609,14 @@ void main() {
                 property: AnimatedProperty.pathVertices,
                 valueType: KeyframeValueType.floatList,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0.0, valueType: KeyframeValueType.floatList, floatListValue: poseA),
-                  KeyframeData(frame: 30.0, valueType: KeyframeValueType.floatList, floatListValue: poseB),
+                  KeyframeData(
+                      frame: 0.0,
+                      valueType: KeyframeValueType.floatList,
+                      floatListValue: poseA),
+                  KeyframeData(
+                      frame: 30.0,
+                      valueType: KeyframeValueType.floatList,
+                      floatListValue: poseB),
                 ],
               ),
             ],
@@ -583,8 +634,14 @@ void main() {
                 property: AnimatedProperty.pathVertices,
                 valueType: KeyframeValueType.floatList,
                 keyframes: <KeyframeData>[
-                  KeyframeData(frame: 0.0, valueType: KeyframeValueType.floatList, floatListValue: poseA),
-                  KeyframeData(frame: 60.0, valueType: KeyframeValueType.floatList, floatListValue: poseB),
+                  KeyframeData(
+                      frame: 0.0,
+                      valueType: KeyframeValueType.floatList,
+                      floatListValue: poseA),
+                  KeyframeData(
+                      frame: 60.0,
+                      valueType: KeyframeValueType.floatList,
+                      floatListValue: poseB),
                 ],
               ),
             ],
@@ -597,13 +654,17 @@ void main() {
         flagsOverride: CodecFlags.compressed | CodecFlags.deltaFloatLists,
       );
       final VectorAnimationData decoded = codec.decode(encoded);
-      final Float32List a0 = decoded.animations[0].tracks[0].keyframes[0].floatListValue!;
-      final Float32List a1 = decoded.animations[1].tracks[0].keyframes[0].floatListValue!;
-      expect(identical(a0, a1), isTrue, reason: 'Pooled floatList blobs should share memory');
+      final Float32List a0 =
+          decoded.animations[0].tracks[0].keyframes[0].floatListValue!;
+      final Float32List a1 =
+          decoded.animations[1].tracks[0].keyframes[0].floatListValue!;
+      expect(identical(a0, a1), isTrue,
+          reason: 'Pooled floatList blobs should share memory');
       for (int i = 0; i < poseA.length; i++) {
         expect(a0[i], closeTo(poseA[i], 0.0625));
       }
-      final Float32List b0 = decoded.animations[0].tracks[0].keyframes[1].floatListValue!;
+      final Float32List b0 =
+          decoded.animations[0].tracks[0].keyframes[1].floatListValue!;
       for (int i = 0; i < poseB.length; i++) {
         expect(b0[i], closeTo(poseB[i], 0.0625));
       }
@@ -638,14 +699,31 @@ void main() {
             compositionIndex: 0,
             shapeNodeIndex: 2,
             geometryId: 0,
-            tendonBoneNodeIndices: Uint16List.fromList(<int>[kNoResourceId, 4, 5]),
+            tendonBoneNodeIndices:
+                Uint16List.fromList(<int>[kNoResourceId, 4, 5]),
             tendonInvBindMatrices: Float32List.fromList(<double>[
-              1, 0, 0, 1, 0, 0,
-              1, 0, 0, 1, -10, -20,
-              0, 1, -1, 0, 5, 15,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              -10,
+              -20,
+              0,
+              1,
+              -1,
+              0,
+              5,
+              15,
             ]),
             baseCoords: Float32List.fromList(<double>[1.5, 2.5, 48.0, 19.0]),
-            packedBoneIndices: Uint32List.fromList(<int>[0x00000201, 0x00000002]),
+            packedBoneIndices:
+                Uint32List.fromList(<int>[0x00000201, 0x00000002]),
             packedWeights: Uint32List.fromList(<int>[0x0000807F, 0x000000FF]),
           ),
         ],
@@ -664,7 +742,9 @@ void main() {
       expect(s.packedWeights, equals(<int>[0x0000807F, 0x000000FF]));
     });
 
-    test('CompositionData.clipToBounds roundtrips via optional SectionTag.compositionFlags with zero overhead when true', () {
+    test(
+        'CompositionData.clipToBounds roundtrips via optional SectionTag.compositionFlags with zero overhead when true',
+        () {
       const VectorAnimationsCodec codec = VectorAnimationsCodec();
       final VectorAnimationData defaultClip = VectorAnimationData(
         flags: CodecFlags.none,
@@ -716,10 +796,13 @@ void main() {
       expect(
         defaultBytes.length,
         lessThan(unclippedBytes.length),
-        reason: 'Default clipToBounds=true must omit SectionTag.compositionFlags',
+        reason:
+            'Default clipToBounds=true must omit SectionTag.compositionFlags',
       );
-      expect(codec.decode(defaultBytes).compositions.single.clipToBounds, isTrue);
-      expect(codec.decode(unclippedBytes).compositions.single.clipToBounds, isFalse);
+      expect(
+          codec.decode(defaultBytes).compositions.single.clipToBounds, isTrue);
+      expect(codec.decode(unclippedBytes).compositions.single.clipToBounds,
+          isFalse);
     });
   });
 
@@ -743,9 +826,11 @@ void main() {
           nodeStatics: Float32List(80),
           drawDefs: Float32List(108),
           repeaterDefs: Float32List(16),
-          morphGroups: Uint32List.fromList(<int>[0, 4, 0, 0, 0xFFFFFFFF, 0, 0, 0]),
+          morphGroups:
+              Uint32List.fromList(<int>[0, 4, 0, 0, 0xFFFFFFFF, 0, 0, 0]),
           morphVertMap: Uint32List.fromList(<int>[0, 0, 0, 1, 0, 2, 0, 3]),
-          morphPoses: Float32List.fromList(<double>[0, 0, 10, 0, 10, 10, 0, 10]),
+          morphPoses:
+              Float32List.fromList(<double>[0, 0, 10, 0, 10, 10, 0, 10]),
           fillVertices: Float32List.fromList(<double>[0, 0, 100, 0, 50, 100]),
           fillIndices: Uint32List.fromList(<int>[0, 1, 2]),
           staticFillVertices: Float32List.fromList(
@@ -758,8 +843,30 @@ void main() {
           imageIndices: Uint32List.fromList(<int>[0]),
           gradLutRgba: Uint8List(256 * 4)..fillRange(0, 256 * 4, 255),
           commands: Int32List.fromList(<int>[
-            VgpuCmdOp.drawStaticBatch, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            VgpuCmdOp.drawFillDirect, 0, 3, 1, 1, 0, 0, 0, 0, 0, 0, 0,
+            VgpuCmdOp.drawStaticBatch,
+            0,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            VgpuCmdOp.drawFillDirect,
+            0,
+            3,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
           ]),
           images: <VgpuImageAsset>[
             VgpuImageAsset(
@@ -808,7 +915,8 @@ void main() {
       expect(() => VgpuCodec.decode(Uint8List(32)), throwsFormatException);
       final Uint8List valid = VgpuCodec.encode(buildSampleVgpu());
       expect(
-        () => VgpuCodec.decode(Uint8List.sublistView(valid, 0, valid.length - 8)),
+        () =>
+            VgpuCodec.decode(Uint8List.sublistView(valid, 0, valid.length - 8)),
         throwsFormatException,
       );
     });
@@ -868,8 +976,10 @@ void main() {
         ],
         stateMachines: const <StateMachineData>[],
       );
-      final VectorAnimationData decoded = vanimCodec.decode(vanimCodec.encode(doc));
-      expect(decoded.animations.first.tracks.first.property, equals(AnimatedProperty.dashArray));
+      final VectorAnimationData decoded =
+          vanimCodec.decode(vanimCodec.encode(doc));
+      expect(decoded.animations.first.tracks.first.property,
+          equals(AnimatedProperty.dashArray));
       expect(
         decoded.animations.first.tracks.first.keyframes.last.floatListValue,
         equals(Float32List.fromList(<double>[18, 9])),
@@ -899,7 +1009,8 @@ void main() {
         shaders: const <ShaderData>[],
         geometries: <GeometryData>[
           GeometryData.uvMesh(
-            coordinates: Float32List.fromList(<double>[0, 0, 100, 0, 100, 100, 0, 100]),
+            coordinates:
+                Float32List.fromList(<double>[0, 0, 100, 0, 100, 100, 0, 100]),
             uvs: Float32List.fromList(<double>[0, 0, 1, 0, 1, 1, 0, 1]),
             indices: Uint16List.fromList(<int>[0, 1, 2, 0, 2, 3]),
           ),
@@ -927,14 +1038,21 @@ void main() {
         animations: const <AnimationClipData>[],
         stateMachines: const <StateMachineData>[],
       );
-      final VectorAnimationData decoded = vanimCodec.decode(vanimCodec.encode(doc));
+      final VectorAnimationData decoded =
+          vanimCodec.decode(vanimCodec.encode(doc));
       expect(decoded.geometries, hasLength(1));
       final GeometryData mesh = decoded.geometries.single;
       expect(mesh.kind, GeometryKind.uvMesh);
-      expect(mesh.coordinates, equals(Float32List.fromList(<double>[0, 0, 100, 0, 100, 100, 0, 100])));
-      expect(mesh.params, equals(Float32List.fromList(<double>[0, 0, 1, 0, 1, 1, 0, 1])));
-      expect(mesh.indices, equals(Uint16List.fromList(<int>[0, 1, 2, 0, 2, 3])));
-      expect(decoded.compositions.single.nodes.single.geometryIds, equals(<int>[0]));
+      expect(
+          mesh.coordinates,
+          equals(
+              Float32List.fromList(<double>[0, 0, 100, 0, 100, 100, 0, 100])));
+      expect(mesh.params,
+          equals(Float32List.fromList(<double>[0, 0, 1, 0, 1, 1, 0, 1])));
+      expect(
+          mesh.indices, equals(Uint16List.fromList(<int>[0, 1, 2, 0, 2, 3])));
+      expect(decoded.compositions.single.nodes.single.geometryIds,
+          equals(<int>[0]));
     });
 
     test('VgpuCodec roundtrips GPU skeletal skinning buffers cleanly', () {
@@ -972,20 +1090,25 @@ void main() {
         skinVertCount: 2,
         skinGroups: Uint32List.fromList(<int>[0, 0, 1, 0]),
         skinTendons: Float32List.fromList(<double>[1, 0, 0, 0, 0, 1, 0, 0]),
-        skinVertices: Float32List.fromList(<double>[10, 20, 0, 0, 30, 40, 0, 0]),
+        skinVertices:
+            Float32List.fromList(<double>[10, 20, 0, 0, 30, 40, 0, 0]),
         skinVertMap: Uint32List.fromList(<int>[0, 0, 0, 1]),
       );
       final Uint8List encoded = VgpuCodec.encode(sample);
       final VgpuData decoded = VgpuCodec.decode(encoded);
       expect(decoded.skinVertCount, 2);
-      expect(decoded.skinGroups, equals(Uint32List.fromList(<int>[0, 0, 1, 0])));
+      expect(
+          decoded.skinGroups, equals(Uint32List.fromList(<int>[0, 0, 1, 0])));
       expect(decoded.skinTendons, hasLength(8));
       expect(decoded.skinVertices[0], closeTo(10.0, 1e-4));
       expect(decoded.skinVertices[5], closeTo(40.0, 1e-4));
-      expect(decoded.skinVertMap, equals(Uint32List.fromList(<int>[0, 0, 0, 1])));
+      expect(
+          decoded.skinVertMap, equals(Uint32List.fromList(<int>[0, 0, 0, 1])));
     });
 
-    test('VectorAnimationsCodec stores pre-compressed PNG/WebP images in rawImageTrailer', () {
+    test(
+        'VectorAnimationsCodec stores pre-compressed PNG/WebP images in rawImageTrailer',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final Uint8List pngStub = Uint8List.fromList(
         List<int>.generate(1024, (int i) => (i * 73 + 19) & 0xFF),
@@ -1036,7 +1159,9 @@ void main() {
       expect(decoded.images[1].bytes, equals(webpStub));
     });
 
-    test('VectorAnimationsCodec roundtrips FontAssetData and multi-run TextConfigData with zero overhead when unused', () {
+    test(
+        'VectorAnimationsCodec roundtrips FontAssetData and multi-run TextConfigData with zero overhead when unused',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final VectorAnimationData plain = VectorAnimationData(
         width: 100,
@@ -1066,7 +1191,8 @@ void main() {
       expect(decodedPlain.textConfigs.single.baselineMode, 0);
       expect(decodedPlain.textConfigs.single.runs, isEmpty);
 
-      final Uint8List fakeTtf = Uint8List.fromList(<int>[0, 1, 0, 0, 0, 15, 0, 128]);
+      final Uint8List fakeTtf =
+          Uint8List.fromList(<int>[0, 1, 0, 0, 0, 15, 0, 128]);
       final VectorAnimationData rich = VectorAnimationData(
         width: 200,
         height: 80,
@@ -1074,7 +1200,12 @@ void main() {
         inPoint: 0,
         outPoint: 60,
         flags: CodecFlags.none,
-        strings: const <String>['You win 15 Gems', 'Mochiy Pop One', 'You win ', '15'],
+        strings: const <String>[
+          'You win 15 Gems',
+          'Mochiy Pop One',
+          'You win ',
+          '15'
+        ],
         images: const <ImageAssetData>[],
         geometries: const <GeometryData>[],
         shaders: const <ShaderData>[],
@@ -1120,16 +1251,22 @@ void main() {
       final Uint8List richBytes = vanimCodec.encode(rich);
       final VectorAnimationData decodedRich = vanimCodec.decode(richBytes);
       expect(decodedRich.fonts, hasLength(1));
-      expect(decodedRich.stringAt(decodedRich.fonts.single.nameId), 'Mochiy Pop One');
+      expect(decodedRich.stringAt(decodedRich.fonts.single.nameId),
+          'Mochiy Pop One');
       expect(decodedRich.fonts.single.bytes, equals(fakeTtf));
       expect(decodedRich.textConfigs.single.baselineMode, 1);
       expect(decodedRich.textConfigs.single.runs, hasLength(2));
-      expect(decodedRich.stringAt(decodedRich.textConfigs.single.runs[1].textId), '15');
+      expect(
+          decodedRich.stringAt(decodedRich.textConfigs.single.runs[1].textId),
+          '15');
       expect(decodedRich.textConfigs.single.runs[1].fillPaintId, 1);
-      expect(decodedRich.textConfigs.single.runs[1].blurSigma, closeTo(5.85, 1e-3));
+      expect(decodedRich.textConfigs.single.runs[1].blurSigma,
+          closeTo(5.85, 1e-3));
     });
 
-    test('CodecFlags.compressedFontTrailer stores fonts lazily compressed alongside rawImageTrailer', () {
+    test(
+        'CodecFlags.compressedFontTrailer stores fonts lazily compressed alongside rawImageTrailer',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final Uint8List bigFont = Uint8List.fromList(
         List<int>.generate(4096, (int i) => (i * 17) & 0x7F),
@@ -1183,7 +1320,9 @@ void main() {
       expect(reDecoded.fonts.single.bytes, equals(bigFont));
     });
 
-    test('Task 5.1: VectorAnimationsCodec roundtrips ViewModels, DataBindings, ArtboardLists & NestedStateMachines with zero overhead when absent', () {
+    test(
+        'Task 5.1: VectorAnimationsCodec roundtrips ViewModels, DataBindings, ArtboardLists & NestedStateMachines with zero overhead when absent',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final VectorAnimationData plain = _buildRichSample();
       final Uint8List plainBytes = vanimCodec.encode(plain);
@@ -1303,17 +1442,24 @@ void main() {
       final VectorAnimationData decodedVm = vanimCodec.decode(vmBytes);
       expect(decodedVm.viewModelEnums, hasLength(1));
       expect(decodedVm.viewModels, hasLength(1));
-      expect(decodedVm.viewModelInstances.single.values.first.numberValue, closeTo(3000.0, 1e-3));
+      expect(decodedVm.viewModelInstances.single.values.first.numberValue,
+          closeTo(3000.0, 1e-3));
       expect(decodedVm.compositionViewModelIds, equals(<int>[0]));
-      expect(decodedVm.dataBindings.single.converterKind, DataBindConverterKind.toStringInt);
+      expect(decodedVm.dataBindings.single.converterKind,
+          DataBindConverterKind.toStringInt);
       expect(decodedVm.artboardLists.single.itemCompositionIndex, 1);
       expect(decodedVm.vmTransitionConditions.single.compareInt, 1);
       expect(decodedVm.vmListenerActions.single.op, VmActionOp.setString);
-      expect(decodedVm.nestedStateMachines.single.boundVmPath, equals(Uint16List.fromList(<int>[0, 1])));
-      expect(decodedVm.nestedStateMachines.single.initialInputs.single.numberValue, closeTo(50.0, 1e-3));
+      expect(decodedVm.nestedStateMachines.single.boundVmPath,
+          equals(Uint16List.fromList(<int>[0, 1])));
+      expect(
+          decodedVm.nestedStateMachines.single.initialInputs.single.numberValue,
+          closeTo(50.0, 1e-3));
     });
 
-    test('TrackTargetKind.nestedInput and AnimatedProperty.nestedInputValue roundtrip cleanly', () {
+    test(
+        'TrackTargetKind.nestedInput and AnimatedProperty.nestedInputValue roundtrip cleanly',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final int packedNumTarget = (6 << 6) | 0; // precomp node 6, input 0
       final int packedBoolTarget = (6 << 6) | 3; // precomp node 6, input 3
@@ -1383,7 +1529,8 @@ void main() {
         ],
         stateMachines: const <StateMachineData>[],
       );
-      final VectorAnimationData decoded = vanimCodec.decode(vanimCodec.encode(doc));
+      final VectorAnimationData decoded =
+          vanimCodec.decode(vanimCodec.encode(doc));
       expect(decoded.animations.single.tracks, hasLength(2));
       final TrackData t0 = decoded.animations.single.tracks[0];
       expect(t0.targetKind, TrackTargetKind.nestedInput);
@@ -1431,13 +1578,17 @@ void main() {
             images: const <VgpuImageAsset>[],
             clipToBounds: clip,
           );
-      final VgpuData decClipped = VgpuCodec.decode(VgpuCodec.encode(makeDoc(clip: true)));
-      final VgpuData decUnclipped = VgpuCodec.decode(VgpuCodec.encode(makeDoc(clip: false)));
+      final VgpuData decClipped =
+          VgpuCodec.decode(VgpuCodec.encode(makeDoc(clip: true)));
+      final VgpuData decUnclipped =
+          VgpuCodec.decode(VgpuCodec.encode(makeDoc(clip: false)));
       expect(decClipped.clipToBounds, isTrue);
       expect(decUnclipped.clipToBounds, isFalse);
     });
 
-    test('FollowPathConstraintData and DataBindTargetKind.vmPathLength roundtrip cleanly via SectionTag.followPaths', () {
+    test(
+        'FollowPathConstraintData and DataBindTargetKind.vmPathLength roundtrip cleanly via SectionTag.followPaths',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final VectorAnimationData doc = VectorAnimationData(
         width: 400,
@@ -1505,7 +1656,8 @@ void main() {
           ),
         ],
       );
-      final VectorAnimationData decoded = vanimCodec.decode(vanimCodec.encode(doc));
+      final VectorAnimationData decoded =
+          vanimCodec.decode(vanimCodec.encode(doc));
       expect(decoded.followPaths, hasLength(1));
       final FollowPathConstraintData fp = decoded.followPaths.single;
       expect(fp.compositionIndex, 0);
@@ -1524,7 +1676,9 @@ void main() {
       expect(db.targetSubId, 0);
     });
 
-    test('round-trips variable font flags, elastic transitions, live constraints, flex offsets, and nested SM speed', () {
+    test(
+        'round-trips variable font flags, elastic transitions, live constraints, flex offsets, and nested SM speed',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final Uint8List fakeFont = Uint8List.fromList(
         List<int>.generate(256, (int i) => (i * 29 + 7) & 0xFF),
@@ -1536,7 +1690,15 @@ void main() {
         inPoint: 0,
         outPoint: 60,
         flags: CodecFlags.compressed,
-        strings: const <String>['Main', 'Child', 'VarInter', 'Open', 'SM', 'L0', 'S0'],
+        strings: const <String>[
+          'Main',
+          'Child',
+          'VarInter',
+          'Open',
+          'SM',
+          'L0',
+          'S0'
+        ],
         images: const <ImageAssetData>[],
         geometries: const <GeometryData>[],
         shaders: const <ShaderData>[],
@@ -1558,7 +1720,11 @@ void main() {
             height: 400,
             nodes: <NodeData>[
               NodeData(id: 0, kind: NodeKind.group),
-              NodeData(id: 1, kind: NodeKind.precomp, parentIndex: 0, precompIndex: 1),
+              NodeData(
+                  id: 1,
+                  kind: NodeKind.precomp,
+                  parentIndex: 0,
+                  precompIndex: 1),
               NodeData(id: 2, kind: NodeKind.group, parentIndex: 0),
             ],
           ),
@@ -1620,7 +1786,8 @@ void main() {
                 nameId: 5,
                 states: <StateData>[
                   StateData(kind: StateKind.entry, nameId: 6),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 3, animationIndex: 0),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(
@@ -1682,7 +1849,8 @@ void main() {
         ],
       );
 
-      final VectorAnimationData decoded = vanimCodec.decode(vanimCodec.encode(doc));
+      final VectorAnimationData decoded =
+          vanimCodec.decode(vanimCodec.encode(doc));
       expect(decoded.fonts.single.isVariableWght, isTrue);
       expect(decoded.fonts.single.ascentRatio, closeTo(0.96875, 1e-4));
 
@@ -1696,32 +1864,41 @@ void main() {
       expect(lcTrack.property, AnimatedProperty.constraintStrength);
       expect(lcTrack.keyframes.single.scalarValue, closeTo(0.75, 1e-4));
 
-      final StateTransitionData tr = decoded.stateMachines.first.layers.single.transitions.single;
+      final StateTransitionData tr =
+          decoded.stateMachines.first.layers.single.transitions.single;
       expect(tr.hasElasticEasing, isTrue);
       expect(tr.easingX1, closeTo(1.0, 1e-4));
       expect(tr.easingY1, closeTo(1.2, 1e-4));
       expect(tr.easingX2, closeTo(0.5, 1e-4));
 
       expect(decoded.nestedStateMachines.single.speed, closeTo(1.5, 1e-4));
-      expect(decoded.liveConstraints.map((LiveConstraintData c) => c.kind).toList(), <LiveConstraintKind>[
-        LiveConstraintKind.translation,
-        LiveConstraintKind.rotation,
-        LiveConstraintKind.inverseLocal,
-      ]);
+      expect(
+          decoded.liveConstraints
+              .map((LiveConstraintData c) => c.kind)
+              .toList(),
+          <LiveConstraintKind>[
+            LiveConstraintKind.translation,
+            LiveConstraintKind.rotation,
+            LiveConstraintKind.inverseLocal,
+          ]);
     });
 
-    test('T1.1: buffer varuint overflow, putVarInt extremes, getFloatList OOM guard, delta drift & fp16 fallback', () {
+    test(
+        'T1.1: buffer varuint overflow, putVarInt extremes, getFloatList OOM guard, delta drift & fp16 fallback',
+        () {
       // 10-byte varuint setting bit 63 must throw FormatException (never return negative)
       final Uint8List negVarUint = Uint8List.fromList(
         <int>[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x01],
       );
-      expect(() => AnimationReadBuffer(negVarUint).getVarUint(), throwsFormatException);
+      expect(() => AnimationReadBuffer(negVarUint).getVarUint(),
+          throwsFormatException);
 
       // 11-byte overlong varuint throws FormatException
       final Uint8List overlong = Uint8List.fromList(
         <int>[0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x81, 0x01],
       );
-      expect(() => AnimationReadBuffer(overlong).getVarUint(), throwsFormatException);
+      expect(() => AnimationReadBuffer(overlong).getVarUint(),
+          throwsFormatException);
 
       // putVarInt / getVarInt roundtrips extreme 64-bit signed ints including min/max int64
       final List<int> extremes = <int>[
@@ -1784,14 +1961,17 @@ void main() {
         fps: 60.0,
         inPoint: 0.0,
         outPoint: 60.0,
-        flags: CodecFlags.fp16Paths | CodecFlags.fp16Keyframes | CodecFlags.deltaPaths,
+        flags: CodecFlags.fp16Paths |
+            CodecFlags.fp16Keyframes |
+            CodecFlags.deltaPaths,
         strings: const <String>[],
         images: const <ImageAssetData>[],
         geometries: <GeometryData>[
           GeometryData(
             kind: GeometryKind.staticPath,
             verbs: Uint8List.fromList(<int>[PathVerb.moveTo, PathVerb.lineTo]),
-            coordinates: Float32List.fromList(<double>[0.0, 0.0, 90000.0, -85000.0]),
+            coordinates:
+                Float32List.fromList(<double>[0.0, 0.0, 90000.0, -85000.0]),
           ),
         ],
         shaders: const <ShaderData>[],
@@ -1811,8 +1991,14 @@ void main() {
                 property: AnimatedProperty.positionX,
                 valueType: KeyframeValueType.scalar,
                 keyframes: const <KeyframeData>[
-                  KeyframeData(frame: 0.0, valueType: KeyframeValueType.scalar, scalarValue: 0.0),
-                  KeyframeData(frame: 60.0, valueType: KeyframeValueType.scalar, scalarValue: 120000.0),
+                  KeyframeData(
+                      frame: 0.0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0.0),
+                  KeyframeData(
+                      frame: 60.0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 120000.0),
                 ],
               ),
             ],
@@ -1821,18 +2007,23 @@ void main() {
         stateMachines: const <StateMachineData>[],
       );
       const VectorAnimationsCodec vanim = VectorAnimationsCodec();
-      final VectorAnimationData roundtripped = vanim.decode(vanim.encode(largeDoc));
+      final VectorAnimationData roundtripped =
+          vanim.decode(vanim.encode(largeDoc));
       expect(roundtripped.flags & CodecFlags.fp16Paths, equals(0));
       expect(roundtripped.flags & CodecFlags.fp16Keyframes, equals(0));
-      expect(roundtripped.geometries.single.coordinates![2], closeTo(90000.0, 1e-2));
-      expect(roundtripped.geometries.single.coordinates![3], closeTo(-85000.0, 1e-2));
+      expect(roundtripped.geometries.single.coordinates![2],
+          closeTo(90000.0, 1e-2));
+      expect(roundtripped.geometries.single.coordinates![3],
+          closeTo(-85000.0, 1e-2));
       expect(
         roundtripped.animations.single.tracks.single.keyframes[1].scalarValue,
         closeTo(120000.0, 1e-2),
       );
     });
 
-    test('T1.2: boundVmPath >= 64 with speed, section order, enum bounds, skin length check & extended roundtrips', () {
+    test(
+        'T1.2: boundVmPath >= 64 with speed, section order, enum bounds, skin length check & extended roundtrips',
+        () {
       const VectorAnimationsCodec vanim = VectorAnimationsCodec();
       // NestedStateMachineData.boundVmPath with length 70 (bit 6 set!) + non-1.0 speed
       final Uint16List longPath = Uint16List.fromList(
@@ -1945,16 +2136,20 @@ void main() {
       expect(dec.shaders.single.tileMode, CodecTileMode.mirror);
       expect(dec.textConfigs.single.boxHeight, closeTo(80.0, 1e-4));
       expect(dec.textConfigs.single.verticalAlign, equals(2));
-      expect(dec.stateMachines.single.layers.single.states.single.kind, StateKind.blendDirect);
-      expect(dec.stateMachines.single.layers.single.states.single.blendVmPath, equals(<int>[1, 2]));
-      final StateMachineListenerData l = dec.stateMachines.single.listeners.single;
+      expect(dec.stateMachines.single.layers.single.states.single.kind,
+          StateKind.blendDirect);
+      expect(dec.stateMachines.single.layers.single.states.single.blendVmPath,
+          equals(<int>[1, 2]));
+      final StateMachineListenerData l =
+          dec.stateMachines.single.listeners.single;
       expect(l.toggleBool, isTrue);
       expect(l.nestedPrecompNodeIndex, equals(3));
       expect(l.fireEventNameId, equals(1));
       expect(l.listenEventNameId, equals(2));
       expect(l.alignTargetNodeIndex, equals(4));
       expect(dec.dataBindings.single.targetKind, DataBindTargetKind.vmNodePosX);
-      expect(dec.dataBindings.single.converterKind, DataBindConverterKind.interpolateToStringInt);
+      expect(dec.dataBindings.single.converterKind,
+          DataBindConverterKind.interpolateToStringInt);
       expect(dec.vmListenerActions.single.op, VmActionOp.toggleBool);
       expect(dec.nestedStateMachines.single.boundVmPath!.length, equals(70));
       expect(dec.nestedStateMachines.single.boundVmPath![69], equals(70));
@@ -2016,7 +2211,9 @@ void main() {
       expect(() => vanim.decode(frameOrder.takeBytes()), throwsFormatException);
     });
 
-    test('T1.3: VgpuCodec validates version, flags, body length, alignment, strides & multi-clip morphs', () {
+    test(
+        'T1.3: VgpuCodec validates version, flags, body length, alignment, strides & multi-clip morphs',
+        () {
       final VgpuData base = buildSampleVgpu();
       final VgpuData withMultiClip = VgpuData(
         width: base.width,
@@ -2054,7 +2251,8 @@ void main() {
         stateMachineBytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
         morphClipEntries: Uint32List.fromList(<int>[0, 1, 2, 3]),
       );
-      final Uint8List encoded = VgpuCodec.encode(withMultiClip, compress: false);
+      final Uint8List encoded =
+          VgpuCodec.encode(withMultiClip, compress: false);
       final VgpuData decoded = VgpuCodec.decode(encoded);
       expect(decoded.morphClipEntries, equals(<int>[0, 1, 2, 3]));
       expect(decoded.stateMachineBytes, equals(<int>[1, 2, 3, 4]));
@@ -2092,12 +2290,15 @@ void main() {
       expect(zlib_io.zlibDecompress(webEncoded), equals(payload));
 
       // Both throw on corrupt streams (wrapped in FormatException by codecs)
-      final Uint8List corrupt = Uint8List.fromList(<int>[0x78, 0x9C, 0xFF, 0xFF]);
+      final Uint8List corrupt =
+          Uint8List.fromList(<int>[0x78, 0x9C, 0xFF, 0xFF]);
       expect(() => zlib_io.zlibDecompress(corrupt), throwsA(anything));
       expect(() => zlib_web.zlibDecompress(corrupt), throwsA(anything));
     });
 
-    test('round-trips SectionTag.liveFlexLayouts and TrackTargetKind.liveFlex tracks', () {
+    test(
+        'round-trips SectionTag.liveFlexLayouts and TrackTargetKind.liveFlex tracks',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final VectorAnimationData doc = VectorAnimationData(
         width: 500,
@@ -2109,7 +2310,8 @@ void main() {
         strings: const <String>['root', 'bounce'],
         images: const <ImageAssetData>[],
         geometries: <GeometryData>[
-          GeometryData.rect(x: 0, y: 0, width: 452, height: 164, rx: 24, ry: 24),
+          GeometryData.rect(
+              x: 0, y: 0, width: 452, height: 164, rx: 24, ry: 24),
         ],
         shaders: const <ShaderData>[],
         paints: const <PaintData>[],
@@ -2140,9 +2342,18 @@ void main() {
                 property: AnimatedProperty.flexGapY,
                 valueType: KeyframeValueType.scalar,
                 keyframes: <KeyframeData>[
-                  const KeyframeData(frame: 0, valueType: KeyframeValueType.scalar, scalarValue: 8.0),
-                  const KeyframeData(frame: 4, valueType: KeyframeValueType.scalar, scalarValue: 16.0),
-                  const KeyframeData(frame: 10, valueType: KeyframeValueType.scalar, scalarValue: 8.0),
+                  const KeyframeData(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 8.0),
+                  const KeyframeData(
+                      frame: 4,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 16.0),
+                  const KeyframeData(
+                      frame: 10,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 8.0),
                 ],
               ),
             ],
@@ -2194,7 +2405,8 @@ void main() {
           ),
         ],
       );
-      final VectorAnimationData decoded = vanimCodec.decode(vanimCodec.encode(doc));
+      final VectorAnimationData decoded =
+          vanimCodec.decode(vanimCodec.encode(doc));
       expect(decoded.liveFlexNodes.length, equals(2));
       final LiveFlexNodeData c = decoded.liveFlexNodes[1];
       expect(c.parentFlexIndex, equals(0));
@@ -2226,7 +2438,9 @@ void main() {
       expect(tr.keyframes[1].scalarValue, closeTo(16.0, 1e-4));
     });
 
-    test('LiveFlexNodeData textNodeIndex and absolute edge-inset extensions roundtrip with zero overhead when unused', () {
+    test(
+        'LiveFlexNodeData textNodeIndex and absolute edge-inset extensions roundtrip with zero overhead when unused',
+        () {
       const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
       final VectorAnimationData plainDoc = VectorAnimationData(
         width: 400,
