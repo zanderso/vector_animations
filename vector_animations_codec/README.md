@@ -1,6 +1,14 @@
 # vector_animations_codec
 
+[![CI](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml/badge.svg)](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml)
+
 Pure-Dart binary encoder, decoder, and immutable data model for the VANIM (`.vanim`) and Flutter GPU (`.vgpu`) vector animation formats.
+
+## Screenshots
+
+| Showcase (Rive across backends) | Compare (Lottie across backends) |
+| :---: | :---: |
+| ![Showcase view rendering a Rive animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/showcase_rive_little_machine.png) | ![Compare view rendering a Lottie animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/compare_lottie_orbital.png) |
 
 ## Features
 

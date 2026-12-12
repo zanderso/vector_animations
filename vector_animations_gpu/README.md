@@ -1,6 +1,14 @@
 # vector_animations_gpu
 
+[![CI](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml/badge.svg)](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml)
+
 Opt-in Flutter GPU (`package:flutter_gpu`) runtime and widget package for rendering ahead-of-time tessellated `.vgpu` vector animations with GPU compute evaluation and 4× MSAA rasterization.
+
+## Screenshots
+
+| Showcase (Rive across backends) | Compare (Lottie across backends) |
+| :---: | :---: |
+| ![Showcase view rendering a Rive animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/showcase_rive_little_machine.png) | ![Compare view rendering a Lottie animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/compare_lottie_orbital.png) |
 
 ## Features
 
