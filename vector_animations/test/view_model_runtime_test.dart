@@ -51,31 +51,48 @@ VectorAnimationData _buildRichVmAnimation() {
     nameId: 2,
     defaultInstanceId: 1, // PresetB is default!
     properties: <ViewModelPropertyData>[
-      ViewModelPropertyData(nameId: 8, kind: ViewModelPropertyKind.number), // 0: score
-      ViewModelPropertyData(nameId: 9, kind: ViewModelPropertyKind.number), // 1: target
-      ViewModelPropertyData(nameId: 10, kind: ViewModelPropertyKind.string), // 2: label
-      ViewModelPropertyData(nameId: 11, kind: ViewModelPropertyKind.string), // 3: otherLabel
-      ViewModelPropertyData(nameId: 12, kind: ViewModelPropertyKind.boolean), // 4: enabled
-      ViewModelPropertyData(nameId: 13, kind: ViewModelPropertyKind.color), // 5: tint
-      ViewModelPropertyData(nameId: 14, kind: ViewModelPropertyKind.color), // 6: otherTint
-      ViewModelPropertyData(nameId: 15, kind: ViewModelPropertyKind.enumVal, refIndex: 0), // 7: mode
-      ViewModelPropertyData(nameId: 16, kind: ViewModelPropertyKind.trigger), // 8: pulse
-      ViewModelPropertyData(nameId: 17, kind: ViewModelPropertyKind.list, refIndex: 1), // 9: items
+      ViewModelPropertyData(
+          nameId: 8, kind: ViewModelPropertyKind.number), // 0: score
+      ViewModelPropertyData(
+          nameId: 9, kind: ViewModelPropertyKind.number), // 1: target
+      ViewModelPropertyData(
+          nameId: 10, kind: ViewModelPropertyKind.string), // 2: label
+      ViewModelPropertyData(
+          nameId: 11, kind: ViewModelPropertyKind.string), // 3: otherLabel
+      ViewModelPropertyData(
+          nameId: 12, kind: ViewModelPropertyKind.boolean), // 4: enabled
+      ViewModelPropertyData(
+          nameId: 13, kind: ViewModelPropertyKind.color), // 5: tint
+      ViewModelPropertyData(
+          nameId: 14, kind: ViewModelPropertyKind.color), // 6: otherTint
+      ViewModelPropertyData(
+          nameId: 15,
+          kind: ViewModelPropertyKind.enumVal,
+          refIndex: 0), // 7: mode
+      ViewModelPropertyData(
+          nameId: 16, kind: ViewModelPropertyKind.trigger), // 8: pulse
+      ViewModelPropertyData(
+          nameId: 17,
+          kind: ViewModelPropertyKind.list,
+          refIndex: 1), // 9: items
     ],
   );
 
   final ViewModelDefData itemVm = const ViewModelDefData(
     nameId: 3,
     properties: <ViewModelPropertyData>[
-      ViewModelPropertyData(nameId: 20, kind: ViewModelPropertyKind.string), // 0: CardTitle
-      ViewModelPropertyData(nameId: 21, kind: ViewModelPropertyKind.color), // 1: CardAccent
+      ViewModelPropertyData(
+          nameId: 20, kind: ViewModelPropertyKind.string), // 0: CardTitle
+      ViewModelPropertyData(
+          nameId: 21, kind: ViewModelPropertyKind.color), // 1: CardAccent
     ],
   );
 
   final ViewModelDefData childVm = const ViewModelDefData(
     nameId: 29,
     properties: <ViewModelPropertyData>[
-      ViewModelPropertyData(nameId: 30, kind: ViewModelPropertyKind.number), // 0: secret
+      ViewModelPropertyData(
+          nameId: 30, kind: ViewModelPropertyKind.number), // 0: secret
     ],
   );
 
@@ -145,10 +162,17 @@ VectorAnimationData _buildRichVmAnimation() {
         height: 200,
         nodes: <NodeData>[
           NodeData(id: 0, kind: NodeKind.group, parentIndex: -1), // 0: root
-          NodeData(id: 1, kind: NodeKind.shape, parentIndex: 0), // 1: drawable/followPath owner
+          NodeData(
+              id: 1,
+              kind: NodeKind.shape,
+              parentIndex: 0), // 1: drawable/followPath owner
           NodeData(id: 2, kind: NodeKind.solo, parentIndex: 0), // 2: solo
           NodeData(id: 3, kind: NodeKind.group, parentIndex: 0), // 3: list host
-          NodeData(id: 4, kind: NodeKind.precomp, parentIndex: 0, precompIndex: 2), // 4: nested precomp
+          NodeData(
+              id: 4,
+              kind: NodeKind.precomp,
+              parentIndex: 0,
+              precompIndex: 2), // 4: nested precomp
         ],
       ),
       // Comp 1: ItemCard (ArtboardList item, no SM needed!)
@@ -186,9 +210,11 @@ VectorAnimationData _buildRichVmAnimation() {
         nameId: 32,
         compositionIndex: 2,
         inputs: <StateMachineInputData>[
-          StateMachineInputData(nameId: 33, kind: StateMachineInputKind.boolean),
+          StateMachineInputData(
+              nameId: 33, kind: StateMachineInputKind.boolean),
           StateMachineInputData(nameId: 34, kind: StateMachineInputKind.number),
-          StateMachineInputData(nameId: 35, kind: StateMachineInputKind.trigger),
+          StateMachineInputData(
+              nameId: 35, kind: StateMachineInputKind.trigger),
         ],
         layers: <StateMachineLayerData>[],
         listeners: <StateMachineListenerData>[],
@@ -303,8 +329,12 @@ VectorAnimationData _buildRichVmAnimation() {
 }
 
 void main() {
-  group('T6.3 — Data Converters (RangeMapper, Operation, ToString, Interpolator, Group)', () {
-    test('DataConverterRangeMapper handles minIn/maxIn/minOut/maxOut, clamp, modulo, reverse, and zero-span', () {
+  group(
+      'T6.3 — Data Converters (RangeMapper, Operation, ToString, Interpolator, Group)',
+      () {
+    test(
+        'DataConverterRangeMapper handles minIn/maxIn/minOut/maxOut, clamp, modulo, reverse, and zero-span',
+        () {
       // Basic linear remap [10..20] -> [100..200]
       const DataConverterStepData basic = DataConverterStepData(
         kind: DataConverterStepKind.rangeMapper,
@@ -314,8 +344,10 @@ void main() {
         p2: 100.0,
         p3: 200.0,
       );
-      expect(ViewModelRuntime.applyRangeMapperStep(15.0, basic), closeTo(150.0, 1e-5));
-      expect(ViewModelRuntime.applyRangeMapperStep(25.0, basic), closeTo(250.0, 1e-5));
+      expect(ViewModelRuntime.applyRangeMapperStep(15.0, basic),
+          closeTo(150.0, 1e-5));
+      expect(ViewModelRuntime.applyRangeMapperStep(25.0, basic),
+          closeTo(250.0, 1e-5));
 
       // Clamped remap (bit 0 = 1)
       const DataConverterStepData clamped = DataConverterStepData(
@@ -326,8 +358,10 @@ void main() {
         p2: 100.0,
         p3: 200.0,
       );
-      expect(ViewModelRuntime.applyRangeMapperStep(25.0, clamped), closeTo(200.0, 1e-5));
-      expect(ViewModelRuntime.applyRangeMapperStep(0.0, clamped), closeTo(100.0, 1e-5));
+      expect(ViewModelRuntime.applyRangeMapperStep(25.0, clamped),
+          closeTo(200.0, 1e-5));
+      expect(ViewModelRuntime.applyRangeMapperStep(0.0, clamped),
+          closeTo(100.0, 1e-5));
 
       // Reversed + clamped (bit 0 | bit 1 = 3)
       const DataConverterStepData reversed = DataConverterStepData(
@@ -338,8 +372,10 @@ void main() {
         p2: 0.0,
         p3: 100.0,
       );
-      expect(ViewModelRuntime.applyRangeMapperStep(2.0, reversed), closeTo(80.0, 1e-5));
-      expect(ViewModelRuntime.applyRangeMapperStep(10.0, reversed), closeTo(0.0, 1e-5));
+      expect(ViewModelRuntime.applyRangeMapperStep(2.0, reversed),
+          closeTo(80.0, 1e-5));
+      expect(ViewModelRuntime.applyRangeMapperStep(10.0, reversed),
+          closeTo(0.0, 1e-5));
 
       // Modulo wrapping (bit 2 = 4)
       const DataConverterStepData modulo = DataConverterStepData(
@@ -350,8 +386,10 @@ void main() {
         p2: 0.0,
         p3: 360.0,
       );
-      expect(ViewModelRuntime.applyRangeMapperStep(12.5, modulo), closeTo(90.0, 1e-4));
-      expect(ViewModelRuntime.applyRangeMapperStep(-2.5, modulo), closeTo(270.0, 1e-4));
+      expect(ViewModelRuntime.applyRangeMapperStep(12.5, modulo),
+          closeTo(90.0, 1e-4));
+      expect(ViewModelRuntime.applyRangeMapperStep(-2.5, modulo),
+          closeTo(270.0, 1e-4));
 
       // Zero-span input guard (minIn == maxIn)
       const DataConverterStepData zeroSpan = DataConverterStepData(
@@ -361,10 +399,13 @@ void main() {
         p2: 42.0,
         p3: 100.0,
       );
-      expect(ViewModelRuntime.applyRangeMapperStep(5.0, zeroSpan), closeTo(42.0, 1e-5));
+      expect(ViewModelRuntime.applyRangeMapperStep(5.0, zeroSpan),
+          closeTo(42.0, 1e-5));
     });
 
-    test('DataConverterOperation executes all 8 ops with divide-by-0 and mod-by-0 guards', () {
+    test(
+        'DataConverterOperation executes all 8 ops with divide-by-0 and mod-by-0 guards',
+        () {
       DataConverterStepData opStep(DataConverterOp op, double p0) =>
           DataConverterStepData(
             kind: DataConverterStepKind.operation,
@@ -372,19 +413,51 @@ void main() {
             p0: p0,
           );
 
-      expect(ViewModelRuntime.applyOperationStep(10.0, opStep(DataConverterOp.add, 5.0)), closeTo(15.0, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(10.0, opStep(DataConverterOp.sub, 3.0)), closeTo(7.0, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(4.0, opStep(DataConverterOp.mul, 2.5)), closeTo(10.0, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(15.0, opStep(DataConverterOp.div, 3.0)), closeTo(5.0, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(15.0, opStep(DataConverterOp.div, 0.0)), closeTo(0.0, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(10.5, opStep(DataConverterOp.mod, 4.0)), closeTo(2.5, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(10.5, opStep(DataConverterOp.mod, 0.0)), closeTo(0.0, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(3.6, opStep(DataConverterOp.round, 0.0)), closeTo(4.0, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(3.6, opStep(DataConverterOp.floor, 0.0)), closeTo(3.0, 1e-5));
-      expect(ViewModelRuntime.applyOperationStep(3.1, opStep(DataConverterOp.ceil, 0.0)), closeTo(4.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              10.0, opStep(DataConverterOp.add, 5.0)),
+          closeTo(15.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              10.0, opStep(DataConverterOp.sub, 3.0)),
+          closeTo(7.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              4.0, opStep(DataConverterOp.mul, 2.5)),
+          closeTo(10.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              15.0, opStep(DataConverterOp.div, 3.0)),
+          closeTo(5.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              15.0, opStep(DataConverterOp.div, 0.0)),
+          closeTo(0.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              10.5, opStep(DataConverterOp.mod, 4.0)),
+          closeTo(2.5, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              10.5, opStep(DataConverterOp.mod, 0.0)),
+          closeTo(0.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              3.6, opStep(DataConverterOp.round, 0.0)),
+          closeTo(4.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              3.6, opStep(DataConverterOp.floor, 0.0)),
+          closeTo(3.0, 1e-5));
+      expect(
+          ViewModelRuntime.applyOperationStep(
+              3.1, opStep(DataConverterOp.ceil, 0.0)),
+          closeTo(4.0, 1e-5));
     });
 
-    test('DataConverterToString supports decimals, rounding modes, stripTrailingZeros, and hex', () {
+    test(
+        'DataConverterToString supports decimals, rounding modes, stripTrailingZeros, and hex',
+        () {
       // 2 decimals, round
       expect(
         ViewModelRuntime.applyToStringStep(
@@ -485,7 +558,9 @@ void main() {
       );
     });
 
-    test('DataConverterInterpolator supports linear, cubic-bezier, elastic easing, settling, and reset', () {
+    test(
+        'DataConverterInterpolator supports linear, cubic-bezier, elastic easing, settling, and reset',
+        () {
       // Cubic ease-in-out (0.42, 0.0, 0.58, 1.0)
       final DataConverterStepData cubicStep = DataConverterStepData(
         kind: DataConverterStepKind.interpolate,
@@ -498,10 +573,12 @@ void main() {
       );
       final DataBindInterpolatorState st = DataBindInterpolatorState(0.0);
       // Unsettled initial step snaps directly to initial target and settles
-      expect(st.step(10.0, 1.0, 0.016, easingStep: cubicStep), closeTo(10.0, 1e-5));
+      expect(st.step(10.0, 1.0, 0.016, easingStep: cubicStep),
+          closeTo(10.0, 1e-5));
       expect(st.settledWithTime, isTrue);
       // Target change latches at elapsed=0 -> still at 10.0 on the latching tick
-      expect(st.step(110.0, 1.0, 0.016, easingStep: cubicStep), closeTo(10.0, 1e-5));
+      expect(st.step(110.0, 1.0, 0.016, easingStep: cubicStep),
+          closeTo(10.0, 1e-5));
       expect(st.active, isTrue);
       // At t = 0.25, ease-in-out is slower than linear (10 + 25 = 35)
       final double vQuarter = st.step(110.0, 1.0, 0.25, easingStep: cubicStep);
@@ -518,7 +595,8 @@ void main() {
       // Reset clears settled state so next target snaps immediately
       st.reset();
       expect(st.settledWithTime, isFalse);
-      expect(st.step(500.0, 1.0, 0.016, easingStep: cubicStep), closeTo(500.0, 1e-5));
+      expect(st.step(500.0, 1.0, 0.016, easingStep: cubicStep),
+          closeTo(500.0, 1e-5));
 
       // Elastic ease-out overshoots 1.0 mid-curve
       final DataConverterStepData elasticStep = DataConverterStepData(
@@ -539,7 +617,9 @@ void main() {
       expect(maxElastic, greaterThan(1.05));
     });
 
-    test('DataConverterGroup chains RangeMapper -> Operation -> ToString in order', () {
+    test(
+        'DataConverterGroup chains RangeMapper -> Operation -> ToString in order',
+        () {
       final VectorAnimationData data = _buildRichVmAnimation();
       final ViewModelRuntime vm = ViewModelRuntime(data);
       // score = 50 -> rangeMap [0..100]->[0..1] = 0.5 -> mul 25 = 12.5 -> toString(decimals=2, stripTrailing) = "12.5"
@@ -575,7 +655,9 @@ void main() {
   });
 
   group('T6.3 — VmConditionKind, VmActionOp & Codec Roundtrip', () {
-    test('evaluates live A op B numberCompare, stringCompare, and colorCompare conditions', () {
+    test(
+        'evaluates live A op B numberCompare, stringCompare, and colorCompare conditions',
+        () {
       final VectorAnimationData data = _buildRichVmAnimation();
       final ViewModelRuntime vm = ViewModelRuntime(data);
       // PresetB: score=50, target=50, label='World', otherLabel='World', tint=0xFFFF0000, otherTint=0xFF00FF00
@@ -648,7 +730,9 @@ void main() {
       expect(vm.evaluateCondition(colNeqLive, ignoreTriggers: false), isTrue);
     });
 
-    test('executes setEnum, setColor, subNumberFromPath, mulNumberFromPath, and copyProperty actions', () {
+    test(
+        'executes setEnum, setColor, subNumberFromPath, mulNumberFromPath, and copyProperty actions',
+        () {
       final VectorAnimationData data = _buildRichVmAnimation();
       final ViewModelRuntime vm = ViewModelRuntime(data);
 
@@ -730,7 +814,9 @@ void main() {
       expect(vm.getColor(<int>[0, 6]), 0xFF123456);
     });
 
-    test('codec roundtrips defaultInstanceId, listItemInstanceIndices, converterChain, rhsSourcePath, and compareStringId', () {
+    test(
+        'codec roundtrips defaultInstanceId, listItemInstanceIndices, converterChain, rhsSourcePath, and compareStringId',
+        () {
       final VectorAnimationData orig = _buildRichVmAnimation();
       final VectorAnimationData withExtras = VectorAnimationData(
         width: orig.width,
@@ -807,18 +893,26 @@ void main() {
       final VectorAnimationData decoded = codec.decode(encoded);
 
       expect(decoded.viewModels[0].defaultInstanceId, 1);
-      expect(decoded.viewModelInstances[1].values.last.listItemInstanceIndices, <int>[2, 3]);
-      expect(decoded.dataBindings.first.targetKind, DataBindTargetKind.strokeThickness);
+      expect(decoded.viewModelInstances[1].values.last.listItemInstanceIndices,
+          <int>[2, 3]);
+      expect(decoded.dataBindings.first.targetKind,
+          DataBindTargetKind.strokeThickness);
       expect(decoded.dataBindings.first.converterChain.length, 2);
-      expect(decoded.dataBindings.first.converterChain[0].p3, closeTo(10.0, 1e-4));
+      expect(
+          decoded.dataBindings.first.converterChain[0].p3, closeTo(10.0, 1e-4));
       expect(decoded.vmTransitionConditions[0].rhsSourcePath, <int>[0, 1]);
-      expect(decoded.vmTransitionConditions[1].kind, VmConditionKind.stringCompare);
+      expect(decoded.vmTransitionConditions[1].kind,
+          VmConditionKind.stringCompare);
       expect(decoded.vmTransitionConditions[1].compareStringId, 25);
     });
   });
 
-  group('T6.3 — Expanded DataBindTargetKind, Public ViewModelRuntime APIs & ArtboardList per-item binding', () {
-    test('honors defaultInstanceId, preset switching, cloning, list mutation, listeners, and rejects cross-comp scan', () {
+  group(
+      'T6.3 — Expanded DataBindTargetKind, Public ViewModelRuntime APIs & ArtboardList per-item binding',
+      () {
+    test(
+        'honors defaultInstanceId, preset switching, cloning, list mutation, listeners, and rejects cross-comp scan',
+        () {
       final VectorAnimationData data = _buildRichVmAnimation();
       final ViewModelRuntime vm = ViewModelRuntime(data);
 
@@ -886,7 +980,8 @@ void main() {
       expect(vm.resolveNamedPath(1, 'score'), isNotNull);
     });
 
-    test('applies all 15 new DataBindTargetKind variants in AnimationEvaluator', () {
+    test('applies all 15 new DataBindTargetKind variants in AnimationEvaluator',
+        () {
       final VectorAnimationData base = _buildRichVmAnimation();
       final VectorAnimationData data = VectorAnimationData(
         width: base.width,
@@ -1037,8 +1132,8 @@ void main() {
         ],
       );
 
-      final CompiledAnimation compiled =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation compiled = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final AnimationEvaluator eval = AnimationEvaluator(compiled);
       final ViewModelRuntime vm = eval.viewModelRuntime!;
       vm.setBool(<int>[0, 4], false);
@@ -1061,7 +1156,8 @@ void main() {
       expect(eval.shaderStates[0].endY, closeTo(200.0, 1e-4));
       expect(eval.nodeStatesByComp[0][1].visible, isFalse);
       expect(eval.nodeStatesByComp[0][2].soloActiveChild, 2);
-      expect(eval.nodeStatesByComp[0][1].motionPathProgress, closeTo(0.5, 1e-4));
+      expect(
+          eval.nodeStatesByComp[0][1].motionPathProgress, closeTo(0.5, 1e-4));
 
       // Verify nestedInput bool & number propagated to child runner
       final NestedPrecompRuntime? nested = eval.nestedInstanceFor(0, 4);
@@ -1070,10 +1166,12 @@ void main() {
       expect(nested.runner.getNumber('numIn'), closeTo(50.0, 1e-4));
     });
 
-    test('ArtboardList binds each item to its own LiveViewModelInstance and reacts to listSwap/listAdd/listRemoveAt', () {
+    test(
+        'ArtboardList binds each item to its own LiveViewModelInstance and reacts to listSwap/listAdd/listRemoveAt',
+        () {
       final VectorAnimationData data = _buildRichVmAnimation();
-      final CompiledAnimation compiled =
-          CompiledAnimation.fromBytesSync(const VectorAnimationsCodec().encode(data));
+      final CompiledAnimation compiled = CompiledAnimation.fromBytesSync(
+          const VectorAnimationsCodec().encode(data));
       final AnimationEvaluator eval = AnimationEvaluator(compiled);
       final ViewModelRuntime vm = eval.viewModelRuntime!;
 

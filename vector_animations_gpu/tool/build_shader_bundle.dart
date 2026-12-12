@@ -66,7 +66,8 @@ void main(List<String> args) {
     },
     'InstanceEval': <String, String>{
       'type': 'compute',
-      'file': _joinPath(<String>[pkgRoot, 'shaders', 'gpu', 'instance_eval.comp']),
+      'file':
+          _joinPath(<String>[pkgRoot, 'shaders', 'gpu', 'instance_eval.comp']),
     },
     'MorphEval': <String, String>{
       'type': 'compute',
@@ -86,11 +87,13 @@ void main(List<String> args) {
     },
     'StaticFillVert': <String, String>{
       'type': 'vertex',
-      'file': _joinPath(<String>[pkgRoot, 'shaders', 'gpu', 'static_fill.vert']),
+      'file':
+          _joinPath(<String>[pkgRoot, 'shaders', 'gpu', 'static_fill.vert']),
     },
     'StaticFillFrag': <String, String>{
       'type': 'fragment',
-      'file': _joinPath(<String>[pkgRoot, 'shaders', 'gpu', 'static_fill.frag']),
+      'file':
+          _joinPath(<String>[pkgRoot, 'shaders', 'gpu', 'static_fill.frag']),
     },
     'StencilVert': <String, String>{
       'type': 'vertex',
@@ -159,7 +162,8 @@ String? _discoverFlutterRoot(String? explicitRoot) {
   // Locate `flutter` executable via `which` / `where`.
   final String locator = Platform.isWindows ? 'where' : 'which';
   try {
-    final ProcessResult res = Process.runSync(locator, const <String>['flutter']);
+    final ProcessResult res =
+        Process.runSync(locator, const <String>['flutter']);
     if (res.exitCode == 0) {
       final List<String> lines = res.stdout
           .toString()
@@ -200,7 +204,8 @@ String? _flutterRootFromBinary(String binPath) {
     final File resolved = File(File(binPath).resolveSymbolicLinksSync());
     final Directory binDir = resolved.parent;
     final Directory sdkRoot = binDir.parent;
-    if (Directory(_joinPath(<String>[sdkRoot.path, 'bin', 'cache'])).existsSync()) {
+    if (Directory(_joinPath(<String>[sdkRoot.path, 'bin', 'cache']))
+        .existsSync()) {
       return sdkRoot.path;
     }
   } catch (_) {
@@ -226,7 +231,12 @@ List<String> _detectHostEngineArtifactDirs() {
         ? const <String>['windows-arm64', 'windows-x64']
         : const <String>['windows-x64'];
   }
-  return const <String>['linux-x64', 'darwin-arm64', 'darwin-x64', 'windows-x64'];
+  return const <String>[
+    'linux-x64',
+    'darwin-arm64',
+    'darwin-x64',
+    'windows-x64'
+  ];
 }
 
 bool _isHostArm64() {

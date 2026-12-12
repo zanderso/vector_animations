@@ -99,7 +99,9 @@ void main() {
       );
     });
 
-    test('warns for unsupported Rive VM/DataBind/ArtboardList/NestedSM/FollowPath/LiveConstraints/Listeners', () {
+    test(
+        'warns for unsupported Rive VM/DataBind/ArtboardList/NestedSM/FollowPath/LiveConstraints/Listeners',
+        () {
       final IrDocument doc = _baseDoc(
         viewModels: <IrViewModelDef>[
           IrViewModelDef(name: 'HeroVM'),
@@ -196,7 +198,8 @@ void main() {
       ).emit(doc);
       expect(
         forcedOut.warnings,
-        isNot(contains(contains('Multi-clip StateMachine packing auto-disabled'))),
+        isNot(contains(
+            contains('Multi-clip StateMachine packing auto-disabled'))),
       );
       expect(forcedOut.data.clipCount, equals(2));
     });
@@ -286,7 +289,9 @@ void main() {
       );
     });
 
-    test('warns when offscreen depth reaches cap (2) for matte and group opacity', () {
+    test(
+        'warns when offscreen depth reaches cap (2) for matte and group opacity',
+        () {
       final IrDocument doc = _baseDoc(
         nodes: <IrNode>[
           IrNode(
@@ -369,11 +374,14 @@ void main() {
       );
       expect(
         out.warnings,
-        contains(contains('Group opacity isolation on node "lvl3_op_group" degraded')),
+        contains(contains(
+            'Group opacity isolation on node "lvl3_op_group" degraded')),
       );
     });
 
-    test('warns when clip depth reaches cap (2) for masks and precomp clipToBounds', () {
+    test(
+        'warns when clip depth reaches cap (2) for masks and precomp clipToBounds',
+        () {
       final IrDocument doc = _baseDoc(
         extraComps: <IrComposition>[
           IrComposition(
@@ -431,7 +439,8 @@ void main() {
       );
       expect(
         out.warnings,
-        contains(contains('Precomp clipToBounds on node "clip3_precomp" skipped')),
+        contains(
+            contains('Precomp clipToBounds on node "clip3_precomp" skipped')),
       );
     });
 
@@ -454,11 +463,14 @@ void main() {
       );
       expect(
         out.warnings,
-        contains(contains('exceeds the VGPU 24-level parent transform chain cap')),
+        contains(
+            contains('exceeds the VGPU 24-level parent transform chain cap')),
       );
     });
 
-    test('warns on nested/clipped/image programmable blends but not top-level unclipped', () {
+    test(
+        'warns on nested/clipped/image programmable blends but not top-level unclipped',
+        () {
       // Top-level unclipped programmable blend -> supported, zero warnings
       final IrDocument topLevel = _baseDoc(
         paints: <IrPaint>[_solidFill(0xFFEF4444, CodecBlendMode.overlay)],
@@ -505,11 +517,13 @@ void main() {
       final FlutterGpuOutput nestedOut = const FlutterGpuBackend().emit(nested);
       expect(
         nestedOut.warnings,
-        contains(contains('Programmable blend mode "overlay" on node "nested_overlay"')),
+        contains(contains(
+            'Programmable blend mode "overlay" on node "nested_overlay"')),
       );
       expect(
         nestedOut.warnings,
-        contains(contains('Programmable blend mode "difference" on image node "blended_img"')),
+        contains(contains(
+            'Programmable blend mode "difference" on image node "blended_img"')),
       );
     });
 
@@ -556,7 +570,8 @@ void main() {
       final FlutterGpuOutput out = const FlutterGpuBackend().emit(doc);
       expect(
         out.warnings,
-        contains(contains('Animated dashArray track on paint #0 has 4 segments')),
+        contains(
+            contains('Animated dashArray track on paint #0 has 4 segments')),
       );
       expect(
         out.warnings,
@@ -564,7 +579,8 @@ void main() {
       );
     });
 
-    test('guards dropShadow 10-bit track index >= 1023 instead of wrapping', () {
+    test('guards dropShadow 10-bit track index >= 1023 instead of wrapping',
+        () {
       // Create 1025 animated nodes emitted BEFORE the dropShadow node so
       // the dropShadow's tracks get GPU track indices >= 1023.
       final List<IrNode> nodes = <IrNode>[];
@@ -706,7 +722,8 @@ void main() {
           expect(
             out.data.commands[off + 10],
             equals(0),
-            reason: 'Overflowed dropShadow track indices must fall back to 0 instead of wrapping via & 0x3FF',
+            reason:
+                'Overflowed dropShadow track indices must fall back to 0 instead of wrapping via & 0x3FF',
           );
         }
       }
@@ -760,10 +777,26 @@ void main() {
           IrEffect(
             kind: EffectKind.colorMatrix,
             params: <double>[
-              0.5, 0, 0, 0, 10,
-              0, 0.8, 0, 0, 20,
-              0, 0, 1.0, 0, 0,
-              0, 0, 0, 0.9, 0,
+              0.5,
+              0,
+              0,
+              0,
+              10,
+              0,
+              0.8,
+              0,
+              0,
+              20,
+              0,
+              0,
+              1.0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.9,
+              0,
             ],
           ),
         ],
@@ -786,10 +819,26 @@ void main() {
           IrEffect(
             kind: EffectKind.colorMatrix,
             params: <double>[
-              1.5, 0.3, 0, 0, -20,
-              0.2, 0.8, 0, 0, 0,
-              0, 0, 1.0, 0, 0,
-              0, 0, 0, 1.0, 10,
+              1.5,
+              0.3,
+              0,
+              0,
+              -20,
+              0.2,
+              0.8,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1.0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1.0,
+              10,
             ],
           ),
         ],

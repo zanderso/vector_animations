@@ -17,17 +17,25 @@ void main() {
   const VectorAnimationCompiler compiler = VectorAnimationCompiler();
   const VectorAnimationsCodec codec = VectorAnimationsCodec();
 
-  group('Task 1.1: FileAsset index alignment, NestedArtboardLeaf (451) & ScriptedNode (603)', () {
-    test('Sasquatich emits NestedArtboardLeaf Sasquatch, aligns ImageAssets past ScriptAsset (529), and keeps ScriptedNode children', () {
+  group(
+      'Task 1.1: FileAsset index alignment, NestedArtboardLeaf (451) & ScriptedNode (603)',
+      () {
+    test(
+        'Sasquatich emits NestedArtboardLeaf Sasquatch, aligns ImageAssets past ScriptAsset (529), and keeps ScriptedNode children',
+        () {
       final Uint8List riv = _readAsset('rive_mp_interactive_sasquatich.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final CompositionData mainComp = data.compositions[0];
       expect(
-        mainComp.nodes.any((NodeData n) => n.kind == NodeKind.precomp && n.precompIndex == 4),
+        mainComp.nodes.any(
+            (NodeData n) => n.kind == NodeKind.precomp && n.precompIndex == 4),
         isTrue,
-        reason: 'Comp[0] Main must instantiate AB[4] Sasquatch via NestedArtboardLeaf (451)',
+        reason:
+            'Comp[0] Main must instantiate AB[4] Sasquatch via NestedArtboardLeaf (451)',
       );
       // Every image node in Comp[4] Sasquatch must resolve a valid imageId.
       final CompositionData sasq = data.compositions[4];
@@ -38,7 +46,8 @@ void main() {
         expect(
           n.imageId,
           lessThan(data.images.length),
-          reason: 'Image node ${n.nameId} lost imageId due to ScriptAsset (529) index shift',
+          reason:
+              'Image node ${n.nameId} lost imageId due to ScriptAsset (529) index shift',
         );
       }
       // ScriptedNode (603) passthrough preserves Camera5 (Comp[1]) & Camera2 (Comp[5]) children.
@@ -46,10 +55,15 @@ void main() {
       expect(data.compositions[5].nodes.length, greaterThan(1));
     });
 
-    test('Treasure Valley Map emits NestedArtboardLeaf for TREASURE VALLEY (24) and IconBG (6)', () {
-      final Uint8List riv = _readAsset('rive_mp_treasure_valley_interactive_map.riv');
+    test(
+        'Treasure Valley Map emits NestedArtboardLeaf for TREASURE VALLEY (24) and IconBG (6)',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_treasure_valley_interactive_map.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final CompositionData mainComp = data.compositions[0];
       final Set<int> precomps = <int>{
@@ -63,7 +77,9 @@ void main() {
     test('Jazz Manouche resolves Josefin Slab font past ScriptAsset (529)', () {
       final Uint8List riv = _readAsset('rive_mp_jazz_manouche_character.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final List<String> fontNames = <String>[
         for (final TextConfigData tc in data.textConfigs)
@@ -73,11 +89,16 @@ void main() {
     });
   });
 
-  group('Task 1.2: NestedArtboard origin anchor & root Artboard x/y filter', () {
-    test('Kuzu Kuzu Mee anchors nested sunum (origin 0.5, 0.5) so sheep renders centered', () {
+  group('Task 1.2: NestedArtboard origin anchor & root Artboard x/y filter',
+      () {
+    test(
+        'Kuzu Kuzu Mee anchors nested sunum (origin 0.5, 0.5) so sheep renders centered',
+        () {
       final Uint8List riv = _readAsset('rive_mp_kuzu_kuzu_mee.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final NodeData sunumPrecomp = data.compositions[0].nodes.firstWhere(
         (NodeData n) => n.kind == NodeKind.precomp && n.precompIndex == 1,
@@ -86,13 +107,18 @@ void main() {
       expect(sunumPrecomp.transform.anchorY, closeTo(374.5, 0.5));
     });
 
-    test('Dashboard Cleaning hole anchors nested Light 02 (origin 0.5, 1.0) at (6, 46)', () {
+    test(
+        'Dashboard Cleaning hole anchors nested Light 02 (origin 0.5, 1.0) at (6, 46)',
+        () {
       final Uint8List riv = _readAsset('rive_mp_dashboard.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final List<NodeData> lights = data.compositions[3].nodes
-          .where((NodeData n) => n.kind == NodeKind.precomp && n.precompIndex == 1)
+          .where(
+              (NodeData n) => n.kind == NodeKind.precomp && n.precompIndex == 1)
           .toList();
       expect(lights.length, greaterThanOrEqualTo(20));
       for (final NodeData n in lights) {
@@ -101,10 +127,15 @@ void main() {
       }
     });
 
-    test('Cloner Path Effect filters root Artboard x=-1252 track so base scene stays on screen', () {
-      final Uint8List riv = _readAsset('rive_mp_cloner_scripted_path_effect.riv');
+    test(
+        'Cloner Path Effect filters root Artboard x=-1252 track so base scene stays on screen',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_cloner_scripted_path_effect.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       for (final AnimationClipData clip in data.animations) {
         final bool hasRootShift = clip.tracks.any(
@@ -119,11 +150,17 @@ void main() {
     });
   });
 
-  group('Task 1.3: Interpolator 138, Sobo skin node, Bear ellipse/Solo, Glass Battery clips, Digital eye constraints', () {
-    test('Jazz Manouche keeps strumming hand & IK arm bone tracks via CubicValueInterpolator (138)', () {
+  group(
+      'Task 1.3: Interpolator 138, Sobo skin node, Bear ellipse/Solo, Glass Battery clips, Digital eye constraints',
+      () {
+    test(
+        'Jazz Manouche keeps strumming hand & IK arm bone tracks via CubicValueInterpolator (138)',
+        () {
       final Uint8List riv = _readAsset('rive_mp_jazz_manouche_character.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final AnimationClipData handsClip = data.animations.firstWhere(
         (AnimationClipData a) => data.strings[a.nameId] == 'hands',
@@ -135,10 +172,14 @@ void main() {
       expect(nodeTrackCount, greaterThanOrEqualTo(5));
     });
 
-    test('Sobo binds split-path thumb GeometrySkin to its actual NodeKind.shape node', () {
+    test(
+        'Sobo binds split-path thumb GeometrySkin to its actual NodeKind.shape node',
+        () {
       final Uint8List riv = _readAsset('rive_mp_sobo.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final List<GeometrySkinData> helloSkins = data.skins
           .where((GeometrySkinData s) => s.compositionIndex == 4)
@@ -149,16 +190,21 @@ void main() {
         expect(
           owner.kind,
           NodeKind.shape,
-          reason: 'Skin for geom ${skin.geometryId} must bind to its split NodeKind.shape, not parent group',
+          reason:
+              'Skin for geom ${skin.geometryId} must bind to its split NodeKind.shape, not parent group',
         );
         expect(owner.geometryIds, contains(skin.geometryId));
       }
     });
 
-    test('Interactive Icon Set Bear halves animated ellipse radii and preserves Solo closed-mouth child under balanced optimization', () {
+    test(
+        'Interactive Icon Set Bear halves animated ellipse radii and preserves Solo closed-mouth child under balanced optimization',
+        () {
       final Uint8List riv = _readAsset('rive_mp_interactive_icon_set.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       // Every animated GeometryKind.ellipse sizeX/sizeY track in Bear (comp 3)
       // must store half-diameter radii (<= 200 for the ~320px mouth / ~300px tongue).
@@ -166,7 +212,8 @@ void main() {
         (AnimationClipData a) =>
             a.compositionIndex == 3 && data.strings[a.nameId] == '16_Bear_Anim',
       );
-      final List<TrackData> ellipseSizeTracks = bearAnim.tracks.where((TrackData t) {
+      final List<TrackData> ellipseSizeTracks =
+          bearAnim.tracks.where((TrackData t) {
         if (t.targetKind != TrackTargetKind.geometry) return false;
         if (t.property != AnimatedProperty.sizeX &&
             t.property != AnimatedProperty.sizeY) {
@@ -193,16 +240,21 @@ void main() {
       }
     });
 
-    test('Glass Battery emits orthogonal clip-space compensation tracks for liquid shapes under moving parent', () {
+    test(
+        'Glass Battery emits orthogonal clip-space compensation tracks for liquid shapes under moving parent',
+        () {
       final Uint8List riv = _readAsset('rive_mp_glass_battery.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final CompositionData comp = data.compositions[0];
       final List<int> clipSpaceNids = <int>[
         for (int i = 0; i < comp.nodes.length; i++)
           if (comp.nodes[i].nameId != kNoResourceId &&
-              data.strings[comp.nodes[i].nameId].startsWith('__clip_matte_space_'))
+              data.strings[comp.nodes[i].nameId]
+                  .startsWith('__clip_matte_space_'))
             i,
       ];
       expect(clipSpaceNids, isNotEmpty);
@@ -226,10 +278,14 @@ void main() {
       expect(fluidHasClipY, isFalse);
     });
 
-    test('Dashboard Digital eye splits RotationConstraint tick-bars and rotates them', () {
+    test(
+        'Dashboard Digital eye splits RotationConstraint tick-bars and rotates them',
+        () {
       final Uint8List riv = _readAsset('rive_mp_dashboard.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final AnimationClipData rotClip = data.animations.firstWhere(
         (AnimationClipData a) =>
@@ -247,25 +303,34 @@ void main() {
     });
   });
 
-  group('Task 2.1: ViewModel booleans (448/449), bool conditions (472+481), bool listeners (472+487), converters (535/617/514) & Shape/Rotation binds', () {
-    test('Character Selection Menu preserves all 11 VM[0] props (incl. 5 bools) so Characters A, B, and C all have valid click & hover paths', () {
+  group(
+      'Task 2.1: ViewModel booleans (448/449), bool conditions (472+481), bool listeners (472+487), converters (535/617/514) & Shape/Rotation binds',
+      () {
+    test(
+        'Character Selection Menu preserves all 11 VM[0] props (incl. 5 bools) so Characters A, B, and C all have valid click & hover paths',
+        () {
       final Uint8List riv = _readAsset('rive_mp_character_selection_menu.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       expect(data.viewModels, isNotEmpty);
       expect(data.viewModels[0].properties.length, 11);
       final int boolCount = data.viewModels[0].properties
-          .where((ViewModelPropertyData p) => p.kind == ViewModelPropertyKind.boolean)
+          .where((ViewModelPropertyData p) =>
+              p.kind == ViewModelPropertyKind.boolean)
           .length;
       expect(boolCount, 5);
       // Hover bool conditions (tk=482+472+481) and bool listener actions (tk=472+487) compiled.
       expect(
-        data.vmTransitionConditions.any((VmTransitionConditionData c) => c.kind == VmConditionKind.boolCompare),
+        data.vmTransitionConditions.any((VmTransitionConditionData c) =>
+            c.kind == VmConditionKind.boolCompare),
         isTrue,
       );
       expect(
-        data.vmListenerActions.any((VmListenerActionData a) => a.op == VmActionOp.setBool),
+        data.vmListenerActions
+            .any((VmListenerActionData a) => a.op == VmActionOp.setBool),
         isTrue,
       );
       // All 3 character click triggers (indices 5, 7, 9) are strictly in bounds of VM[0] (length 11).
@@ -283,23 +348,30 @@ void main() {
       }
     });
 
-    test('Auto-Wrapping Pill Menu compiles VM booleans, toggleBool (535), boolToNumber shape opacity binds (617), and bool conditions', () {
+    test(
+        'Auto-Wrapping Pill Menu compiles VM booleans, toggleBool (535), boolToNumber shape opacity binds (617), and bool conditions',
+        () {
       final Uint8List riv = _readAsset('rive_mp_auto_wrapping_pill_menu.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       expect(
         data.viewModels[0].properties
-            .where((ViewModelPropertyData p) => p.kind == ViewModelPropertyKind.boolean)
+            .where((ViewModelPropertyData p) =>
+                p.kind == ViewModelPropertyKind.boolean)
             .length,
         9,
       );
       expect(
-        data.vmListenerActions.any((VmListenerActionData a) => a.op == VmActionOp.toggleBool),
+        data.vmListenerActions
+            .any((VmListenerActionData a) => a.op == VmActionOp.toggleBool),
         isTrue,
       );
       expect(
-        data.vmListenerActions.any((VmListenerActionData a) => a.op == VmActionOp.setBool),
+        data.vmListenerActions
+            .any((VmListenerActionData a) => a.op == VmActionOp.setBool),
         isTrue,
       );
       expect(
@@ -311,48 +383,70 @@ void main() {
         isTrue,
       );
       expect(
-        data.vmTransitionConditions.where((VmTransitionConditionData c) => c.kind == VmConditionKind.boolCompare).length,
+        data.vmTransitionConditions
+            .where((VmTransitionConditionData c) =>
+                c.kind == VmConditionKind.boolCompare)
+            .length,
         greaterThanOrEqualTo(8),
       );
     });
 
-    test('Jazz Manouche compiles soundOn bool property, boolCompare conditions, and toggleBool click listener', () {
+    test(
+        'Jazz Manouche compiles soundOn bool property, boolCompare conditions, and toggleBool click listener',
+        () {
       final Uint8List riv = _readAsset('rive_mp_jazz_manouche_character.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       expect(
-        data.viewModels[0].properties
-            .any((ViewModelPropertyData p) => p.kind == ViewModelPropertyKind.boolean),
+        data.viewModels[0].properties.any((ViewModelPropertyData p) =>
+            p.kind == ViewModelPropertyKind.boolean),
         isTrue,
       );
       expect(
-        data.vmTransitionConditions.where((VmTransitionConditionData c) => c.kind == VmConditionKind.boolCompare).length,
+        data.vmTransitionConditions
+            .where((VmTransitionConditionData c) =>
+                c.kind == VmConditionKind.boolCompare)
+            .length,
         greaterThanOrEqualTo(8),
       );
       expect(
-        data.vmListenerActions.any((VmListenerActionData a) => a.op == VmActionOp.toggleBool),
+        data.vmListenerActions
+            .any((VmListenerActionData a) => a.op == VmActionOp.toggleBool),
         isTrue,
       );
     });
 
-    test('Interactive Aquarium compiles DegreesToRadians (514) nodeRotation DataBinds and Shape pos DataBinds', () {
+    test(
+        'Interactive Aquarium compiles DegreesToRadians (514) nodeRotation DataBinds and Shape pos DataBinds',
+        () {
       final Uint8List riv = _readAsset('rive_mp_interactive_aquarium.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       expect(
-        data.dataBindings.where((DataBindData db) => db.targetKind == DataBindTargetKind.nodeRotation).length,
+        data.dataBindings
+            .where((DataBindData db) =>
+                db.targetKind == DataBindTargetKind.nodeRotation)
+            .length,
         greaterThanOrEqualTo(5),
       );
     });
   });
 
   group('Task 2.2: BlendState1DViewModel (tk=528)', () {
-    test('Glass Battery compiles BlendState1DViewModel bound to BatteryProgress.progress [1, 1] with Battery 0/50/100 children', () {
+    test(
+        'Glass Battery compiles BlendState1DViewModel bound to BatteryProgress.progress [1, 1] with Battery 0/50/100 children',
+        () {
       final Uint8List riv = _readAsset('rive_mp_glass_battery.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final StateMachineLayerData detLayer = data.stateMachines[0].layers[0];
       final StateData blendSt = detLayer.states.firstWhere(
@@ -368,11 +462,17 @@ void main() {
     });
   });
 
-  group('Task 3.1: AnimationState.speed (prop 292) & ListenerBoolChange toggle (prop 228 = 2)', () {
-    test('Dashboard preserves negative AnimationState.speed (-1.0) on ON switch lights and toggleBool on Fan/BUTTON switches', () {
+  group(
+      'Task 3.1: AnimationState.speed (prop 292) & ListenerBoolChange toggle (prop 228 = 2)',
+      () {
+    test(
+        'Dashboard preserves negative AnimationState.speed (-1.0) on ON switch lights and toggleBool on Fan/BUTTON switches',
+        () {
       final Uint8List riv = _readAsset('rive_mp_dashboard.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       // Root SM[0] "Rusty plant" has reverse-speed (-1.0) ON states on red/green layers.
       final List<StateData> reverseStates = <StateData>[
@@ -393,17 +493,24 @@ void main() {
     });
   });
 
-  group('Task 3.2: Live NestedSimpleAnimation (tk=96) & NestedRemapAnimation (tk=98)', () {
-    test('Dashboard binds NestedSimpleAnimation FAN LOOP & Light 02 to live __nested_simple_* runners with speed/isPlaying tracks', () {
+  group(
+      'Task 3.2: Live NestedSimpleAnimation (tk=96) & NestedRemapAnimation (tk=98)',
+      () {
+    test(
+        'Dashboard binds NestedSimpleAnimation FAN LOOP & Light 02 to live __nested_simple_* runners with speed/isPlaying tracks',
+        () {
       final Uint8List riv = _readAsset('rive_mp_dashboard.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final List<NestedStateMachineData> fanNested = data.nestedStateMachines
           .where((NestedStateMachineData n) => n.compositionIndex == 10)
           .toList();
       final bool fanRunsLoop = fanNested.any((NestedStateMachineData n) {
-        final StateMachineData sm = data.stateMachines[n.targetStateMachineIndex];
+        final StateMachineData sm =
+            data.stateMachines[n.targetStateMachineIndex];
         return sm.compositionIndex == 5 &&
             data.strings[sm.nameId].startsWith('__nested_simple_');
       });
@@ -412,24 +519,33 @@ void main() {
       final bool fanHasSpeedTracks = data.animations.any(
         (AnimationClipData a) =>
             a.compositionIndex == 10 &&
-            a.tracks.any((TrackData t) => t.targetKind == TrackTargetKind.nestedInput),
+            a.tracks.any(
+                (TrackData t) => t.targetKind == TrackTargetKind.nestedInput),
       );
       expect(fanHasSpeedTracks, isTrue);
       // Cleaning hole (Comp[3]) binds all 20 Light 02 (Comp[1]) NestedSimpleAnimations.
       final int holeLightCount = data.nestedStateMachines
           .where((NestedStateMachineData n) =>
               n.compositionIndex == 3 &&
-              data.stateMachines[n.targetStateMachineIndex].compositionIndex == 1)
+              data.stateMachines[n.targetStateMachineIndex].compositionIndex ==
+                  1)
           .length;
       expect(holeLightCount, greaterThanOrEqualTo(20));
     });
   });
 
-  group('Task 3.3: NestedTrigger (122) + prop 400, NestedNumber defaults, and ListenerFireEvent (168) bubbling', () {
-    test('Maasai Event Hero Banner compiles all 4 warrior hover listeners targeting NestedTrigger precomp inputs', () {
-      final Uint8List riv = _readAsset('rive_mp_maasai_inspired_event_hero_banner_concept.riv');
+  group(
+      'Task 3.3: NestedTrigger (122) + prop 400, NestedNumber defaults, and ListenerFireEvent (168) bubbling',
+      () {
+    test(
+        'Maasai Event Hero Banner compiles all 4 warrior hover listeners targeting NestedTrigger precomp inputs',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_maasai_inspired_event_hero_banner_concept.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final List<StateMachineListenerData> rootListeners =
           data.stateMachines[0].listeners;
@@ -440,10 +556,14 @@ void main() {
       }
     });
 
-    test('Dashboard compiles BUTTON ListenerFireEvent MF CLICKED and Gizmoid 2 nested event listener, and preserves Display Position=1.0', () {
+    test(
+        'Dashboard compiles BUTTON ListenerFireEvent MF CLICKED and Gizmoid 2 nested event listener, and preserves Display Position=1.0',
+        () {
       final Uint8List riv = _readAsset('rive_mp_dashboard.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final bool hasButtonFire = data.stateMachines.any(
         (StateMachineData sm) => sm.listeners.any(
@@ -463,21 +583,27 @@ void main() {
       expect(hasButtonFire, isTrue);
       expect(hasGizmoidListen, isTrue);
       // NestedNumber omitting prop 239 must NOT emit a 0.0 override for Display.
-      final NestedStateMachineData displayNsm = data.nestedStateMachines
-          .firstWhere(
-            (NestedStateMachineData n) =>
-                n.compositionIndex == 0 &&
-                data.stateMachines[n.targetStateMachineIndex].compositionIndex == 12,
-          );
+      final NestedStateMachineData displayNsm =
+          data.nestedStateMachines.firstWhere(
+        (NestedStateMachineData n) =>
+            n.compositionIndex == 0 &&
+            data.stateMachines[n.targetStateMachineIndex].compositionIndex ==
+                12,
+      );
       expect(displayNsm.initialInputs, isEmpty);
     });
   });
 
-  group('Task 4.1: Hidden listener hitboxes & unified pointer/hover routing', () {
-    test('Interactive Icon Set 08_Rabbit preserves hidden hitbox (drawableFlags=1) with visible=true, opacity=0 and listeners intact', () {
+  group('Task 4.1: Hidden listener hitboxes & unified pointer/hover routing',
+      () {
+    test(
+        'Interactive Icon Set 08_Rabbit preserves hidden hitbox (drawableFlags=1) with visible=true, opacity=0 and listeners intact',
+        () {
       final Uint8List riv = _readAsset('rive_mp_interactive_icon_set.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final StateMachineData rabbitSm = data.stateMachines[21];
       expect(rabbitSm.compositionIndex, 21);
@@ -495,6 +621,7 @@ void main() {
         }
         return false;
       }
+
       bool foundHiddenHitbox = false;
       for (final StateMachineListenerData l in rabbitSm.listeners) {
         if (l.listenEventNameId != kNoResourceId) continue;
@@ -505,7 +632,8 @@ void main() {
           expect(
             comp.nodes[cur].visible,
             isTrue,
-            reason: 'Hitbox ancestor $cur for target ${l.targetNodeIndex} must be visible',
+            reason:
+                'Hitbox ancestor $cur for target ${l.targetNodeIndex} must be visible',
           );
           cur = comp.nodes[cur].parentIndex;
         }
@@ -516,14 +644,20 @@ void main() {
       expect(
         foundHiddenHitbox,
         isTrue,
-        reason: '08_Rabbit must preserve its hidden hitbox with visible=true, opacity=0.0, and geometry',
+        reason:
+            '08_Rabbit must preserve its hidden hitbox with visible=true, opacity=0.0, and geometry',
       );
     });
 
-    test('Character Follow preserves hidden-path hitboxes (pathFlags=1) with geometry and no painted fills', () {
-      final Uint8List riv = _readAsset('rive_mp_interactive_character_follow.riv');
+    test(
+        'Character Follow preserves hidden-path hitboxes (pathFlags=1) with geometry and no painted fills',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_interactive_character_follow.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final StateMachineData sm = data.stateMachines[1];
       final CompositionData comp = data.compositions[1];
@@ -537,68 +671,97 @@ void main() {
           }
           return false;
         }
+
         expect(
           hasGeom(l.targetNodeIndex),
           isTrue,
-          reason: 'Listener target node ${l.targetNodeIndex} (${n.nameId}) must have hitbox geometry',
+          reason:
+              'Listener target node ${l.targetNodeIndex} (${n.nameId}) must have hitbox geometry',
         );
       }
     });
   });
 
-  group('Task 4.2: ListenerAlignTarget (126), Live Joystick.handleSourceId (313), and Live IK/Distance Constraints', () {
-    test('Character Follow compiles ListenerAlignTarget, live 1-bone IK constraint, and live JoystickHandle', () {
-      final Uint8List riv = _readAsset('rive_mp_interactive_character_follow.riv');
+  group(
+      'Task 4.2: ListenerAlignTarget (126), Live Joystick.handleSourceId (313), and Live IK/Distance Constraints',
+      () {
+    test(
+        'Character Follow compiles ListenerAlignTarget, live 1-bone IK constraint, and live JoystickHandle',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_interactive_character_follow.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final StateMachineData sm = data.stateMachines[1];
       expect(
-        sm.listeners.any((StateMachineListenerData l) => l.alignTargetNodeIndex != kNoResourceId),
+        sm.listeners.any((StateMachineListenerData l) =>
+            l.alignTargetNodeIndex != kNoResourceId),
         isTrue,
       );
       expect(
-        data.liveConstraints.any((LiveConstraintData c) => c.kind == LiveConstraintKind.ik),
+        data.liveConstraints
+            .any((LiveConstraintData c) => c.kind == LiveConstraintKind.ik),
         isTrue,
       );
       expect(
-        data.liveConstraints.any((LiveConstraintData c) => c.kind == LiveConstraintKind.joystickHandle),
+        data.liveConstraints.any((LiveConstraintData c) =>
+            c.kind == LiveConstraintKind.joystickHandle),
         isTrue,
       );
     });
 
-    test('Interactive Aquarium seaweed (fern & grass) compiles ListenerAlignTarget + live Distance & IK constraints', () {
+    test(
+        'Interactive Aquarium seaweed (fern & grass) compiles ListenerAlignTarget + live Distance & IK constraints',
+        () {
       final Uint8List riv = _readAsset('rive_mp_interactive_aquarium.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       // Comp[1] fern and Comp[2] grass each have pointerMove ListenerAlignTarget
       expect(
-        data.stateMachines[1].listeners.any((StateMachineListenerData l) => l.alignTargetNodeIndex != kNoResourceId),
+        data.stateMachines[1].listeners.any((StateMachineListenerData l) =>
+            l.alignTargetNodeIndex != kNoResourceId),
         isTrue,
       );
       expect(
-        data.stateMachines[2].listeners.any((StateMachineListenerData l) => l.alignTargetNodeIndex != kNoResourceId),
+        data.stateMachines[2].listeners.any((StateMachineListenerData l) =>
+            l.alignTargetNodeIndex != kNoResourceId),
         isTrue,
       );
       expect(
-        data.liveConstraints.where((LiveConstraintData c) => c.kind == LiveConstraintKind.distance).length,
+        data.liveConstraints
+            .where(
+                (LiveConstraintData c) => c.kind == LiveConstraintKind.distance)
+            .length,
         greaterThanOrEqualTo(9),
       );
       expect(
-        data.liveConstraints.where((LiveConstraintData c) => c.kind == LiveConstraintKind.ik).length,
+        data.liveConstraints
+            .where((LiveConstraintData c) => c.kind == LiveConstraintKind.ik)
+            .length,
         greaterThanOrEqualTo(4),
       );
     });
   });
 
-  group('Task 5.1: Text Fidelity (Fixed-Box, LineHeight, Gradient Shader, TextStyleAxis, Unique Fonts, KeyFrameString)', () {
-    test('Maasai disambiguates duplicate Istok Web fonts, preserves MASAI gradient fill, body boxWidth=535, and TextStyleAxis weights', () {
+  group(
+      'Task 5.1: Text Fidelity (Fixed-Box, LineHeight, Gradient Shader, TextStyleAxis, Unique Fonts, KeyFrameString)',
+      () {
+    test(
+        'Maasai disambiguates duplicate Istok Web fonts, preserves MASAI gradient fill, body boxWidth=535, and TextStyleAxis weights',
+        () {
       final Uint8List riv = _readAsset(
         'rive_mp_maasai_inspired_event_hero_banner_concept.riv',
       );
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final List<String?> fontNames = <String?>[
         for (final FontAssetData fa in data.fonts) data.stringAt(fa.nameId),
@@ -615,8 +778,8 @@ void main() {
         reason: 'MASAI text fill must carry its linear gradient shader',
       );
       final TextConfigData bodyTc = data.textConfigs.firstWhere(
-        (TextConfigData tc) =>
-            (data.stringAt(tc.textId) ?? '').startsWith('Explore the rich traditions'),
+        (TextConfigData tc) => (data.stringAt(tc.textId) ?? '')
+            .startsWith('Explore the rich traditions'),
       );
       expect(bodyTc.boxWidth, closeTo(535.0, 1.0));
       expect(bodyTc.boxHeight, closeTo(134.0, 1.0));
@@ -626,19 +789,25 @@ void main() {
       expect(headingTc.fontWeight, equals(700));
     });
 
-    test('Jazz Manouche preserves fixed boxWidth, boxHeight, and verticalAlign=1 (middle) on titles', () {
+    test(
+        'Jazz Manouche preserves fixed boxWidth, boxHeight, and verticalAlign=1 (middle) on titles',
+        () {
       final Uint8List riv = _readAsset('rive_mp_jazz_manouche_character.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final TextConfigData jazz = data.textConfigs.firstWhere(
-        (TextConfigData tc) => (data.stringAt(tc.textId) ?? '').trim() == 'JAZZ',
+        (TextConfigData tc) =>
+            (data.stringAt(tc.textId) ?? '').trim() == 'JAZZ',
       );
       final TextConfigData manouche = data.textConfigs.firstWhere(
         (TextConfigData tc) => data.stringAt(tc.textId) == 'MANOUCHE',
       );
       final TextConfigData pecs = data.textConfigs.firstWhere(
-        (TextConfigData tc) => (data.stringAt(tc.textId) ?? '').contains('MMXIX'),
+        (TextConfigData tc) =>
+            (data.stringAt(tc.textId) ?? '').contains('MMXIX'),
       );
       expect(jazz.boxWidth, closeTo(1227.14, 1.0));
       expect(jazz.boxHeight, closeTo(567.57, 1.0));
@@ -650,10 +819,15 @@ void main() {
       expect(pecs.boxHeight, closeTo(153.98, 1.0));
     });
 
-    test('Treasure Valley Map preserves explicit lineHeight and compiles KeyFrameString tracks', () {
-      final Uint8List riv = _readAsset('rive_mp_treasure_valley_interactive_map.riv');
+    test(
+        'Treasure Valley Map preserves explicit lineHeight and compiles KeyFrameString tracks',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_treasure_valley_interactive_map.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final TextConfigData title = data.textConfigs.firstWhere(
         (TextConfigData tc) => data.stringAt(tc.textId) == 'TREASURE VALLEY',
@@ -677,10 +851,14 @@ void main() {
       );
     });
 
-    test('Raivu FaceExpresion preserves multi-keyframe KeyFrameString tracks through optimization', () {
+    test(
+        'Raivu FaceExpresion preserves multi-keyframe KeyFrameString tracks through optimization',
+        () {
       final Uint8List riv = _readAsset('rive_mp_raivu_website_hero.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final List<TrackData> textTracks = <TrackData>[
         for (final AnimationClipData clip in data.animations)
@@ -693,16 +871,23 @@ void main() {
       expect(
         textTracks.any((TrackData tr) => tr.keyframes.length >= 3),
         isTrue,
-        reason: 'KeyFrameString multi-keyframe tracks (X -> XX -> XXX) must not be collapsed by optimizer',
+        reason:
+            'KeyFrameString multi-keyframe tracks (X -> XX -> XXX) must not be collapsed by optimizer',
       );
     });
   });
 
-  group('Task 5.2: Flexbox Layout Overhaul (Absolute Border-Box & Margins, Bottom-Up Hug, FlexWrap)', () {
-    test('Auto-Wrapping Pill Menu positions absolute container at x=24 (no right overflow), hugs pills >80px wide, and wraps across multiple rows', () {
+  group(
+      'Task 5.2: Flexbox Layout Overhaul (Absolute Border-Box & Margins, Bottom-Up Hug, FlexWrap)',
+      () {
+    test(
+        'Auto-Wrapping Pill Menu positions absolute container at x=24 (no right overflow), hugs pills >80px wide, and wraps across multiple rows',
+        () {
       final Uint8List riv = _readAsset('rive_mp_auto_wrapping_pill_menu.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final CompositionData comp = data.compositions.first;
       // Find the absolute container layout (`229` -> 452px wide) at x=24 (not 64)
@@ -715,7 +900,8 @@ void main() {
             orElse: () => null,
           );
       expect(absContainer, isNotNull,
-          reason: 'Absolute root container must anchor at border-box (24, 22), not (64, 22)');
+          reason:
+              'Absolute root container must anchor at border-box (24, 22), not (64, 22)');
 
       // Check visible pill buttons: each hugged pill background rect > 80px wide,
       // and at least 2 distinct Y rows exist from flexWrap!
@@ -742,15 +928,21 @@ void main() {
         }
       }
       expect(widePills, greaterThanOrEqualTo(4),
-          reason: 'Hugged pill buttons must expand past stale 46px to fit icon + text');
+          reason:
+              'Hugged pill buttons must expand past stale 46px to fit icon + text');
       expect(pillYRows.length, greaterThanOrEqualTo(2),
-          reason: 'flexWrap (prop 604) must wrap visible pill buttons onto >= 2 rows');
+          reason:
+              'flexWrap (prop 604) must wrap visible pill buttons onto >= 2 rows');
     });
 
-    test('Character Selection Menu positions "Choose Your Fighter..." with -mr/-mb at (630, 994)', () {
+    test(
+        'Character Selection Menu positions "Choose Your Fighter..." with -mr/-mb at (630, 994)',
+        () {
       final Uint8List riv = _readAsset('rive_mp_character_selection_menu.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final CompositionData menu = data.compositions[4];
       final NodeData textNode = menu.nodes.firstWhere(
@@ -764,10 +956,14 @@ void main() {
       expect(parent.transform.posY, closeTo(994.0, 2.0));
     });
 
-    test('Glass Battery hugs Row 2 number + "%" cleanly so text does not overlap thunderbolt', () {
+    test(
+        'Glass Battery hugs Row 2 number + "%" cleanly so text does not overlap thunderbolt',
+        () {
       final Uint8List riv = _readAsset('rive_mp_glass_battery.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final CompositionData comp = data.compositions.first;
       final NodeData row2 = comp.nodes.firstWhere(
@@ -787,12 +983,16 @@ void main() {
       expect(row2.transform.posX, greaterThan(15.0));
     });
 
-    test('Maasai hugs "Register Now >" button containers including padding and vertical margins', () {
+    test(
+        'Maasai hugs "Register Now >" button containers including padding and vertical margins',
+        () {
       final Uint8List riv = _readAsset(
         'rive_mp_maasai_inspired_event_hero_banner_concept.riv',
       );
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final CompositionData comp = data.compositions.first;
       final List<NodeData> regTexts = comp.nodes
@@ -823,10 +1023,14 @@ void main() {
   });
 
   group('Parity Rounds 1-4 Holistic Compiler Regressions', () {
-    test('Kuzu: Text.originValue (377) maps to baselineMode=0 and ListenerType::drag (12) is not mapped to pointerDown', () {
+    test(
+        'Kuzu: Text.originValue (377) maps to baselineMode=0 and ListenerType::drag (12) is not mapped to pointerDown',
+        () {
       final Uint8List riv = _readAsset('rive_mp_kuzu_kuzu_mee.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       expect(
         data.textConfigs.any((TextConfigData tc) => tc.baselineMode == 0),
@@ -845,13 +1049,19 @@ void main() {
       expect(wigHasPointerDown, isFalse);
     });
 
-    test('Treasure Valley: DashPathEffect (506/507) emits dashPattern with negated Rive dash offset', () {
-      final Uint8List riv = _readAsset('rive_mp_treasure_valley_interactive_map.riv');
+    test(
+        'Treasure Valley: DashPathEffect (506/507) emits dashPattern with negated Rive dash offset',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_treasure_valley_interactive_map.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final List<PaintData> dashedPaints = data.paints
-          .where((PaintData p) => p.dashArray != null && p.dashArray!.isNotEmpty)
+          .where(
+              (PaintData p) => p.dashArray != null && p.dashArray!.isNotEmpty)
           .toList();
       expect(dashedPaints, isNotEmpty);
       expect(
@@ -861,10 +1071,15 @@ void main() {
       );
     });
 
-    test('Character Follow: StateTransitionFlags::EnableEarlyExit (bit 5) and ElasticInterpolator (174) compile onto transitions', () {
-      final Uint8List riv = _readAsset('rive_mp_interactive_character_follow.riv');
+    test(
+        'Character Follow: StateTransitionFlags::EnableEarlyExit (bit 5) and ElasticInterpolator (174) compile onto transitions',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_interactive_character_follow.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final List<StateTransitionData> allTrs = <StateTransitionData>[
         for (final StateMachineData sm in data.stateMachines)
@@ -878,36 +1093,50 @@ void main() {
       expect(
         allTrs.any((StateTransitionData t) => t.hasElasticEasing),
         isTrue,
-        reason: 'ElasticInterpolator transitions must emit exact elastic easing',
+        reason:
+            'ElasticInterpolator transitions must emit exact elastic easing',
       );
     });
 
-    test('Glass Battery & Pill Menu: group-target ClippingShape matte preserves sub-transforms and click (lType=6) maps to PointerListenerEvent.click', () {
+    test(
+        'Glass Battery & Pill Menu: group-target ClippingShape matte preserves sub-transforms and click (lType=6) maps to PointerListenerEvent.click',
+        () {
       final Uint8List gbRiv = _readAsset('rive_mp_glass_battery.riv');
       final VectorAnimationData gbData = codec.decode(
-        compiler.compileRive(gbRiv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(gbRiv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final bool hasGroupMatte = gbData.compositions.any(
         (CompositionData c) => c.nodes.any(
-          (NodeData n) => (gbData.stringAt(n.nameId) ?? '').startsWith('__clip_matte_'),
+          (NodeData n) =>
+              (gbData.stringAt(n.nameId) ?? '').startsWith('__clip_matte_'),
         ),
       );
       expect(hasGroupMatte, isTrue);
       // In Pill Menu, click listeners (lType=6) map to PointerListenerEvent.click.
-      final Uint8List pillRiv = _readAsset('rive_mp_auto_wrapping_pill_menu.riv');
+      final Uint8List pillRiv =
+          _readAsset('rive_mp_auto_wrapping_pill_menu.riv');
       final VectorAnimationData pillData = codec.decode(
-        compiler.compileRive(pillRiv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(pillRiv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final bool clickToggleUsesClick = pillData.vmListenerActions
           .where((VmListenerActionData a) => a.op == VmActionOp.toggleBool)
-          .every((VmListenerActionData a) => a.pointerEvent == PointerListenerEvent.click);
+          .every((VmListenerActionData a) =>
+              a.pointerEvent == PointerListenerEvent.click);
       expect(clickToggleUsesClick, isTrue);
     });
 
-    test('Raivu: joystick layer insertion keeps vmTransitionConditions.layerIndex synced, LayoutComponent gets hitbox, and live cursor chain is topological', () {
+    test(
+        'Raivu: joystick layer insertion keeps vmTransitionConditions.layerIndex synced, LayoutComponent gets hitbox, and live cursor chain is topological',
+        () {
       final Uint8List riv = _readAsset('rive_mp_raivu_website_hero.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final StateMachineData sm0 = data.stateMachines[0];
       // Every VM transition condition on SM0 must reference a valid layer & transition
@@ -916,7 +1145,8 @@ void main() {
         if (vc.stateMachineIndex != 0) continue;
         expect(vc.layerIndex, greaterThanOrEqualTo(2));
         expect(vc.layerIndex, lessThan(sm0.layers.length));
-        expect(vc.transitionIndex, lessThan(sm0.layers[vc.layerIndex].transitions.length));
+        expect(vc.transitionIndex,
+            lessThan(sm0.layers[vc.layerIndex].transitions.length));
       }
       // Align listener target node must be present and valid, and factored
       // per-link clip matte compensation nodes must exist.
@@ -925,7 +1155,8 @@ void main() {
             l.event == PointerListenerEvent.pointerMove &&
             l.alignTargetNodeIndex != kNoResourceId,
       );
-      expect(alignL.targetNodeIndex, lessThan(data.compositions[0].nodes.length));
+      expect(
+          alignL.targetNodeIndex, lessThan(data.compositions[0].nodes.length));
       // Live Transform/Translation/Rotation/InverseLocal constraints must be
       // emitted in topological order with upstream cursor constraint first.
       final List<LiveConstraintData> cursorLcs = data.liveConstraints
@@ -941,33 +1172,41 @@ void main() {
           .toList();
       expect(cursorLcs.length, greaterThanOrEqualTo(4));
       expect(
-        cursorLcs.any((LiveConstraintData c) => c.kind == LiveConstraintKind.translation),
+        cursorLcs.any(
+            (LiveConstraintData c) => c.kind == LiveConstraintKind.translation),
         isTrue,
       );
       expect(
-        cursorLcs.any((LiveConstraintData c) => c.kind == LiveConstraintKind.rotation),
+        cursorLcs.any(
+            (LiveConstraintData c) => c.kind == LiveConstraintKind.rotation),
         isTrue,
       );
       expect(
-        data.liveConstraints
-            .any((LiveConstraintData c) => c.kind == LiveConstraintKind.inverseLocal),
+        data.liveConstraints.any((LiveConstraintData c) =>
+            c.kind == LiveConstraintKind.inverseLocal),
         isTrue,
       );
       expect(
         cursorLcs.first.targetNodeIndex,
         equals(alignL.alignTargetNodeIndex),
-        reason: 'Upstream cursor-following constraint must precede downstream dependents',
+        reason:
+            'Upstream cursor-following constraint must precede downstream dependents',
       );
     });
 
-    test('Dashboard: animated multi-path gradient shape emits Shape-space matte and Text.originX/Y shifts anchors', () {
+    test(
+        'Dashboard: animated multi-path gradient shape emits Shape-space matte and Text.originX/Y shifts anchors',
+        () {
       final Uint8List riv = _readAsset('rive_mp_dashboard.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.none()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.none())
+            .bytes,
       );
       final bool hasShapeGradMatte = data.compositions.any(
         (CompositionData c) => c.nodes.any(
-          (NodeData n) => (data.stringAt(n.nameId) ?? '').startsWith('__shape_grad_matte'),
+          (NodeData n) =>
+              (data.stringAt(n.nameId) ?? '').startsWith('__shape_grad_matte'),
         ),
       );
       expect(hasShapeGradMatte, isTrue);
@@ -983,10 +1222,14 @@ void main() {
       expect(hasOriginAnchor, isTrue);
     });
 
-    test('Auto-Wrapping Pill Menu: display:none clipped LayoutComponents still emit animated clip masks', () {
+    test(
+        'Auto-Wrapping Pill Menu: display:none clipped LayoutComponents still emit animated clip masks',
+        () {
       final Uint8List riv = _readAsset('rive_mp_auto_wrapping_pill_menu.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final CompositionData c0 = data.compositions[0];
       // Collapsed submenu pill containers (visible == false at rest) must still have clip masks.
@@ -996,14 +1239,19 @@ void main() {
       expect(
         hiddenMasked.length,
         greaterThanOrEqualTo(6),
-        reason: 'Collapsed display:none clipped LayoutComponents must preserve animated clip masks',
+        reason:
+            'Collapsed display:none clipped LayoutComponents must preserve animated clip masks',
       );
     });
 
-    test('Vintage Bike: ViewModelPropertyList (434) keeps VM property indices exact', () {
+    test(
+        'Vintage Bike: ViewModelPropertyList (434) keeps VM property indices exact',
+        () {
       final Uint8List riv = _readAsset('rive_mp_vintage_bike.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final bool hasDayNight = data.viewModels.any(
         (ViewModelDefData vm) => vm.properties.any(
@@ -1015,12 +1263,17 @@ void main() {
       expect(hasDayNight, isTrue);
     });
 
-    test('Interactive Sasquatich: NestedArtboardLeaf (451) resolves Flexbox layout cleanly', () {
+    test(
+        'Interactive Sasquatich: NestedArtboardLeaf (451) resolves Flexbox layout cleanly',
+        () {
       final Uint8List riv = _readAsset('rive_mp_interactive_sasquatich.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
-      final CompositionData c0 = data.compositions[data.defaultCompositionIndex];
+      final CompositionData c0 =
+          data.compositions[data.defaultCompositionIndex];
       expect(
         c0.nodes.any((NodeData n) => n.kind == NodeKind.precomp),
         isTrue,
@@ -1028,16 +1281,21 @@ void main() {
       // Joystick handleSourceId (313) nodes must be materialized for live joystick handles.
       expect(
         data.liveConstraints.any(
-          (LiveConstraintData lc) => lc.kind == LiveConstraintKind.joystickHandle,
+          (LiveConstraintData lc) =>
+              lc.kind == LiveConstraintKind.joystickHandle,
         ),
         isTrue,
       );
     });
 
-    test('Kuzu: keyed Star parametric properties bake into pathVertices morph tracks', () {
+    test(
+        'Kuzu: keyed Star parametric properties bake into pathVertices morph tracks',
+        () {
       final Uint8List riv = _readAsset('rive_mp_kuzu_kuzu_mee.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final bool hasMorphTrack = data.animations.any(
         (AnimationClipData a) => a.tracks.any(
@@ -1050,10 +1308,14 @@ void main() {
       expect(hasMorphTrack, isTrue);
     });
 
-    test('Raivu: emits live constraintStrength tracks and inverseLocal portal clip constraint', () {
+    test(
+        'Raivu: emits live constraintStrength tracks and inverseLocal portal clip constraint',
+        () {
       final Uint8List riv = _readAsset('rive_mp_raivu_website_hero.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       expect(
         data.liveConstraints.any(
@@ -1073,10 +1335,14 @@ void main() {
       );
     });
 
-    test('Auto-Wrapping Pill Menu: emits live runtime Flexbox tree, live gapY bounce track, HVAR pill widths, and preserves hidden child marginTop', () {
+    test(
+        'Auto-Wrapping Pill Menu: emits live runtime Flexbox tree, live gapY bounce track, HVAR pill widths, and preserves hidden child marginTop',
+        () {
       final Uint8List riv = _readAsset('rive_mp_auto_wrapping_pill_menu.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       // Multi-layer wrapping pill container must emit a topological liveFlexNodes tree.
       expect(data.liveFlexNodes.length, greaterThanOrEqualTo(18));
@@ -1119,12 +1385,14 @@ void main() {
         isFalse,
       );
       expect(
-        menu3On.tracks.where(
-          (TrackData t) =>
-              t.targetKind == TrackTargetKind.node &&
-              liveFlexNodeIds.contains(t.targetId) &&
-              t.property == AnimatedProperty.visible,
-        ).length,
+        menu3On.tracks
+            .where(
+              (TrackData t) =>
+                  t.targetKind == TrackTargetKind.node &&
+                  liveFlexNodeIds.contains(t.targetId) &&
+                  t.property == AnimatedProperty.visible,
+            )
+            .length,
         equals(3),
       );
 
@@ -1146,38 +1414,51 @@ void main() {
       // OpenType HVAR metrics for variable Inter wght=600 must keep
       // Check-In + Workout + Cardio + 2*gap <= 408px so row 3 matches Canonical.
       final List<LiveFlexNodeData> pills = data.liveFlexNodes
-          .where((LiveFlexNodeData lf) => lf.parentFlexIndex == data.liveFlexNodes.indexOf(wrapCard))
+          .where((LiveFlexNodeData lf) =>
+              lf.parentFlexIndex == data.liveFlexNodes.indexOf(wrapCard))
           .toList();
       expect(pills.length, equals(16));
-      final double row3Sum = pills[6].baseWidth + pills[7].baseWidth + pills[8].baseWidth + 16.0;
+      final double row3Sum =
+          pills[6].baseWidth + pills[7].baseWidth + pills[8].baseWidth + 16.0;
       expect(row3Sum, lessThanOrEqualTo(408.0));
 
       // Variable Inter font must carry isVariableWght=true.
       expect(data.fonts.single.isVariableWght, isTrue);
     });
 
-    test('Maasai: NestedArtboard speed (prop 907) and hug-width single-line text left alignment', () {
-      final Uint8List riv = _readAsset('rive_mp_maasai_inspired_event_hero_banner_concept.riv');
+    test(
+        'Maasai: NestedArtboard speed (prop 907) and hug-width single-line text left alignment',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_maasai_inspired_event_hero_banner_concept.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       // Grass blades and birds carry non-unit NestedArtboard.speed (prop 907).
       expect(
-        data.nestedStateMachines.any((NestedStateMachineData n) => (n.speed - 1.0).abs() > 0.05),
+        data.nestedStateMachines
+            .any((NestedStateMachineData n) => (n.speed - 1.0).abs() > 0.05),
         isTrue,
       );
       // "Cultural Events." inside a hug-width LayoutComponent inside a left-aligned
       // grandparent must stay left-anchored (textAlign == 0) rather than drifting right.
       final TextConfigData cultural = data.textConfigs.firstWhere(
-        (TextConfigData tc) => (data.stringAt(tc.textId) ?? '').contains('Cultural Events'),
+        (TextConfigData tc) =>
+            (data.stringAt(tc.textId) ?? '').contains('Cultural Events'),
       );
       expect(cultural.textAlign, equals(0));
     });
 
-    test('Character Selection Menu: multi-layer Flexbox emits additive flexOffsetX/Y tracks', () {
+    test(
+        'Character Selection Menu: multi-layer Flexbox emits additive flexOffsetX/Y tracks',
+        () {
       final Uint8List riv = _readAsset('rive_mp_character_selection_menu.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       expect(
         data.animations.any(
@@ -1189,10 +1470,14 @@ void main() {
       );
     });
 
-    test('Sobo: live inner feathers (skinned, split-matte, multi-path), animated IK invertDirection, constraint-target rest reset, and discrete Solo visibility gates', () {
+    test(
+        'Sobo: live inner feathers (skinned, split-matte, multi-path), animated IK invertDirection, constraint-target rest reset, and discrete Solo visibility gates',
+        () {
       final Uint8List riv = _readAsset('rive_mp_sobo.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
 
       final int idleIdx = data.compositions.indexWhere(
@@ -1214,7 +1499,9 @@ void main() {
         final String name = data.stringAt(n.nameId) ?? '';
         return name.startsWith('__inner_feather_rim_') &&
             n.effectIds.any(
-              (int id) => id < data.effects.length && isLiveInnerFeather(data.effects[id]),
+              (int id) =>
+                  id < data.effects.length &&
+                  isLiveInnerFeather(data.effects[id]),
             );
       }).toList();
       expect(liveRims.length, greaterThanOrEqualTo(20));
@@ -1282,7 +1569,8 @@ void main() {
       expect(
         foundInvertedForearmBend,
         isTrue,
-        reason: 'SOBO-Talk Talk clip must bake the inverted upward left-arm IK bend (+1.0 rad at f135)',
+        reason:
+            'SOBO-Talk Talk clip must bake the inverted upward left-arm IK bend (+1.0 rad at f135)',
       );
 
       // 5) SOBO-Motion-V02: Yes and Talk clips must emit explicit constant reset
@@ -1328,14 +1616,20 @@ void main() {
               t.valueType == KeyframeValueType.boolVal,
         ),
         isTrue,
-        reason: 'Solo eye gates in SOBO-Motion-V02 must emit discrete visible bool tracks',
+        reason:
+            'Solo eye gates in SOBO-Motion-V02 must emit discrete visible bool tracks',
       );
     });
 
-    test('Treasure Valley: IconDescriptions inherits fixed-width LayoutComponent boxWidth and bakes wrapped hug-height card reflow per KeyFrameString clip', () {
-      final Uint8List riv = _readAsset('rive_mp_treasure_valley_interactive_map.riv');
+    test(
+        'Treasure Valley: IconDescriptions inherits fixed-width LayoutComponent boxWidth and bakes wrapped hug-height card reflow per KeyFrameString clip',
+        () {
+      final Uint8List riv =
+          _readAsset('rive_mp_treasure_valley_interactive_map.riv');
       final VectorAnimationData data = codec.decode(
-        compiler.compileRive(riv, optimization: OptimizationConfig.balanced()).bytes,
+        compiler
+            .compileRive(riv, optimization: OptimizationConfig.balanced())
+            .bytes,
       );
       final int iconDescIdx = data.compositions.indexWhere(
         (CompositionData c) => data.stringAt(c.nameId) == 'IconDescriptions',
@@ -1351,12 +1645,14 @@ void main() {
         expect(
           tc.boxWidth,
           closeTo(264.0, 0.5),
-          reason: 'Fixed-width LayoutComponent parent must supply wrap boxWidth=264',
+          reason:
+              'Fixed-width LayoutComponent parent must supply wrap boxWidth=264',
         );
         expect(
           tn.transform.posX,
           closeTo(0.0, 0.5),
-          reason: 'Boxed text inside LayoutComponent must sit at pPadL (0), not center (132)',
+          reason:
+              'Boxed text inside LayoutComponent must sit at pPadL (0), not center (132)',
         );
       }
 
@@ -1386,7 +1682,8 @@ void main() {
       expect(
         sizeYTracks.length,
         greaterThanOrEqualTo(2),
-        reason: 'Both outer and inner card rects must expand for wrapped POI text',
+        reason:
+            'Both outer and inner card rects must expand for wrapped POI text',
       );
       expect(
         sizeYTracks.any(
@@ -1398,14 +1695,17 @@ void main() {
       );
     });
 
-    test('Maasai Hero Banner: asymmetric-padded hug LayoutComponent centers direct Text child across full layout width', () {
+    test(
+        'Maasai Hero Banner: asymmetric-padded hug LayoutComponent centers direct Text child across full layout width',
+        () {
       // 1. Real Maasai asset: both "Register Now     >" buttons (asymmetric
       //    pad=(62,0) dark brown button and symmetric pad=(25,25) outlined
       //    button) must keep textAlign=1 (center) and position text at pw*0.5.
       final VectorAnimationData data = codec.decode(
         compiler
             .compileRive(
-              _readAsset('rive_mp_maasai_inspired_event_hero_banner_concept.riv'),
+              _readAsset(
+                  'rive_mp_maasai_inspired_event_hero_banner_concept.riv'),
               optimization: OptimizationConfig.none(),
             )
             .bytes,
@@ -1413,7 +1713,8 @@ void main() {
       final CompositionData bg = data.compositions.first;
       final List<NodeData> regTextNodes = bg.nodes.where((NodeData n) {
         if (n.textConfigId == kNoResourceId) return false;
-        final String t = data.stringAt(data.textConfigs[n.textConfigId].textId) ?? '';
+        final String t =
+            data.stringAt(data.textConfigs[n.textConfigId].textId) ?? '';
         return t.contains('Register Now');
       }).toList();
       expect(regTextNodes.length, 2);
@@ -1424,7 +1725,8 @@ void main() {
         expect(
           tc.textAlign,
           1,
-          reason: 'Padded hug LayoutComponent must preserve Text.alignValue=center',
+          reason:
+              'Padded hug LayoutComponent must preserve Text.alignValue=center',
         );
         expect(tc.boxWidth, 0.0);
         posXs.add(tn.transform.posX);
@@ -1495,7 +1797,8 @@ void main() {
         final NodeData rectNode = comp.nodes.firstWhere(
           (NodeData n) => n.geometryIds.isNotEmpty,
         );
-        final double resolvedW = syn.geometries[rectNode.geometryIds.first].params![2];
+        final double resolvedW =
+            syn.geometries[rectNode.geometryIds.first].params![2];
         final NodeData txtNode = comp.nodes.firstWhere(
           (NodeData n) => n.kind == NodeKind.text,
         );
@@ -1509,7 +1812,8 @@ void main() {
         expect(
           txtNode.transform.posX,
           closeTo(expectedX, 0.5),
-          reason: 'riveAlign=$riveAlign must align across full layout width $resolvedW',
+          reason:
+              'riveAlign=$riveAlign must align across full layout width $resolvedW',
         );
       }
     });

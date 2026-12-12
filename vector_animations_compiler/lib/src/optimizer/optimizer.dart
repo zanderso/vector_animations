@@ -182,7 +182,8 @@ final class IrOptimizer {
         // (multi-animation state machines may intentionally hold a constant
         // pose per clip) AND the target property is actually supported.
         if (doc.animations.length == 1 && doc.stateMachines.isEmpty) {
-          return _applyConstantKeyframeToDocument(doc, track, track.keyframes.first);
+          return _applyConstantKeyframeToDocument(
+              doc, track, track.keyframes.first);
         }
         return false;
       });
@@ -445,7 +446,7 @@ final class IrOptimizer {
             _isSensitiveNormalizedProperty(track.property);
         final bool isUnitColorChannel =
             track.property == AnimatedProperty.opacity ||
-            track.property == AnimatedProperty.gradientStops;
+                track.property == AnimatedProperty.gradientStops;
         final double effectiveEps =
             (track.property == AnimatedProperty.pathVertices &&
                     vertexEpsilon > 0.0)
@@ -612,8 +613,9 @@ final class IrOptimizer {
     // hold/bezier keyframes act as pinned hard boundaries.
     int runStart = 0;
     for (int i = 0; i < kfs.length - 1; i++) {
-      final bool isLinearSeg = kfs[i].interpolation == InterpolationMode.linear &&
-          !kfs[i].hasSpatialTangents;
+      final bool isLinearSeg =
+          kfs[i].interpolation == InterpolationMode.linear &&
+              !kfs[i].hasSpatialTangents;
       if (!isLinearSeg) {
         if (i > runStart) {
           keep[runStart] = true;
@@ -658,7 +660,11 @@ final class IrOptimizer {
         final List<double>? av = a.floatListValue;
         final List<double>? bv = b.floatListValue;
         final List<double>? cv = actual.floatListValue;
-        if (av == null || bv == null || cv == null || av.length != bv.length || av.length != cv.length) {
+        if (av == null ||
+            bv == null ||
+            cv == null ||
+            av.length != bv.length ||
+            av.length != cv.length) {
           return double.infinity;
         }
         double maxE = 0.0;
@@ -801,7 +807,9 @@ final class IrOptimizer {
                   strokeCap: orig.strokeCap,
                   strokeJoin: orig.strokeJoin,
                   miterLimit: orig.miterLimit,
-                  dashArray: orig.dashArray == null ? null : List<double>.of(orig.dashArray!),
+                  dashArray: orig.dashArray == null
+                      ? null
+                      : List<double>.of(orig.dashArray!),
                   dashOffset: orig.dashOffset,
                 ),
               );
@@ -1100,8 +1108,7 @@ final class IrOptimizer {
       }
       if (g.verbs.isEmpty) continue;
 
-      final bool preserveZeroLengthDots =
-          roundOrSquareStrokedGeoms.contains(i);
+      final bool preserveZeroLengthDots = roundOrSquareStrokedGeoms.contains(i);
       final List<int> newVerbs = <int>[];
       final List<double> newCoords = <double>[];
       final List<(double, double)> mergedDropped = <(double, double)>[];
@@ -1461,11 +1468,14 @@ final class IrOptimizer {
         usedPaints.addAll(n.paintIds);
         usedEffects.addAll(n.effectIds);
         if (n.imageId != null) usedImages.add(n.imageId!);
-        if (n.motionPathGeometryId != null) usedGeoms.add(n.motionPathGeometryId!);
+        if (n.motionPathGeometryId != null) {
+          usedGeoms.add(n.motionPathGeometryId!);
+        }
         for (final IrMask m in n.masks) {
           usedGeoms.add(m.geometryId);
         }
-        if (n.textConfigId != null && n.textConfigId! < doc.textConfigs.length) {
+        if (n.textConfigId != null &&
+            n.textConfigId! < doc.textConfigs.length) {
           usedTextConfigs.add(n.textConfigId!);
           final IrTextConfig tc = doc.textConfigs[n.textConfigId!];
           if (tc.fillPaintId != null) usedPaints.add(tc.fillPaintId!);
@@ -1793,8 +1803,13 @@ final class IrOptimizer {
         /// Resolves either a leaf static `NodeKind.shape` or a single-child
         /// static `NodeKind.group` wrapping a leaf `NodeKind.shape` (the common
         /// Lottie layer -> shape structure), returning `(leaf, composedMatrix, wrappers, effIn, effOut)`.
-        (IrNode leaf, Affine2D mat, List<IrNode> wrappers, double effIn, double effOut)?
-            resolveStaticLeaf(
+        (
+          IrNode leaf,
+          Affine2D mat,
+          List<IrNode> wrappers,
+          double effIn,
+          double effOut
+        )? resolveStaticLeaf(
           IrNode root,
         ) {
           IrNode cur = root;
@@ -1869,7 +1884,8 @@ final class IrOptimizer {
           }
         }
 
-        (List<int>, List<double>, (double, double, double, double))? bakeInParent(
+        (List<int>, List<double>, (double, double, double, double))?
+            bakeInParent(
           IrNode leaf,
           Affine2D mat,
         ) {
@@ -1895,8 +1911,9 @@ final class IrOptimizer {
             if (y > maxY) maxY = y;
           }
           final IrPaint p = doc.paints[leaf.paintIds.first];
-          final double pad =
-              p.style == CodecPaintStyle.stroke ? p.strokeWidth * 0.6 + 1.0 : 0.5;
+          final double pad = p.style == CodecPaintStyle.stroke
+              ? p.strokeWidth * 0.6 + 1.0
+              : 0.5;
           return (
             pathG.verbs,
             pathG.coordinates,
@@ -1928,8 +1945,11 @@ final class IrOptimizer {
               doc.geometries[firstLeaf.geometryIds.first].fillRule;
           final double firstIn = firstRes.$4;
           final double firstOut = firstRes.$5;
-          final (List<int>, List<double>, (double, double, double, double))?
-              firstBaked = bakeInParent(firstLeaf, firstRes.$2);
+          final (
+            List<int>,
+            List<double>,
+            (double, double, double, double)
+          )? firstBaked = bakeInParent(firstLeaf, firstRes.$2);
           if (firstBaked == null) {
             i++;
             continue;
@@ -1955,8 +1975,11 @@ final class IrOptimizer {
                 !framesMatch(candRes.$5, firstOut)) {
               break;
             }
-            final (List<int>, List<double>, (double, double, double, double))?
-                candBaked = bakeInParent(candLeaf, candRes.$2);
+            final (
+              List<int>,
+              List<double>,
+              (double, double, double, double)
+            )? candBaked = bakeInParent(candLeaf, candRes.$2);
             if (candBaked == null) break;
             // Require disjoint bounding boxes so winding/alpha semantics are
             // 100% invariant to merging into a single compound Path.
@@ -2692,7 +2715,8 @@ final class IrOptimizer {
 
   int _countKeyframes(IrDocument doc) => doc.animations.fold(
         0,
-        (int s, IrAnimation a) => s +
+        (int s, IrAnimation a) =>
+            s +
             a.tracks.fold(0, (int ts, IrTrack t) => ts + t.keyframes.length),
       );
 

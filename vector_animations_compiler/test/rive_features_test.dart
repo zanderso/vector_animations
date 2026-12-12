@@ -34,19 +34,34 @@ void main() {
   group('T6.1 — Binary parser error paths, ToC hygiene & re-entrancy', () {
     test('rejects bad magic header', () {
       final Uint8List bad = Uint8List.fromList(<int>[
-        0x58, 0x58, 0x58, 0x58, 7, 0, 1, 0,
+        0x58,
+        0x58,
+        0x58,
+        0x58,
+        7,
+        0,
+        1,
+        0,
       ]);
       expect(() => compiler.compileRive(bad), throwsFormatException);
     });
 
     test('rejects major version < 7', () {
       final Uint8List old = Uint8List.fromList(<int>[
-        0x52, 0x49, 0x56, 0x45, 6, 0, 1, 0,
+        0x52,
+        0x49,
+        0x56,
+        0x45,
+        6,
+        0,
+        1,
+        0,
       ]);
       expect(() => compiler.compileRive(old), throwsFormatException);
     });
 
-    test('rejects truncated header, ToC, uint32, float32, varuint, and bytes', () {
+    test('rejects truncated header, ToC, uint32, float32, varuint, and bytes',
+        () {
       // Too short (< 8 bytes)
       expect(
         () => compiler.compileRive(Uint8List.fromList(<int>[0x52, 0x49, 0x56])),
@@ -109,9 +124,18 @@ void main() {
       expect(data.compositions.first.nodes, isNotEmpty);
     });
 
-    test('preserves arbitrary binary payloads in unknown ToC string-backed props without corruption', () {
+    test(
+        'preserves arbitrary binary payloads in unknown ToC string-backed props without corruption',
+        () {
       final Uint8List rawPayload = Uint8List.fromList(<int>[
-        0xFF, 0xFE, 0x80, 0x00, 0xC3, 0x28, 0xA0, 0xA1,
+        0xFF,
+        0xFE,
+        0x80,
+        0x00,
+        0xC3,
+        0x28,
+        0xA0,
+        0xA1,
       ]);
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
@@ -125,7 +149,9 @@ void main() {
       expect(data.stringAt(data.compositions.first.nameId), 'BinaryPropHost');
     });
 
-    test('back-to-back compiles with different artboards do not leak static state', () {
+    test(
+        'back-to-back compiles with different artboards do not leak static state',
+        () {
       final RiveBinaryWriter w1 = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(RiveTypeKey.artboard, <int, Object>{
@@ -147,8 +173,12 @@ void main() {
     });
   });
 
-  group('T6.1 — Hidden hitboxes, NestedArtboardLeaf/Layout, FireEvent, NestedRemap, Blend1DVM', () {
-    test('hidden listener hitbox emits visible=true, opacity=0.0 in BOTH Tree and DrawOrder branches', () {
+  group(
+      'T6.1 — Hidden hitboxes, NestedArtboardLeaf/Layout, FireEvent, NestedRemap, Blend1DVM',
+      () {
+    test(
+        'hidden listener hitbox emits visible=true, opacity=0.0 in BOTH Tree and DrawOrder branches',
+        () {
       for (final bool useDrawOrder in <bool>[false, true]) {
         final RiveBinaryWriter w = RiveBinaryWriter()
           ..addObject(RiveTypeKey.backboard, <int, Object>{});
@@ -237,20 +267,27 @@ void main() {
         );
         final CompositionData comp = data.compositions.first;
         final StateMachineData sm = data.stateMachines.first;
-        expect(sm.listeners, hasLength(1), reason: 'useDrawOrder=$useDrawOrder');
+        expect(sm.listeners, hasLength(1),
+            reason: 'useDrawOrder=$useDrawOrder');
         final NodeData hitbox = comp.nodes[sm.listeners.first.targetNodeIndex];
         expect(hitbox.visible, isTrue, reason: 'useDrawOrder=$useDrawOrder');
-        expect(hitbox.opacity, closeTo(0.0, 1e-6), reason: 'useDrawOrder=$useDrawOrder');
-        expect(hitbox.geometryIds, isNotEmpty, reason: 'useDrawOrder=$useDrawOrder');
+        expect(hitbox.opacity, closeTo(0.0, 1e-6),
+            reason: 'useDrawOrder=$useDrawOrder');
+        expect(hitbox.geometryIds, isNotEmpty,
+            reason: 'useDrawOrder=$useDrawOrder');
         expect(
-          comp.nodes.any((NodeData n) => data.stringAt(n.nameId) == 'DeadHidden'),
+          comp.nodes
+              .any((NodeData n) => data.stringAt(n.nameId) == 'DeadHidden'),
           isFalse,
-          reason: 'Unreferenced hidden shape should remain omitted (useDrawOrder=$useDrawOrder)',
+          reason:
+              'Unreferenced hidden shape should remain omitted (useDrawOrder=$useDrawOrder)',
         );
       }
     });
 
-    test('root-level NestedArtboardLeaf (451) and NestedArtboardLayout (452) with omitted parentId are preserved', () {
+    test(
+        'root-level NestedArtboardLeaf (451) and NestedArtboardLayout (452) with omitted parentId are preserved',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         // Artboard 0 (Main)
@@ -291,7 +328,9 @@ void main() {
       expect(precomps.every((NodeData n) => n.precompIndex == 1), isTrue);
     });
 
-    test('StateMachineFireEvent (tk=169), KeyFrameCallback events, same-artboard event listeners & nestedEvent VM actions compile cleanly', () {
+    test(
+        'StateMachineFireEvent (tk=169), KeyFrameCallback events, same-artboard event listeners & nestedEvent VM actions compile cleanly',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         // ViewModel 0 with 1 number property (0: "score")
@@ -435,19 +474,25 @@ void main() {
       // Timeline event
       expect(data.animations[0].events, hasLength(1));
       expect(data.animations[0].events.first.frame, closeTo(15.0, 1e-4));
-      expect(data.stringAt(data.animations[0].events.first.nameId), 'OnTimelineBeat');
+      expect(data.stringAt(data.animations[0].events.first.nameId),
+          'OnTimelineBeat');
 
       // State & Transition fire events
       final StateMachineLayerData layer = data.stateMachines.first.layers.first;
       final StateData st1 = layer.states[1];
-      expect(st1.enterEventNameIds.map(data.stringAt), equals(<String>['OnEnterEv']));
-      expect(st1.exitEventNameIds.map(data.stringAt), equals(<String>['OnExitEv']));
+      expect(st1.enterEventNameIds.map(data.stringAt),
+          equals(<String>['OnEnterEv']));
+      expect(st1.exitEventNameIds.map(data.stringAt),
+          equals(<String>['OnExitEv']));
       final StateTransitionData tr12 = layer.transitions[1];
-      expect(tr12.startEventNameIds.map(data.stringAt), equals(<String>['OnTransStart']));
-      expect(tr12.endEventNameIds.map(data.stringAt), equals(<String>['OnTransEnd']));
+      expect(tr12.startEventNameIds.map(data.stringAt),
+          equals(<String>['OnTransStart']));
+      expect(tr12.endEventNameIds.map(data.stringAt),
+          equals(<String>['OnTransEnd']));
 
       // Same-artboard event listener (targetNodeIndex == 0)
-      final StateMachineListenerData evListener = data.stateMachines.first.listeners.single;
+      final StateMachineListenerData evListener =
+          data.stateMachines.first.listeners.single;
       expect(evListener.targetNodeIndex, 0);
       expect(data.stringAt(evListener.listenEventNameId), 'OnTimelineBeat');
       expect(evListener.inputIndex, 1);
@@ -460,7 +505,9 @@ void main() {
       expect(vmAct.numberValue, closeTo(42.0, 1e-4));
     });
 
-    test('NestedRemapAnimation (tk=98) scales normalized time by child target animation duration and honors animationId', () {
+    test(
+        'NestedRemapAnimation (tk=98) scales normalized time by child target animation duration and honors animationId',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         // Artboard 0 (Parent): 1s animation (60 frames @ 60fps)
@@ -533,7 +580,9 @@ void main() {
       // Child Anim 1 is global animation index 2 (0=Drive, 1=Short, 2=Long)
       expect(precomp.precompIndex, 1);
       expect(precomp.precompAnimationIndex, 2);
-      expect(data.stringAt(data.animations[precomp.precompAnimationIndex].nameId), 'Long');
+      expect(
+          data.stringAt(data.animations[precomp.precompAnimationIndex].nameId),
+          'Long');
 
       // timeRemap track must scale 1.0 by CHILD target duration (120 / 30 = 4.0s), NOT parent (1.0s)!
       final TrackData remapTrack = data.animations[0].tracks.singleWhere(
@@ -543,7 +592,9 @@ void main() {
       expect(remapTrack.keyframes.last.scalarValue, closeTo(4.0, 1e-4));
     });
 
-    test('BlendState1DViewModel (tk=528) preserves blendVmPath when enableExitTime is set', () {
+    test(
+        'BlendState1DViewModel (tk=528) preserves blendVmPath when enableExitTime is set',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(435, <int, Object>{557: 'VM'})
@@ -615,8 +666,12 @@ void main() {
     });
   });
 
-  group('T6.2 — Constraints (Transform TRS, Scale, Clamps, 3-Bone IK, Distance) & BlendDirect & Click', () {
-    test('baked TransformConstraint (tk=83) 180 deg at strength=0.5 preserves scale 1.0 and honors originX/originY', () {
+  group(
+      'T6.2 — Constraints (Transform TRS, Scale, Clamps, 3-Bone IK, Distance) & BlendDirect & Click',
+      () {
+    test(
+        'baked TransformConstraint (tk=83) 180 deg at strength=0.5 preserves scale 1.0 and honors originX/originY',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(RiveTypeKey.artboard, <int, Object>{
@@ -719,7 +774,9 @@ void main() {
       expect(math.sqrt(dx * dx + dy * dy), closeTo(30.0, 1e-3));
     });
 
-    test('emits live Transform, Scale, clamped/negative Translation & Rotation, 3-bone IK, and space-flagged Distance constraints', () {
+    test(
+        'emits live Transform, Scale, clamped/negative Translation & Rotation, 3-bone IK, and space-flagged Distance constraints',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(RiveTypeKey.artboard, <int, Object>{
@@ -893,7 +950,9 @@ void main() {
       expect((distLc.flags & 16) != 0, isTrue); // srcLocal
     });
 
-    test('ListenerType.click (6) and BlendStateDirect additive bit + blendSource==2 VM mix compile and roundtrip', () {
+    test(
+        'ListenerType.click (6) and BlendStateDirect additive bit + blendSource==2 VM mix compile and roundtrip',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(435, <int, Object>{557: 'VM'})
@@ -961,11 +1020,14 @@ void main() {
       expect(bd.blendChildren, hasLength(1));
       expect(bd.blendChildren.first.mixVmPath, equals(<int>[0, 0]));
 
-      final StateMachineListenerData clickL = data.stateMachines.first.listeners.single;
+      final StateMachineListenerData clickL =
+          data.stateMachines.first.listeners.single;
       expect(clickL.event, PointerListenerEvent.click);
     });
 
-    test('unconfigured event listener (lType == 5 without eventId or empty name) is never miscompiled as pointerUp', () {
+    test(
+        'unconfigured event listener (lType == 5 without eventId or empty name) is never miscompiled as pointerUp',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(RiveTypeKey.artboard, <int, Object>{
@@ -1008,7 +1070,8 @@ void main() {
       expect(
         data.stateMachines.first.listeners,
         isEmpty,
-        reason: 'Unconfigured event listeners must never emit pointerUp listeners',
+        reason:
+            'Unconfigured event listeners must never emit pointerUp listeners',
       );
     });
   });

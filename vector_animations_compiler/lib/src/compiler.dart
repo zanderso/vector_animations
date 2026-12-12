@@ -300,10 +300,7 @@ final class VectorAnimationCompiler {
   static int _readU16Le(Uint8List b, int off) => b[off] | (b[off + 1] << 8);
 
   static int _readU32Le(Uint8List b, int off) =>
-      b[off] |
-      (b[off + 1] << 8) |
-      (b[off + 2] << 16) |
-      (b[off + 3] << 24);
+      b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24);
 
   /// Scans ZIP directory entry names directly (without decompressing entries)
   /// to detect SVGA 1.x archives containing `movie.spec`.
@@ -367,7 +364,9 @@ final class VectorAnimationCompiler {
       final int extraLen = _readU16Le(bytes, pos + 28);
       if (pos + 30 + nameLen > len) break;
       if (matchesMovieSpec(pos + 30, nameLen)) return true;
-      if ((flags & 0x08) != 0) break; // Streaming data descriptor; sizes unknown
+      if ((flags & 0x08) != 0) {
+        break; // Streaming data descriptor; sizes unknown
+      }
       final int nextPos = pos + 30 + nameLen + extraLen + compSize;
       if (nextPos <= pos || nextPos > len) break;
       pos = nextPos;
@@ -967,8 +966,25 @@ final class VectorAnimationCompiler {
           ..writeAsBytesSync(img.bytes);
         final File outFile = File('${tmpDir.path}/out_$i.webp');
         final List<String> cwebpArgs = q >= 100
-            ? <String>['-quiet', '-lossless', '-z', '9', inFile.path, '-o', outFile.path]
-            : <String>['-quiet', '-q', '$q', '-m', '6', inFile.path, '-o', outFile.path];
+            ? <String>[
+                '-quiet',
+                '-lossless',
+                '-z',
+                '9',
+                inFile.path,
+                '-o',
+                outFile.path
+              ]
+            : <String>[
+                '-quiet',
+                '-q',
+                '$q',
+                '-m',
+                '6',
+                inFile.path,
+                '-o',
+                outFile.path
+              ];
         bool ok = false;
         try {
           final ProcessResult r = Process.runSync(cwebpExecutable, cwebpArgs);
@@ -976,9 +992,15 @@ final class VectorAnimationCompiler {
         } on ProcessException {
           try {
             final List<String> magickArgs = q >= 100
-                ? <String>[inFile.path, '-define', 'webp:lossless=true', outFile.path]
+                ? <String>[
+                    inFile.path,
+                    '-define',
+                    'webp:lossless=true',
+                    outFile.path
+                  ]
                 : <String>[inFile.path, '-quality', '$q', outFile.path];
-            final ProcessResult r = Process.runSync(magickExecutable, magickArgs);
+            final ProcessResult r =
+                Process.runSync(magickExecutable, magickArgs);
             ok = r.exitCode == 0 && outFile.existsSync();
           } on ProcessException {
             warnings?.add(

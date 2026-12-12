@@ -1041,9 +1041,8 @@ final class VectorAnimationsCodec {
     final Uint8List rawPayload = payload.takeBytes();
     final Uint8List finalPayload =
         compress ? zlibCompress(rawPayload) : rawPayload;
-    final Uint8List trailerBytes = useTrailer
-        ? rawImageTrailerBytes.takeBytes()
-        : Uint8List(0);
+    final Uint8List trailerBytes =
+        useTrailer ? rawImageTrailerBytes.takeBytes() : Uint8List(0);
 
     // 12-byte outer header: magic(4) + version(1) + flags(2) + reserved(1) +
     // uncompressedPayloadSize(4), followed by optional 4-byte compressed
@@ -1349,8 +1348,7 @@ final class VectorAnimationsCodec {
               case GeometryKind.uvMesh:
                 final Float32List coords =
                     buf.getFloatList(halfPrecision: false);
-                final Float32List uvs =
-                    buf.getFloatList(halfPrecision: false);
+                final Float32List uvs = buf.getFloatList(halfPrecision: false);
                 final int idxCount = buf.getVarUint();
                 buf.requireCount(idxCount, minBytesPerItem: 1);
                 final Uint16List idx = Uint16List(idxCount);
@@ -1503,7 +1501,8 @@ final class VectorAnimationsCodec {
           final int count = buf.getVarUint();
           buf.requireCount(count, minBytesPerItem: 2);
           final List<(int, int, int, double, List<TextRunData>)> extras =
-              List<(int, int, int, double, List<TextRunData>)>.generate(count, (_) {
+              List<(int, int, int, double, List<TextRunData>)>.generate(count,
+                  (_) {
             final int bmByte = buf.getUint8();
             final int baselineMode = bmByte & 0x03;
             final int verticalAlign = (bmByte >> 2) & 0x03;
@@ -1870,7 +1869,8 @@ final class VectorAnimationsCodec {
           });
           final int instCount = buf.getVarUint();
           buf.requireCount(instCount, minBytesPerItem: 4);
-          viewModelInstances = List<ViewModelInstanceData>.generate(instCount, (_) {
+          viewModelInstances =
+              List<ViewModelInstanceData>.generate(instCount, (_) {
             final int nameId = buf.getUint16();
             final int vmIndex = buf.getVarUint();
             final int valCount = buf.getVarUint();
@@ -2108,15 +2108,15 @@ final class VectorAnimationsCodec {
         case SectionTag.nestedStateMachines:
           final int count = buf.getVarUint();
           buf.requireCount(count, minBytesPerItem: 5);
-          nestedStateMachines = List<NestedStateMachineData>.generate(count, (_) {
+          nestedStateMachines =
+              List<NestedStateMachineData>.generate(count, (_) {
             final int compIdx = buf.getVarUint();
             final int precompNid = buf.getVarUint();
             final int targetSm = buf.getVarUint();
             final int bpHeader = buf.getVarUint();
             final bool hasSpeed = (bpHeader & 0x40) != 0;
-            final int bpLen = (bpHeader & 0x80) != 0
-                ? buf.getVarUint()
-                : (bpHeader & 0x3F);
+            final int bpLen =
+                (bpHeader & 0x80) != 0 ? buf.getVarUint() : (bpHeader & 0x3F);
             buf.requireCount(bpLen, minBytesPerItem: 2);
             Uint16List? bp;
             if (bpLen > 0) {
@@ -2321,7 +2321,8 @@ final class VectorAnimationsCodec {
             );
           });
         default:
-          throw FormatException('Unknown VANIM section tag: 0x${tag.toRadixString(16)}');
+          throw FormatException(
+              'Unknown VANIM section tag: 0x${tag.toRadixString(16)}');
       }
     }
 
@@ -2500,9 +2501,8 @@ final class VectorAnimationsCodec {
     final CodecBlendMode blendMode = (mask & (1 << 4)) != 0
         ? _readEnum(buf, CodecBlendMode.values, 'CodecBlendMode')
         : CodecBlendMode.srcOver;
-    final TransformData transform = (mask & (1 << 5)) != 0
-        ? _readTransform(buf)
-        : TransformData.identity;
+    final TransformData transform =
+        (mask & (1 << 5)) != 0 ? _readTransform(buf) : TransformData.identity;
 
     MatteMode matteMode = MatteMode.none;
     int matteSource = -1;
@@ -2826,8 +2826,8 @@ final class VectorAnimationsCodec {
             floatListSig != null &&
             vals != null &&
             vals.length >= 4) {
-          pooledIdx = poolIndexBySig[
-              floatListSig(vals, useQuant: useQuantDelta)];
+          pooledIdx =
+              poolIndexBySig[floatListSig(vals, useQuant: useQuantDelta)];
         }
       }
       final int kfFlags = kf.interpolation.index |
@@ -2971,8 +2971,8 @@ final class VectorAnimationsCodec {
       (_) {
         final double frame = buf.getFloat32();
         final int kfFlags = buf.getUint8();
-        final InterpolationMode interp =
-            _enumAt(kfFlags & 0x07, InterpolationMode.values, 'InterpolationMode');
+        final InterpolationMode interp = _enumAt(
+            kfFlags & 0x07, InterpolationMode.values, 'InterpolationMode');
         final bool hasSpatial = (kfFlags & 0x08) != 0;
         final bool isPooledFloatList = (kfFlags & 0x10) != 0;
         final bool isRestFloatList = (kfFlags & 0x20) != 0;
@@ -3162,7 +3162,8 @@ final class VectorAnimationsCodec {
         final bool hasBlendVmPath =
             st.blendVmPath != null && st.blendVmPath!.isNotEmpty;
         final bool hasChildVmPaths = st.blendChildren.any(
-          (Blend1DChildData c) => c.mixVmPath != null && c.mixVmPath!.isNotEmpty,
+          (Blend1DChildData c) =>
+              c.mixVmPath != null && c.mixVmPath!.isNotEmpty,
         );
         final int stateExtFlags = (st.blendAdditive ? 1 : 0) |
             (st.enterEventNameIds.isNotEmpty ? 2 : 0) |
@@ -3344,8 +3345,7 @@ final class VectorAnimationsCodec {
       final int layerNameId = buf.getUint16();
       final int stateCount = buf.getVarUint();
       buf.requireCount(stateCount, minBytesPerItem: 3);
-      final List<StateData> states =
-          List<StateData>.generate(stateCount, (_) {
+      final List<StateData> states = List<StateData>.generate(stateCount, (_) {
         final int kindByte = buf.getUint8();
         final StateKind kind =
             _enumAt(kindByte & 0x1F, StateKind.values, 'StateKind');

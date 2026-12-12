@@ -260,7 +260,8 @@ VectorAnimationData _buildWrappingPillRowDoc({bool multiRun = false}) {
           baselineMode: 1,
           runs: <TextRunData>[
             TextRunData(textId: 5, fontSize: 16.0, fillPaintId: 0), // "Score: "
-            TextRunData(textId: 3, fontSize: 16.0, fillPaintId: 0), // bound run 1
+            TextRunData(
+                textId: 3, fontSize: 16.0, fillPaintId: 0), // bound run 1
             TextRunData(textId: 6, fontSize: 16.0, fillPaintId: 0), // " pts"
           ],
         )
@@ -381,7 +382,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('General Dynamic Runtime Flexbox Text Reflow (Rive Spec)', () {
-    test('ViewModel string mutation wraps multi-line text, expands hug-height card upward from bottom anchor, and shifts sibling down', () async {
+    test(
+        'ViewModel string mutation wraps multi-line text, expands hug-height card upward from bottom anchor, and shifts sibling down',
+        () async {
       final CompiledAnimation anim =
           await _compile(_buildBottomAnchoredCardDoc());
       final AnimationEvaluator eval = AnimationEvaluator(anim);
@@ -451,9 +454,10 @@ void main() {
       expect(eval.nodeStatesByComp[0][5].posY, closeTo(shortFooterY, 0.5));
     });
 
-    test('ViewModel string mutation grows hug-width pill, re-centers text, and wraps sibling onto row 2', () async {
-      final CompiledAnimation anim =
-          await _compile(_buildWrappingPillRowDoc());
+    test(
+        'ViewModel string mutation grows hug-width pill, re-centers text, and wraps sibling onto row 2',
+        () async {
+      final CompiledAnimation anim = await _compile(_buildWrappingPillRowDoc());
       final AnimationEvaluator eval = AnimationEvaluator(anim);
 
       eval.evaluateClip(0, 0.0);
@@ -488,7 +492,9 @@ void main() {
       expect(eval.geometryParamOverrides[0]![3], closeTo(32.0, 0.5));
     });
 
-    test('Multi-run TextConfigData.runs dynamically grows hug-width container when bound run changes', () async {
+    test(
+        'Multi-run TextConfigData.runs dynamically grows hug-width container when bound run changes',
+        () async {
       final CompiledAnimation anim =
           await _compile(_buildWrappingPillRowDoc(multiRun: true));
       final AnimationEvaluator eval = AnimationEvaluator(anim);
@@ -504,7 +510,9 @@ void main() {
       expect(bigW, greaterThan(smallW + 50.0));
     });
 
-    test('Responsive root resize (setLiveFlexRootSize / clearLiveFlexRootSize) re-wraps fill-width text and invalidates render cache', () async {
+    test(
+        'Responsive root resize (setLiveFlexRootSize / clearLiveFlexRootSize) re-wraps fill-width text and invalidates render cache',
+        () async {
       final VectorAnimationData respDoc = VectorAnimationData(
         width: 360,
         height: 360,
@@ -555,7 +563,8 @@ void main() {
                 geometryIds: <int>[0],
                 paintIds: <int>[0],
               ),
-              NodeData(id: 3, kind: NodeKind.text, parentIndex: 1, textConfigId: 0),
+              NodeData(
+                  id: 3, kind: NodeKind.text, parentIndex: 1, textConfigId: 0),
             ],
           ),
         ],
@@ -605,7 +614,8 @@ void main() {
       final double narrowH = respEval.geometryParamOverrides[0]![3];
       expect(respEval.liveTextBoxWidths[(0, 3)], closeTo(116.0, 0.5));
       expect(narrowH, greaterThan(wideH + 60.0));
-      final Uint8List respNarrowRgba = await _renderRgba(respRenderer, 360, 360);
+      final Uint8List respNarrowRgba =
+          await _renderRgba(respRenderer, 360, 360);
 
       expect(respNarrowRgba, isNot(equals(respWideRgba)));
       expect(
@@ -621,7 +631,9 @@ void main() {
       );
     });
 
-    test('Programmatic setTextRunOverride persists across evaluateClip and triggers immediate reflow', () async {
+    test(
+        'Programmatic setTextRunOverride persists across evaluateClip and triggers immediate reflow',
+        () async {
       final CompiledAnimation anim =
           await _compile(_buildBottomAnchoredCardDoc());
       final AnimationEvaluator eval = AnimationEvaluator(anim);
@@ -646,7 +658,9 @@ void main() {
       expect(eval.geometryParamOverrides[0]![3], closeTo(baseH, 0.5));
     });
 
-    test('Asymmetric-padded hug-width LiveFlex text leaf aligns across full layout width', () async {
+    test(
+        'Asymmetric-padded hug-width LiveFlex text leaf aligns across full layout width',
+        () async {
       for (final int textAlign in const <int>[0, 1, 2]) {
         final VectorAnimationData doc = VectorAnimationData(
           width: 400.0,
@@ -667,7 +681,8 @@ void main() {
           geometries: <GeometryData>[
             GeometryData(
               kind: GeometryKind.rect,
-              params: Float32List.fromList(<double>[0.0, 0.0, 100.0, 48.0, 8.0]),
+              params:
+                  Float32List.fromList(<double>[0.0, 0.0, 100.0, 48.0, 8.0]),
             ),
           ],
           textConfigs: <TextConfigData>[

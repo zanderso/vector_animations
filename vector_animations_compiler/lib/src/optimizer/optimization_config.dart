@@ -243,12 +243,9 @@ final class OptimizationConfig {
         useDeltaPaths: useDeltaPaths ?? this.useDeltaPaths,
         useDeltaFloatLists: useDeltaFloatLists ?? this.useDeltaFloatLists,
         useFastEasingHints: useFastEasingHints ?? this.useFastEasingHints,
-        pruneUnusedArtboards:
-            pruneUnusedArtboards ?? this.pruneUnusedArtboards,
-        embeddedImageFormat:
-            embeddedImageFormat ?? this.embeddedImageFormat,
-        embeddedImageQuality:
-            embeddedImageQuality ?? this.embeddedImageQuality,
+        pruneUnusedArtboards: pruneUnusedArtboards ?? this.pruneUnusedArtboards,
+        embeddedImageFormat: embeddedImageFormat ?? this.embeddedImageFormat,
+        embeddedImageQuality: embeddedImageQuality ?? this.embeddedImageQuality,
       );
 
   /// Error tolerance for keyframe reduction.
@@ -368,8 +365,7 @@ final class OptimizationReport {
   final List<String> passesRun;
 
   @override
-  String toString() =>
-      'OptimizationReport(goal=${goal.name}, '
+  String toString() => 'OptimizationReport(goal=${goal.name}, '
       'nodes=$nodesBefore->$nodesAfter, '
       'tracks=$tracksBefore->$tracksAfter, '
       'keyframes=$keyframesBefore->$keyframesAfter, '

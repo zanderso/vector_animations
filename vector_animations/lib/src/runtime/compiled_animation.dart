@@ -391,8 +391,7 @@ final class CompiledAnimation {
       if (descRatio != null && descRatio > 0.0 && descRatio < 2.5) {
         fontDescentRatioByFamily[fam] = descRatio;
       }
-      final bool isVar =
-          fa.isVariableWght ?? _hasTtfVariableWght(fa.bytes);
+      final bool isVar = fa.isVariableWght ?? _hasTtfVariableWght(fa.bytes);
       if (isVar) {
         variableWghtFontFamilies.add(fam);
       }
@@ -591,8 +590,9 @@ final class CompiledAnimation {
     if (tc.runs.isNotEmpty) {
       for (int ri = 0; ri < tc.runs.length; ri++) {
         final TextRunData r = tc.runs[ri];
-        final String runText =
-            textRunOverrides[(textConfigId, ri)] ?? data.stringAt(r.textId) ?? '';
+        final String runText = textRunOverrides[(textConfigId, ri)] ??
+            data.stringAt(r.textId) ??
+            '';
         if (runText.isEmpty) continue;
         hasAnyText = true;
         final String? rFamily = data.stringAt(
@@ -674,15 +674,15 @@ final class CompiledAnimation {
         if (ascR != null && descR != null && ascR + descR > 1e-6) {
           final double rawAsc = ascR * tc.fontSize;
           final double baseline0 = rawAsc > lhPx ? lhPx : rawAsc;
-          measuredH =
-              baseline0 + (lineCount - 1) * lhPx + lhPx * (descR / (ascR + descR));
+          measuredH = baseline0 +
+              (lineCount - 1) * lhPx +
+              lhPx * (descR / (ascR + descR));
         } else if (metrics.isNotEmpty) {
           final ui.LineMetrics first = metrics.first;
           final ui.LineMetrics last = metrics.last;
           final double rawSpan = last.unscaledAscent + last.descent;
-          final double effDesc = rawSpan > 1e-3
-              ? lhPx * (last.descent / rawSpan)
-              : last.descent;
+          final double effDesc =
+              rawSpan > 1e-3 ? lhPx * (last.descent / rawSpan) : last.descent;
           final double baseline0 =
               first.unscaledAscent > lhPx ? lhPx : first.unscaledAscent;
           measuredH = baseline0 + (lineCount - 1) * lhPx + effDesc;
@@ -912,10 +912,22 @@ ui.Shader? buildShaderFromData(
   if (shader.transform != null && shader.transform!.length == 6) {
     final Float32List m = shader.transform!;
     mat4 = Float64List.fromList(<double>[
-      m[0], m[1], 0, 0,
-      m[2], m[3], 0, 0,
-      0, 0, 1, 0,
-      m[4], m[5], 0, 1,
+      m[0],
+      m[1],
+      0,
+      0,
+      m[2],
+      m[3],
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      m[4],
+      m[5],
+      0,
+      1,
     ]);
   }
 

@@ -93,12 +93,12 @@ Map<String, Object?> _staticProp(Object value, {String? sid}) =>
     };
 
 Map<String, Object?> _defaultKs({Object? p}) => <String, Object?>{
-  'a': _staticProp(<double>[0, 0, 0]),
-  'p': p ?? _staticProp(<double>[100, 100, 0]),
-  's': _staticProp(<double>[100, 100, 100]),
-  'r': _staticProp(0),
-  'o': _staticProp(100),
-};
+      'a': _staticProp(<double>[0, 0, 0]),
+      'p': p ?? _staticProp(<double>[100, 100, 0]),
+      's': _staticProp(<double>[100, 100, 100]),
+      'r': _staticProp(0),
+      'o': _staticProp(100),
+    };
 
 Map<String, Object?> _simpleLottie({
   String nm = 'Anim',
@@ -115,49 +115,50 @@ Map<String, Object?> _simpleLottie({
   List<Object?>? assets,
   Map<String, Object?>? slots,
   List<Object?>? markers,
-}) => <String, Object?>{
-  'v': '5.10.0',
-  'fr': fr,
-  'ip': ip,
-  'op': op,
-  'w': w,
-  'h': h,
-  'nm': nm,
-  'ddd': 0,
-  'assets': assets ?? <Object?>[],
-  if (slots != null) 'slots': slots,
-  if (markers != null) 'markers': markers,
-  'layers': <Object?>[
+}) =>
     <String, Object?>{
-      'ddd': 0,
-      'ind': 1,
-      'ty': 4,
-      'nm': layerName,
-      'sr': 1,
-      'ks': _defaultKs(p: posProp),
+      'v': '5.10.0',
+      'fr': fr,
       'ip': ip,
       'op': op,
-      'st': ip,
-      'shapes': <Object?>[
+      'w': w,
+      'h': h,
+      'nm': nm,
+      'ddd': 0,
+      'assets': assets ?? <Object?>[],
+      if (slots != null) 'slots': slots,
+      if (markers != null) 'markers': markers,
+      'layers': <Object?>[
         <String, Object?>{
-          'ty': 'rc',
-          'nm': 'Rect',
-          'p': _staticProp(<double>[0, 0]),
-          's': _staticProp(<double>[60, 60]),
-          'r': _staticProp(0),
+          'ddd': 0,
+          'ind': 1,
+          'ty': 4,
+          'nm': layerName,
+          'sr': 1,
+          'ks': _defaultKs(p: posProp),
+          'ip': ip,
+          'op': op,
+          'st': ip,
+          'shapes': <Object?>[
+            <String, Object?>{
+              'ty': 'rc',
+              'nm': 'Rect',
+              'p': _staticProp(<double>[0, 0]),
+              's': _staticProp(<double>[60, 60]),
+              'r': _staticProp(0),
+            },
+            <String, Object?>{
+              'ty': 'fl',
+              'nm': 'Fill',
+              'c': _staticProp(color, sid: colorSid),
+              'o': _staticProp(100),
+              'r': 1,
+            },
+          ],
         },
-        <String, Object?>{
-          'ty': 'fl',
-          'nm': 'Fill',
-          'c': _staticProp(color, sid: colorSid),
-          'o': _staticProp(100),
-          'r': 1,
-        },
+        ...?extraLayers,
       ],
-    },
-    ...?extraLayers,
-  ],
-};
+    };
 
 VectorAnimationData _roundTrip(IrDocument doc) {
   const CodecEmitter emitter = CodecEmitter();
@@ -169,7 +170,9 @@ void main() {
   const LottieFrontend frontend = LottieFrontend();
 
   group('T5.3: dotLottie v1 animations[] playback flags', () {
-    test('lowers speed, loop, direction: -1, and playMode bounce/normal into IrAnimation', () {
+    test(
+        'lowers speed, loop, direction: -1, and playMode bounce/normal into IrAnimation',
+        () {
       final Uint8List zip = _zipEntries(<String, Object>{
         'manifest.json': <String, Object?>{
           'version': '1.0',
@@ -209,12 +212,14 @@ void main() {
       final DotLottieManifest? manifest = frontend.inspectDotLottie(zip);
       expect(manifest, isNotNull);
       expect(manifest!.version, equals('1.0'));
-      expect(manifest.animationConfigsById['fast_rev']!.effectiveSpeed, closeTo(-2.5, 1e-6));
+      expect(manifest.animationConfigsById['fast_rev']!.effectiveSpeed,
+          closeTo(-2.5, 1e-6));
       expect(
         manifest.animationConfigsById['fast_rev']!.effectiveLoopMode,
         equals(AnimationLoopMode.oneShot),
       );
-      expect(manifest.animationConfigsById['bouncer']!.effectiveSpeed, closeTo(1.5, 1e-6));
+      expect(manifest.animationConfigsById['bouncer']!.effectiveSpeed,
+          closeTo(1.5, 1e-6));
       expect(
         manifest.animationConfigsById['bouncer']!.effectiveLoopMode,
         equals(AnimationLoopMode.pingPong),
@@ -249,14 +254,20 @@ void main() {
       expect(decoded.animations[0].speed, closeTo(-2.5, 1e-4));
       expect(decoded.animations[0].loopMode, equals(AnimationLoopMode.oneShot));
       expect(decoded.animations[1].speed, closeTo(1.5, 1e-4));
-      expect(decoded.animations[1].loopMode, equals(AnimationLoopMode.pingPong));
+      expect(
+          decoded.animations[1].loopMode, equals(AnimationLoopMode.pingPong));
       expect(decoded.animations[3].speed, closeTo(-1.0, 1e-4));
-      expect(decoded.animations[3].loopMode, equals(AnimationLoopMode.pingPong));
+      expect(
+          decoded.animations[3].loopMode, equals(AnimationLoopMode.pingPong));
     });
   });
 
-  group('T5.3: dotLottie v2 initial.theme, slots precedence & Gradient/Image/Text theme rules', () {
-    test('honors top-level initial.theme, per-animation themes fallback, and overrides Lottie slots', () {
+  group(
+      'T5.3: dotLottie v2 initial.theme, slots precedence & Gradient/Image/Text theme rules',
+      () {
+    test(
+        'honors top-level initial.theme, per-animation themes fallback, and overrides Lottie slots',
+        () {
       final Uint8List zip = _zipEntries(<String, Object>{
         'manifest.json': <String, Object?>{
           'version': '2',
@@ -370,7 +381,9 @@ void main() {
       expect(fallbackDoc.paints.first.color, equals(0xFF00FF00));
     });
 
-    test('applies Gradient (linear/radial static & animated), Image, and Text theme rules', () {
+    test(
+        'applies Gradient (linear/radial static & animated), Image, and Text theme rules',
+        () {
       final Uint8List origPng = _makePng(40, 40);
       final Uint8List themedArchivePng = _makePng(180, 90);
       final Uint8List themedDataUriPng = _makePng(64, 128);
@@ -545,9 +558,18 @@ void main() {
             'id': 'bg_gradient',
             'type': 'Gradient',
             'value': <Object?>[
-              <String, Object?>{'color': <double>[1, 0, 0], 'offset': 0.0},
-              <String, Object?>{'color': <double>[0, 1, 0, 0.5], 'offset': 0.5},
-              <String, Object?>{'color': <double>[0, 0, 1], 'offset': 1.0},
+              <String, Object?>{
+                'color': <double>[1, 0, 0],
+                'offset': 0.0
+              },
+              <String, Object?>{
+                'color': <double>[0, 1, 0, 0.5],
+                'offset': 0.5
+              },
+              <String, Object?>{
+                'color': <double>[0, 0, 1],
+                'offset': 1.0
+              },
             ],
           },
           // Animated radial gradient keyframes
@@ -558,15 +580,27 @@ void main() {
               <String, Object?>{
                 'frame': 0,
                 'value': <Object?>[
-                  <String, Object?>{'color': <double>[1, 0, 0], 'offset': 0.0},
-                  <String, Object?>{'color': <double>[1, 1, 0], 'offset': 1.0},
+                  <String, Object?>{
+                    'color': <double>[1, 0, 0],
+                    'offset': 0.0
+                  },
+                  <String, Object?>{
+                    'color': <double>[1, 1, 0],
+                    'offset': 1.0
+                  },
                 ],
               },
               <String, Object?>{
                 'frame': 60,
                 'value': <Object?>[
-                  <String, Object?>{'color': <double>[0, 0, 1], 'offset': 0.0},
-                  <String, Object?>{'color': <double>[0, 1, 1], 'offset': 1.0},
+                  <String, Object?>{
+                    'color': <double>[0, 0, 1],
+                    'offset': 0.0
+                  },
+                  <String, Object?>{
+                    'color': <double>[0, 1, 1],
+                    'offset': 1.0
+                  },
                 ],
               },
             ],
@@ -683,7 +717,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('supports animated Text theme keyframes, animation-scoped rules, and Scalar/Vector/Position rules', () {
+    test(
+        'supports animated Text theme keyframes, animation-scoped rules, and Scalar/Vector/Position rules',
+        () {
       final Map<String, Object?> textAnim = <String, Object?>{
         'v': '5.10.0',
         'fr': 30,
@@ -817,8 +853,8 @@ void main() {
 
       final IrDocument doc = frontend.compileDotLottie(zip);
       // Animation-scoped rule colored anim_a red, left anim_b blue!
-      final IrNode moverNode = doc.compositions[0].nodes
-          .firstWhere((IrNode n) => n.name == 'Mover');
+      final IrNode moverNode =
+          doc.compositions[0].nodes.firstWhere((IrNode n) => n.name == 'Mover');
       expect(moverNode.transform.rotation, closeTo(1.5707963, 1e-4)); // 90 deg
       final IrNode animAShape = doc.compositions[0].nodes
           .firstWhere((IrNode n) => n.kind == NodeKind.shape);
@@ -850,7 +886,9 @@ void main() {
   });
 
   group('T5.3: Multi-animation bundling & root[markers] sub-clips', () {
-    test('bundles all manifest animations with initial as index 0, and supports animationId selection', () {
+    test(
+        'bundles all manifest animations with initial as index 0, and supports animationId selection',
+        () {
       final Uint8List zip = _zipEntries(<String, Object>{
         'manifest.json': <String, Object?>{
           'version': '2',
@@ -892,7 +930,8 @@ void main() {
       expect(bundled.animations[1].loopMode, equals(AnimationLoopMode.oneShot));
       expect(bundled.animations[2].name, equals('third'));
       expect(bundled.animations[2].compositionIndex, equals(2));
-      expect(bundled.animations[2].loopMode, equals(AnimationLoopMode.pingPong));
+      expect(
+          bundled.animations[2].loopMode, equals(AnimationLoopMode.pingPong));
       expect(bundled.paints[0].color, equals(0xFF00FF00)); // second (primary)
       expect(bundled.paints[1].color, equals(0xFFFF0000)); // first
       expect(bundled.paints[2].color, equals(0xFF0000FF)); // third
@@ -907,7 +946,8 @@ void main() {
       expect(single.compositions.length, equals(1));
       expect(single.animations.length, equals(1));
       expect(single.animations.first.name, equals('third'));
-      expect(single.animations.first.loopMode, equals(AnimationLoopMode.pingPong));
+      expect(
+          single.animations.first.loopMode, equals(AnimationLoopMode.pingPong));
 
       // Explicit `animationId` + `bundleAllAnimations: true` keeps selected as index 0
       final IrDocument reordered = frontend.compileDotLottie(
@@ -928,7 +968,9 @@ void main() {
       expect(rt.stringAt(rt.animations[2].nameId), equals('third'));
     });
 
-    test('lowers root[markers] into clamped named IrAnimation sub-clips with bounding tracks', () {
+    test(
+        'lowers root[markers] into clamped named IrAnimation sub-clips with bounding tracks',
+        () {
       final Map<String, Object?> lottieWithMarkers = _simpleLottie(
         nm: 'MainClip',
         ip: 10,
@@ -961,9 +1003,17 @@ void main() {
           ],
         },
         markers: <Object?>[
-          <String, Object?>{'cm': 'intro', 'tm': 0, 'dr': 30}, // clamped to [10, 30]
+          <String, Object?>{
+            'cm': 'intro',
+            'tm': 0,
+            'dr': 30
+          }, // clamped to [10, 30]
           <String, Object?>{'cm': 'middle', 'tm': 30, 'dr': 30}, // [30, 60]
-          <String, Object?>{'cm': 'outro', 'tm': 75, 'dr': 40}, // clamped to [75, 90]
+          <String, Object?>{
+            'cm': 'outro',
+            'tm': 75,
+            'dr': 40
+          }, // clamped to [75, 90]
           <String, Object?>{'cm': '', 'tm': 20, 'dr': 10}, // empty -> skipped
         ],
       );
@@ -1010,18 +1060,26 @@ void main() {
 
       // VANIM roundtrip preserves named marker sub-clips for selectAnimationByName
       final VectorAnimationData rt = _roundTrip(doc);
-      final List<String?> clipNames =
-          rt.animations.map((AnimationClipData c) => rt.stringAt(c.nameId)).toList();
-      expect(clipNames, equals(<String>['MainClip', 'intro', 'middle', 'outro']));
+      final List<String?> clipNames = rt.animations
+          .map((AnimationClipData c) => rt.stringAt(c.nameId))
+          .toList();
+      expect(
+          clipNames, equals(<String>['MainClip', 'intro', 'middle', 'outro']));
     });
   });
 
   group('T5.3: dotLottie v2 s/ and states/ state machines', () {
-    test('lowers inputs (Boolean/Numeric/String/Event), PlaybackState/GlobalState/FinalState, guards, pointer events & VANIM roundtrips', () {
+    test(
+        'lowers inputs (Boolean/Numeric/String/Event), PlaybackState/GlobalState/FinalState, guards, pointer events & VANIM roundtrips',
+        () {
       final Map<String, Object?> smMain = <String, Object?>{
         'initial': 'idle_state',
         'inputs': <Object?>[
-          <String, Object?>{'type': 'Boolean', 'name': 'is_hovered', 'value': false},
+          <String, Object?>{
+            'type': 'Boolean',
+            'name': 'is_hovered',
+            'value': false
+          },
           <String, Object?>{'type': 'Numeric', 'name': 'level', 'value': 1},
           <String, Object?>{'type': 'String', 'name': 'mode', 'value': 'light'},
           <String, Object?>{'type': 'Event', 'name': 'burst'},
@@ -1031,14 +1089,22 @@ void main() {
             'type': 'OnPointerEnter',
             'target': 'HitButton',
             'actions': <Object?>[
-              <String, Object?>{'type': 'SetBoolean', 'inputName': 'is_hovered', 'value': true},
+              <String, Object?>{
+                'type': 'SetBoolean',
+                'inputName': 'is_hovered',
+                'value': true
+              },
             ],
           },
           <String, Object?>{
             'type': 'OnPointerExit',
             'target': 'HitButton',
             'actions': <Object?>[
-              <String, Object?>{'type': 'SetBoolean', 'inputName': 'is_hovered', 'value': false},
+              <String, Object?>{
+                'type': 'SetBoolean',
+                'inputName': 'is_hovered',
+                'value': false
+              },
             ],
           },
           <String, Object?>{
@@ -1046,21 +1112,32 @@ void main() {
             'target': 'HitButton',
             'actions': <Object?>[
               <String, Object?>{'type': 'Fire', 'inputName': 'burst'},
-              <String, Object?>{'type': 'FireCustomEvent', 'value': 'button_pressed'},
+              <String, Object?>{
+                'type': 'FireCustomEvent',
+                'value': 'button_pressed'
+              },
             ],
           },
           <String, Object?>{
             'type': 'OnPointerUp',
             'target': 'HitButton',
             'actions': <Object?>[
-              <String, Object?>{'type': 'SetNumeric', 'inputName': 'level', 'value': 5},
+              <String, Object?>{
+                'type': 'SetNumeric',
+                'inputName': 'level',
+                'value': 5
+              },
             ],
           },
           <String, Object?>{
             'type': 'OnPointerMove',
             'target': 'HitButton',
             'actions': <Object?>[
-              <String, Object?>{'type': 'SetString', 'inputName': 'mode', 'value': 'dark'},
+              <String, Object?>{
+                'type': 'SetString',
+                'inputName': 'mode',
+                'value': 'dark'
+              },
             ],
           },
         ],
@@ -1213,7 +1290,10 @@ void main() {
       expect(sm.inputs[0].name, equals('is_hovered'));
       expect(sm.inputs[1].kind, equals(StateMachineInputKind.number));
       expect(sm.inputs[1].defaultNumber, closeTo(1.0, 1e-6));
-      expect(sm.inputs[2].kind, equals(StateMachineInputKind.number)); // String mapped to numeric code
+      expect(
+          sm.inputs[2].kind,
+          equals(
+              StateMachineInputKind.number)); // String mapped to numeric code
       expect(sm.inputs[2].name, equals('mode'));
       expect(sm.inputs[2].defaultNumber, equals(0.0)); // 'light' -> 0
       expect(sm.inputs[3].kind, equals(StateMachineInputKind.trigger));
@@ -1227,7 +1307,8 @@ void main() {
       expect(layer.states[1].name, equals('idle_state'));
       expect(layer.states[2].kind, equals(StateKind.animation));
       expect(layer.states[2].speed, closeTo(-2.0, 1e-5)); // Reverse * 2.0
-      final IrAnimation hoverClip = doc.animations[layer.states[2].animationIndex!];
+      final IrAnimation hoverClip =
+          doc.animations[layer.states[2].animationIndex!];
       expect(hoverClip.inPoint, equals(10.0));
       expect(hoverClip.outPoint, equals(35.0));
       expect(hoverClip.loopMode, equals(AnimationLoopMode.oneShot));
@@ -1294,7 +1375,8 @@ void main() {
       // Secondary state machine from `states/sm_alt.json` wired OnPointerDown trigger + listener
       final IrStateMachine smAlt = doc.stateMachines[1];
       expect(smAlt.name, equals('sm_alt'));
-      expect(smAlt.listeners.single.event, equals(PointerListenerEvent.pointerDown));
+      expect(smAlt.listeners.single.event,
+          equals(PointerListenerEvent.pointerDown));
 
       // Full VANIM codec roundtrip!
       final VectorAnimationData decoded = _roundTrip(doc);
@@ -1317,7 +1399,9 @@ void main() {
   });
 
   group('T5.3: Omitted image w/h probed via inspectEncodedImage', () {
-    test('probes true PNG dimensions for inline data URI and dotLottie archive images when w/h omitted', () {
+    test(
+        'probes true PNG dimensions for inline data URI and dotLottie archive images when w/h omitted',
+        () {
       final Uint8List png320x180 = _makePng(320, 180);
       final Uint8List png48x96 = _makePng(48, 96);
       expect(png320x180.length, equals(45));
@@ -1432,20 +1516,32 @@ void main() {
   });
 
   group('T5.3: Corrupt ZIP and corrupt TGS error handling', () {
-    test('throws FormatException on corrupt or truncated .lottie ZIP archives', () {
+    test('throws FormatException on corrupt or truncated .lottie ZIP archives',
+        () {
       // 1. Empty / random non-ZIP bytes
       expect(
         () => frontend.compileDotLottie(Uint8List(0)),
         throwsA(isA<FormatException>()),
       );
       expect(
-        () => frontend.inspectDotLottie(Uint8List.fromList(<int>[1, 2, 3, 4, 5])),
+        () =>
+            frontend.inspectDotLottie(Uint8List.fromList(<int>[1, 2, 3, 4, 5])),
         throwsA(isA<FormatException>()),
       );
 
       // 2. Valid ZIP local-file magic (PK\x03\x04) followed by truncated garbage
       final Uint8List truncatedZip = Uint8List.fromList(<int>[
-        0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xFF,
+        0x50,
+        0x4B,
+        0x03,
+        0x04,
+        0x14,
+        0x00,
+        0x00,
+        0x00,
+        0x08,
+        0x00,
+        0xFF,
       ]);
       expect(
         () => frontend.compileDotLottie(truncatedZip),
@@ -1497,7 +1593,8 @@ void main() {
       );
     });
 
-    test('throws FormatException on corrupt or truncated .tgs gzip payloads', () {
+    test('throws FormatException on corrupt or truncated .tgs gzip payloads',
+        () {
       // 1. Empty / missing gzip magic
       expect(
         () => frontend.compileTgs(Uint8List(0)),
@@ -1510,7 +1607,19 @@ void main() {
 
       // 2. Valid gzip magic (0x1F 0x8B) with truncated/corrupt deflate stream
       final Uint8List corruptGzip = Uint8List.fromList(<int>[
-        0x1F, 0x8B, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xFF, 0xFE, 0xFD,
+        0x1F,
+        0x8B,
+        0x08,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x03,
+        0xFF,
+        0xFE,
+        0xFD,
       ]);
       expect(
         () => frontend.compileTgs(corruptGzip),

@@ -550,9 +550,8 @@ class _VectorAnimationState extends State<VectorAnimation>
   }
 
   void _onTick(Duration elapsed) {
-    final double dt = _lastTick == null
-        ? 0.0
-        : (elapsed - _lastTick!).inMicroseconds / 1e6;
+    final double dt =
+        _lastTick == null ? 0.0 : (elapsed - _lastTick!).inMicroseconds / 1e6;
     _lastTick = elapsed;
     if (dt > 0.0) {
       _controller.advance(dt);
@@ -615,22 +614,22 @@ class _VectorAnimationState extends State<VectorAnimation>
         painted = MouseRegion(
           opaque: false,
           hitTestBehavior: HitTestBehavior.translucent,
-          onEnter: (PointerEnterEvent e) =>
-              _dispatchPointer(PointerListenerEvent.pointerEnter, e.localPosition),
-          onExit: (PointerExitEvent e) =>
-              _dispatchPointer(PointerListenerEvent.pointerExit, e.localPosition),
-          onHover: (PointerHoverEvent e) =>
-              _dispatchPointer(PointerListenerEvent.pointerMove, e.localPosition),
+          onEnter: (PointerEnterEvent e) => _dispatchPointer(
+              PointerListenerEvent.pointerEnter, e.localPosition),
+          onExit: (PointerExitEvent e) => _dispatchPointer(
+              PointerListenerEvent.pointerExit, e.localPosition),
+          onHover: (PointerHoverEvent e) => _dispatchPointer(
+              PointerListenerEvent.pointerMove, e.localPosition),
           child: Listener(
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (PointerDownEvent e) =>
-                _dispatchPointer(PointerListenerEvent.pointerDown, e.localPosition),
-            onPointerMove: (PointerMoveEvent e) =>
-                _dispatchPointer(PointerListenerEvent.pointerMove, e.localPosition),
-            onPointerUp: (PointerUpEvent e) =>
-                _dispatchPointer(PointerListenerEvent.pointerUp, e.localPosition),
-            onPointerCancel: (PointerCancelEvent e) =>
-                _dispatchPointer(PointerListenerEvent.pointerExit, e.localPosition),
+            onPointerDown: (PointerDownEvent e) => _dispatchPointer(
+                PointerListenerEvent.pointerDown, e.localPosition),
+            onPointerMove: (PointerMoveEvent e) => _dispatchPointer(
+                PointerListenerEvent.pointerMove, e.localPosition),
+            onPointerUp: (PointerUpEvent e) => _dispatchPointer(
+                PointerListenerEvent.pointerUp, e.localPosition),
+            onPointerCancel: (PointerCancelEvent e) => _dispatchPointer(
+                PointerListenerEvent.pointerExit, e.localPosition),
             child: painted,
           ),
         );

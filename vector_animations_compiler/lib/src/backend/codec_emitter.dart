@@ -408,8 +408,7 @@ final class CodecEmitter {
                                 .toList(),
                             startEventNameIds:
                                 tr.startEvents.map(intern).toList(),
-                            endEventNameIds:
-                                tr.endEvents.map(intern).toList(),
+                            endEventNameIds: tr.endEvents.map(intern).toList(),
                           ),
                         )
                         .toList(),
@@ -445,7 +444,8 @@ final class CodecEmitter {
             shapeNodeIndex: s.shapeNodeIndex,
             geometryId: s.geometryId,
             tendonBoneNodeIndices: Uint16List.fromList(s.tendonBoneNodeIndices),
-            tendonInvBindMatrices: Float32List.fromList(s.tendonInvBindMatrices),
+            tendonInvBindMatrices:
+                Float32List.fromList(s.tendonInvBindMatrices),
             baseCoords: Float32List.fromList(s.baseCoords),
             packedBoneIndices: Uint32List.fromList(s.packedBoneIndices),
             packedWeights: Uint32List.fromList(s.packedWeights),
@@ -600,8 +600,9 @@ final class CodecEmitter {
                   ? intern(va.eventName)
                   : va.animationIndex,
               eventFrame: va.eventFrame,
-              valuePath:
-                  va.valuePath == null ? null : Uint16List.fromList(va.valuePath!),
+              valuePath: va.valuePath == null
+                  ? null
+                  : Uint16List.fromList(va.valuePath!),
               stringValueId: intern(va.stringValue, allowEmpty: true),
               numberValue: va.numberValue,
               intValue: va.intValue,

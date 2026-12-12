@@ -16,30 +16,31 @@ import 'package:vector_animations_compiler/src/ir/ir.dart';
 import 'package:vector_animations_compiler/src/ir/path_math.dart';
 
 Map<String, Object?> _staticProp(Object value) => <String, Object?>{
-  'a': 0,
-  'k': value,
-};
+      'a': 0,
+      'k': value,
+    };
 
 Map<String, Object?> _linearScalar(
   double v0,
   double v1, {
   double t0 = 0,
   double t1 = 30,
-}) => <String, Object?>{
-  'a': 1,
-  'k': <Object?>[
+}) =>
     <String, Object?>{
-      't': t0,
-      's': <double>[v0],
-      'o': <String, Object?>{'x': 0.33, 'y': 0.33},
-      'i': <String, Object?>{'x': 0.67, 'y': 0.67},
-    },
-    <String, Object?>{
-      't': t1,
-      's': <double>[v1],
-    },
-  ],
-};
+      'a': 1,
+      'k': <Object?>[
+        <String, Object?>{
+          't': t0,
+          's': <double>[v0],
+          'o': <String, Object?>{'x': 0.33, 'y': 0.33},
+          'i': <String, Object?>{'x': 0.67, 'y': 0.67},
+        },
+        <String, Object?>{
+          't': t1,
+          's': <double>[v1],
+        },
+      ],
+    };
 
 Map<String, Object?> _defaultKs({
   Object? p,
@@ -48,15 +49,16 @@ Map<String, Object?> _defaultKs({
   Object? r,
   Object? rz,
   Object? o,
-}) => <String, Object?>{
-  'a': a ?? _staticProp(<double>[0, 0, 0]),
-  'p': p ?? _staticProp(<double>[100, 100, 0]),
-  's': s ?? _staticProp(<double>[100, 100, 100]),
-  if (r != null) 'r': r,
-  if (rz != null) 'rz': rz,
-  if (r == null && rz == null) 'r': _staticProp(0),
-  'o': o ?? _staticProp(100),
-};
+}) =>
+    <String, Object?>{
+      'a': a ?? _staticProp(<double>[0, 0, 0]),
+      'p': p ?? _staticProp(<double>[100, 100, 0]),
+      's': s ?? _staticProp(<double>[100, 100, 100]),
+      if (r != null) 'r': r,
+      if (rz != null) 'rz': rz,
+      if (r == null && rz == null) 'r': _staticProp(0),
+      'o': o ?? _staticProp(100),
+    };
 
 Map<String, Object?> _baseLottie({
   required List<Object?> layers,
@@ -69,21 +71,22 @@ Map<String, Object?> _baseLottie({
   double fr = 30,
   double ip = 0,
   double op = 60,
-}) => <String, Object?>{
-  'v': '5.10.0',
-  'fr': fr,
-  'ip': ip,
-  'op': op,
-  'w': w,
-  'h': h,
-  'nm': 'test',
-  'ddd': 0,
-  'assets': assets ?? <Object?>[],
-  'layers': layers,
-  if (fonts != null) 'fonts': fonts,
-  if (chars != null) 'chars': chars,
-  if (slots != null) 'slots': slots,
-};
+}) =>
+    <String, Object?>{
+      'v': '5.10.0',
+      'fr': fr,
+      'ip': ip,
+      'op': op,
+      'w': w,
+      'h': h,
+      'nm': 'test',
+      'ddd': 0,
+      'assets': assets ?? <Object?>[],
+      'layers': layers,
+      if (fonts != null) 'fonts': fonts,
+      if (chars != null) 'chars': chars,
+      if (slots != null) 'slots': slots,
+    };
 
 Map<String, Object?> _shapeLayer({
   required List<Object?> shapes,
@@ -105,29 +108,30 @@ Map<String, Object?> _shapeLayer({
   int? tt,
   int? td,
   int? tp,
-}) => <String, Object?>{
-  'ddd': 0,
-  'ind': ind,
-  'ty': 4,
-  'nm': nm,
-  'sr': sr ?? 1,
-  'ks': ks ?? _defaultKs(),
-  'ao': ao ?? 0,
-  'shapes': shapes,
-  'ip': ip,
-  'op': op,
-  'st': st,
-  if (parent != null) 'parent': parent,
-  if (bm != null) 'bm': bm,
-  if (guide != null) 'guide': guide,
-  if (guideRaw != null) 'guide': guideRaw,
-  if (masksProperties != null) 'masksProperties': masksProperties,
-  if (ef != null) 'ef': ef,
-  if (sy != null) 'sy': sy,
-  if (tt != null) 'tt': tt,
-  if (td != null) 'td': td,
-  if (tp != null) 'tp': tp,
-};
+}) =>
+    <String, Object?>{
+      'ddd': 0,
+      'ind': ind,
+      'ty': 4,
+      'nm': nm,
+      'sr': sr ?? 1,
+      'ks': ks ?? _defaultKs(),
+      'ao': ao ?? 0,
+      'shapes': shapes,
+      'ip': ip,
+      'op': op,
+      'st': st,
+      if (parent != null) 'parent': parent,
+      if (bm != null) 'bm': bm,
+      if (guide != null) 'guide': guide,
+      if (guideRaw != null) 'guide': guideRaw,
+      if (masksProperties != null) 'masksProperties': masksProperties,
+      if (ef != null) 'ef': ef,
+      if (sy != null) 'sy': sy,
+      if (tt != null) 'tt': tt,
+      if (td != null) 'td': td,
+      if (tp != null) 'tp': tp,
+    };
 
 Map<String, Object?> _rectShape({
   double w = 40,
@@ -137,14 +141,15 @@ Map<String, Object?> _rectShape({
   Object? p,
   Object? s,
   Object? rProp,
-}) => <String, Object?>{
-  'ty': 'rc',
-  'nm': 'Rect',
-  if (d != null) 'd': d,
-  'p': p ?? _staticProp(<double>[0, 0]),
-  's': s ?? _staticProp(<double>[w, h]),
-  'r': rProp ?? _staticProp(r),
-};
+}) =>
+    <String, Object?>{
+      'ty': 'rc',
+      'nm': 'Rect',
+      if (d != null) 'd': d,
+      'p': p ?? _staticProp(<double>[0, 0]),
+      's': s ?? _staticProp(<double>[w, h]),
+      'r': rProp ?? _staticProp(r),
+    };
 
 Map<String, Object?> _ellipseShape({
   double w = 40,
@@ -152,27 +157,29 @@ Map<String, Object?> _ellipseShape({
   int? d,
   Object? p,
   Object? s,
-}) => <String, Object?>{
-  'ty': 'el',
-  'nm': 'Ellipse',
-  if (d != null) 'd': d,
-  'p': p ?? _staticProp(<double>[0, 0]),
-  's': s ?? _staticProp(<double>[w, h]),
-};
+}) =>
+    <String, Object?>{
+      'ty': 'el',
+      'nm': 'Ellipse',
+      if (d != null) 'd': d,
+      'p': p ?? _staticProp(<double>[0, 0]),
+      's': s ?? _staticProp(<double>[w, h]),
+    };
 
 Map<String, Object?> _solidFill({
   List<double> c = const <double>[1, 0, 0, 1],
   double o = 100,
   int r = 1,
   int? bm,
-}) => <String, Object?>{
-  'ty': 'fl',
-  'nm': 'Fill',
-  'c': _staticProp(c),
-  'o': _staticProp(o),
-  'r': r,
-  if (bm != null) 'bm': bm,
-};
+}) =>
+    <String, Object?>{
+      'ty': 'fl',
+      'nm': 'Fill',
+      'c': _staticProp(c),
+      'o': _staticProp(o),
+      'r': r,
+      if (bm != null) 'bm': bm,
+    };
 
 Map<String, Object?> _groupTransform({
   Object? p,
@@ -181,50 +188,52 @@ Map<String, Object?> _groupTransform({
   Object? r,
   Object? rz,
   Object? o,
-}) => <String, Object?>{
-  'ty': 'tr',
-  'p': p ?? _staticProp(<double>[0, 0]),
-  'a': a ?? _staticProp(<double>[0, 0]),
-  's': s ?? _staticProp(<double>[100, 100]),
-  if (r != null) 'r': r,
-  if (rz != null) 'rz': rz,
-  if (r == null && rz == null) 'r': _staticProp(0),
-  'o': o ?? _staticProp(100),
-};
+}) =>
+    <String, Object?>{
+      'ty': 'tr',
+      'p': p ?? _staticProp(<double>[0, 0]),
+      'a': a ?? _staticProp(<double>[0, 0]),
+      's': s ?? _staticProp(<double>[100, 100]),
+      if (r != null) 'r': r,
+      if (rz != null) 'rz': rz,
+      if (r == null && rz == null) 'r': _staticProp(0),
+      'o': o ?? _staticProp(100),
+    };
 
 Map<String, Object?> _shapeGroup(
   List<Object?> items, {
   String nm = 'Group',
   int? bm,
   Map<String, Object?>? tr,
-}) => <String, Object?>{
-  'ty': 'gr',
-  'nm': nm,
-  if (bm != null) 'bm': bm,
-  'it': <Object?>[...items, tr ?? _groupTransform()],
-};
+}) =>
+    <String, Object?>{
+      'ty': 'gr',
+      'nm': nm,
+      if (bm != null) 'bm': bm,
+      'it': <Object?>[...items, tr ?? _groupTransform()],
+    };
 
 Map<String, Object?> _squarePathData(double half) => <String, Object?>{
-  'c': true,
-  'v': <Object?>[
-    <double>[-half, -half],
-    <double>[half, -half],
-    <double>[half, half],
-    <double>[-half, half],
-  ],
-  'i': <Object?>[
-    <double>[0, 0],
-    <double>[0, 0],
-    <double>[0, 0],
-    <double>[0, 0],
-  ],
-  'o': <Object?>[
-    <double>[0, 0],
-    <double>[0, 0],
-    <double>[0, 0],
-    <double>[0, 0],
-  ],
-};
+      'c': true,
+      'v': <Object?>[
+        <double>[-half, -half],
+        <double>[half, -half],
+        <double>[half, half],
+        <double>[-half, half],
+      ],
+      'i': <Object?>[
+        <double>[0, 0],
+        <double>[0, 0],
+        <double>[0, 0],
+        <double>[0, 0],
+      ],
+      'o': <Object?>[
+        <double>[0, 0],
+        <double>[0, 0],
+        <double>[0, 0],
+        <double>[0, 0],
+      ],
+    };
 
 double _signedArea(List<double> coords, List<int> verbs) {
   final List<(double, double)> pts = <(double, double)>[];
@@ -259,8 +268,12 @@ VectorAnimationData _roundTrip(IrDocument doc) {
 void main() {
   const LottieFrontend frontend = LottieFrontend();
 
-  group('T5.1: Lottie core bugs, shapes, transforms, blends & slot immutability', () {
-    test('animated repeater with copies == 1 preserves child node animation tracks', () {
+  group(
+      'T5.1: Lottie core bugs, shapes, transforms, blends & slot immutability',
+      () {
+    test(
+        'animated repeater with copies == 1 preserves child node animation tracks',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -306,35 +319,37 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('repeater composite order m == 1 (Below) vs m == 2 (Above) for animated and static repeaters', () {
+    test(
+        'repeater composite order m == 1 (Below) vs m == 2 (Above) for animated and static repeaters',
+        () {
       Map<String, Object?> buildAnimated(int m) => _baseLottie(
-        layers: <Object?>[
-          _shapeLayer(
-            shapes: <Object?>[
-              _shapeGroup(<Object?>[
-                _rectShape(),
-                _solidFill(),
-                <String, Object?>{
-                  'ty': 'rp',
-                  'nm': 'Repeater',
-                  'c': _staticProp(3),
-                  'o': _staticProp(0),
-                  'm': m,
-                  'tr': <String, Object?>{
-                    'ty': 'tr',
-                    'p': _staticProp(<double>[10, 0]),
-                    'a': _staticProp(<double>[0, 0]),
-                    's': _staticProp(<double>[100, 100]),
-                    'r': _linearScalar(0, 30),
-                    'so': _staticProp(100),
-                    'eo': _staticProp(100),
-                  },
-                },
-              ]),
+            layers: <Object?>[
+              _shapeLayer(
+                shapes: <Object?>[
+                  _shapeGroup(<Object?>[
+                    _rectShape(),
+                    _solidFill(),
+                    <String, Object?>{
+                      'ty': 'rp',
+                      'nm': 'Repeater',
+                      'c': _staticProp(3),
+                      'o': _staticProp(0),
+                      'm': m,
+                      'tr': <String, Object?>{
+                        'ty': 'tr',
+                        'p': _staticProp(<double>[10, 0]),
+                        'a': _staticProp(<double>[0, 0]),
+                        's': _staticProp(<double>[100, 100]),
+                        'r': _linearScalar(0, 30),
+                        'so': _staticProp(100),
+                        'eo': _staticProp(100),
+                      },
+                    },
+                  ]),
+                ],
+              ),
             ],
-          ),
-        ],
-      );
+          );
 
       final IrDocument belowDoc = frontend.compileMap(buildAnimated(1));
       final IrDocument aboveDoc = frontend.compileMap(buildAnimated(2));
@@ -364,33 +379,33 @@ void main() {
       // Static repeater: m == 1 reverses EffectKind.repeater step parameters
       // and records composite in intParams.
       Map<String, Object?> buildStatic(int m) => _baseLottie(
-        layers: <Object?>[
-          _shapeLayer(
-            shapes: <Object?>[
-              _shapeGroup(<Object?>[
-                _rectShape(),
-                _solidFill(),
-                <String, Object?>{
-                  'ty': 'rp',
-                  'nm': 'StaticRepeater',
-                  'c': _staticProp(4),
-                  'o': _staticProp(0),
-                  'm': m,
-                  'tr': <String, Object?>{
-                    'ty': 'tr',
-                    'p': _staticProp(<double>[15, 0]),
-                    'a': _staticProp(<double>[0, 0]),
-                    's': _staticProp(<double>[100, 100]),
-                    'r': _staticProp(0),
-                    'so': _staticProp(100),
-                    'eo': _staticProp(25),
-                  },
-                },
-              ]),
+            layers: <Object?>[
+              _shapeLayer(
+                shapes: <Object?>[
+                  _shapeGroup(<Object?>[
+                    _rectShape(),
+                    _solidFill(),
+                    <String, Object?>{
+                      'ty': 'rp',
+                      'nm': 'StaticRepeater',
+                      'c': _staticProp(4),
+                      'o': _staticProp(0),
+                      'm': m,
+                      'tr': <String, Object?>{
+                        'ty': 'tr',
+                        'p': _staticProp(<double>[15, 0]),
+                        'a': _staticProp(<double>[0, 0]),
+                        's': _staticProp(<double>[100, 100]),
+                        'r': _staticProp(0),
+                        'so': _staticProp(100),
+                        'eo': _staticProp(25),
+                      },
+                    },
+                  ]),
+                ],
+              ),
             ],
-          ),
-        ],
-      );
+          );
 
       final IrDocument staticBelow = frontend.compileMap(buildStatic(1));
       final IrDocument staticAbove = frontend.compileMap(buildStatic(2));
@@ -417,7 +432,9 @@ void main() {
       );
     });
 
-    test('animated repeater supports copies > 8 (up to 64) and animated copies + tr', () {
+    test(
+        'animated repeater supports copies > 8 (up to 64) and animated copies + tr',
+        () {
       final Map<String, Object?> lottie16 = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -518,7 +535,9 @@ void main() {
       _roundTrip(docDyn);
     });
 
-    test('bm == 16 (Add) maps to CodecBlendMode.plus on layer, group, and paint', () {
+    test(
+        'bm == 16 (Add) maps to CodecBlendMode.plus on layer, group, and paint',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -549,7 +568,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('Polystar animates pt and p, bakes animated os/is roundness, and honors CCW d == 3', () {
+    test(
+        'Polystar animates pt and p, bakes animated os/is roundness, and honors CCW d == 3',
+        () {
       // 1. Animated pt (starPoints) and p (position) on parametric polystar.
       final Map<String, Object?> lottieParam = _baseLottie(
         layers: <Object?>[
@@ -659,31 +680,33 @@ void main() {
 
       // 3. CCW d == 3 polystar has opposite winding sign to CW polystar.
       Map<String, Object?> buildStar(int d) => _baseLottie(
-        layers: <Object?>[
-          _shapeLayer(
-            shapes: <Object?>[
-              _shapeGroup(<Object?>[
-                <String, Object?>{
-                  'ty': 'sr',
-                  'sy': 1,
-                  'd': d,
-                  'pt': _staticProp(5),
-                  'p': _staticProp(<double>[0, 0]),
-                  'r': _staticProp(0),
-                  'or': _staticProp(50),
-                  'ir': _staticProp(25),
-                  'os': _staticProp(10),
-                  'is': _staticProp(0),
-                },
-                _solidFill(),
-              ]),
+            layers: <Object?>[
+              _shapeLayer(
+                shapes: <Object?>[
+                  _shapeGroup(<Object?>[
+                    <String, Object?>{
+                      'ty': 'sr',
+                      'sy': 1,
+                      'd': d,
+                      'pt': _staticProp(5),
+                      'p': _staticProp(<double>[0, 0]),
+                      'r': _staticProp(0),
+                      'or': _staticProp(50),
+                      'ir': _staticProp(25),
+                      'os': _staticProp(10),
+                      'is': _staticProp(0),
+                    },
+                    _solidFill(),
+                  ]),
+                ],
+              ),
             ],
-          ),
-        ],
-      );
+          );
 
-      final IrGeometry cwStar = frontend.compileMap(buildStar(1)).geometries.first;
-      final IrGeometry ccwStar = frontend.compileMap(buildStar(3)).geometries.first;
+      final IrGeometry cwStar =
+          frontend.compileMap(buildStar(1)).geometries.first;
+      final IrGeometry ccwStar =
+          frontend.compileMap(buildStar(3)).geometries.first;
       expect(cwStar.kind, equals(GeometryKind.polystar));
       expect(ccwStar.kind, equals(GeometryKind.staticPath));
       final List<(double, double)> cwPoly =
@@ -848,7 +871,9 @@ void main() {
       expect(hTrack.keyframes.first.easingX1, closeTo(0.9, 1e-4));
     });
 
-    test('split dimensions (s: true, x/y) work across static/animated shapes, gradients, and transforms', () {
+    test(
+        'split dimensions (s: true, x/y) work across static/animated shapes, gradients, and transforms',
+        () {
       final Map<String, Object?> splitStatic = <String, Object?>{
         's': true,
         'x': _staticProp(25),
@@ -917,7 +942,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('3D Z-rotation ks.rz fallback works for static and animated transforms', () {
+    test(
+        '3D Z-rotation ks.rz fallback works for static and animated transforms',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -976,7 +1003,9 @@ void main() {
       expect(alpha, equals(128));
     });
 
-    test('animated radial gradient highlight h and a emit gradientStart/gradientEnd tracks', () {
+    test(
+        'animated radial gradient highlight h and a emit gradientStart/gradientEnd tracks',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1025,7 +1054,8 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('multi-fill winding rules (r: 1 vs r: 2) do not clobber sibling fills', () {
+    test('multi-fill winding rules (r: 1 vs r: 2) do not clobber sibling fills',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1055,7 +1085,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('shared-precomp w/h isolation clones distinct dimensions without mutating input map', () {
+    test(
+        'shared-precomp w/h isolation clones distinct dimensions without mutating input map',
+        () {
       final Map<String, Object?> sharedAsset = <String, Object?>{
         'id': 'comp_0',
         'w': 100,
@@ -1120,7 +1152,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('guide layers (guide: true / 1) are skipped from rendering but work as parent transforms', () {
+    test(
+        'guide layers (guide: true / 1) are skipped from rendering but work as parent transforms',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1169,7 +1203,8 @@ void main() {
       );
     });
 
-    test('non-precomp layer sr does not double-stretch exported keyframe times', () {
+    test('non-precomp layer sr does not double-stretch exported keyframe times',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1195,7 +1230,9 @@ void main() {
       expect(rotTrack.keyframes.last.frame, closeTo(34.0, 1e-4));
     });
 
-    test('_applyAutoOrient avoids double-subdivision and produces accurate tangent rotation', () {
+    test(
+        '_applyAutoOrient avoids double-subdivision and produces accurate tangent rotation',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1239,7 +1276,9 @@ void main() {
       );
     });
 
-    test('_applyLottieSlots does not mutate caller JSON map (including split s/x/y)', () {
+    test(
+        '_applyLottieSlots does not mutate caller JSON map (including split s/x/y)',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         slots: <String, Object?>{
           'fill_color': <String, Object?>{
@@ -1287,11 +1326,15 @@ void main() {
 
       expect(afterJson, equals(beforeJson));
       expect(doc.paints.first.color, equals(0xFF00FF00));
-      expect(doc.compositions.first.nodes.first.transform.posX, closeTo(77.0, 1e-4));
-      expect(doc.compositions.first.nodes.first.transform.posY, closeTo(88.0, 1e-4));
+      expect(doc.compositions.first.nodes.first.transform.posX,
+          closeTo(77.0, 1e-4));
+      expect(doc.compositions.first.nodes.first.transform.posY,
+          closeTo(88.0, 1e-4));
     });
 
-    test('throws FormatException on non-object JSON roots and cyclic parent layer chains', () {
+    test(
+        'throws FormatException on non-object JSON roots and cyclic parent layer chains',
+        () {
       expect(() => frontend.compileJson('[]'), throwsFormatException);
       expect(() => frontend.compileJson('123'), throwsFormatException);
       expect(() => frontend.compileJson('null'), throwsFormatException);
@@ -1333,7 +1376,9 @@ void main() {
   });
 
   group('T5.2: Geometric modifiers, masks, layer effects/styles & text', () {
-    test('mm (modes 2..5), op, zz, pb, and tw propagate into child gr subgroups', () {
+    test(
+        'mm (modes 2..5), op, zz, pb, and tw propagate into child gr subgroups',
+        () {
       for (final int mmMode in <int>[2, 3, 4, 5]) {
         final Map<String, Object?> lottieMm = _baseLottie(
           layers: <Object?>[
@@ -1393,7 +1438,8 @@ void main() {
             _shapeLayer(
               shapes: <Object?>[
                 _shapeGroup(<Object?>[
-                  _shapeGroup(<Object?>[_rectShape(w: 40, h: 40), _solidFill()]),
+                  _shapeGroup(
+                      <Object?>[_rectShape(w: 40, h: 40), _solidFill()]),
                   mod,
                 ]),
               ],
@@ -1408,13 +1454,16 @@ void main() {
         expect(
           geom.kind,
           equals(GeometryKind.staticPath),
-          reason: '${mod['ty']} must modify child subgroup geometry to staticPath',
+          reason:
+              '${mod['ty']} must modify child subgroup geometry to staticPath',
         );
         expect(geom.coordinates.isNotEmpty, isTrue);
       }
     });
 
-    test('morphPath inputs work in _applyGeometricShapeModifier and animated mm', () {
+    test(
+        'morphPath inputs work in _applyGeometricShapeModifier and animated mm',
+        () {
       final Map<String, Object?> animPath = <String, Object?>{
         'ty': 'sh',
         'ks': <String, Object?>{
@@ -1487,43 +1536,45 @@ void main() {
       _roundTrip(docMmAnim);
     });
 
-    test('geometric modifiers honor cubic easing, hold keyframes, and animated ml/pt/c', () {
+    test(
+        'geometric modifiers honor cubic easing, hold keyframes, and animated ml/pt/c',
+        () {
       Map<String, Object?> buildEasedOp(bool hold) => _baseLottie(
-        layers: <Object?>[
-          _shapeLayer(
-            shapes: <Object?>[
-              _shapeGroup(<Object?>[
-                _rectShape(w: 40, h: 40),
-                <String, Object?>{
-                  'ty': 'op',
-                  'a': <String, Object?>{
-                    'a': 1,
-                    'k': <Object?>[
-                      <String, Object?>{
-                        't': 0,
-                        's': <double>[0],
-                        if (hold)
-                          'h': 1
-                        else ...<String, Object?>{
-                          'o': <String, Object?>{'x': 0.95, 'y': 0.0},
-                          'i': <String, Object?>{'x': 1.0, 'y': 0.05},
-                        },
+            layers: <Object?>[
+              _shapeLayer(
+                shapes: <Object?>[
+                  _shapeGroup(<Object?>[
+                    _rectShape(w: 40, h: 40),
+                    <String, Object?>{
+                      'ty': 'op',
+                      'a': <String, Object?>{
+                        'a': 1,
+                        'k': <Object?>[
+                          <String, Object?>{
+                            't': 0,
+                            's': <double>[0],
+                            if (hold)
+                              'h': 1
+                            else ...<String, Object?>{
+                              'o': <String, Object?>{'x': 0.95, 'y': 0.0},
+                              'i': <String, Object?>{'x': 1.0, 'y': 0.05},
+                            },
+                          },
+                          <String, Object?>{
+                            't': 30,
+                            's': <double>[20],
+                          },
+                        ],
                       },
-                      <String, Object?>{
-                        't': 30,
-                        's': <double>[20],
-                      },
-                    ],
-                  },
-                  'lj': 1,
-                  'ml': _staticProp(4),
-                },
-                _solidFill(),
-              ]),
+                      'lj': 1,
+                      'ml': _staticProp(4),
+                    },
+                    _solidFill(),
+                  ]),
+                ],
+              ),
             ],
-          ),
-        ],
-      );
+          );
 
       final IrDocument docHold = frontend.compileMap(buildEasedOp(true));
       final IrTrack holdTrack = docHold.animations.first.tracks.firstWhere(
@@ -1545,9 +1596,8 @@ void main() {
         (IrKeyframe a, IrKeyframe b) =>
             (a.frame - 15).abs() < (b.frame - 15).abs() ? a : b,
       );
-      final double maxAbsMid = midCubic.floatListValue!
-          .map((double v) => v.abs())
-          .reduce(math.max);
+      final double maxAbsMid =
+          midCubic.floatListValue!.map((double v) => v.abs()).reduce(math.max);
       expect(maxAbsMid, lessThan(26.0));
 
       for (final Map<String, Object?> animMod in <Map<String, Object?>>[
@@ -1601,7 +1651,8 @@ void main() {
         expect(
           doc.geometries.first.kind,
           equals(GeometryKind.morphPath),
-          reason: '${animMod['ty']} with animated secondary prop must emit morphPath',
+          reason:
+              '${animMod['ty']} with animated secondary prop must emit morphPath',
         );
         expect(
           doc.animations.first.tracks.any(
@@ -1612,7 +1663,9 @@ void main() {
       }
     });
 
-    test('applyTwistModifier preserves open paths and keeps closed paths closed', () {
+    test(
+        'applyTwistModifier preserves open paths and keeps closed paths closed',
+        () {
       final IrGeometry openLine = IrGeometry(
         kind: GeometryKind.staticPath,
         verbs: <int>[PathVerb.moveTo, PathVerb.lineTo],
@@ -1648,7 +1701,9 @@ void main() {
       expect(twistedClosed.verbs.contains(PathVerb.close), isTrue);
     });
 
-    test('translucent/animated opacity on multi-mask layers and layers with tt > 0', () {
+    test(
+        'translucent/animated opacity on multi-mask layers and layers with tt > 0',
+        () {
       final Map<String, Object?> multiMaskLottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1678,7 +1733,8 @@ void main() {
       final IrDocument docMulti = frontend.compileMap(multiMaskLottie);
       final List<IrNode> multiNodes = docMulti.compositions.first.nodes;
       expect(
-        multiNodes.any((IrNode n) => n.isMatteSource && n.kind == NodeKind.group),
+        multiNodes
+            .any((IrNode n) => n.isMatteSource && n.kind == NodeKind.group),
         isTrue,
       );
       expect(
@@ -1736,7 +1792,9 @@ void main() {
       _roundTrip(docBoth);
     });
 
-    test('_applyAutoOrient forwards rotation onto single translucent mask matte node', () {
+    test(
+        '_applyAutoOrient forwards rotation onto single translucent mask matte node',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1787,7 +1845,8 @@ void main() {
       expect(hasMaskAutoOrientRot, isTrue);
     });
 
-    test('mask expansion (x) works on animated masks (static and animated x)', () {
+    test('mask expansion (x) works on animated masks (static and animated x)',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1845,7 +1904,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('matteMode is isolated from ancestor infinite-range transform wrappers', () {
+    test(
+        'matteMode is isolated from ancestor infinite-range transform wrappers',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -1899,8 +1960,12 @@ void main() {
                 'ty': 20,
                 'nm': 'Tint',
                 'ef': <Object?>[
-                  <String, Object?>{'v': _staticProp(<double>[0, 0, 0, 1])},
-                  <String, Object?>{'v': _staticProp(<double>[1, 0, 0, 1])},
+                  <String, Object?>{
+                    'v': _staticProp(<double>[0, 0, 0, 1])
+                  },
+                  <String, Object?>{
+                    'v': _staticProp(<double>[1, 0, 0, 1])
+                  },
                   <String, Object?>{'v': _linearScalar(0, 100)},
                 ],
               },
@@ -1981,28 +2046,30 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('Gaussian Blur (ty: 29) honors Blur Dimensions H (2), V (3), and H&V (1)', () {
+    test(
+        'Gaussian Blur (ty: 29) honors Blur Dimensions H (2), V (3), and H&V (1)',
+        () {
       IrDocument compileBlur(int dim) => frontend.compileMap(
-        _baseLottie(
-          layers: <Object?>[
-            _shapeLayer(
-              ef: <Object?>[
-                <String, Object?>{
-                  'ty': 29,
-                  'nm': 'Gaussian Blur',
-                  'ef': <Object?>[
-                    <String, Object?>{'v': _linearScalar(6, 18)},
-                    <String, Object?>{'v': _staticProp(dim)},
+            _baseLottie(
+              layers: <Object?>[
+                _shapeLayer(
+                  ef: <Object?>[
+                    <String, Object?>{
+                      'ty': 29,
+                      'nm': 'Gaussian Blur',
+                      'ef': <Object?>[
+                        <String, Object?>{'v': _linearScalar(6, 18)},
+                        <String, Object?>{'v': _staticProp(dim)},
+                      ],
+                    },
                   ],
-                },
-              ],
-              shapes: <Object?>[
-                _shapeGroup(<Object?>[_rectShape(), _solidFill()]),
+                  shapes: <Object?>[
+                    _shapeGroup(<Object?>[_rectShape(), _solidFill()]),
+                  ],
+                ),
               ],
             ),
-          ],
-        ),
-      );
+          );
 
       final IrDocument docH = compileBlur(2);
       expect(docH.effects.first.params[0], greaterThan(0));
@@ -2032,7 +2099,9 @@ void main() {
       );
     });
 
-    test('Drop Shadow (ty: 25) shadowOnly lowers to colorMatrix + gaussianBlur + offset', () {
+    test(
+        'Drop Shadow (ty: 25) shadowOnly lowers to colorMatrix + gaussianBlur + offset',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -2042,7 +2111,9 @@ void main() {
                 'ty': 25,
                 'nm': 'Drop Shadow',
                 'ef': <Object?>[
-                  <String, Object?>{'v': _staticProp(<double>[0, 0, 1, 1])},
+                  <String, Object?>{
+                    'v': _staticProp(<double>[0, 0, 1, 1])
+                  },
                   <String, Object?>{'v': _staticProp(128)},
                   <String, Object?>{'v': _staticProp(90)},
                   <String, Object?>{'v': _staticProp(10)},
@@ -2082,7 +2153,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('linear color effects Tritone (ty: 24) and Levels (ty: 26) map to EffectKind.colorMatrix', () {
+    test(
+        'linear color effects Tritone (ty: 24) and Levels (ty: 26) map to EffectKind.colorMatrix',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -2091,9 +2164,15 @@ void main() {
                 'ty': 24,
                 'nm': 'Tritone',
                 'ef': <Object?>[
-                  <String, Object?>{'v': _staticProp(<double>[1, 1, 1, 1])},
-                  <String, Object?>{'v': _staticProp(<double>[0.5, 0.25, 0.0, 1])},
-                  <String, Object?>{'v': _staticProp(<double>[0, 0, 0, 1])},
+                  <String, Object?>{
+                    'v': _staticProp(<double>[1, 1, 1, 1])
+                  },
+                  <String, Object?>{
+                    'v': _staticProp(<double>[0.5, 0.25, 0.0, 1])
+                  },
+                  <String, Object?>{
+                    'v': _staticProp(<double>[0, 0, 0, 1])
+                  },
                   <String, Object?>{'v': _staticProp(0)},
                 ],
               },
@@ -2101,11 +2180,26 @@ void main() {
                 'ty': 26,
                 'nm': 'Levels',
                 'ef': <Object?>[
-                  <String, Object?>{'mn': 'ADBE Pro Levels2-0004', 'v': _staticProp(0.2)},
-                  <String, Object?>{'mn': 'ADBE Pro Levels2-0005', 'v': _staticProp(0.8)},
-                  <String, Object?>{'mn': 'ADBE Pro Levels2-0006', 'v': _staticProp(1.0)},
-                  <String, Object?>{'mn': 'ADBE Pro Levels2-0007', 'v': _staticProp(0.1)},
-                  <String, Object?>{'mn': 'ADBE Pro Levels2-0008', 'v': _staticProp(0.9)},
+                  <String, Object?>{
+                    'mn': 'ADBE Pro Levels2-0004',
+                    'v': _staticProp(0.2)
+                  },
+                  <String, Object?>{
+                    'mn': 'ADBE Pro Levels2-0005',
+                    'v': _staticProp(0.8)
+                  },
+                  <String, Object?>{
+                    'mn': 'ADBE Pro Levels2-0006',
+                    'v': _staticProp(1.0)
+                  },
+                  <String, Object?>{
+                    'mn': 'ADBE Pro Levels2-0007',
+                    'v': _staticProp(0.1)
+                  },
+                  <String, Object?>{
+                    'mn': 'ADBE Pro Levels2-0008',
+                    'v': _staticProp(0.9)
+                  },
                 ],
               },
             ],
@@ -2127,7 +2221,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('Layer Styles sy (ty: 1 Drop Shadow and ty: 7 Color Overlay) lower statically and animated', () {
+    test(
+        'Layer Styles sy (ty: 1 Drop Shadow and ty: 7 Color Overlay) lower statically and animated',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -2221,7 +2317,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('text supports animated t.d.k keyframes, sz[1] boxHeight, of stroke-over-fill, and full j justification', () {
+    test(
+        'text supports animated t.d.k keyframes, sz[1] boxHeight, of stroke-over-fill, and full j justification',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         fonts: <String, Object?>{
           'list': <Object?>[
@@ -2307,7 +2405,8 @@ void main() {
       final VectorAnimationData decoded = _roundTrip(doc);
       expect(decoded.strings, containsAll(<String>['Hello', 'World']));
       final TrackData decodedTextTrack = decoded.animations.first.tracks
-          .firstWhere((TrackData t) => t.property == AnimatedProperty.textValue);
+          .firstWhere(
+              (TrackData t) => t.property == AnimatedProperty.textValue);
       final int s0 = decodedTextTrack.keyframes[0].intValue;
       final int s1 = decodedTextTrack.keyframes[1].intValue;
       expect(decoded.strings[s0], equals('Hello'));
@@ -2397,9 +2496,12 @@ void main() {
       expect(glyphGroups[1].transform.posX, closeTo(150.0, 1e-2));
     });
 
-    test('dotLottie extracts f/*.ttf and f/*.otf embedded fonts into doc.fonts', () {
-      final Uint8List fakeTtf = Uint8List.fromList(<int>[0, 1, 0, 0, 1, 2, 3, 4]);
-      final Uint8List fakeOtf = Uint8List.fromList(<int>[0x4F, 0x54, 0x54, 0x4F, 5, 6, 7, 8]);
+    test('dotLottie extracts f/*.ttf and f/*.otf embedded fonts into doc.fonts',
+        () {
+      final Uint8List fakeTtf =
+          Uint8List.fromList(<int>[0, 1, 0, 0, 1, 2, 3, 4]);
+      final Uint8List fakeOtf =
+          Uint8List.fromList(<int>[0x4F, 0x54, 0x54, 0x4F, 5, 6, 7, 8]);
       final Map<String, Object?> lottie = _baseLottie(
         fonts: <String, Object?>{
           'list': <Object?>[
@@ -2426,10 +2528,13 @@ void main() {
 
       final Archive archive = Archive();
       final List<int> animBytes = utf8.encode(jsonEncode(lottie));
-      archive.addFile(ArchiveFile('animations/main.json', animBytes.length, animBytes));
+      archive.addFile(
+          ArchiveFile('animations/main.json', animBytes.length, animBytes));
       archive.addFile(ArchiveFile('f/CustomSans.ttf', fakeTtf.length, fakeTtf));
-      archive.addFile(ArchiveFile('f/DisplaySerif.otf', fakeOtf.length, fakeOtf));
-      final Uint8List zipBytes = Uint8List.fromList(ZipEncoder().encode(archive));
+      archive
+          .addFile(ArchiveFile('f/DisplaySerif.otf', fakeOtf.length, fakeOtf));
+      final Uint8List zipBytes =
+          Uint8List.fromList(ZipEncoder().encode(archive));
 
       final IrDocument doc = frontend.compileDotLottie(zipBytes);
       expect(doc.fonts.length, equals(2));
@@ -2502,7 +2607,9 @@ void main() {
       expect(remap.keyframes.last.scalarValue, closeTo(0.0, 1e-4));
     });
 
-    test('animated Drop Shadow shadowOnly offsets animated layer position track', () {
+    test(
+        'animated Drop Shadow shadowOnly offsets animated layer position track',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         layers: <Object?>[
           _shapeLayer(
@@ -2512,7 +2619,9 @@ void main() {
                 'ty': 25,
                 'nm': 'Drop Shadow',
                 'ef': <Object?>[
-                  <String, Object?>{'v': _staticProp(<double>[0, 0, 0, 1])},
+                  <String, Object?>{
+                    'v': _staticProp(<double>[0, 0, 0, 1])
+                  },
                   <String, Object?>{'v': _staticProp(255)},
                   <String, Object?>{'v': _staticProp(90)},
                   <String, Object?>{'v': _linearScalar(0, 20)},
@@ -2539,7 +2648,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('system font of: true (stroke-over-fill) stays single IrTextConfig with fill and stroke', () {
+    test(
+        'system font of: true (stroke-over-fill) stays single IrTextConfig with fill and stroke',
+        () {
       final Map<String, Object?> lottie = _baseLottie(
         fonts: <String, Object?>{
           'list': <Object?>[
@@ -2592,7 +2703,9 @@ void main() {
       _roundTrip(doc);
     });
 
-    test('all 80 LottieFiles conformance corpus JSONs compile and VANIM round-trip cleanly', () {
+    test(
+        'all 80 LottieFiles conformance corpus JSONs compile and VANIM round-trip cleanly',
+        () {
       final Directory root = Directory('../test_corpus/lottie_test_files/data');
       if (!root.existsSync()) return;
       final List<File> files = root

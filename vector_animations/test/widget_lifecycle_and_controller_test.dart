@@ -350,7 +350,8 @@ void main() {
       await tester.pump();
       expect(assetAnim, isNotNull);
 
-      final Directory tmp = Directory.systemTemp.createTempSync('vanim_file_t34');
+      final Directory tmp =
+          Directory.systemTemp.createTempSync('vanim_file_t34');
       final File f = File('${tmp.path}/sample.vanim')..writeAsBytesSync(bytes);
       CompiledAnimation? fileAnim;
       try {
@@ -404,7 +405,8 @@ void main() {
             good,
             cacheKey: 'swap_good',
             autoPlay: false,
-            errorBuilder: (_, Object e, StackTrace st) => const Text('LOAD_FAILED'),
+            errorBuilder: (_, Object e, StackTrace st) =>
+                const Text('LOAD_FAILED'),
           ),
         ),
       );
@@ -417,7 +419,8 @@ void main() {
             bad,
             cacheKey: 'swap_bad',
             autoPlay: false,
-            errorBuilder: (_, Object e, StackTrace st) => const Text('LOAD_FAILED'),
+            errorBuilder: (_, Object e, StackTrace st) =>
+                const Text('LOAD_FAILED'),
           ),
         ),
       );
@@ -553,7 +556,8 @@ void main() {
     });
   });
 
-  group('T3.4 — Pointer dispatch, Stack transparency, nid==0 & Controls UI', () {
+  group('T3.4 — Pointer dispatch, Stack transparency, nid==0 & Controls UI',
+      () {
     testWidgets(
         'widget dispatches pointer down/cancel, does not block Stack hits when disabled, and respects single-axis sizing',
         (WidgetTester tester) async {
@@ -613,7 +617,8 @@ void main() {
       );
       await tester.pump();
       final Offset topLeft = tester.getTopLeft(find.byType(VectorAnimation));
-      final TestGesture g = await tester.startGesture(topLeft + const Offset(25, 25));
+      final TestGesture g =
+          await tester.startGesture(topLeft + const Offset(25, 25));
       await tester.pump();
       expect(ctrl.activeStateName, equals('Hover'));
       await g.cancel();

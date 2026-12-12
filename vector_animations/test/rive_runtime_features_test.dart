@@ -40,12 +40,18 @@ Future<CompiledAnimation> _compileRive(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('T6.1 — Runtime: Hidden hitbox, StateMachineFireEvent, Event Bubbling & NestedRemap', () {
-    test('08_Rabbit hidden hitbox fires live dispatchPointerEvent on compiled asset', () async {
-      final File f = File('examples/gallery/assets/rive_mp_interactive_icon_set.riv');
+  group(
+      'T6.1 — Runtime: Hidden hitbox, StateMachineFireEvent, Event Bubbling & NestedRemap',
+      () {
+    test(
+        '08_Rabbit hidden hitbox fires live dispatchPointerEvent on compiled asset',
+        () async {
+      final File f =
+          File('examples/gallery/assets/rive_mp_interactive_icon_set.riv');
       final File resolved = f.existsSync()
           ? f
-          : File('../vector_animations/examples/gallery/assets/rive_mp_interactive_icon_set.riv');
+          : File(
+              '../vector_animations/examples/gallery/assets/rive_mp_interactive_icon_set.riv');
       final Uint8List riv = resolved.readAsBytesSync();
       final CompiledAnimation anim = await _compileRive(
         riv,
@@ -87,7 +93,9 @@ void main() {
       anim.dispose();
     });
 
-    test('StateMachineFireEvent (enter/exit/transition start & end), KeyFrameCallback bubbling, same-artboard event listener & VM actions in handleNestedEvent', () async {
+    test(
+        'StateMachineFireEvent (enter/exit/transition start & end), KeyFrameCallback bubbling, same-artboard event listener & VM actions in handleNestedEvent',
+        () async {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(435, <int, Object>{557: 'VM'})
@@ -310,7 +318,8 @@ void main() {
       // Step another 0.20s (t=0.35s, frame 21): Child crosses ChildBeat (12) & ChildUnhandled (18)!
       eval.advanceStateMachine(0.20);
       expect(sm.getBool('HeardChildBeat'), isTrue);
-      expect(eval.viewModelRuntime!.getNumber(<int>[0, 0]), closeTo(99.0, 1e-4));
+      expect(
+          eval.viewModelRuntime!.getNumber(<int>[0, 0]), closeTo(99.0, 1e-4));
       expect(hostEvents, contains('ChildUnhandled'));
 
       // Fire trigger to transition State 1 -> State 2 (0.2s crossfade)
@@ -326,7 +335,9 @@ void main() {
       anim.dispose();
     });
 
-    test('NestedRemapAnimation honors animationId, child fps, duration scaling, and runs child dataBindings & liveConstraints', () async {
+    test(
+        'NestedRemapAnimation honors animationId, child fps, duration scaling, and runs child dataBindings & liveConstraints',
+        () async {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(435, <int, Object>{557: 'ChildVM'})
@@ -454,8 +465,12 @@ void main() {
     });
   });
 
-  group('T6.2 — Runtime: Live Constraints (Transform TRS, Scale, Clamps, 3-Bone IK, Distance), BlendDirect & Click', () {
-    test('live TransformConstraint 180 deg at strength=0.5 preserves scale 1.0 and honors originX/Y', () async {
+  group(
+      'T6.2 — Runtime: Live Constraints (Transform TRS, Scale, Clamps, 3-Bone IK, Distance), BlendDirect & Click',
+      () {
+    test(
+        'live TransformConstraint 180 deg at strength=0.5 preserves scale 1.0 and honors originX/Y',
+        () async {
       final VectorAnimationData model = VectorAnimationData(
         width: 200,
         height: 200,
@@ -504,7 +519,8 @@ void main() {
           ),
         ],
         animations: const <AnimationClipData>[
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
         ],
         stateMachines: const <StateMachineData>[],
         liveConstraints: const <LiveConstraintData>[
@@ -532,7 +548,9 @@ void main() {
       anim.dispose();
     });
 
-    test('live Scale, clamped & negative-strength Translation & Rotation, 3-bone CCD IK, and coincident DistanceConstraint', () async {
+    test(
+        'live Scale, clamped & negative-strength Translation & Rotation, 3-bone CCD IK, and coincident DistanceConstraint',
+        () async {
       final VectorAnimationData model = VectorAnimationData(
         width: 400,
         height: 400,
@@ -610,7 +628,8 @@ void main() {
           ),
         ],
         animations: const <AnimationClipData>[
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
         ],
         stateMachines: const <StateMachineData>[],
         liveConstraints: const <LiveConstraintData>[
@@ -705,7 +724,9 @@ void main() {
       anim.dispose();
     });
 
-    test('ListenerType.click verifies down-then-up same target and rejects mismatch', () async {
+    test(
+        'ListenerType.click verifies down-then-up same target and rejects mismatch',
+        () async {
       final VectorAnimationData model = VectorAnimationData(
         width: 200,
         height: 100,
@@ -771,7 +792,9 @@ void main() {
             layers: <StateMachineLayerData>[
               StateMachineLayerData(
                 nameId: 3,
-                states: <StateData>[StateData(kind: StateKind.entry, nameId: 4)],
+                states: <StateData>[
+                  StateData(kind: StateKind.entry, nameId: 4)
+                ],
                 transitions: <StateTransitionData>[],
               ),
             ],
@@ -827,7 +850,9 @@ void main() {
       anim.dispose();
     });
 
-    test('BlendStateDirect additive blending adds deltas from rest without frame drift and honors blendSource==2 VM mix', () async {
+    test(
+        'BlendStateDirect additive blending adds deltas from rest without frame drift and honors blendSource==2 VM mix',
+        () async {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(435, <int, Object>{557: 'VM'})

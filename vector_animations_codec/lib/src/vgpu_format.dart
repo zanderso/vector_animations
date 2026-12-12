@@ -363,8 +363,8 @@ abstract final class VgpuCodec {
       body.add(img.bytes);
     }
 
-    final bool hasSm = data.stateMachineBytes != null &&
-        data.stateMachineBytes!.isNotEmpty;
+    final bool hasSm =
+        data.stateMachineBytes != null && data.stateMachineBytes!.isNotEmpty;
     if (hasSm) {
       writeU32(data.clipCount);
       writeU32(data.clipTrackStride);
@@ -593,7 +593,8 @@ abstract final class VgpuCodec {
           bodyBytes.sublist(off, off + len),
         );
         off += len;
-        return VgpuImageAsset(format: fmt, width: w, height: h, bytes: imgBytes);
+        return VgpuImageAsset(
+            format: fmt, width: w, height: h, bytes: imgBytes);
       },
       growable: false,
     );

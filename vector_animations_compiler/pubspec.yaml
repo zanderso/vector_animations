@@ -1,11 +1,24 @@
 name: vector_animations_compiler
 description: >-
-  Compiler and optimizer that translates Animated SVG (SMIL), SVGA 2.0, Lottie,
-  and Rive animations into a common IR, runs size or speed optimization passes,
-  and emits VANIM binary streams.
+  Ahead-of-time compiler and optimizer translating Animated SVG, SVGA, Lottie,
+  and Rive animations into VANIM, Flutter GPU, or GLSL shader formats.
 version: 0.1.0
 repository: https://github.com/zanderso/vector_animations/tree/main/vector_animations_compiler
 issue_tracker: https://github.com/zanderso/vector_animations/issues
+
+topics:
+  - animation
+  - vector-graphics
+  - lottie
+  - rive
+  - svg
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  windows:
 
 environment:
   sdk: ^3.6.0
@@ -20,7 +33,7 @@ dependencies:
   meta: ^1.15.0
   path_parsing: ^1.1.0
   vector_animations_codec: ^0.1.0
-  xml: ^6.5.0
+  xml: '>=6.5.0 <8.0.0'
 
 dev_dependencies:
   lints: ^5.0.0

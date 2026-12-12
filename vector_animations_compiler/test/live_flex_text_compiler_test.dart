@@ -235,7 +235,9 @@ void main() {
   const VectorAnimationsCodec codec = VectorAnimationsCodec();
 
   group('Dynamic Runtime Flexbox Text Compiler Support', () {
-    test('Bottom-anchored data-bound hug-height card emits LiveFlexNode with textNodeIndex & absolute insets and survives optimization', () {
+    test(
+        'Bottom-anchored data-bound hug-height card emits LiveFlexNode with textNodeIndex & absolute insets and survives optimization',
+        () {
       final Uint8List riv = _buildBottomAnchoredDynamicCardRiv();
       for (final OptimizationConfig opt in <OptimizationConfig>[
         OptimizationConfig.none(),
@@ -269,7 +271,9 @@ void main() {
       }
     });
 
-    test('Wrapping row keeps data-bound hug-width pill live while freezing static sibling pill', () {
+    test(
+        'Wrapping row keeps data-bound hug-width pill live while freezing static sibling pill',
+        () {
       final Uint8List riv = _buildWrappingDynamicPillRowRiv();
       final CompilationResult res = compiler.compileRive(
         riv,
@@ -291,7 +295,9 @@ void main() {
       expect(staticPill.textNodeIndex, -1);
     });
 
-    test('IrDocument.validateReferences rejects out-of-bounds IrLiveFlexNode.textNodeIndex', () {
+    test(
+        'IrDocument.validateReferences rejects out-of-bounds IrLiveFlexNode.textNodeIndex',
+        () {
       final IrDocument doc = IrDocument(
         width: 100,
         height: 100,
@@ -320,7 +326,9 @@ void main() {
       );
     });
 
-    test('Auto-Wrapping Pill Menu attaches live textNodeIndex to all 5 data-bound pill leaves', () {
+    test(
+        'Auto-Wrapping Pill Menu attaches live textNodeIndex to all 5 data-bound pill leaves',
+        () {
       final File f = File(
         '../vector_animations/examples/gallery/assets/rive_mp_auto_wrapping_pill_menu.riv',
       );

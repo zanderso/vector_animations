@@ -25,7 +25,9 @@ void main() {
 </svg>
 ''';
 
-  testWidgets('FlutterGpuAnimation renders non-empty pixels via GPU compute + 4x MSAA', (
+  testWidgets(
+      'FlutterGpuAnimation renders non-empty pixels via GPU compute + 4x MSAA',
+      (
     WidgetTester tester,
   ) async {
     await tester.runAsync(() async {
@@ -102,7 +104,9 @@ void main() {
     expect(find.byType(CustomPaint), findsOneWidget);
   });
 
-  testWidgets('FlutterGpuRenderer.setImageTexture and setHidden override embedded images', (
+  testWidgets(
+      'FlutterGpuRenderer.setImageTexture and setHidden override embedded images',
+      (
     WidgetTester tester,
   ) async {
     await tester.runAsync(() async {
@@ -110,8 +114,22 @@ void main() {
           await FlutterGpuPipelineCache.load();
       // Build a minimal 64x64 SVGA-style document with a 2x2 red RGBA image.
       final Uint8List redPixels = Uint8List.fromList(<int>[
-        255, 0, 0, 255, 255, 0, 0, 255,
-        255, 0, 0, 255, 255, 0, 0, 255,
+        255,
+        0,
+        0,
+        255,
+        255,
+        0,
+        0,
+        255,
+        255,
+        0,
+        0,
+        255,
+        255,
+        0,
+        0,
+        255,
       ]);
       final IrDocument doc = IrDocument(
         width: 64,
@@ -173,8 +191,22 @@ void main() {
 
       // Swap texture to green via setImageTexture (tests 'img_tex' slot binding)
       final Uint8List greenPixels = Uint8List.fromList(<int>[
-        0, 255, 0, 255, 0, 255, 0, 255,
-        0, 255, 0, 255, 0, 255, 0, 255,
+        0,
+        255,
+        0,
+        255,
+        0,
+        255,
+        0,
+        255,
+        0,
+        255,
+        0,
+        255,
+        0,
+        255,
+        0,
+        255,
       ]);
       final gpu.Texture greenTex = pipelines.gpuContext.createTexture(
         gpu.StorageMode.hostVisible,
@@ -210,10 +242,11 @@ void main() {
       await tester.runAsync(() async {
         final FlutterGpuPipelineCache pipelines =
             await FlutterGpuPipelineCache.load();
-        final Directory exAssets = Directory('../vector_animations/examples/gallery/assets')
-                .existsSync()
-            ? Directory('../vector_animations/examples/gallery/assets')
-            : Directory('vector_animations/examples/gallery/assets');
+        final Directory exAssets =
+            Directory('../vector_animations/examples/gallery/assets')
+                    .existsSync()
+                ? Directory('../vector_animations/examples/gallery/assets')
+                : Directory('vector_animations/examples/gallery/assets');
         if (!exAssets.existsSync()) {
           fail(
             'Required examples assets directory not found at '
@@ -232,7 +265,8 @@ void main() {
           return math.sqrt(s / n) / 255.0;
         }
 
-        Future<Uint8List> renderRgba(FlutterGpuRenderer r, double frame, int s) async {
+        Future<Uint8List> renderRgba(
+            FlutterGpuRenderer r, double frame, int s) async {
           final ui.Image? img = await r.renderFrameAsync(frame, s, s);
           expect(img, isNotNull);
           final ByteData? bd =
@@ -249,7 +283,8 @@ void main() {
               const VectorAnimationCompiler().compileBytesToFlutterGpu(
             lmFile.readAsBytesSync(),
             format: InputAnimationFormat.rive,
-            flutterGpuOptions: const FlutterGpuOptions(enableStateMachine: true),
+            flutterGpuOptions:
+                const FlutterGpuOptions(enableStateMachine: true),
           );
           final FlutterGpuAnimation anim = await FlutterGpuAnimation.fromBytes(
             lmGpu.bytes,
@@ -275,13 +310,15 @@ void main() {
 
         // Issue 3-GPU: Rocket nested matte inside animated-opacity group renders cleanly
         final File rocketFile = File('${exAssets.path}/rive_rocket.riv');
-        expect(rocketFile.existsSync(), isTrue, reason: 'Missing ${rocketFile.path}');
+        expect(rocketFile.existsSync(), isTrue,
+            reason: 'Missing ${rocketFile.path}');
         {
           final FlutterGpuCompilationResult rGpu =
               const VectorAnimationCompiler().compileBytesToFlutterGpu(
             rocketFile.readAsBytesSync(),
             format: InputAnimationFormat.rive,
-            flutterGpuOptions: const FlutterGpuOptions(enableStateMachine: true),
+            flutterGpuOptions:
+                const FlutterGpuOptions(enableStateMachine: true),
           );
           final VgpuData vd = VgpuCodec.decode(rGpu.bytes);
           // Must contain nested offscreen commands (depth 2 matte inside group opacity)
@@ -312,14 +349,17 @@ void main() {
         }
 
         // Issue 6: URL Event Button GPU changes gradient colors when pressed
-        final File urlBtnFile = File('${exAssets.path}/rive_url_event_button.riv');
-        expect(urlBtnFile.existsSync(), isTrue, reason: 'Missing ${urlBtnFile.path}');
+        final File urlBtnFile =
+            File('${exAssets.path}/rive_url_event_button.riv');
+        expect(urlBtnFile.existsSync(), isTrue,
+            reason: 'Missing ${urlBtnFile.path}');
         {
           final FlutterGpuCompilationResult bGpu =
               const VectorAnimationCompiler().compileBytesToFlutterGpu(
             urlBtnFile.readAsBytesSync(),
             format: InputAnimationFormat.rive,
-            flutterGpuOptions: const FlutterGpuOptions(enableStateMachine: true),
+            flutterGpuOptions:
+                const FlutterGpuOptions(enableStateMachine: true),
           );
           final FlutterGpuAnimation anim = await FlutterGpuAnimation.fromBytes(
             bGpu.bytes,
@@ -353,14 +393,16 @@ void main() {
         }
 
         // Issue 7: Out-of-Band Clipped Image GPU morphs clip corners smoothly with zero end-of-transition pop
-        final File oobFile = File('${exAssets.path}/rive_out_of_band_image.riv');
+        final File oobFile =
+            File('${exAssets.path}/rive_out_of_band_image.riv');
         expect(oobFile.existsSync(), isTrue, reason: 'Missing ${oobFile.path}');
         {
           final FlutterGpuCompilationResult oobGpu =
               const VectorAnimationCompiler().compileBytesToFlutterGpu(
             oobFile.readAsBytesSync(),
             format: InputAnimationFormat.rive,
-            flutterGpuOptions: const FlutterGpuOptions(enableStateMachine: true),
+            flutterGpuOptions:
+                const FlutterGpuOptions(enableStateMachine: true),
           );
           final VgpuData vd = VgpuCodec.decode(oobGpu.bytes);
           expect(
@@ -394,20 +436,24 @@ void main() {
         }
 
         // Issue 8: Coyote GPU packs multi-clip morphClipEntries across Default/Horizontal/eyes
-        final File coyoteFile = File('${exAssets.path}/rive_joystick_coyote.riv');
-        expect(coyoteFile.existsSync(), isTrue, reason: 'Missing ${coyoteFile.path}');
+        final File coyoteFile =
+            File('${exAssets.path}/rive_joystick_coyote.riv');
+        expect(coyoteFile.existsSync(), isTrue,
+            reason: 'Missing ${coyoteFile.path}');
         {
           final FlutterGpuCompilationResult cGpu =
               const VectorAnimationCompiler().compileBytesToFlutterGpu(
             coyoteFile.readAsBytesSync(),
             format: InputAnimationFormat.rive,
-            flutterGpuOptions: const FlutterGpuOptions(enableStateMachine: true),
+            flutterGpuOptions:
+                const FlutterGpuOptions(enableStateMachine: true),
           );
           final VgpuData vd = VgpuCodec.decode(cGpu.bytes);
           expect(
             vd.morphClipEntries,
             isNotEmpty,
-            reason: 'Coyote GPU must pack multi-clip morphClipEntries for snout/head/ears/eyes',
+            reason:
+                'Coyote GPU must pack multi-clip morphClipEntries for snout/head/ears/eyes',
           );
           final int validEntries = <int>[
             for (int i = 0; i < vd.morphClipEntries.length; i += 2)
@@ -416,15 +462,18 @@ void main() {
           expect(
             validEntries,
             greaterThan(vd.morphGroups.length ~/ 8),
-            reason: 'Coyote morph groups must bind multiple clips (Default + Horizontal/eyes)',
+            reason:
+                'Coyote morph groups must bind multiple clips (Default + Horizontal/eyes)',
           );
         }
 
         // Rewards Phase 4 (Tasks 4.1–4.4): unclipped artboard scissor, 8-clip
         // compute evaluation, ViewModelRuntime wiring, and child blur inside
         // animated-opacity groups.
-        final File rewardsFile = File('${exAssets.path}/rive_joystick_rewards.riv');
-        expect(rewardsFile.existsSync(), isTrue, reason: 'Missing ${rewardsFile.path}');
+        final File rewardsFile =
+            File('${exAssets.path}/rive_joystick_rewards.riv');
+        expect(rewardsFile.existsSync(), isTrue,
+            reason: 'Missing ${rewardsFile.path}');
         {
           final Uint8List rewardsSrc = rewardsFile.readAsBytesSync();
 
@@ -434,7 +483,8 @@ void main() {
             rewardsSrc,
             format: InputAnimationFormat.rive,
             artboardName: 'Reflection',
-            flutterGpuOptions: const FlutterGpuOptions(enableStateMachine: true),
+            flutterGpuOptions:
+                const FlutterGpuOptions(enableStateMachine: true),
           );
           final VgpuData reflData = VgpuCodec.decode(reflGpu.bytes);
           expect(reflData.clipToBounds, isFalse);
@@ -447,7 +497,8 @@ void main() {
             rewardsSrc,
             format: InputAnimationFormat.rive,
             artboardName: 'Item',
-            flutterGpuOptions: const FlutterGpuOptions(enableStateMachine: true),
+            flutterGpuOptions:
+                const FlutterGpuOptions(enableStateMachine: true),
           );
           final FlutterGpuAnimation itemAnim =
               await FlutterGpuAnimation.fromBytes(
@@ -469,7 +520,8 @@ void main() {
           expect(
             nonZeroCoin,
             greaterThan(200),
-            reason: '8-clip GPU compute must render Item at numScale=50 (not blank)',
+            reason:
+                '8-clip GPU compute must render Item at numScale=50 (not blank)',
           );
           // Switch Item_Selection enum from Coin (0) -> Gem (1) via ViewModelRuntime
           expect(
@@ -482,7 +534,8 @@ void main() {
           expect(
             rmsDiff(itemCoinPx, itemGemPx),
             greaterThan(0.03),
-            reason: 'GPU Item must visibly switch from Coin to Gem via ViewModelRuntime',
+            reason:
+                'GPU Item must visibly switch from Coin to Gem via ViewModelRuntime',
           );
           itemRenderer.dispose();
           itemAnim.dispose();
@@ -494,20 +547,23 @@ void main() {
             rewardsSrc,
             format: InputAnimationFormat.rive,
             artboardName: 'Chest',
-            flutterGpuOptions: const FlutterGpuOptions(enableStateMachine: true),
+            flutterGpuOptions:
+                const FlutterGpuOptions(enableStateMachine: true),
           );
           final FlutterGpuAnimation chestAnim =
               await FlutterGpuAnimation.fromBytes(
             chestGpu.bytes,
             pipelines: pipelines,
           );
-          final FlutterGpuRenderer chestRenderer = FlutterGpuRenderer(chestAnim);
+          final FlutterGpuRenderer chestRenderer =
+              FlutterGpuRenderer(chestAnim);
           expect(chestRenderer.viewModelRuntime, isNotNull);
           chestRenderer.advanceStateMachine(0.5);
           expect(
             chestRenderer.stateMachine!.activeStateNames,
             contains('Idle'),
-            reason: 'GPU Chest must stay closed in Idle when Button.Pressed has not fired',
+            reason:
+                'GPU Chest must stay closed in Idle when Button.Pressed has not fired',
           );
           chestRenderer.dispose();
           chestAnim.dispose();
@@ -560,7 +616,9 @@ void main() {
     });
   });
 
-  testWidgets('chunked offscreen rendering (> 24 top-level offscreens) composites all layers', (
+  testWidgets(
+      'chunked offscreen rendering (> 24 top-level offscreens) composites all layers',
+      (
     WidgetTester tester,
   ) async {
     await tester.runAsync(() async {
@@ -762,19 +820,21 @@ void main() {
       );
       expect(cpuRenderer.isUsingCpuComputeFallback, isTrue);
 
-      final ui.Image? gpuImg = await gpuRenderer.renderFrameAsync(15.0, 128, 128);
-      final ui.Image? cpuImg = await cpuRenderer.renderFrameAsync(15.0, 128, 128);
+      final ui.Image? gpuImg =
+          await gpuRenderer.renderFrameAsync(15.0, 128, 128);
+      final ui.Image? cpuImg =
+          await cpuRenderer.renderFrameAsync(15.0, 128, 128);
       expect(gpuImg, isNotNull);
       expect(cpuImg, isNotNull);
 
-      final Uint8List gpuPx = (await gpuImg!
-              .toByteData(format: ui.ImageByteFormat.rawRgba))!
-          .buffer
-          .asUint8List();
-      final Uint8List cpuPx = (await cpuImg!
-              .toByteData(format: ui.ImageByteFormat.rawRgba))!
-          .buffer
-          .asUint8List();
+      final Uint8List gpuPx =
+          (await gpuImg!.toByteData(format: ui.ImageByteFormat.rawRgba))!
+              .buffer
+              .asUint8List();
+      final Uint8List cpuPx =
+          (await cpuImg!.toByteData(format: ui.ImageByteFormat.rawRgba))!
+              .buffer
+              .asUint8List();
       gpuImg.dispose();
       cpuImg.dispose();
 
@@ -787,7 +847,8 @@ void main() {
       expect(
         rms,
         lessThan(0.01),
-        reason: 'CPU compute fallback must closely match GPU compute output (rms=$rms)',
+        reason:
+            'CPU compute fallback must closely match GPU compute output (rms=$rms)',
       );
 
       gpuRenderer.dispose();
@@ -796,7 +857,9 @@ void main() {
     });
   });
 
-  testWidgets('rejects corrupt .vgpu bytes and surfaces image / stateMachine decode errors', (
+  testWidgets(
+      'rejects corrupt .vgpu bytes and surfaces image / stateMachine decode errors',
+      (
     WidgetTester tester,
   ) async {
     await tester.runAsync(() async {
@@ -843,10 +906,12 @@ void main() {
           IrAnimation(name: 'default', fps: 30, inPoint: 0, outPoint: 30),
         ],
       );
-      final FlutterGpuOutput badImgOut = const FlutterGpuBackend().emit(badImgDoc);
+      final FlutterGpuOutput badImgOut =
+          const FlutterGpuBackend().emit(badImgDoc);
       int? reportedImgIdx;
       Object? reportedImgErr;
-      final FlutterGpuAnimation badImgAnim = await FlutterGpuAnimation.fromBytes(
+      final FlutterGpuAnimation badImgAnim =
+          await FlutterGpuAnimation.fromBytes(
         badImgOut.bytes,
         pipelines: pipelines,
         onImageDecodeError: (int idx, Object err, StackTrace _) {
@@ -914,7 +979,9 @@ void main() {
     });
   });
 
-  testWidgets('FlutterGpuPipelineCache clears _loading on failure and succeeds on retry', (
+  testWidgets(
+      'FlutterGpuPipelineCache clears _loading on failure and succeeds on retry',
+      (
     WidgetTester tester,
   ) async {
     await tester.runAsync(() async {
@@ -936,7 +1003,8 @@ void main() {
     });
   });
 
-  testWidgets('dispose() is idempotent on renderer, animation, and pipeline cache', (
+  testWidgets(
+      'dispose() is idempotent on renderer, animation, and pipeline cache', (
     WidgetTester tester,
   ) async {
     await tester.runAsync(() async {
@@ -981,7 +1049,9 @@ void main() {
     });
   });
 
-  testWidgets('FlutterGpuAnimationWidget.memory supports errorBuilder, BoxFit, pingPong, and dispose', (
+  testWidgets(
+      'FlutterGpuAnimationWidget.memory supports errorBuilder, BoxFit, pingPong, and dispose',
+      (
     WidgetTester tester,
   ) async {
     // 1. Corrupt bytes trigger errorBuilder

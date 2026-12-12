@@ -16,7 +16,8 @@ Future<Uint8List> _renderWithTransform(
   double offsetY = 0.0,
   double scale = 1.0,
 }) async {
-  final AnimationEvaluator eval = AnimationEvaluator(anim)..evaluateClip(0, 0.0);
+  final AnimationEvaluator eval = AnimationEvaluator(anim)
+    ..evaluateClip(0, 0.0);
   final AnimationRenderer renderer = AnimationRenderer(
     animation: anim,
     evaluator: eval,
@@ -56,14 +57,18 @@ VectorAnimationData _buildLumaMatteDoc({required bool inverted}) {
     images: const <ImageAssetData>[],
     geometries: <GeometryData>[
       GeometryData.rect(x: 0, y: 0, width: 100, height: 100), // 0: full source
-      GeometryData.rect(x: 0, y: 0, width: 50, height: 100), // 1: left half white matte
-      GeometryData.rect(x: 50, y: 0, width: 50, height: 100), // 2: right half 50% gray matte
+      GeometryData.rect(
+          x: 0, y: 0, width: 50, height: 100), // 1: left half white matte
+      GeometryData.rect(
+          x: 50, y: 0, width: 50, height: 100), // 2: right half 50% gray matte
     ],
     shaders: const <ShaderData>[],
     paints: <PaintData>[
-      PaintData(style: CodecPaintStyle.fill, color: 0xFFFF0000), // 0: red source
+      PaintData(
+          style: CodecPaintStyle.fill, color: 0xFFFF0000), // 0: red source
       PaintData(style: CodecPaintStyle.fill, color: 0xFFFFFFFF), // 1: luma 1.0
-      PaintData(style: CodecPaintStyle.fill, color: 0xFF808080), // 2: luma ~0.502
+      PaintData(
+          style: CodecPaintStyle.fill, color: 0xFF808080), // 2: luma ~0.502
     ],
     textConfigs: const <TextConfigData>[],
     effects: const <EffectData>[],

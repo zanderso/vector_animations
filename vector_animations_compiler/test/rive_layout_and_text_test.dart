@@ -129,7 +129,8 @@ Uint8List _buildSyntheticTtf({
 }
 
 /// Finds a node in [comp] by its resolved string name.
-NodeData _nodeByName(VectorAnimationData data, CompositionData comp, String name) {
+NodeData _nodeByName(
+    VectorAnimationData data, CompositionData comp, String name) {
   return comp.nodes.firstWhere(
     (NodeData n) => n.nameId >= 0 && data.stringAt(n.nameId) == name,
   );
@@ -218,10 +219,14 @@ void main() {
 
       final VectorAnimationData data = compileAndDecode(w.toBytes());
       final CompositionData comp = data.compositions.first;
-      expect(_nodeByName(data, comp, 'RowA').transform.posX, closeTo(160.0, 0.5));
-      expect(_nodeByName(data, comp, 'RowB').transform.posX, closeTo(100.0, 0.5));
-      expect(_nodeByName(data, comp, 'ColA').transform.posY, closeTo(170.0, 0.5));
-      expect(_nodeByName(data, comp, 'ColB').transform.posY, closeTo(120.0, 0.5));
+      expect(
+          _nodeByName(data, comp, 'RowA').transform.posX, closeTo(160.0, 0.5));
+      expect(
+          _nodeByName(data, comp, 'RowB').transform.posX, closeTo(100.0, 0.5));
+      expect(
+          _nodeByName(data, comp, 'ColA').transform.posY, closeTo(170.0, 0.5));
+      expect(
+          _nodeByName(data, comp, 'ColB').transform.posY, closeTo(120.0, 0.5));
     });
 
     test('supports flexGrow (521), flexShrink (522), and alignSelf (602)', () {
@@ -330,7 +335,8 @@ void main() {
       expect(shrink2.transform.posX, closeTo(60.0, 0.5));
     });
 
-    test('supports spaceAround and spaceEvenly justifyContent (prop 603 & 632)', () {
+    test('supports spaceAround and spaceEvenly justifyContent (prop 603 & 632)',
+        () {
       // Row 200x40 with two 40x20 children (free space = 120):
       // - spaceAround (justify=4): step=60 -> x0=30, x1=130
       // - spaceEvenly (alignType=15): step=40 -> x0=40, x1=120
@@ -392,10 +398,14 @@ void main() {
 
       final VectorAnimationData data = compileAndDecode(w.toBytes());
       final CompositionData comp = data.compositions.first;
-      expect(_nodeByName(data, comp, 'Around0').transform.posX, closeTo(30.0, 0.5));
-      expect(_nodeByName(data, comp, 'Around1').transform.posX, closeTo(130.0, 0.5));
-      expect(_nodeByName(data, comp, 'Evenly0').transform.posX, closeTo(40.0, 0.5));
-      expect(_nodeByName(data, comp, 'Evenly1').transform.posX, closeTo(120.0, 0.5));
+      expect(_nodeByName(data, comp, 'Around0').transform.posX,
+          closeTo(30.0, 0.5));
+      expect(_nodeByName(data, comp, 'Around1').transform.posX,
+          closeTo(130.0, 0.5));
+      expect(_nodeByName(data, comp, 'Evenly0').transform.posX,
+          closeTo(40.0, 0.5));
+      expect(_nodeByName(data, comp, 'Evenly1').transform.posX,
+          closeTo(120.0, 0.5));
     });
 
     test('emits individual corner radii path when TR/BL/BR differ from TL', () {
@@ -442,7 +452,9 @@ void main() {
       );
     });
 
-    test('honors authored NestedArtboardLeaf alignment (prop 539) inside LayoutComponent', () {
+    test(
+        'honors authored NestedArtboardLeaf alignment (prop 539) inside LayoutComponent',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(RiveTypeKey.artboard, <int, Object>{
@@ -471,14 +483,19 @@ void main() {
         });
 
       final VectorAnimationData data = compileAndDecode(w.toBytes());
-      final NodeData leaf = _nodeByName(data, data.compositions.first, 'LeafBR');
+      final NodeData leaf =
+          _nodeByName(data, data.compositions.first, 'LeafBR');
       expect(leaf.transform.posX, closeTo(60.0, 0.5));
       expect(leaf.transform.posY, closeTo(80.0, 0.5));
     });
   });
 
-  group('T6.4 — Rive Text, _TtfMetrics (BMP Format 4 & Full Format 12), BlendMode, Overflow, Multi-Fill', () {
-    test('compiles Text cleanly without embedded font (pure system font & out-of-band FontAsset)', () {
+  group(
+      'T6.4 — Rive Text, _TtfMetrics (BMP Format 4 & Full Format 12), BlendMode, Overflow, Multi-Fill',
+      () {
+    test(
+        'compiles Text cleanly without embedded font (pure system font & out-of-band FontAsset)',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(RiveTypeKey.fontAsset, <int, Object>{
@@ -550,7 +567,9 @@ void main() {
       );
     });
 
-    test('_TtfMetrics measures CJK, Korean, Cyrillic, Greek, Arabic & punctuation in both Format 4 and Format 12', () {
+    test(
+        '_TtfMetrics measures CJK, Korean, Cyrillic, Greek, Arabic & punctuation in both Format 4 and Format 12',
+        () {
       // unitsPerEm = 1000, fontSize = 20 -> total width = 18+17+14+15+12+20 = 96.0px!
       final Map<int, int> advances = <int, int>{
         0x4E2D: 900, // 中 (CJK)
@@ -636,7 +655,8 @@ void main() {
           });
 
         final VectorAnimationData data = compileAndDecode(w.toBytes());
-        final NodeData after = _nodeByName(data, data.compositions.first, 'AfterText');
+        final NodeData after =
+            _nodeByName(data, data.compositions.first, 'AfterText');
         expect(
           after.transform.posX,
           closeTo(96.0, 0.5),
@@ -645,7 +665,9 @@ void main() {
       }
     });
 
-    test('wires Text blendModeValue (23), overflow (287), and multi-fill TextStyle', () {
+    test(
+        'wires Text blendModeValue (23), overflow (287), and multi-fill TextStyle',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(RiveTypeKey.artboard, <int, Object>{
@@ -698,7 +720,8 @@ void main() {
         });
 
       final VectorAnimationData data = compileAndDecode(w.toBytes());
-      final NodeData txt = _nodeByName(data, data.compositions.first, 'StyledText');
+      final NodeData txt =
+          _nodeByName(data, data.compositions.first, 'StyledText');
       expect(txt.blendMode, CodecBlendMode.multiply);
       final TextConfigData cfg = data.textConfigs[txt.textConfigId];
       expect(cfg.overflow, 3);
@@ -711,7 +734,9 @@ void main() {
     });
   });
 
-  group('T6.4 — Strokes (blendModeValue 747, Feather 533), Percentage & Animated Dashes', () {
+  group(
+      'T6.4 — Strokes (blendModeValue 747, Feather 533), Percentage & Animated Dashes',
+      () {
     test('wires Stroke blendModeValue (747) and Feather (533) on Stroke', () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
@@ -753,7 +778,8 @@ void main() {
       expect(
         data.effects.any(
           (EffectData e) =>
-              e.kind == EffectKind.gaussianBlur && (e.params[0] - 6.0).abs() < 1e-3,
+              e.kind == EffectKind.gaussianBlur &&
+              (e.params[0] - 6.0).abs() < 1e-3,
         ),
         isTrue,
       );
@@ -762,7 +788,9 @@ void main() {
       expect(strokePaint.strokeJoin, CodecStrokeJoin.round);
     });
 
-    test('preserves authored draw order when a feathered stroke precedes a plain stroke', () {
+    test(
+        'preserves authored draw order when a feathered stroke precedes a plain stroke',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{})
         ..addObject(RiveTypeKey.artboard, <int, Object>{
@@ -807,16 +835,20 @@ void main() {
       final VectorAnimationData data = compileAndDecode(w.toBytes());
       final CompositionData comp = data.compositions.first;
       final int specialIdx = comp.nodes.indexWhere(
-        (NodeData n) => (data.stringAt(n.nameId) ?? '').startsWith('__special_stroke_'),
+        (NodeData n) =>
+            (data.stringAt(n.nameId) ?? '').startsWith('__special_stroke_'),
       );
       final int plainIdx = comp.nodes.indexWhere(
-        (NodeData n) => (data.stringAt(n.nameId) ?? '').startsWith('__stroke_ordered_'),
+        (NodeData n) =>
+            (data.stringAt(n.nameId) ?? '').startsWith('__stroke_ordered_'),
       );
       expect(specialIdx, greaterThanOrEqualTo(0));
       expect(plainIdx, greaterThan(specialIdx));
     });
 
-    test('computes percentage Dash.length/offset against path perimeter and animates Dash.length (692)', () {
+    test(
+        'computes percentage Dash.length/offset against path perimeter and animates Dash.length (692)',
+        () {
       // Rectangle 100x50 has perimeter = 300.0.
       // Dash length = 0.10 (10%) -> 30.0px; offset = 0.25 (25%) -> -75.0px (Rive +offset maps to -dashOffset).
       // Animated Dash.length: 0.10 (30px) at frame 0 -> 0.20 (60px) at frame 30.
@@ -894,8 +926,12 @@ void main() {
     });
   });
 
-  group('T6.3 — Compiler lowering of ViewModel, Converters, Conditions, Actions & DataBind targets', () {
-    test('parses ViewModel.defaultInstanceId (567), ViewModelInstanceList (566/427), and accepts property index >= 127', () {
+  group(
+      'T6.3 — Compiler lowering of ViewModel, Converters, Conditions, Actions & DataBind targets',
+      () {
+    test(
+        'parses ViewModel.defaultInstanceId (567), ViewModelInstanceList (566/427), and accepts property index >= 127',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{});
 
@@ -912,7 +948,8 @@ void main() {
       for (int i = 0; i < 130; i++) {
         w.addObject(431, <int, Object>{557: 'n$i'});
       }
-      w.addObject(434, <int, Object>{557: 'items', 565: 0}); // list at index 130
+      w.addObject(
+          434, <int, Object>{557: 'items', 565: 0}); // list at index 130
 
       // Instances for ItemVM (tk=437, prop 566 = viewModelId; global 0, 1)
       w.addObject(437, <int, Object>{RivePropKey.name: 'I0', 566: 0});
@@ -923,10 +960,15 @@ void main() {
       // Instances for BigVM (global 2, 3)
       w.addObject(437, <int, Object>{RivePropKey.name: 'Def0', 566: 1});
       w.addObject(437, <int, Object>{RivePropKey.name: 'Def1', 566: 1});
-      w.addObject(442, <int, Object>{554: 127, 575: 77.0}); // property index 127 (former 0x7F sentinel!)
+      w.addObject(442, <int, Object>{
+        554: 127,
+        575: 77.0
+      }); // property index 127 (former 0x7F sentinel!)
       w.addObject(566, <int, Object>{554: 130}); // ViewModelInstanceList
-      w.addObject(RiveTypeKey.viewModelInstanceListItem, <int, Object>{552: 0, 553: 0});
-      w.addObject(RiveTypeKey.viewModelInstanceListItem, <int, Object>{552: 0, 553: 1});
+      w.addObject(
+          RiveTypeKey.viewModelInstanceListItem, <int, Object>{552: 0, 553: 0});
+      w.addObject(
+          RiveTypeKey.viewModelInstanceListItem, <int, Object>{552: 0, 553: 1});
 
       // Artboard bound to BigVM (1) with a Shape whose opacity binds to [1, 127]!
       w.addObject(RiveTypeKey.artboard, <int, Object>{
@@ -956,7 +998,9 @@ void main() {
       expect(data.dataBindings.first.sourcePath, <int>[1, 127]);
     });
 
-    test('compiles live A op B, string, and color ViewModelTransitionCondition (482) and enum/color/sub/mul/copy listener actions', () {
+    test(
+        'compiles live A op B, string, and color ViewModelTransitionCondition (482) and enum/color/sub/mul/copy listener actions',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{});
 
@@ -1021,20 +1065,31 @@ void main() {
         RivePropKey.transitionStateToId: 1,
       });
       // Condition 0: live A > B (op=5 gt)
-      w.addObject(RiveTypeKey.viewModelTransitionCondition, <int, Object>{650: 5});
+      w.addObject(
+          RiveTypeKey.viewModelTransitionCondition, <int, Object>{650: 5});
       w.addObject(473, <int, Object>{});
-      w.addObject(RiveTypeKey.dataBindContext, <int, Object>{588: _vmPathBytes(<int>[0, 0])});
+      w.addObject(RiveTypeKey.dataBindContext, <int, Object>{
+        588: _vmPathBytes(<int>[0, 0])
+      });
       w.addObject(473, <int, Object>{});
-      w.addObject(RiveTypeKey.dataBindContext, <int, Object>{588: _vmPathBytes(<int>[0, 1])});
+      w.addObject(RiveTypeKey.dataBindContext, <int, Object>{
+        588: _vmPathBytes(<int>[0, 1])
+      });
       // Condition 1: label == 'go' (op=0 eq)
-      w.addObject(RiveTypeKey.viewModelTransitionCondition, <int, Object>{650: 0});
+      w.addObject(
+          RiveTypeKey.viewModelTransitionCondition, <int, Object>{650: 0});
       w.addObject(471, <int, Object>{});
-      w.addObject(RiveTypeKey.dataBindContext, <int, Object>{588: _vmPathBytes(<int>[0, 2])});
+      w.addObject(RiveTypeKey.dataBindContext, <int, Object>{
+        588: _vmPathBytes(<int>[0, 2])
+      });
       w.addObject(487, <int, Object>{654: 'go'});
       // Condition 2: tint == 0xFFFF0000 (op=0 eq)
-      w.addObject(RiveTypeKey.viewModelTransitionCondition, <int, Object>{650: 0});
+      w.addObject(
+          RiveTypeKey.viewModelTransitionCondition, <int, Object>{650: 0});
       w.addObject(475, <int, Object>{});
-      w.addObject(RiveTypeKey.dataBindContext, <int, Object>{588: _vmPathBytes(<int>[0, 3])});
+      w.addObject(RiveTypeKey.dataBindContext, <int, Object>{
+        588: _vmPathBytes(<int>[0, 3])
+      });
       w.addObject(488, <int, Object>{651: const RiveColor(0xFFFF0000)});
 
       // Listener on Btn (obj 1) with enum, color, sub, mul, and copy actions
@@ -1093,26 +1148,51 @@ void main() {
       final VectorAnimationData data = compileAndDecode(w.toBytes());
       expect(data.vmTransitionConditions.length, 3);
       // Condition 0: live A > B (NOT miscompiled as numberChanged!)
-      expect(data.vmTransitionConditions[0].kind, VmConditionKind.numberCompare);
+      expect(
+          data.vmTransitionConditions[0].kind, VmConditionKind.numberCompare);
       expect(data.vmTransitionConditions[0].op, ConditionOp.greaterThan);
       expect(data.vmTransitionConditions[0].sourcePath, <int>[0, 0]);
       expect(data.vmTransitionConditions[0].rhsSourcePath, <int>[0, 1]);
       // Condition 1: stringCompare == 'go'
-      expect(data.vmTransitionConditions[1].kind, VmConditionKind.stringCompare);
-      expect(data.stringAt(data.vmTransitionConditions[1].compareStringId), 'go');
+      expect(
+          data.vmTransitionConditions[1].kind, VmConditionKind.stringCompare);
+      expect(
+          data.stringAt(data.vmTransitionConditions[1].compareStringId), 'go');
       // Condition 2: colorCompare == 0xFFFF0000
       expect(data.vmTransitionConditions[2].kind, VmConditionKind.colorCompare);
       expect(data.vmTransitionConditions[2].compareInt, 0xFFFF0000);
 
       final List<VmListenerActionData> acts = data.vmListenerActions;
-      expect(acts.any((VmListenerActionData a) => a.op == VmActionOp.setEnum && a.intValue == 2), isTrue);
-      expect(acts.any((VmListenerActionData a) => a.op == VmActionOp.setColor && a.intValue == 0xFF00FF00), isTrue);
-      expect(acts.any((VmListenerActionData a) => a.op == VmActionOp.subNumberFromPath && (a.numberValue - 5.0).abs() < 1e-4), isTrue);
-      expect(acts.any((VmListenerActionData a) => a.op == VmActionOp.mulNumberFromPath && (a.numberValue - 3.0).abs() < 1e-4), isTrue);
-      expect(acts.any((VmListenerActionData a) => a.op == VmActionOp.copyProperty && a.valuePath != null && a.valuePath!.length == 2 && a.valuePath![1] == 1), isTrue);
+      expect(
+          acts.any((VmListenerActionData a) =>
+              a.op == VmActionOp.setEnum && a.intValue == 2),
+          isTrue);
+      expect(
+          acts.any((VmListenerActionData a) =>
+              a.op == VmActionOp.setColor && a.intValue == 0xFF00FF00),
+          isTrue);
+      expect(
+          acts.any((VmListenerActionData a) =>
+              a.op == VmActionOp.subNumberFromPath &&
+              (a.numberValue - 5.0).abs() < 1e-4),
+          isTrue);
+      expect(
+          acts.any((VmListenerActionData a) =>
+              a.op == VmActionOp.mulNumberFromPath &&
+              (a.numberValue - 3.0).abs() < 1e-4),
+          isTrue);
+      expect(
+          acts.any((VmListenerActionData a) =>
+              a.op == VmActionOp.copyProperty &&
+              a.valuePath != null &&
+              a.valuePath!.length == 2 &&
+              a.valuePath![1] == 1),
+          isTrue);
     });
 
-    test('lowers multi-step DataConverterGroup (RangeMapper + Operation + Interpolator) and all new DataBindTargetKinds', () {
+    test(
+        'lowers multi-step DataConverterGroup (RangeMapper + Operation + Interpolator) and all new DataBindTargetKinds',
+        () {
       final RiveBinaryWriter w = RiveBinaryWriter()
         ..addObject(RiveTypeKey.backboard, <int, Object>{});
 
@@ -1285,31 +1365,36 @@ void main() {
       final Set<DataBindTargetKind> kinds =
           data.dataBindings.map((DataBindData b) => b.targetKind).toSet();
 
-      expect(kinds, containsAll(<DataBindTargetKind>{
-        DataBindTargetKind.nodeVisible,
-        DataBindTargetKind.strokeThickness,
-        DataBindTargetKind.paintOpacity,
-        DataBindTargetKind.shaderGradStartX,
-        DataBindTargetKind.shaderGradEndX,
-        DataBindTargetKind.shaderGradEndY,
-        DataBindTargetKind.gradientStopColor,
-        DataBindTargetKind.gradientStopPos,
-        DataBindTargetKind.trimStart,
-        DataBindTargetKind.trimEnd,
-        DataBindTargetKind.trimOffset,
-        DataBindTargetKind.soloActiveChild,
-        DataBindTargetKind.followPathDistance,
-        DataBindTargetKind.constraintStrength,
-      }));
+      expect(
+          kinds,
+          containsAll(<DataBindTargetKind>{
+            DataBindTargetKind.nodeVisible,
+            DataBindTargetKind.strokeThickness,
+            DataBindTargetKind.paintOpacity,
+            DataBindTargetKind.shaderGradStartX,
+            DataBindTargetKind.shaderGradEndX,
+            DataBindTargetKind.shaderGradEndY,
+            DataBindTargetKind.gradientStopColor,
+            DataBindTargetKind.gradientStopPos,
+            DataBindTargetKind.trimStart,
+            DataBindTargetKind.trimEnd,
+            DataBindTargetKind.trimOffset,
+            DataBindTargetKind.soloActiveChild,
+            DataBindTargetKind.followPathDistance,
+            DataBindTargetKind.constraintStrength,
+          }));
 
       // Verify the 3-step converterChain on strokeThickness binding
       final DataBindData thicknessBind = data.dataBindings.firstWhere(
         (DataBindData b) => b.targetKind == DataBindTargetKind.strokeThickness,
       );
       expect(thicknessBind.converterChain.length, 3);
-      expect(thicknessBind.converterChain[0].kind, DataConverterStepKind.rangeMapper);
-      expect(thicknessBind.converterChain[1].kind, DataConverterStepKind.operation);
-      expect(thicknessBind.converterChain[2].kind, DataConverterStepKind.interpolate);
+      expect(thicknessBind.converterChain[0].kind,
+          DataConverterStepKind.rangeMapper);
+      expect(thicknessBind.converterChain[1].kind,
+          DataConverterStepKind.operation);
+      expect(thicknessBind.converterChain[2].kind,
+          DataConverterStepKind.interpolate);
       expect(
         thicknessBind.converterChain[2].flags & 0x0F,
         DataConverterEasing.cubic.index,

@@ -57,22 +57,43 @@ Uint8List _goldenLottieBytes() {
         'op': 120,
         'ks': <String, Object?>{
           'o': <String, Object?>{'a': 0, 'k': 100},
-          'p': <String, Object?>{'a': 0, 'k': <double>[120, 120]},
-          'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[120, 120]
+          },
+          'a': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0]
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[100, 100]
+          },
           'r': <String, Object?>{
             'a': 1,
             'k': <Object?>[
-              <String, Object?>{'t': 0, 's': <double>[0]},
-              <String, Object?>{'t': 120, 's': <double>[180]},
+              <String, Object?>{
+                't': 0,
+                's': <double>[0]
+              },
+              <String, Object?>{
+                't': 120,
+                's': <double>[180]
+              },
             ],
           },
         },
         'shapes': <Object?>[
           <String, Object?>{
             'ty': 'el',
-            'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-            's': <String, Object?>{'a': 0, 'k': <double>[170, 170]},
+            'p': <String, Object?>{
+              'a': 0,
+              'k': <double>[0, 0]
+            },
+            's': <String, Object?>{
+              'a': 0,
+              'k': <double>[170, 170]
+            },
           },
           <String, Object?>{
             'ty': 'tm',
@@ -80,16 +101,28 @@ Uint8List _goldenLottieBytes() {
             'e': <String, Object?>{
               'a': 1,
               'k': <Object?>[
-                <String, Object?>{'t': 0, 's': <double>[25]},
-                <String, Object?>{'t': 60, 's': <double>[90]},
-                <String, Object?>{'t': 120, 's': <double>[25]},
+                <String, Object?>{
+                  't': 0,
+                  's': <double>[25]
+                },
+                <String, Object?>{
+                  't': 60,
+                  's': <double>[90]
+                },
+                <String, Object?>{
+                  't': 120,
+                  's': <double>[25]
+                },
               ],
             },
             'o': <String, Object?>{'a': 0, 'k': 0},
           },
           <String, Object?>{
             'ty': 'st',
-            'c': <String, Object?>{'a': 0, 'k': <double>[0.0, 0.85, 0.95, 1.0]},
+            'c': <String, Object?>{
+              'a': 0,
+              'k': <double>[0.0, 0.85, 0.95, 1.0]
+            },
             'o': <String, Object?>{'a': 0, 'k': 100},
             'w': <String, Object?>{'a': 0, 'k': 14},
             'lc': 2,
@@ -103,9 +136,18 @@ Uint8List _goldenLottieBytes() {
         'op': 120,
         'ks': <String, Object?>{
           'o': <String, Object?>{'a': 0, 'k': 100},
-          'p': <String, Object?>{'a': 0, 'k': <double>[120, 120]},
-          'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[120, 120]
+          },
+          'a': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0]
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[100, 100]
+          },
           'r': <String, Object?>{'a': 0, 'k': 0},
         },
         'shapes': <Object?>[
@@ -113,14 +155,20 @@ Uint8List _goldenLottieBytes() {
             'ty': 'sr',
             'sy': 1,
             'pt': <String, Object?>{'a': 0, 'k': 5},
-            'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
+            'p': <String, Object?>{
+              'a': 0,
+              'k': <double>[0, 0]
+            },
             'or': <String, Object?>{'a': 0, 'k': 56},
             'ir': <String, Object?>{'a': 0, 'k': 26},
             'r': <String, Object?>{'a': 0, 'k': 0},
           },
           <String, Object?>{
             'ty': 'fl',
-            'c': <String, Object?>{'a': 0, 'k': <double>[1.0, 0.78, 0.0, 1.0]},
+            'c': <String, Object?>{
+              'a': 0,
+              'k': <double>[1.0, 0.78, 0.0, 1.0]
+            },
             'o': <String, Object?>{'a': 0, 'k': 100},
           },
         ],
@@ -183,8 +231,10 @@ Uint8List _goldenRiveBytes() {
     RivePropKey.animDuration: 60,
     RivePropKey.animLoop: 1,
   });
-  w.addObject(RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: star});
-  w.addObject(RiveTypeKey.keyedProperty, <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.rotation});
+  w.addObject(
+      RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: star});
+  w.addObject(RiveTypeKey.keyedProperty,
+      <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.rotation});
   w.addObject(RiveTypeKey.keyFrameDouble, <int, Object>{
     RivePropKey.kfFrame: 0,
     RivePropKey.kfInterpolationType: 1,
@@ -195,8 +245,10 @@ Uint8List _goldenRiveBytes() {
     RivePropKey.kfInterpolationType: 1,
     RivePropKey.kfDoubleValue: math.pi / 2,
   });
-  w.addObject(RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: stCol});
-  w.addObject(RiveTypeKey.keyedProperty, <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.colorValue});
+  w.addObject(
+      RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: stCol});
+  w.addObject(RiveTypeKey.keyedProperty,
+      <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.colorValue});
   w.addObject(RiveTypeKey.keyFrameColor, <int, Object>{
     RivePropKey.kfFrame: 0,
     RivePropKey.kfInterpolationType: 1,
@@ -242,7 +294,9 @@ Uint8List _goldenSvgaBytes() {
     height: 240,
     fps: 20,
     frames: 20,
-    sprites: <SvgaSpriteSpec>[SvgaSpriteSpec(imageKey: 'badge', frames: frames)],
+    sprites: <SvgaSpriteSpec>[
+      SvgaSpriteSpec(imageKey: 'badge', frames: frames)
+    ],
   );
   return const VectorAnimationCompiler()
       .compileSvga(svga, goal: OptimizationGoal.size)
@@ -289,28 +343,41 @@ Future<void> _pumpAndVerifyGolden(
 
 void main() {
   group('Screenshot-based golden tests across all 4 formats', () {
-    testWidgets('Animated SVG SMIL renders accurately at t=0.0 and t=0.5', (WidgetTester tester) async {
+    testWidgets('Animated SVG SMIL renders accurately at t=0.0 and t=0.5',
+        (WidgetTester tester) async {
       final Uint8List bytes = _goldenSvgBytes();
-      await _pumpAndVerifyGolden(tester, bytes: bytes, progress: 0.0, goldenFile: 'svg_t0.png');
-      await _pumpAndVerifyGolden(tester, bytes: bytes, progress: 0.5, goldenFile: 'svg_t50.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.0, goldenFile: 'svg_t0.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.5, goldenFile: 'svg_t50.png');
     });
 
-    testWidgets('Lottie trim path & polystar renders accurately at t=0.0 and t=0.5', (WidgetTester tester) async {
+    testWidgets(
+        'Lottie trim path & polystar renders accurately at t=0.0 and t=0.5',
+        (WidgetTester tester) async {
       final Uint8List bytes = _goldenLottieBytes();
-      await _pumpAndVerifyGolden(tester, bytes: bytes, progress: 0.0, goldenFile: 'lottie_t0.png');
-      await _pumpAndVerifyGolden(tester, bytes: bytes, progress: 0.5, goldenFile: 'lottie_t50.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.0, goldenFile: 'lottie_t0.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.5, goldenFile: 'lottie_t50.png');
     });
 
-    testWidgets('Rive v7 animation renders accurately at t=0.0 and t=0.5', (WidgetTester tester) async {
+    testWidgets('Rive v7 animation renders accurately at t=0.0 and t=0.5',
+        (WidgetTester tester) async {
       final Uint8List bytes = _goldenRiveBytes();
-      await _pumpAndVerifyGolden(tester, bytes: bytes, progress: 0.0, goldenFile: 'rive_t0.png');
-      await _pumpAndVerifyGolden(tester, bytes: bytes, progress: 0.5, goldenFile: 'rive_t50.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.0, goldenFile: 'rive_t0.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.5, goldenFile: 'rive_t50.png');
     });
 
-    testWidgets('SVGA 2.0 animation renders accurately at t=0.0 and t=0.75', (WidgetTester tester) async {
+    testWidgets('SVGA 2.0 animation renders accurately at t=0.0 and t=0.75',
+        (WidgetTester tester) async {
       final Uint8List bytes = _goldenSvgaBytes();
-      await _pumpAndVerifyGolden(tester, bytes: bytes, progress: 0.0, goldenFile: 'svga_t0.png');
-      await _pumpAndVerifyGolden(tester, bytes: bytes, progress: 0.75, goldenFile: 'svga_t75.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.0, goldenFile: 'svga_t0.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.75, goldenFile: 'svga_t75.png');
     });
   });
 }

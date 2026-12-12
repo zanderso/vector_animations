@@ -168,8 +168,10 @@ VectorAnimationData _buildTestSmData() {
             nameId: 4,
             states: <StateData>[
               StateData(kind: StateKind.entry),
-              StateData(kind: StateKind.animation, nameId: 6, animationIndex: 0),
-              StateData(kind: StateKind.animation, nameId: 7, animationIndex: 1),
+              StateData(
+                  kind: StateKind.animation, nameId: 6, animationIndex: 0),
+              StateData(
+                  kind: StateKind.animation, nameId: 7, animationIndex: 1),
             ],
             transitions: <StateTransitionData>[
               StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -207,7 +209,8 @@ VectorAnimationData _buildTestSmData() {
             nameId: 5,
             states: <StateData>[
               StateData(kind: StateKind.entry),
-              StateData(kind: StateKind.animation, nameId: 7, animationIndex: 1),
+              StateData(
+                  kind: StateKind.animation, nameId: 7, animationIndex: 1),
             ],
             transitions: <StateTransitionData>[
               StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -224,7 +227,8 @@ VectorAnimationData _buildTestSmData() {
             nameId: 4,
             states: <StateData>[
               StateData(kind: StateKind.entry),
-              StateData(kind: StateKind.animation, nameId: 8, animationIndex: 2),
+              StateData(
+                  kind: StateKind.animation, nameId: 8, animationIndex: 2),
             ],
             transitions: <StateTransitionData>[
               StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -238,7 +242,9 @@ VectorAnimationData _buildTestSmData() {
 
 void main() {
   group('StateMachineRunner & AnimationEvaluator runtime semantics', () {
-    test('evaluates cubic transition easing, multi-layer activeStateNames, and stateful retention', () async {
+    test(
+        'evaluates cubic transition easing, multi-layer activeStateNames, and stateful retention',
+        () async {
       final VectorAnimationData data = _buildTestSmData();
       final CompiledAnimation anim = await CompiledAnimation.fromBytes(
         const VectorAnimationsCodec().encode(data),
@@ -276,7 +282,9 @@ void main() {
       anim.dispose();
     });
 
-    test('forwards spilledTime from finished oneShot clip across exitTime transition', () {
+    test(
+        'forwards spilledTime from finished oneShot clip across exitTime transition',
+        () {
       const VectorAnimationData data = VectorAnimationData(
         flags: 0,
         width: 100,
@@ -292,7 +300,8 @@ void main() {
         textConfigs: <TextConfigData>[],
         strings: <String>['Main', 'SM', 'L', 'One', 'Two'],
         compositions: <CompositionData>[
-          CompositionData(nameId: 0, width: 100, height: 100, nodes: <NodeData>[]),
+          CompositionData(
+              nameId: 0, width: 100, height: 100, nodes: <NodeData>[]),
         ],
         animations: <AnimationClipData>[
           AnimationClipData(
@@ -324,8 +333,10 @@ void main() {
                 nameId: 2,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 3, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 4, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 3, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 4, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -342,7 +353,8 @@ void main() {
         ],
       );
 
-      final StateMachineRunner sm = StateMachineRunner(data, data.stateMachines.single);
+      final StateMachineRunner sm =
+          StateMachineRunner(data, data.stateMachines.single);
       sm.advance(0.0);
       expect(sm.activeStateName, 'One');
       // Advance 0.75s: 0.5s finishes clip 0, 0.25s (15 frames) spills into clip 1
@@ -353,7 +365,8 @@ void main() {
     });
   });
 
-  group('VectorAnimationController & VectorAnimationControls SM integration', () {
+  group('VectorAnimationController & VectorAnimationControls SM integration',
+      () {
     testWidgets(
       'controller reset(), selectComposition(), discrete Slider divisions, and multi-layer state chip',
       (WidgetTester tester) async {
@@ -391,11 +404,13 @@ void main() {
         await tester.pump();
 
         // Multi-layer state chip displays both layers
-        expect(find.byKey(const ValueKey<String>('sm_state_chip')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('sm_state_chip')),
+            findsOneWidget);
         expect(find.textContaining('Idle • Active'), findsOneWidget);
 
         // Discrete integer number input `Level` (equality condition at 2.0) gets integer Slider divisions
-        final Finder sliderFinder = find.byKey(const ValueKey<String>('sm_number_Level'));
+        final Finder sliderFinder =
+            find.byKey(const ValueKey<String>('sm_number_Level'));
         expect(sliderFinder, findsOneWidget);
         final Slider slider = tester.widget<Slider>(sliderFinder);
         expect(slider.divisions, isNotNull);
@@ -435,7 +450,9 @@ void main() {
       },
     );
 
-    test('Task 5.3: ViewModelRuntime, per-instance NestedStateMachines, DataBindings & ArtboardList evaluate independently', () async {
+    test(
+        'Task 5.3: ViewModelRuntime, per-instance NestedStateMachines, DataBindings & ArtboardList evaluate independently',
+        () async {
       // Root comp 0 ("Main") embeds TWO instances of comp 1 ("Pill"), bound to
       // Coin (1300) and Gem (3000) sub-ViewModels, plus an ArtboardList host
       // spawning 2 instances of comp 2 ("Item").
@@ -476,8 +493,16 @@ void main() {
             width: 400,
             height: 200,
             nodes: <NodeData>[
-              NodeData(id: 0, kind: NodeKind.precomp, parentIndex: -1, precompIndex: 1),
-              NodeData(id: 1, kind: NodeKind.precomp, parentIndex: -1, precompIndex: 1),
+              NodeData(
+                  id: 0,
+                  kind: NodeKind.precomp,
+                  parentIndex: -1,
+                  precompIndex: 1),
+              NodeData(
+                  id: 1,
+                  kind: NodeKind.precomp,
+                  parentIndex: -1,
+                  precompIndex: 1),
               NodeData(id: 2, kind: NodeKind.group, parentIndex: -1),
             ],
           ),
@@ -486,7 +511,8 @@ void main() {
             width: 100,
             height: 40,
             nodes: <NodeData>[
-              NodeData(id: 0, kind: NodeKind.text, parentIndex: -1, textConfigId: 0),
+              NodeData(
+                  id: 0, kind: NodeKind.text, parentIndex: -1, textConfigId: 0),
               NodeData(
                 id: 1,
                 kind: NodeKind.shape,
@@ -549,7 +575,8 @@ void main() {
                 nameId: 6,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 7, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 7, animationIndex: 0),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -566,8 +593,10 @@ void main() {
                 nameId: 6,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 7, animationIndex: 1),
-                  StateData(kind: StateKind.animation, nameId: 8, animationIndex: 2),
+                  StateData(
+                      kind: StateKind.animation, nameId: 7, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 8, animationIndex: 2),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -585,7 +614,8 @@ void main() {
                 nameId: 6,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 7, animationIndex: 3),
+                  StateData(
+                      kind: StateKind.animation, nameId: 7, animationIndex: 3),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -598,16 +628,25 @@ void main() {
           ViewModelDefData(
             nameId: 9, // Rewards (vm 0)
             properties: <ViewModelPropertyData>[
-              ViewModelPropertyData(nameId: 10, kind: ViewModelPropertyKind.viewModel, refIndex: 1),
-              ViewModelPropertyData(nameId: 11, kind: ViewModelPropertyKind.viewModel, refIndex: 1),
-              ViewModelPropertyData(nameId: 12, kind: ViewModelPropertyKind.trigger),
-              ViewModelPropertyData(nameId: 13, kind: ViewModelPropertyKind.number),
+              ViewModelPropertyData(
+                  nameId: 10,
+                  kind: ViewModelPropertyKind.viewModel,
+                  refIndex: 1),
+              ViewModelPropertyData(
+                  nameId: 11,
+                  kind: ViewModelPropertyKind.viewModel,
+                  refIndex: 1),
+              ViewModelPropertyData(
+                  nameId: 12, kind: ViewModelPropertyKind.trigger),
+              ViewModelPropertyData(
+                  nameId: 13, kind: ViewModelPropertyKind.number),
             ],
           ),
           ViewModelDefData(
             nameId: 14, // PillVM (vm 1)
             properties: <ViewModelPropertyData>[
-              ViewModelPropertyData(nameId: 15, kind: ViewModelPropertyKind.number),
+              ViewModelPropertyData(
+                  nameId: 15, kind: ViewModelPropertyKind.number),
             ],
           ),
         ],
@@ -616,9 +655,12 @@ void main() {
             nameId: 16,
             viewModelIndex: 0,
             values: <ViewModelInstanceValueData>[
-              ViewModelInstanceValueData(propertyIndex: 0, intValue: 0), // Coin -> CoinInst
-              ViewModelInstanceValueData(propertyIndex: 1, intValue: 1), // Gem -> GemInst
-              ViewModelInstanceValueData(propertyIndex: 3, numberValue: 2.0), // ItemCount = 2
+              ViewModelInstanceValueData(
+                  propertyIndex: 0, intValue: 0), // Coin -> CoinInst
+              ViewModelInstanceValueData(
+                  propertyIndex: 1, intValue: 1), // Gem -> GemInst
+              ViewModelInstanceValueData(
+                  propertyIndex: 3, numberValue: 2.0), // ItemCount = 2
             ],
           ),
           ViewModelInstanceData(
@@ -747,7 +789,9 @@ void main() {
       anim.dispose();
     });
 
-    test('Rewards Phase 3 (Tasks 3.1–3.4): null-VM gate, controller attach/reset VM wiring, nestedInput tracks, layoutWidth staticPaths exemption & slash/cross-VM paths', () async {
+    test(
+        'Rewards Phase 3 (Tasks 3.1–3.4): null-VM gate, controller attach/reset VM wiring, nestedInput tracks, layoutWidth staticPaths exemption & slash/cross-VM paths',
+        () async {
       final VectorAnimationData vmData = VectorAnimationData(
         width: 200,
         height: 100,
@@ -756,22 +800,22 @@ void main() {
         outPoint: 60,
         flags: CodecFlags.none,
         strings: const <String>[
-          'Root',       // 0
-          'Child',      // 1
-          'SM_Root',    // 2
-          'SM_Child',   // 3
-          'Layer0',     // 4
-          'Idle',       // 5
-          'Active',     // 6
-          'numScale',   // 7
-          'RootVM',     // 8
-          'Button',     // 9
-          'Pressed',    // 10
-          'EnergyBar',  // 11
-          'EmptyVM',    // 12
-          'InstRoot',   // 13
-          'InstBtn',    // 14
-          'InstEmpty',  // 15
+          'Root', // 0
+          'Child', // 1
+          'SM_Root', // 2
+          'SM_Child', // 3
+          'Layer0', // 4
+          'Idle', // 5
+          'Active', // 6
+          'numScale', // 7
+          'RootVM', // 8
+          'Button', // 9
+          'Pressed', // 10
+          'EnergyBar', // 11
+          'EmptyVM', // 12
+          'InstRoot', // 13
+          'InstBtn', // 14
+          'InstEmpty', // 15
         ],
         images: const <ImageAssetData>[],
         geometries: <GeometryData>[
@@ -868,8 +912,10 @@ void main() {
                 nameId: 4,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 5, animationIndex: 0),
-                  StateData(kind: StateKind.animation, nameId: 6, animationIndex: 1),
+                  StateData(
+                      kind: StateKind.animation, nameId: 5, animationIndex: 0),
+                  StateData(
+                      kind: StateKind.animation, nameId: 6, animationIndex: 1),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),
@@ -893,7 +939,8 @@ void main() {
                 nameId: 4,
                 states: <StateData>[
                   StateData(kind: StateKind.entry),
-                  StateData(kind: StateKind.animation, nameId: 5, animationIndex: 2),
+                  StateData(
+                      kind: StateKind.animation, nameId: 5, animationIndex: 2),
                 ],
                 transitions: <StateTransitionData>[
                   StateTransitionData(fromStateIndex: 0, toStateIndex: 1),

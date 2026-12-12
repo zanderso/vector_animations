@@ -6,6 +6,20 @@ version: 0.1.0
 repository: https://github.com/zanderso/vector_animations/tree/main/vector_animations_gpu
 issue_tracker: https://github.com/zanderso/vector_animations/issues
 
+topics:
+  - animation
+  - vector-graphics
+  - flutter-gpu
+  - shaders
+  - graphics
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  windows:
+
 environment:
   sdk: ^3.6.0
   flutter: '>=3.24.0'

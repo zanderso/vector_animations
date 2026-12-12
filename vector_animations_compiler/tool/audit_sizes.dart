@@ -43,7 +43,8 @@ void main(List<String> arguments) {
     ..addFlag(
       'all-formats',
       negatable: false,
-      help: 'Audit all .riv, .json, .lottie, .svga, and .svg assets (default: .riv only).',
+      help:
+          'Audit all .riv, .json, .lottie, .svga, and .svg assets (default: .riv only).',
     )
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show usage.');
 
@@ -62,20 +63,17 @@ void main(List<String> arguments) {
 
   final bool allFormats = args.flag('all-formats');
   final bool includeVgpu = args.flag('include-vgpu');
-  final List<File> sourceFiles = assetsDir
-      .listSync()
-      .whereType<File>()
-      .where((File f) {
-        final String p = f.path;
-        if (p.endsWith('.riv')) return true;
-        if (!allFormats) return false;
-        return p.endsWith('.json') ||
-            p.endsWith('.lottie') ||
-            p.endsWith('.svga') ||
-            p.endsWith('.svg');
-      })
-      .toList()
-    ..sort((File a, File b) => a.path.compareTo(b.path));
+  final List<File> sourceFiles =
+      assetsDir.listSync().whereType<File>().where((File f) {
+    final String p = f.path;
+    if (p.endsWith('.riv')) return true;
+    if (!allFormats) return false;
+    return p.endsWith('.json') ||
+        p.endsWith('.lottie') ||
+        p.endsWith('.svga') ||
+        p.endsWith('.svg');
+  }).toList()
+        ..sort((File a, File b) => a.path.compareTo(b.path));
 
   Map<String, dynamic>? baseline;
   final String? baselinePath = args.option('baseline');
@@ -138,7 +136,8 @@ void main(List<String> arguments) {
 
     int? vgpuBytes;
     if (includeVgpu) {
-      final FlutterGpuCompilationResult vgpu = compiler.compileBytesToFlutterGpu(
+      final FlutterGpuCompilationResult vgpu =
+          compiler.compileBytesToFlutterGpu(
         srcBytes,
         filenameHint: file.path,
         goal: OptimizationGoal.balanced,
@@ -225,7 +224,8 @@ void main(List<String> arguments) {
       line.write((vgpuBytes ?? 0).toString().padLeft(10));
     }
     if (baseline != null) {
-      final Map<String, dynamic>? prev = baseline[name] as Map<String, dynamic>?;
+      final Map<String, dynamic>? prev =
+          baseline[name] as Map<String, dynamic>?;
       if (prev != null) {
         final int prevBal = prev['balanced'] as int;
         final int delta = bal.bytes.length - prevBal;
@@ -244,7 +244,8 @@ void main(List<String> arguments) {
 
   stdout.writeln('-' * 130);
   final StringBuffer totals = StringBuffer()
-    ..write('TOTAL (${sourceFiles.length} files, $largerCount > src)'.padRight(34))
+    ..write(
+        'TOTAL (${sourceFiles.length} files, $largerCount > src)'.padRight(34))
     ..write(totalSrc.toString().padLeft(10))
     ..write(totalBal.toString().padLeft(10))
     ..write('${(totalBal / totalSrc).toStringAsFixed(2)}x'.padLeft(8))
@@ -277,9 +278,9 @@ void main(List<String> arguments) {
 Uint8List _extractRawPayload(Uint8List vanimBytes) {
   final ByteData bd = ByteData.sublistView(vanimBytes);
   final int flags = bd.getUint16(5, Endian.little);
-  final bool hasTrailer =
-      (flags & (CodecFlags.rawImageTrailer | CodecFlags.compressedFontTrailer)) !=
-          0;
+  final bool hasTrailer = (flags &
+          (CodecFlags.rawImageTrailer | CodecFlags.compressedFontTrailer)) !=
+      0;
   final Uint8List body = hasTrailer
       ? Uint8List.sublistView(
           vanimBytes,

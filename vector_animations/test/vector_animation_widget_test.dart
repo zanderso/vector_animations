@@ -58,10 +58,14 @@ Uint8List _compileTestRiveWithStateMachine() {
     RivePropKey.animDuration: 30,
     RivePropKey.animLoop: 0,
   });
-  w.addObject(RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: shape});
-  w.addObject(RiveTypeKey.keyedProperty, <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.x});
-  w.addObject(RiveTypeKey.keyFrameDouble, <int, Object>{RivePropKey.kfFrame: 0, RivePropKey.kfDoubleValue: 60.0});
-  w.addObject(RiveTypeKey.keyFrameDouble, <int, Object>{RivePropKey.kfFrame: 30, RivePropKey.kfDoubleValue: 60.0});
+  w.addObject(
+      RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: shape});
+  w.addObject(RiveTypeKey.keyedProperty,
+      <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.x});
+  w.addObject(RiveTypeKey.keyFrameDouble,
+      <int, Object>{RivePropKey.kfFrame: 0, RivePropKey.kfDoubleValue: 60.0});
+  w.addObject(RiveTypeKey.keyFrameDouble,
+      <int, Object>{RivePropKey.kfFrame: 30, RivePropKey.kfDoubleValue: 60.0});
 
   // Anim 1: On
   w.addObject(RiveTypeKey.linearAnimation, <int, Object>{
@@ -70,34 +74,63 @@ Uint8List _compileTestRiveWithStateMachine() {
     RivePropKey.animDuration: 30,
     RivePropKey.animLoop: 0,
   });
-  w.addObject(RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: shape});
-  w.addObject(RiveTypeKey.keyedProperty, <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.x});
-  w.addObject(RiveTypeKey.keyFrameDouble, <int, Object>{RivePropKey.kfFrame: 0, RivePropKey.kfDoubleValue: 140.0});
-  w.addObject(RiveTypeKey.keyFrameDouble, <int, Object>{RivePropKey.kfFrame: 30, RivePropKey.kfDoubleValue: 140.0});
-  w.addObject(RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: col});
-  w.addObject(RiveTypeKey.keyedProperty, <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.colorValue});
-  w.addObject(RiveTypeKey.keyFrameColor, <int, Object>{RivePropKey.kfFrame: 0, RivePropKey.kfColorValue: const RiveColor(0xFF00E676)});
-  w.addObject(RiveTypeKey.keyFrameColor, <int, Object>{RivePropKey.kfFrame: 30, RivePropKey.kfColorValue: const RiveColor(0xFF00E676)});
+  w.addObject(
+      RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: shape});
+  w.addObject(RiveTypeKey.keyedProperty,
+      <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.x});
+  w.addObject(RiveTypeKey.keyFrameDouble,
+      <int, Object>{RivePropKey.kfFrame: 0, RivePropKey.kfDoubleValue: 140.0});
+  w.addObject(RiveTypeKey.keyFrameDouble,
+      <int, Object>{RivePropKey.kfFrame: 30, RivePropKey.kfDoubleValue: 140.0});
+  w.addObject(
+      RiveTypeKey.keyedObject, <int, Object>{RivePropKey.keyedObjectId: col});
+  w.addObject(RiveTypeKey.keyedProperty,
+      <int, Object>{RivePropKey.keyedPropertyKey: RivePropKey.colorValue});
+  w.addObject(RiveTypeKey.keyFrameColor, <int, Object>{
+    RivePropKey.kfFrame: 0,
+    RivePropKey.kfColorValue: const RiveColor(0xFF00E676)
+  });
+  w.addObject(RiveTypeKey.keyFrameColor, <int, Object>{
+    RivePropKey.kfFrame: 30,
+    RivePropKey.kfColorValue: const RiveColor(0xFF00E676)
+  });
 
   // StateMachine
-  w.addObject(RiveTypeKey.stateMachine, <int, Object>{RivePropKey.name: 'ToggleSM'});
-  w.addObject(RiveTypeKey.stateMachineBool, <int, Object>{RivePropKey.name: 'enabled', RivePropKey.smBoolValue: 0});
-  w.addObject(RiveTypeKey.stateMachineLayer, <int, Object>{RivePropKey.name: 'Main'});
+  w.addObject(
+      RiveTypeKey.stateMachine, <int, Object>{RivePropKey.name: 'ToggleSM'});
+  w.addObject(RiveTypeKey.stateMachineBool,
+      <int, Object>{RivePropKey.name: 'enabled', RivePropKey.smBoolValue: 0});
+  w.addObject(
+      RiveTypeKey.stateMachineLayer, <int, Object>{RivePropKey.name: 'Main'});
   w.addObject(RiveTypeKey.entryState, <int, Object>{});
-  w.addObject(RiveTypeKey.stateTransition, <int, Object>{RivePropKey.transitionStateToId: 1});
-  w.addObject(RiveTypeKey.animationState, <int, Object>{RivePropKey.name: 'Off', RivePropKey.stateAnimationId: 0});
-  w.addObject(RiveTypeKey.stateTransition, <int, Object>{RivePropKey.transitionStateToId: 2});
-  w.addObject(RiveTypeKey.transitionCondition, <int, Object>{RivePropKey.conditionInputId: 0, RivePropKey.conditionOp: 0, RivePropKey.conditionValue: 1.0});
-  w.addObject(RiveTypeKey.animationState, <int, Object>{RivePropKey.name: 'On', RivePropKey.stateAnimationId: 1});
-  w.addObject(RiveTypeKey.stateTransition, <int, Object>{RivePropKey.transitionStateToId: 1});
-  w.addObject(RiveTypeKey.transitionCondition, <int, Object>{RivePropKey.conditionInputId: 0, RivePropKey.conditionOp: 0, RivePropKey.conditionValue: 0.0});
+  w.addObject(RiveTypeKey.stateTransition,
+      <int, Object>{RivePropKey.transitionStateToId: 1});
+  w.addObject(RiveTypeKey.animationState,
+      <int, Object>{RivePropKey.name: 'Off', RivePropKey.stateAnimationId: 0});
+  w.addObject(RiveTypeKey.stateTransition,
+      <int, Object>{RivePropKey.transitionStateToId: 2});
+  w.addObject(RiveTypeKey.transitionCondition, <int, Object>{
+    RivePropKey.conditionInputId: 0,
+    RivePropKey.conditionOp: 0,
+    RivePropKey.conditionValue: 1.0
+  });
+  w.addObject(RiveTypeKey.animationState,
+      <int, Object>{RivePropKey.name: 'On', RivePropKey.stateAnimationId: 1});
+  w.addObject(RiveTypeKey.stateTransition,
+      <int, Object>{RivePropKey.transitionStateToId: 1});
+  w.addObject(RiveTypeKey.transitionCondition, <int, Object>{
+    RivePropKey.conditionInputId: 0,
+    RivePropKey.conditionOp: 0,
+    RivePropKey.conditionValue: 0.0
+  });
 
   return const VectorAnimationCompiler().compileRive(w.toBytes()).bytes;
 }
 
 void main() {
   group('VectorAnimation widget', () {
-    testWidgets('loads from memory, reports onLoaded, and advances playback', (WidgetTester tester) async {
+    testWidgets('loads from memory, reports onLoaded, and advances playback',
+        (WidgetTester tester) async {
       final Uint8List bytes = _compileTestSvg();
       final VectorAnimationController controller =
           VectorAnimationController(autoPlay: true);
@@ -137,7 +170,8 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('renders errorBuilder when given corrupt bytes', (WidgetTester tester) async {
+    testWidgets('renders errorBuilder when given corrupt bytes',
+        (WidgetTester tester) async {
       final Uint8List badBytes = Uint8List.fromList(utf8.encode('not-vanim'));
 
       await tester.pumpWidget(
@@ -154,7 +188,9 @@ void main() {
       expect(find.textContaining('ERR:'), findsOneWidget);
     });
 
-    testWidgets('drives Rive StateMachine transitions via VectorAnimationControls', (WidgetTester tester) async {
+    testWidgets(
+        'drives Rive StateMachine transitions via VectorAnimationControls',
+        (WidgetTester tester) async {
       final Uint8List bytes = _compileTestRiveWithStateMachine();
       final VectorAnimationController controller = VectorAnimationController(
         autoPlay: true,
@@ -206,7 +242,8 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('supports RTL mirroring when matchTextDirection is true', (WidgetTester tester) async {
+    testWidgets('supports RTL mirroring when matchTextDirection is true',
+        (WidgetTester tester) async {
       final Uint8List bytes = _compileTestSvg();
       await tester.pumpWidget(
         Directionality(
@@ -224,7 +261,9 @@ void main() {
       expect(find.byType(Transform), findsOneWidget);
     });
 
-    testWidgets('renders dropShadow, tint, roundCorners, luma matte, repeater, and text without error', (WidgetTester tester) async {
+    testWidgets(
+        'renders dropShadow, tint, roundCorners, luma matte, repeater, and text without error',
+        (WidgetTester tester) async {
       final VectorAnimationData data = VectorAnimationData(
         width: 200,
         height: 200,
@@ -243,23 +282,41 @@ void main() {
               PathVerb.lineTo,
               PathVerb.close,
             ]),
-            coordinates: Float32List.fromList(<double>[20, 20, 120, 20, 120, 120, 20, 120]),
+            coordinates: Float32List.fromList(
+                <double>[20, 20, 120, 20, 120, 120, 20, 120]),
           ),
           GeometryData.ellipse(cx: 70, cy: 70, rx: 50, ry: 50),
         ],
         shaders: const <ShaderData>[],
         paints: const <PaintData>[
           PaintData(style: CodecPaintStyle.fill, color: 0xFFFF5722),
-          PaintData(style: CodecPaintStyle.stroke, color: 0xFFFFFFFF, strokeWidth: 2),
+          PaintData(
+              style: CodecPaintStyle.stroke, color: 0xFFFFFFFF, strokeWidth: 2),
         ],
         textConfigs: const <TextConfigData>[
-          TextConfigData(textId: 0, fontSize: 18, textAlign: 1, fillPaintId: 0, strokePaintId: 1),
+          TextConfigData(
+              textId: 0,
+              fontSize: 18,
+              textAlign: 1,
+              fillPaintId: 0,
+              strokePaintId: 1),
         ],
         effects: <EffectData>[
-          EffectData(kind: EffectKind.dropShadow, params: Float32List.fromList(<double>[4, 4, 3]), intParams: Uint32List.fromList(<int>[0x80000000])),
-          EffectData(kind: EffectKind.tint, params: Float32List.fromList(<double>[0.5]), intParams: Uint32List.fromList(<int>[0xFF000000, 0xFF00E5FF])),
-          EffectData(kind: EffectKind.roundCorners, params: Float32List.fromList(<double>[12])),
-          EffectData(kind: EffectKind.fillOverlay, params: Float32List.fromList(<double>[0.2]), intParams: Uint32List.fromList(<int>[0xFFFFFFFF])),
+          EffectData(
+              kind: EffectKind.dropShadow,
+              params: Float32List.fromList(<double>[4, 4, 3]),
+              intParams: Uint32List.fromList(<int>[0x80000000])),
+          EffectData(
+              kind: EffectKind.tint,
+              params: Float32List.fromList(<double>[0.5]),
+              intParams: Uint32List.fromList(<int>[0xFF000000, 0xFF00E5FF])),
+          EffectData(
+              kind: EffectKind.roundCorners,
+              params: Float32List.fromList(<double>[12])),
+          EffectData(
+              kind: EffectKind.fillOverlay,
+              params: Float32List.fromList(<double>[0.2]),
+              intParams: Uint32List.fromList(<int>[0xFFFFFFFF])),
         ],
         compositions: const <CompositionData>[
           CompositionData(
@@ -287,15 +344,18 @@ void main() {
           ),
         ],
         animations: const <AnimationClipData>[
-          AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+          AnimationClipData(
+              fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
         ],
         stateMachines: const <StateMachineData>[],
       );
       final Uint8List bytes = const VectorAnimationsCodec().encode(data);
-      final VectorAnimationController ctrl = VectorAnimationController(autoPlay: false);
+      final VectorAnimationController ctrl =
+          VectorAnimationController(autoPlay: false);
       await tester.pumpWidget(
         MaterialApp(
-          home: VectorAnimation.memory(bytes, controller: ctrl, width: 200, height: 200),
+          home: VectorAnimation.memory(bytes,
+              controller: ctrl, width: 200, height: 200),
         ),
       );
       await tester.pump();
@@ -420,7 +480,8 @@ void main() {
           geometries: <GeometryData>[
             GeometryData(
               kind: GeometryKind.staticPath,
-              verbs: Uint8List.fromList(<int>[PathVerb.moveTo, PathVerb.lineTo]),
+              verbs:
+                  Uint8List.fromList(<int>[PathVerb.moveTo, PathVerb.lineTo]),
               coordinates: Float32List.fromList(<double>[10, 20, 90, 20]),
             ),
           ],
@@ -438,7 +499,8 @@ void main() {
             EffectData(
               kind: EffectKind.trimPath,
               params: Float32List.fromList(<double>[0.5, 1.0, 0.0]),
-              intParams: Uint32List.fromList(<int>[TrimPathMode.simultaneously.index]),
+              intParams:
+                  Uint32List.fromList(<int>[TrimPathMode.simultaneously.index]),
             ),
           ],
           compositions: const <CompositionData>[
@@ -584,23 +646,27 @@ void main() {
         );
         await tester.pump();
 
-        expect(ctrl.compositionNames, equals(<String>['ArtboardA', 'ArtboardB']));
+        expect(
+            ctrl.compositionNames, equals(<String>['ArtboardA', 'ArtboardB']));
         expect(ctrl.activeCompositionIndex, equals(0));
         expect(ctrl.activeAnimationIndex, equals(0));
-        expect(tester.getSize(find.byType(VectorAnimation)), equals(const Size(100, 100)));
+        expect(tester.getSize(find.byType(VectorAnimation)),
+            equals(const Size(100, 100)));
 
         // Switch to composition 1 -> updates active composition, clip, and layout size
         ctrl.selectComposition(1);
         await tester.pump();
         expect(ctrl.activeCompositionIndex, equals(1));
         expect(ctrl.activeAnimationIndex, equals(1));
-        expect(tester.getSize(find.byType(VectorAnimation)), equals(const Size(160, 80)));
+        expect(tester.getSize(find.byType(VectorAnimation)),
+            equals(const Size(160, 80)));
 
         // Selecting clip 0 switches back to composition 0
         ctrl.selectAnimation(0);
         await tester.pump();
         expect(ctrl.activeCompositionIndex, equals(0));
-        expect(tester.getSize(find.byType(VectorAnimation)), equals(const Size(100, 100)));
+        expect(tester.getSize(find.byType(VectorAnimation)),
+            equals(const Size(100, 100)));
 
         ctrl.dispose();
       },
@@ -654,8 +720,10 @@ void main() {
             ),
           ],
           animations: const <AnimationClipData>[
-            AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
-            AnimationClipData(fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+            AnimationClipData(
+                fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
+            AnimationClipData(
+                fps: 60, inPoint: 0, outPoint: 60, tracks: <TrackData>[]),
           ],
           stateMachines: const <StateMachineData>[
             StateMachineData(
@@ -697,7 +765,10 @@ void main() {
                   nameId: 7,
                   states: <StateData>[
                     StateData(kind: StateKind.entry),
-                    StateData(kind: StateKind.animation, nameId: 8, animationIndex: 0),
+                    StateData(
+                        kind: StateKind.animation,
+                        nameId: 8,
+                        animationIndex: 0),
                     StateData(
                       kind: StateKind.blend1D,
                       nameId: 9,
@@ -747,14 +818,16 @@ void main() {
         );
 
         final Uint8List bytes = const VectorAnimationsCodec().encode(data);
-        final VectorAnimationController ctrl = VectorAnimationController(autoPlay: true);
+        final VectorAnimationController ctrl =
+            VectorAnimationController(autoPlay: true);
 
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(
               body: Column(
                 children: <Widget>[
-                  VectorAnimation.memory(bytes, controller: ctrl, width: 100, height: 100),
+                  VectorAnimation.memory(bytes,
+                      controller: ctrl, width: 100, height: 100),
                   VectorAnimationControls(
                     controller: ctrl,
                     showSpeedSelector: false,
@@ -780,12 +853,16 @@ void main() {
         await tester.pump();
 
         // Check inferred Slider bounds (skipping the first timeline scrubber Slider)
-        final List<Slider> sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
+        final List<Slider> sliders =
+            tester.widgetList<Slider>(find.byType(Slider)).toList();
         expect(sliders.length, equals(7)); // 1 timeline + 6 number inputs
         expect((sliders[1].min, sliders[1].max), equals((0.0, 5.0))); // rating
-        expect((sliders[2].min, sliders[2].max), equals((0.0, 100.0))); // Progress
-        expect((sliders[3].min, sliders[3].max), equals((0.0, 100.0))); // Indet Mix
-        expect((sliders[4].min, sliders[4].max), equals((0.0, 4.0))); // Number 1
+        expect(
+            (sliders[2].min, sliders[2].max), equals((0.0, 100.0))); // Progress
+        expect((sliders[3].min, sliders[3].max),
+            equals((0.0, 100.0))); // Indet Mix
+        expect(
+            (sliders[4].min, sliders[4].max), equals((0.0, 4.0))); // Number 1
         expect((sliders[5].min, sliders[5].max), equals((-1.0, 1.0))); // joy_x
         expect((sliders[6].min, sliders[6].max), equals((-1.0, 1.0))); // joy_y
 

@@ -478,8 +478,7 @@ void main() {
       expect(doc.geometries[2].kind, equals(GeometryKind.staticPath));
     });
 
-    test(
-        'TransformFlattening skips geometries shared as motionPathGeometryId',
+    test('TransformFlattening skips geometries shared as motionPathGeometryId',
         () {
       final IrDocument doc = _baseDoc(
         geometries: <IrGeometry>[_trianglePath(0, 0)],
@@ -576,7 +575,8 @@ void main() {
             parentId: 0,
             kind: NodeKind.shape,
             inFrame: 0.0,
-            outFrame: 60.0, // static for clip 0, but cuts off in clip 1 (0..120)!
+            outFrame:
+                60.0, // static for clip 0, but cuts off in clip 1 (0..120)!
             geometryIds: <int>[0],
             paintIds: <int>[0],
           ),
@@ -679,7 +679,8 @@ void main() {
         ),
       ).optimize(doc);
 
-      final List<IrKeyframe> sorted = doc.animations.first.tracks.first.keyframes;
+      final List<IrKeyframe> sorted =
+          doc.animations.first.tracks.first.keyframes;
       expect(sorted.last.frame, equals(50.0));
       // Every equal-timestamp pair must retain exact original order: 0.0 then 100.0
       for (int i = 0; i < 40; i += 2) {
@@ -1088,9 +1089,11 @@ void main() {
       expect(doc.geometries[0].verbs.length, equals(3));
       expect(doc.geometries[0].coordinates[2], equals(100.0));
       // 1: Collinear cubic overshoot NOT demoted to lineTo
-      expect(doc.geometries[1].verbs, equals(<int>[PathVerb.moveTo, PathVerb.cubicTo]));
+      expect(doc.geometries[1].verbs,
+          equals(<int>[PathVerb.moveTo, PathVerb.cubicTo]));
       // 2: Round-cap dot preserved
-      expect(doc.geometries[2].verbs, equals(<int>[PathVerb.moveTo, PathVerb.lineTo]));
+      expect(doc.geometries[2].verbs,
+          equals(<int>[PathVerb.moveTo, PathVerb.lineTo]));
       // 3: Close cursor reset preserved final L(10,10)
       expect(doc.geometries[3].verbs.last, equals(PathVerb.lineTo));
       // 4: Arc polyline must NOT collapse into a single straight chord (mid-arc error would be ~29px >> 0.5)
@@ -1275,7 +1278,8 @@ void main() {
 </svg>
 '''));
 
-      final Uint8List lottieBytes = Uint8List.fromList(utf8.encode(jsonEncode(<String, Object>{
+      final Uint8List lottieBytes =
+          Uint8List.fromList(utf8.encode(jsonEncode(<String, Object>{
         'v': '5.7.4',
         'fr': 30,
         'ip': 0,
@@ -1306,19 +1310,34 @@ void main() {
                   },
                 ],
               },
-              'a': <String, Object>{'a': 0, 'k': <double>[0, 0]},
-              's': <String, Object>{'a': 0, 'k': <double>[100, 100]},
+              'a': <String, Object>{
+                'a': 0,
+                'k': <double>[0, 0]
+              },
+              's': <String, Object>{
+                'a': 0,
+                'k': <double>[100, 100]
+              },
             },
             'shapes': <Map<String, Object>>[
               <String, Object>{
                 'ty': 'rc',
-                'p': <String, Object>{'a': 0, 'k': <double>[0, 0]},
-                's': <String, Object>{'a': 0, 'k': <double>[20, 20]},
+                'p': <String, Object>{
+                  'a': 0,
+                  'k': <double>[0, 0]
+                },
+                's': <String, Object>{
+                  'a': 0,
+                  'k': <double>[20, 20]
+                },
                 'r': <String, Object>{'a': 0, 'k': 4},
               },
               <String, Object>{
                 'ty': 'fl',
-                'c': <String, Object>{'a': 0, 'k': <double>[0.2, 0.4, 0.8, 1.0]},
+                'c': <String, Object>{
+                  'a': 0,
+                  'k': <double>[0.2, 0.4, 0.8, 1.0]
+                },
                 'o': <String, Object>{'a': 0, 'k': 100},
               },
             ],
@@ -1331,10 +1350,12 @@ void main() {
 
       for (final Uint8List input in <Uint8List>[svgBytes, lottieBytes]) {
         final VectorAnimationData baseline = codec.decode(
-          compiler.compileBytes(
-            input,
-            optimization: OptimizationConfig.forGoal(OptimizationGoal.none),
-          ).bytes,
+          compiler
+              .compileBytes(
+                input,
+                optimization: OptimizationConfig.forGoal(OptimizationGoal.none),
+              )
+              .bytes,
         );
         for (final OptimizationGoal goal in <OptimizationGoal>[
           OptimizationGoal.size,
@@ -1342,10 +1363,12 @@ void main() {
           OptimizationGoal.speed,
         ]) {
           final VectorAnimationData opt = codec.decode(
-            compiler.compileBytes(
-              input,
-              optimization: OptimizationConfig.forGoal(goal),
-            ).bytes,
+            compiler
+                .compileBytes(
+                  input,
+                  optimization: OptimizationConfig.forGoal(goal),
+                )
+                .bytes,
           );
           expect(opt.width, equals(baseline.width));
           expect(opt.height, equals(baseline.height));

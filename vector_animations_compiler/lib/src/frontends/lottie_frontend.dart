@@ -237,7 +237,8 @@ final class LottieFrontend {
   /// compiling geometry. Returns `null` if the archive has no `manifest.json`.
   DotLottieManifest? inspectDotLottie(Uint8List zipBytes) {
     final Archive archive = _decodeZipArchive(zipBytes);
-    final ArchiveFile? manifestFile = _findArchiveFile(archive, 'manifest.json');
+    final ArchiveFile? manifestFile =
+        _findArchiveFile(archive, 'manifest.json');
     if (manifestFile == null) return null;
     final Object? decoded = _decodeArchiveJson(manifestFile);
     if (decoded is! Map<String, Object?>) return null;
@@ -346,7 +347,8 @@ final class LottieFrontend {
 
     // 1. Parse manifest.json if present (dotLottie v1 / v2 spec).
     DotLottieManifest? manifest;
-    final ArchiveFile? manifestFile = _findArchiveFile(archive, 'manifest.json');
+    final ArchiveFile? manifestFile =
+        _findArchiveFile(archive, 'manifest.json');
     if (manifestFile != null) {
       final Object? rawManifest = _decodeArchiveJson(manifestFile);
       if (rawManifest is Map<String, Object?>) {
@@ -477,13 +479,17 @@ final class LottieFrontend {
 
     final Map<String, int> animIndexById = <String, int>{};
     final Map<String, int> compIndexByAnimId = <String, int>{};
-    final Map<(int, String), int> markerIndexByCompAndName = <(int, String), int>{};
+    final Map<(int, String), int> markerIndexByCompAndName =
+        <(int, String), int>{};
     final Map<String, int> markerIndexByName = <String, int>{};
 
     final DotLottieAnimationConfig? primaryCfg =
         targetId != null ? manifest?.animationConfigsById[targetId] : null;
-    final ({int compIndex, int animIndex, Map<String, int> markerAnimIndices})
-        primaryInfo = _compileRootIntoDocument(
+    final ({
+      int compIndex,
+      int animIndex,
+      Map<String, int> markerAnimIndices
+    }) primaryInfo = _compileRootIntoDocument(
       doc,
       primaryRoot,
       animationNameOverride:
@@ -505,7 +511,9 @@ final class LottieFrontend {
     // 4. Bundle additional manifest animations when compiling a multi-animation
     // bundle (primary animation stays at index 0).
     final bool shouldBundleAll = bundleAllAnimations ?? (animationId == null);
-    if (shouldBundleAll && manifest != null && manifest.animationIds.length > 1) {
+    if (shouldBundleAll &&
+        manifest != null &&
+        manifest.animationIds.length > 1) {
       for (final String otherId in manifest.animationIds) {
         if (otherId == targetId) continue;
         final ArchiveFile? otherFile =
@@ -673,9 +681,8 @@ final class LottieFrontend {
       }
       final double speed = _num(raw['speed'], 1.0);
       final Object? loopRaw = raw['loop'];
-      final bool? loopFlag = loopRaw is bool
-          ? loopRaw
-          : (loopRaw is num ? loopRaw != 0 : null);
+      final bool? loopFlag =
+          loopRaw is bool ? loopRaw : (loopRaw is num ? loopRaw != 0 : null);
       final int direction = _int(raw['direction'], 1) < 0 ? -1 : 1;
       final Object? pmRaw = raw['playMode'] ?? raw['mode'];
       final String? playMode =
@@ -822,12 +829,11 @@ final class LottieFrontend {
       final double offset =
           _num(item['offset'] ?? item['stop'], fallbackOffset).clamp(0.0, 1.0);
       final Object? colorRaw = item['color'];
-      final bool explicitAlpha =
-          (colorRaw is List<Object?> && colorRaw.length >= 4) ||
-              (colorRaw is String &&
-                  (colorRaw.trim().length == 5 ||
-                      colorRaw.trim().length == 9)) ||
-              rgba[3] < 1.0 - 1e-4;
+      final bool explicitAlpha = (colorRaw is List<Object?> &&
+              colorRaw.length >= 4) ||
+          (colorRaw is String &&
+              (colorRaw.trim().length == 5 || colorRaw.trim().length == 9)) ||
+          rgba[3] < 1.0 - 1e-4;
       if (explicitAlpha && rgba[3] < 1.0 - 1e-4) {
         hasAlpha = true;
       }
@@ -932,7 +938,8 @@ final class LottieFrontend {
       if (enc != null) {
         out['a'] = 0;
         out['k'] = enc.packed;
-        out['p'] = rule['p'] is num ? (rule['p'] as num).round() : enc.stopCount;
+        out['p'] =
+            rule['p'] is num ? (rule['p'] as num).round() : enc.stopCount;
         return out;
       }
     }
@@ -1064,10 +1071,9 @@ final class LottieFrontend {
         for (final Object? rawKf in existingK) {
           if (rawKf is! Map<String, Object?>) continue;
           final Map<String, Object?> copyKf = Map<String, Object?>.of(rawKf);
-          final Map<String, Object?> curS =
-              copyKf['s'] is Map<String, Object?>
-                  ? copyKf['s'] as Map<String, Object?>
-                  : baseDoc;
+          final Map<String, Object?> curS = copyKf['s'] is Map<String, Object?>
+              ? copyKf['s'] as Map<String, Object?>
+              : baseDoc;
           copyKf['s'] = _mergeTextDocOverride(curS, rule['value']);
           updatedK.add(copyKf);
         }
@@ -1528,8 +1534,7 @@ final class LottieFrontend {
     }
 
     int resolveAnimationForState(Map<String, Object?> st) {
-      final String? animId =
-          (st['animation'] ?? st['animationId'])?.toString();
+      final String? animId = (st['animation'] ?? st['animationId'])?.toString();
       final String? markerName = (st['marker'] ?? st['segment'])?.toString();
       int? resolvedComp;
       int? resolvedAnim;
@@ -1563,9 +1568,8 @@ final class LottieFrontend {
       // If the PlaybackState requests a different loopMode than the base clip,
       // clone a lightweight clip variant so the primary clip is not mutated.
       final Object? loopRaw = st['loop'];
-      final bool? loopFlag = loopRaw is bool
-          ? loopRaw
-          : (loopRaw is num ? loopRaw != 0 : null);
+      final bool? loopFlag =
+          loopRaw is bool ? loopRaw : (loopRaw is num ? loopRaw != 0 : null);
       final String modeStr = (st['mode'] ?? '').toString().toLowerCase();
       AnimationLoopMode? desiredLoop;
       if (modeStr == 'bounce' || modeStr == 'reversebounce') {
@@ -1621,7 +1625,8 @@ final class LottieFrontend {
     for (final Object? rawSt in rawStates) {
       if (rawSt is! Map<String, Object?>) continue;
       final String name = (rawSt['name'] ?? '').toString();
-      final String type = (rawSt['type'] ?? 'PlaybackState').toString().toLowerCase();
+      final String type =
+          (rawSt['type'] ?? 'PlaybackState').toString().toLowerCase();
       final int stateIdx = states.length;
       if (name.isNotEmpty) {
         stateIndexByName[name] = stateIdx;
@@ -1638,7 +1643,9 @@ final class LottieFrontend {
             exitEvents: exitEvs,
           ),
         );
-      } else if (type == 'finalstate' || type == 'exitstate' || type == 'exit') {
+      } else if (type == 'finalstate' ||
+          type == 'exitstate' ||
+          type == 'exit') {
         states.add(
           IrState(
             kind: StateKind.exit,
@@ -1759,7 +1766,8 @@ final class LottieFrontend {
         hasExitTime = true;
         exitTimeNorm = stateLoopCount > 0 ? stateLoopCount.toDouble() : 1.0;
       } else if (trEvent != null && trEvent.isNotEmpty) {
-        final PointerListenerEvent? ptrEv = _parseDotLottiePointerEvent(trEvent);
+        final PointerListenerEvent? ptrEv =
+            _parseDotLottiePointerEvent(trEvent);
         if (ptrEv != null) {
           final int trigIdx = registerPointerEventTrigger(
             ptrEv,
@@ -1774,7 +1782,8 @@ final class LottieFrontend {
             ),
           );
         } else {
-          final int trigIdx = ensureInput(trEvent, StateMachineInputKind.trigger);
+          final int trigIdx =
+              ensureInput(trEvent, StateMachineInputKind.trigger);
           conds.add(
             IrTransitionCondition(
               inputIndex: trigIdx,
@@ -1805,9 +1814,11 @@ final class LottieFrontend {
       for (final Object? rawGuard in _list(tr['guards'])) {
         if (rawGuard is! Map<String, Object?>) continue;
         final String gType = (rawGuard['type'] ?? '').toString().toLowerCase();
-        final String inputName =
-            (rawGuard['inputName'] ?? rawGuard['input'] ?? rawGuard['event'] ?? '')
-                .toString();
+        final String inputName = (rawGuard['inputName'] ??
+                rawGuard['input'] ??
+                rawGuard['event'] ??
+                '')
+            .toString();
         final ConditionOp op = _parseDotLottieConditionOp(
           (rawGuard['conditionType'] ?? rawGuard['op'])?.toString(),
         );
@@ -1815,7 +1826,8 @@ final class LottieFrontend {
 
         if (gType == 'boolean' || gType == 'bool') {
           if (inputName.isEmpty) continue;
-          final int inpIdx = ensureInput(inputName, StateMachineInputKind.boolean);
+          final int inpIdx =
+              ensureInput(inputName, StateMachineInputKind.boolean);
           conds.add(
             IrTransitionCondition(
               inputIndex: inpIdx,
@@ -1827,7 +1839,8 @@ final class LottieFrontend {
           );
         } else if (gType == 'numeric' || gType == 'number') {
           if (inputName.isEmpty) continue;
-          final int inpIdx = ensureInput(inputName, StateMachineInputKind.number);
+          final int inpIdx =
+              ensureInput(inputName, StateMachineInputKind.number);
           conds.add(
             IrTransitionCondition(
               inputIndex: inpIdx,
@@ -1837,7 +1850,8 @@ final class LottieFrontend {
           );
         } else if (gType == 'string') {
           if (inputName.isEmpty) continue;
-          final int inpIdx = ensureInput(inputName, StateMachineInputKind.number);
+          final int inpIdx =
+              ensureInput(inputName, StateMachineInputKind.number);
           final double code =
               codeForStringInput(inputName, (cmp ?? '').toString());
           conds.add(
@@ -1850,9 +1864,8 @@ final class LottieFrontend {
             ),
           );
         } else if (gType == 'event' || gType == 'trigger') {
-          final String evName = inputName.isNotEmpty
-              ? inputName
-              : (cmp?.toString() ?? '');
+          final String evName =
+              inputName.isNotEmpty ? inputName : (cmp?.toString() ?? '');
           if (evName.toLowerCase() == 'oncomplete') {
             hasExitTime = true;
             exitTimeNorm = stateLoopCount > 0 ? stateLoopCount.toDouble() : 1.0;
@@ -1862,8 +1875,7 @@ final class LottieFrontend {
             if (ptrEv != null) {
               final int trigIdx = registerPointerEventTrigger(
                 ptrEv,
-                targetLayerName:
-                    (rawGuard['target'] ?? trTarget)?.toString(),
+                targetLayerName: (rawGuard['target'] ?? trTarget)?.toString(),
                 triggerName: evName,
               );
               conds.add(
@@ -1957,7 +1969,8 @@ final class LottieFrontend {
         // Inline listener without `actions` array: e.g., `inputName` directly on listener
         final String inpName = (rawLst['inputName'] ?? '').toString();
         if (inpName.isNotEmpty) {
-          final int inpIdx = ensureInput(inpName, StateMachineInputKind.trigger);
+          final int inpIdx =
+              ensureInput(inpName, StateMachineInputKind.trigger);
           listeners.add(
             IrStateMachineListener(
               targetNodeId: nodeId,
@@ -1977,8 +1990,7 @@ final class LottieFrontend {
         switch (aType) {
           case 'toggle':
             if (inpName.isEmpty) break;
-            final int idx =
-                ensureInput(inpName, StateMachineInputKind.boolean);
+            final int idx = ensureInput(inpName, StateMachineInputKind.boolean);
             listeners.add(
               IrStateMachineListener(
                 targetNodeId: nodeId,
@@ -1989,8 +2001,7 @@ final class LottieFrontend {
             );
           case 'setboolean' || 'setbool':
             if (inpName.isEmpty) break;
-            final int idx =
-                ensureInput(inpName, StateMachineInputKind.boolean);
+            final int idx = ensureInput(inpName, StateMachineInputKind.boolean);
             final Object? v = rawAct['value'];
             listeners.add(
               IrStateMachineListener(
@@ -2002,8 +2013,7 @@ final class LottieFrontend {
             );
           case 'setnumeric' || 'setnumber':
             if (inpName.isEmpty) break;
-            final int idx =
-                ensureInput(inpName, StateMachineInputKind.number);
+            final int idx = ensureInput(inpName, StateMachineInputKind.number);
             listeners.add(
               IrStateMachineListener(
                 targetNodeId: nodeId,
@@ -2014,8 +2024,7 @@ final class LottieFrontend {
             );
           case 'setstring':
             if (inpName.isEmpty) break;
-            final int idx =
-                ensureInput(inpName, StateMachineInputKind.number);
+            final int idx = ensureInput(inpName, StateMachineInputKind.number);
             final double code = codeForStringInput(
               inpName,
               (rawAct['value'] ?? '').toString(),
@@ -2030,8 +2039,7 @@ final class LottieFrontend {
             );
           case 'fire' || 'trigger':
             if (inpName.isEmpty) break;
-            final int idx =
-                ensureInput(inpName, StateMachineInputKind.trigger);
+            final int idx = ensureInput(inpName, StateMachineInputKind.trigger);
             listeners.add(
               IrStateMachineListener(
                 targetNodeId: nodeId,
@@ -2069,9 +2077,7 @@ final class LottieFrontend {
     }
 
     return IrStateMachine(
-      name: (smJson['id'] as String?) ??
-          (smJson['name'] as String?) ??
-          smId,
+      name: (smJson['id'] as String?) ?? (smJson['name'] as String?) ?? smId,
       compositionIndex: primaryCompIndex,
       inputs: inputs,
       layers: <IrStateMachineLayer>[
@@ -2218,8 +2224,7 @@ final class LottieFrontend {
     Object? walk(Object? node, {bool skipSlots = false}) {
       if (node is Map<String, Object?>) {
         final Object? sid = node['sid'];
-        final Map<String, Object?>? sp =
-            sid is String ? slotProps[sid] : null;
+        final Map<String, Object?>? sp = sid is String ? slotProps[sid] : null;
         Map<String, Object?>? copy;
         if (sp != null) {
           copy = Map<String, Object?>.of(node);
@@ -2458,7 +2463,9 @@ final class LottieFrontend {
         final String p = raw['p'] as String;
         final String u = (raw['u'] as String?) ?? '';
         Uint8List? bytes = _decodeDataUri(p);
-        if (bytes == null && archiveImages != null && archiveImages.isNotEmpty) {
+        if (bytes == null &&
+            archiveImages != null &&
+            archiveImages.isNotEmpty) {
           final String normP = _normArchivePath(p);
           final String joined = _normArchivePath('$u$p');
           final int slash = normP.lastIndexOf('/');
@@ -2521,9 +2528,8 @@ final class LottieFrontend {
     final double rangeHi = math.max(ip, op);
     for (final Object? rawMarker in _list(effectiveRoot['markers'])) {
       if (rawMarker is! Map<String, Object?>) continue;
-      final String cm = ((rawMarker['cm'] ?? rawMarker['name']) ?? '')
-          .toString()
-          .trim();
+      final String cm =
+          ((rawMarker['cm'] ?? rawMarker['name']) ?? '').toString().trim();
       if (cm.isEmpty) continue;
       final double tm = _num(rawMarker['tm'], rangeLo);
       final double dr = math.max(0.0, _num(rawMarker['dr'], 0.0));
@@ -2576,9 +2582,8 @@ final class LottieFrontend {
     final IrComposition comp = ctx.doc.compositions[compIdx];
     // Lottie layers are listed top-to-bottom (last drawn first); reverse for
     // painter's order while preserving `ind` mapping for parenting & mattes.
-    final List<Map<String, Object?>> layers = rawLayers
-        .whereType<Map<String, Object?>>()
-        .toList();
+    final List<Map<String, Object?>> layers =
+        rawLayers.whereType<Map<String, Object?>>().toList();
 
     final Map<int, Map<String, Object?>> layerByInd =
         <int, Map<String, Object?>>{};
@@ -2696,10 +2701,12 @@ final class LottieFrontend {
       final double rawLayerSr = _num(layer['sr'], 1.0);
       final double layerSr = rawLayerSr.abs() > 1e-5 ? rawLayerSr : 1.0;
 
-      final List<Map<String, Object?>> rawMasks = _list(layer['masksProperties'])
-          .whereType<Map<String, Object?>>()
-          .where((Map<String, Object?> m) => ((m['mode'] as String?) ?? 'a') != 'n')
-          .toList();
+      final List<Map<String, Object?>> rawMasks =
+          _list(layer['masksProperties'])
+              .whereType<Map<String, Object?>>()
+              .where((Map<String, Object?> m) =>
+                  ((m['mode'] as String?) ?? 'a') != 'n')
+              .toList();
       final bool hasExplicitMatte =
           _int(layer['tt'], 0) > 0 || _hasMatte3Effect(layer);
       final bool hasTranslucentMask = rawMasks.any((Map<String, Object?> m) {
@@ -2718,7 +2725,7 @@ final class LottieFrontend {
       // explicit track matte with translucent/animated masks.
       final bool needMatteHost =
           (hasExplicitMatte && (hasParent || hasTranslucentMask)) ||
-          (isAnyMatteSource && hasParent);
+              (isAnyMatteSource && hasParent);
 
       final int firstNodeBefore = comp.nodes.length;
       int baseParentId = -1;
@@ -3097,10 +3104,8 @@ final class LottieFrontend {
             } else {
               // Layer omits w/h: use the precomp asset's default size, cloning
               // if another layer already resized the primary composition.
-              final double defW =
-                  _num(def?['w'], ctx.doc.width);
-              final double defH =
-                  _num(def?['h'], ctx.doc.height);
+              final double defW = _num(def?['w'], ctx.doc.width);
+              final double defH = _num(def?['h'], ctx.doc.height);
               if (ctx.precompSizedFromLayer.contains(primaryIdx) &&
                   ((defW - primaryPc.width).abs() > 1e-3 ||
                       (defH - primaryPc.height).abs() > 1e-3) &&
@@ -3146,7 +3151,8 @@ final class LottieFrontend {
             // H-LOT-1: Lower precomp time stretch (`subFrame = (frame - st) / sr`)
             // into a linear timeRemap track so VANIM & Flutter GPU both match AE/Lottie.
             final double f0 = ctx.doc.inPoint;
-            final double f1 = ctx.doc.outPoint > f0 ? ctx.doc.outPoint : f0 + 1.0;
+            final double f1 =
+                ctx.doc.outPoint > f0 ? ctx.doc.outPoint : f0 + 1.0;
             ctx.anim.tracks.add(
               IrTrack(
                 targetKind: TrackTargetKind.node,
@@ -3177,10 +3183,12 @@ final class LottieFrontend {
           final int color = parseCssColor(layer['sc'] as String?) ?? 0xFFFFFFFF;
           final int gid = ctx.doc.geometries.length;
           ctx.doc.geometries.add(
-            IrGeometry(kind: GeometryKind.rect, params: <double>[0, 0, sw, sh, 0, 0]),
+            IrGeometry(
+                kind: GeometryKind.rect, params: <double>[0, 0, sw, sh, 0, 0]),
           );
           final int pid = ctx.doc.paints.length;
-          ctx.doc.paints.add(IrPaint(style: CodecPaintStyle.fill, color: color));
+          ctx.doc.paints
+              .add(IrPaint(style: CodecPaintStyle.fill, color: color));
           node.geometryIds.add(gid);
           node.paintIds.add(pid);
         case 2: // Image layer
@@ -3245,7 +3253,9 @@ final class LottieFrontend {
       }
       // Check for Matte3 (`ty == 23`) layer effect when no track matte is set
       for (final Object? rawEf in _list(layer['ef'])) {
-        if (rawEf is! Map<String, Object?> || _int(rawEf['ty'], -1) != 23) continue;
+        if (rawEf is! Map<String, Object?> || _int(rawEf['ty'], -1) != 23) {
+          continue;
+        }
         if (_int(rawEf['en'], 1) == 0) continue;
         final List<Object?> vals = _list(rawEf['ef']);
         if (vals.isEmpty || vals[0] is! Map<String, Object?>) continue;
@@ -3255,7 +3265,9 @@ final class LottieFrontend {
             ? _staticScalar((vals[1] as Map<String, Object?>)['v'], 4).round()
             : 4; // 4 = alpha, 5 = luminance
         final bool invert = vals.length > 2 && vals[2] is Map<String, Object?>
-            ? _staticScalar((vals[2] as Map<String, Object?>)['v'], 0).round() != 0
+            ? _staticScalar((vals[2] as Map<String, Object?>)['v'], 0)
+                    .round() !=
+                0
             : false;
         int? matteNodeId;
         for (int mi = 0; mi < layers.length; mi++) {
@@ -3309,7 +3321,9 @@ final class LottieFrontend {
       final String ty = (raw['ty'] as String?) ?? '';
       if (ty == 'sh') {
         final Map<String, Object?>? ks = raw['ks'] as Map<String, Object?>?;
-        if (ks == null || _isAnimatedProp(ks) || ks['k'] is! Map<String, Object?>) {
+        if (ks == null ||
+            _isAnimatedProp(ks) ||
+            ks['k'] is! Map<String, Object?>) {
           return false;
         }
         staticShapes.add(ks['k'] as Map<String, Object?>);
@@ -3323,7 +3337,8 @@ final class LottieFrontend {
     // Skip if subgroup animates opacity or has non-100 static opacity
     final Map<String, Object?>? oProp = subTr['o'] as Map<String, Object?>?;
     if (oProp != null &&
-        (_isAnimatedProp(oProp) || (_staticScalar(oProp, 100.0) - 100.0).abs() > 0.1)) {
+        (_isAnimatedProp(oProp) ||
+            (_staticScalar(oProp, 100.0) - 100.0).abs() > 0.1)) {
       return false;
     }
 
@@ -3361,10 +3376,13 @@ final class LottieFrontend {
     Affine2D evalTrAt(double f) {
       final (double px, double py) = _sampleAnimatedVec2(pProp, f, 0.0, 0.0);
       final (double ax, double ay) = _sampleAnimatedVec2(aProp, f, 0.0, 0.0);
-      final (double sx, double sy) = _sampleAnimatedVec2(sProp, f, 100.0, 100.0);
+      final (double sx, double sy) =
+          _sampleAnimatedVec2(sProp, f, 100.0, 100.0);
       final double rot = _sampleAnimatedScalar(rProp, f, 0.0) * math.pi / 180.0;
-      final double sk = -_sampleAnimatedScalar(skProp, f, 0.0) * math.pi / 180.0;
-      final double sa = -_sampleAnimatedScalar(saProp, f, 0.0) * math.pi / 180.0;
+      final double sk =
+          -_sampleAnimatedScalar(skProp, f, 0.0) * math.pi / 180.0;
+      final double sa =
+          -_sampleAnimatedScalar(saProp, f, 0.0) * math.pi / 180.0;
       return Affine2D.fromTransform(
         IrTransform(
           posX: px,
@@ -3547,10 +3565,13 @@ final class LottieFrontend {
     Affine2D evalTr(double f) {
       final (double px, double py) = _sampleAnimatedVec2(pProp, f, 0.0, 0.0);
       final (double ax, double ay) = _sampleAnimatedVec2(aProp, f, 0.0, 0.0);
-      final (double sx, double sy) = _sampleAnimatedVec2(sProp, f, 100.0, 100.0);
+      final (double sx, double sy) =
+          _sampleAnimatedVec2(sProp, f, 100.0, 100.0);
       final double rot = _sampleAnimatedScalar(rProp, f, 0.0) * math.pi / 180.0;
-      final double sk = -_sampleAnimatedScalar(skProp, f, 0.0) * math.pi / 180.0;
-      final double sa = -_sampleAnimatedScalar(saProp, f, 0.0) * math.pi / 180.0;
+      final double sk =
+          -_sampleAnimatedScalar(skProp, f, 0.0) * math.pi / 180.0;
+      final double sa =
+          -_sampleAnimatedScalar(saProp, f, 0.0) * math.pi / 180.0;
       return Affine2D.fromTransform(
         IrTransform(
           posX: px,
@@ -3837,8 +3858,9 @@ final class LottieFrontend {
       if (raw is! Map<String, Object?> || raw['hd'] == true) continue;
       final String ty = (raw['ty'] as String?) ?? '';
       if (ty == 'fl' || ty == 'gf') {
-        groupFillRule =
-            _int(raw['r'], 1) == 2 ? PathFillRule.evenOdd : PathFillRule.nonZero;
+        groupFillRule = _int(raw['r'], 1) == 2
+            ? PathFillRule.evenOdd
+            : PathFillRule.nonZero;
         break;
       }
     }
@@ -4186,15 +4208,40 @@ final class LottieFrontend {
         PathVerb.close,
       ],
       <double>[
-        x1 - cr, y0,
-        x0 + cr, y0,
-        x0 + o, y0, x0, y0 + o, x0, y0 + cr,
-        x0, y1 - cr,
-        x0, y1 - o, x0 + o, y1, x0 + cr, y1,
-        x1 - cr, y1,
-        x1 - o, y1, x1, y1 - o, x1, y1 - cr,
-        x1, y0 + cr,
-        x1, y0 + o, x1 - o, y0, x1 - cr, y0,
+        x1 - cr,
+        y0,
+        x0 + cr,
+        y0,
+        x0 + o,
+        y0,
+        x0,
+        y0 + o,
+        x0,
+        y0 + cr,
+        x0,
+        y1 - cr,
+        x0,
+        y1 - o,
+        x0 + o,
+        y1,
+        x0 + cr,
+        y1,
+        x1 - cr,
+        y1,
+        x1 - o,
+        y1,
+        x1,
+        y1 - o,
+        x1,
+        y1 - cr,
+        x1,
+        y0 + cr,
+        x1,
+        y0 + o,
+        x1 - o,
+        y0,
+        x1 - cr,
+        y0,
       ],
     );
   }
@@ -4220,11 +4267,32 @@ final class LottieFrontend {
         PathVerb.close,
       ],
       <double>[
-        px, py - ry,
-        px - ox, py - ry, px - rx, py - oy, px - rx, py,
-        px - rx, py + oy, px - ox, py + ry, px, py + ry,
-        px + ox, py + ry, px + rx, py + oy, px + rx, py,
-        px + rx, py - oy, px + ox, py - ry, px, py - ry,
+        px,
+        py - ry,
+        px - ox,
+        py - ry,
+        px - rx,
+        py - oy,
+        px - rx,
+        py,
+        px - rx,
+        py + oy,
+        px - ox,
+        py + ry,
+        px,
+        py + ry,
+        px + ox,
+        py + ry,
+        px + rx,
+        py + oy,
+        px + rx,
+        py,
+        px + rx,
+        py - oy,
+        px + ox,
+        py - ry,
+        px,
+        py - ry,
       ],
     );
   }
@@ -4304,12 +4372,15 @@ final class LottieFrontend {
     final (double px, double py) = _staticVec2(raw['p'], 0, 0);
     final (double sx, double sy) = _staticVec2(raw['s'], 100, 100);
     final double r = _staticScalar(raw['r'], 0);
-    final Map<String, Object?>? pProp =
-        raw['p'] is Map<String, Object?> ? raw['p'] as Map<String, Object?> : null;
-    final Map<String, Object?>? sProp =
-        raw['s'] is Map<String, Object?> ? raw['s'] as Map<String, Object?> : null;
-    final Map<String, Object?>? rProp =
-        raw['r'] is Map<String, Object?> ? raw['r'] as Map<String, Object?> : null;
+    final Map<String, Object?>? pProp = raw['p'] is Map<String, Object?>
+        ? raw['p'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? sProp = raw['s'] is Map<String, Object?>
+        ? raw['s'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? rProp = raw['r'] is Map<String, Object?>
+        ? raw['r'] as Map<String, Object?>
+        : null;
     final bool pAnim = pProp != null && _isAnimatedProp(pProp);
     final bool sAnim = sProp != null && _isAnimatedProp(sProp);
     final bool rAnim = rProp != null && _isAnimatedProp(rProp);
@@ -4339,7 +4410,8 @@ final class LottieFrontend {
           ? _buildSubdividedSampleFrames(knots, stepFrames: 2.0, maxSteps: 24)
           : <double>[ctx.doc.inPoint, ctx.doc.outPoint];
       final bool anyRounded = r > 1e-4 ||
-          sampleFrames.any((double f) => _sampleAnimatedScalar(rProp, f, r) > 1e-4);
+          sampleFrames
+              .any((double f) => _sampleAnimatedScalar(rProp, f, r) > 1e-4);
       List<int> baseVerbs = const <int>[];
       final List<IrKeyframe> kfs = <IrKeyframe>[];
       for (final double f in sampleFrames) {
@@ -4520,9 +4592,13 @@ final class LottieFrontend {
           final double span = b.frame - a.frame;
           double t = span > 1e-6 ? ((f - a.frame) / span).clamp(0.0, 1.0) : 0.0;
           if (a.interpolation == InterpolationMode.cubicBezier) {
-            t = _sampleCubicBezier(t, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
+            t = _sampleCubicBezier(
+                t, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
           }
-          return (a.vec2X + (b.vec2X - a.vec2X) * t, a.vec2Y + (b.vec2Y - a.vec2Y) * t);
+          return (
+            a.vec2X + (b.vec2X - a.vec2X) * t,
+            a.vec2Y + (b.vec2Y - a.vec2Y) * t
+          );
         }
       }
       return (kfs.last.vec2X, kfs.last.vec2Y);
@@ -4566,8 +4642,7 @@ final class LottieFrontend {
     double lo = 0.0, hi = 1.0, t = x;
     for (int i = 0; i < 12; i++) {
       final double mt = 1.0 - t;
-      final double bx =
-          3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t;
+      final double bx = 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t;
       if ((bx - x).abs() < 1e-6) break;
       if (bx < x) {
         lo = t;
@@ -4583,10 +4658,12 @@ final class LottieFrontend {
   List<IrKeyframe> _extractVec2Keyframes(Map<String, Object?> prop) {
     final List<IrKeyframe> kfs = <IrKeyframe>[];
     if (_isSplitVec2(prop)) {
-      final Map<String, Object?>? xProp =
-          prop['x'] is Map<String, Object?> ? prop['x'] as Map<String, Object?> : null;
-      final Map<String, Object?>? yProp =
-          prop['y'] is Map<String, Object?> ? prop['y'] as Map<String, Object?> : null;
+      final Map<String, Object?>? xProp = prop['x'] is Map<String, Object?>
+          ? prop['x'] as Map<String, Object?>
+          : null;
+      final Map<String, Object?>? yProp = prop['y'] is Map<String, Object?>
+          ? prop['y'] as Map<String, Object?>
+          : null;
       final bool xAnim = xProp != null && _isAnimatedProp(xProp);
       final bool yAnim = yProp != null && _isAnimatedProp(yProp);
       if (!xAnim && !yAnim) return kfs;
@@ -4604,8 +4681,13 @@ final class LottieFrontend {
                   ? (rawKfs[i - 1] as Map<String, Object?>)['e']
                   : null);
           if (src == null) continue;
-          final (InterpolationMode interp, double x1, double y1, double x2, double y2) =
-              _parseEasing(item);
+          final (
+            InterpolationMode interp,
+            double x1,
+            double y1,
+            double x2,
+            double y2
+          ) = _parseEasing(item);
           kfs.add(
             IrKeyframe(
               frame: t,
@@ -4633,8 +4715,13 @@ final class LottieFrontend {
                   ? (rawKfs[i - 1] as Map<String, Object?>)['e']
                   : null);
           if (src == null) continue;
-          final (InterpolationMode interp, double x1, double y1, double x2, double y2) =
-              _parseEasing(item);
+          final (
+            InterpolationMode interp,
+            double x1,
+            double y1,
+            double x2,
+            double y2
+          ) = _parseEasing(item);
           kfs.add(
             IrKeyframe(
               frame: t,
@@ -4683,8 +4770,13 @@ final class LottieFrontend {
               : null);
       if (src == null) continue;
       final (double vx, double vy) = _extractVec2(src, 0, 0);
-      final (InterpolationMode interp, double x1, double y1, double x2, double y2) =
-          _parseEasing(item);
+      final (
+        InterpolationMode interp,
+        double x1,
+        double y1,
+        double x2,
+        double y2
+      ) = _parseEasing(item);
       kfs.add(
         IrKeyframe(
           frame: t,
@@ -4709,10 +4801,12 @@ final class LottieFrontend {
   ) {
     final (double px, double py) = _staticVec2(raw['p'], 0, 0);
     final (double sx, double sy) = _staticVec2(raw['s'], 100, 100);
-    final Map<String, Object?>? pProp =
-        raw['p'] is Map<String, Object?> ? raw['p'] as Map<String, Object?> : null;
-    final Map<String, Object?>? sProp =
-        raw['s'] is Map<String, Object?> ? raw['s'] as Map<String, Object?> : null;
+    final Map<String, Object?>? pProp = raw['p'] is Map<String, Object?>
+        ? raw['p'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? sProp = raw['s'] is Map<String, Object?>
+        ? raw['s'] as Map<String, Object?>
+        : null;
     final bool pAnim = pProp != null && _isAnimatedProp(pProp);
     final bool sAnim = sProp != null && _isAnimatedProp(sProp);
     final int gid = ctx.doc.geometries.length;
@@ -4823,20 +4917,27 @@ final class LottieFrontend {
     final double rotDeg = _staticScalar(raw['r'], 0.0);
     final double rot = rotDeg * math.pi / 180.0;
 
-    final Map<String, Object?>? ptProp =
-        raw['pt'] is Map<String, Object?> ? raw['pt'] as Map<String, Object?> : null;
-    final Map<String, Object?>? pProp =
-        raw['p'] is Map<String, Object?> ? raw['p'] as Map<String, Object?> : null;
-    final Map<String, Object?>? orProp =
-        raw['or'] is Map<String, Object?> ? raw['or'] as Map<String, Object?> : null;
-    final Map<String, Object?>? irProp =
-        raw['ir'] is Map<String, Object?> ? raw['ir'] as Map<String, Object?> : null;
-    final Map<String, Object?>? osProp =
-        raw['os'] is Map<String, Object?> ? raw['os'] as Map<String, Object?> : null;
-    final Map<String, Object?>? isProp =
-        raw['is'] is Map<String, Object?> ? raw['is'] as Map<String, Object?> : null;
-    final Map<String, Object?>? rProp =
-        raw['r'] is Map<String, Object?> ? raw['r'] as Map<String, Object?> : null;
+    final Map<String, Object?>? ptProp = raw['pt'] is Map<String, Object?>
+        ? raw['pt'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? pProp = raw['p'] is Map<String, Object?>
+        ? raw['p'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? orProp = raw['or'] is Map<String, Object?>
+        ? raw['or'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? irProp = raw['ir'] is Map<String, Object?>
+        ? raw['ir'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? osProp = raw['os'] is Map<String, Object?>
+        ? raw['os'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? isProp = raw['is'] is Map<String, Object?>
+        ? raw['is'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? rProp = raw['r'] is Map<String, Object?>
+        ? raw['r'] as Map<String, Object?>
+        : null;
 
     final bool ptAnim = ptProp != null && _isAnimatedProp(ptProp);
     final bool pAnim = pProp != null && _isAnimatedProp(pProp);
@@ -4955,7 +5056,17 @@ final class LottieFrontend {
       IrGeometry(
         kind: GeometryKind.polystar,
         fillRule: fillRule,
-        params: <double>[isStar ? 1.0 : 0.0, pts, cx, cy, or, ir, os, isRound, rot],
+        params: <double>[
+          isStar ? 1.0 : 0.0,
+          pts,
+          cx,
+          cy,
+          or,
+          ir,
+          os,
+          isRound,
+          rot
+        ],
       ),
     );
 
@@ -5044,7 +5155,9 @@ final class LottieFrontend {
                 ? (k[ki - 1] as Map<String, Object?>)['e']
                 : null);
         Map<String, Object?>? bezMap;
-        if (s is List<Object?> && s.isNotEmpty && s.first is Map<String, Object?>) {
+        if (s is List<Object?> &&
+            s.isNotEmpty &&
+            s.first is Map<String, Object?>) {
           bezMap = s.first as Map<String, Object?>;
         } else if (s is Map<String, Object?>) {
           bezMap = s;
@@ -5054,8 +5167,13 @@ final class LottieFrontend {
             _lottieBezierToPath(bezMap, preserveCubicTopology: true);
         if (v.isEmpty) continue;
         rawShapes.add((v, c));
-        final (InterpolationMode interp, double x1, double y1, double x2, double y2) =
-            _parseEasing(rawKf);
+        final (
+          InterpolationMode interp,
+          double x1,
+          double y1,
+          double x2,
+          double y2
+        ) = _parseEasing(rawKf);
         kfs.add(
           IrKeyframe(
             frame: t,
@@ -5081,7 +5199,8 @@ final class LottieFrontend {
       final int gid = ctx.doc.geometries.length;
       ctx.doc.geometries.add(
         IrGeometry(
-          kind: kfs.length > 1 ? GeometryKind.morphPath : GeometryKind.staticPath,
+          kind:
+              kfs.length > 1 ? GeometryKind.morphPath : GeometryKind.staticPath,
           fillRule: fillRule,
           verbs: baseVerbs,
           coordinates: baseCoords,
@@ -5403,20 +5522,25 @@ final class LottieFrontend {
     final (List<int> colors, List<double> offsets) =
         _parseLottieGradientStops(stopValues, stopCount);
 
-    final Map<String, Object?>? sProp =
-        raw['s'] is Map<String, Object?> ? raw['s'] as Map<String, Object?> : null;
-    final Map<String, Object?>? eProp =
-        raw['e'] is Map<String, Object?> ? raw['e'] as Map<String, Object?> : null;
-    final Map<String, Object?>? hProp =
-        raw['h'] is Map<String, Object?> ? raw['h'] as Map<String, Object?> : null;
-    final Map<String, Object?>? aProp =
-        raw['a'] is Map<String, Object?> ? raw['a'] as Map<String, Object?> : null;
+    final Map<String, Object?>? sProp = raw['s'] is Map<String, Object?>
+        ? raw['s'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? eProp = raw['e'] is Map<String, Object?>
+        ? raw['e'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? hProp = raw['h'] is Map<String, Object?>
+        ? raw['h'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? aProp = raw['a'] is Map<String, Object?>
+        ? raw['a'] as Map<String, Object?>
+        : null;
     final bool sAnim = sProp != null && _isAnimatedProp(sProp);
     final bool eAnim = eProp != null && _isAnimatedProp(eProp);
     final bool hAnim = isRadial && hProp != null && _isAnimatedProp(hProp);
     final bool aAnim = isRadial && aProp != null && _isAnimatedProp(aProp);
 
-    final double radius = math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    final double radius =
+        math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
     final double staticHLen = _staticScalar(raw['h'], 0.0).clamp(-99.0, 99.0);
     final double staticHAngDeg = _staticScalar(raw['a'], 0.0);
     final bool animateHighlight = isRadial &&
@@ -5436,7 +5560,10 @@ final class LottieFrontend {
       final double baseAngle = math.atan2(gy - fy, gx - fx);
       final double focalAngle = baseAngle + hAngDeg * math.pi / 180.0;
       final double dist = r * (clampedH / 100.0);
-      return (fx + math.cos(focalAngle) * dist, fy + math.sin(focalAngle) * dist);
+      return (
+        fx + math.cos(focalAngle) * dist,
+        fy + math.sin(focalAngle) * dist
+      );
     }
 
     double baseStartX = sx;
@@ -5483,9 +5610,24 @@ final class LottieFrontend {
         _isAnimatedProp(gkRaw) &&
         gkRaw['k'] is List<Object?>) {
       final List<Object?> rawKfs = gkRaw['k'] as List<Object?>;
-      final List<(double frame, List<double> vals, InterpolationMode interp, double x1, double y1, double x2, double y2)>
-          parsed =
-          <(double, List<double>, InterpolationMode, double, double, double, double)>[];
+      final List<
+          (
+            double frame,
+            List<double> vals,
+            InterpolationMode interp,
+            double x1,
+            double y1,
+            double x2,
+            double y2
+          )> parsed = <(
+        double,
+        List<double>,
+        InterpolationMode,
+        double,
+        double,
+        double,
+        double
+      )>[];
       int maxAlphaCount = 0;
       for (int i = 0; i < rawKfs.length; i++) {
         final Object? item = rawKfs[i];
@@ -5498,11 +5640,17 @@ final class LottieFrontend {
         if (src is! List<Object?> || src.isEmpty) continue;
         final List<double> vals =
             src.map((Object? e) => _num(e, 0.0)).toList(growable: false);
-        final int alphaPairs =
-            vals.length > stopCount * 4 ? (vals.length - stopCount * 4) ~/ 2 : 0;
+        final int alphaPairs = vals.length > stopCount * 4
+            ? (vals.length - stopCount * 4) ~/ 2
+            : 0;
         if (alphaPairs > maxAlphaCount) maxAlphaCount = alphaPairs;
-        final (InterpolationMode interp, double x1, double y1, double x2, double y2) =
-            _parseEasing(item);
+        final (
+          InterpolationMode interp,
+          double x1,
+          double y1,
+          double x2,
+          double y2
+        ) = _parseEasing(item);
         parsed.add((t, vals, interp, x1, y1, x2, y2));
       }
       if (parsed.length > 1) {
@@ -5512,8 +5660,15 @@ final class LottieFrontend {
           (e) => _hasNonCenterMidpoint(e.$2, stopCount),
         );
         final List<IrKeyframe> stopKfs = <IrKeyframe>[];
-        for (final (double t, List<double> vals, InterpolationMode interp, double x1, double y1, double x2, double y2)
-            in parsed) {
+        for (final (
+              double t,
+              List<double> vals,
+              InterpolationMode interp,
+              double x1,
+              double y1,
+              double x2,
+              double y2
+            ) in parsed) {
           final List<double> packed = _packLottieGradientStops(
             vals,
             stopCount,
@@ -5567,8 +5722,7 @@ final class LottieFrontend {
         final (double gx, double gy) = _sampleAnimatedVec2(eProp, f, ex, ey);
         final double hF = _sampleAnimatedScalar(hProp, f, staticHLen);
         final double aF = _sampleAnimatedScalar(aProp, f, staticHAngDeg);
-        final (double focX, double focY) =
-            computeFocal(fx, fy, gx, gy, hF, aF);
+        final (double focX, double focY) = computeFocal(fx, fy, gx, gy, hF, aF);
         startKfs.add(
           IrKeyframe(
             frame: f,
@@ -5635,7 +5789,9 @@ final class LottieFrontend {
   /// odd-indexed AE midpoint stop whose color is `(c[i-1] + c[i+1]) / 2` and
   /// whose relative offset deviates from `0.5`.
   static bool _hasNonCenterMidpoint(List<double> stopValues, int stopCount) {
-    if (stopCount < 3 || stopCount.isEven || stopValues.length < stopCount * 4) {
+    if (stopCount < 3 ||
+        stopCount.isEven ||
+        stopValues.length < stopCount * 4) {
       return false;
     }
     bool allOddAreAvg = true;
@@ -5708,8 +5864,7 @@ final class LottieFrontend {
       final (double tm, _, _, _) = rgbStops[i + 1];
       final (double t1, double r1, double g1, double b1) = rgbStops[i + 2];
       final double span = t1 - t0;
-      final double m =
-          span > 1e-4 ? ((tm - t0) / span).clamp(0.01, 0.99) : 0.5;
+      final double m = span > 1e-4 ? ((tm - t0) / span).clamp(0.01, 0.99) : 0.5;
       final bool isSkewed = (m - 0.5).abs() > 0.015;
       final int steps = (forceUniformSubdiv || isSkewed) ? kSub : 2;
       final int startS = i == 0 ? 0 : 1;
@@ -5843,8 +5998,14 @@ final class LottieFrontend {
     if (targetAlphaCount <= 0) {
       final List<double> out = <double>[];
       for (final (double t, double r, double g, double b) in rgbStops) {
-        final double a = alphaStops.isEmpty ? 1.0 : _sampleLottieAlpha(alphaStops, t);
-        out..add(t)..add(r)..add(g)..add(b)..add(a);
+        final double a =
+            alphaStops.isEmpty ? 1.0 : _sampleLottieAlpha(alphaStops, t);
+        out
+          ..add(t)
+          ..add(r)
+          ..add(g)
+          ..add(b)
+          ..add(a);
       }
       return out;
     }
@@ -5860,8 +6021,14 @@ final class LottieFrontend {
     final List<double> out = <double>[];
     for (final double t in allOffsets) {
       final (double r, double g, double b) = _sampleLottieRgb(rgbStops, t);
-      final double a = alphaStops.isEmpty ? 1.0 : _sampleLottieAlpha(alphaStops, t);
-      out..add(t)..add(r)..add(g)..add(b)..add(a);
+      final double a =
+          alphaStops.isEmpty ? 1.0 : _sampleLottieAlpha(alphaStops, t);
+      out
+        ..add(t)
+        ..add(r)
+        ..add(g)
+        ..add(b)
+        ..add(a);
     }
     return out;
   }
@@ -5888,7 +6055,8 @@ final class LottieFrontend {
     return (rgbStops.last.$2, rgbStops.last.$3, rgbStops.last.$4);
   }
 
-  static double _sampleLottieAlpha(List<(double, double)> alphaStops, double t) {
+  static double _sampleLottieAlpha(
+      List<(double, double)> alphaStops, double t) {
     if (t <= alphaStops.first.$1) return alphaStops.first.$2;
     if (t >= alphaStops.last.$1) return alphaStops.last.$2;
     for (int i = 0; i + 1 < alphaStops.length; i++) {
@@ -5954,7 +6122,8 @@ final class LottieFrontend {
   int _compileRoundCorners(Map<String, Object?> raw, _LottieContext ctx) {
     final double r = _staticScalar(raw['r'], 0.0);
     final int fxId = ctx.doc.effects.length;
-    ctx.doc.effects.add(IrEffect(kind: EffectKind.roundCorners, params: <double>[r]));
+    ctx.doc.effects
+        .add(IrEffect(kind: EffectKind.roundCorners, params: <double>[r]));
     if (raw['r'] is Map<String, Object?>) {
       _parseScalarProperty(
         raw['r'] as Map<String, Object?>,
@@ -5997,7 +6166,15 @@ final class LottieFrontend {
     if (maxCopies < 1 || maxCopies > _kMaxUnrolledRepeaterCopies) return false;
     final Map<String, Object?> tr =
         (raw['tr'] as Map<String, Object?>?) ?? const <String, Object?>{};
-    for (final String k in const <String>['p', 'a', 's', 'r', 'rz', 'so', 'eo']) {
+    for (final String k in const <String>[
+      'p',
+      'a',
+      's',
+      'r',
+      'rz',
+      'so',
+      'eo'
+    ]) {
       final Object? v = tr[k];
       if (v is Map<String, Object?> && _isAnimatedProp(v)) return true;
     }
@@ -6015,8 +6192,9 @@ final class LottieFrontend {
     final int subtreeEndIdx = comp.nodes.length;
     if (subtreeStartIdx >= subtreeEndIdx) return;
 
-    final Map<String, Object?>? cProp =
-        raw['c'] is Map<String, Object?> ? raw['c'] as Map<String, Object?> : null;
+    final Map<String, Object?>? cProp = raw['c'] is Map<String, Object?>
+        ? raw['c'] as Map<String, Object?>
+        : null;
     final bool cAnim = cProp != null && _isAnimatedProp(cProp);
     final double baseCopies = _staticScalar(raw['c'], 1.0);
     final int copies =
@@ -6024,23 +6202,29 @@ final class LottieFrontend {
     // Composite order `m`: `1` = Below (copy 0 drawn on top -> emit copies-1..0),
     // `2` = Above (copy 0 drawn at bottom -> emit 0..copies-1).
     final int composite = _int(raw['m'], 1);
-    final Map<String, Object?>? oProp =
-        raw['o'] is Map<String, Object?> ? raw['o'] as Map<String, Object?> : null;
+    final Map<String, Object?>? oProp = raw['o'] is Map<String, Object?>
+        ? raw['o'] as Map<String, Object?>
+        : null;
     final Map<String, Object?> tr =
         (raw['tr'] as Map<String, Object?>?) ?? const <String, Object?>{};
-    final Map<String, Object?>? pProp =
-        tr['p'] is Map<String, Object?> ? tr['p'] as Map<String, Object?> : null;
-    final Map<String, Object?>? aProp =
-        tr['a'] is Map<String, Object?> ? tr['a'] as Map<String, Object?> : null;
-    final Map<String, Object?>? sProp =
-        tr['s'] is Map<String, Object?> ? tr['s'] as Map<String, Object?> : null;
+    final Map<String, Object?>? pProp = tr['p'] is Map<String, Object?>
+        ? tr['p'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? aProp = tr['a'] is Map<String, Object?>
+        ? tr['a'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? sProp = tr['s'] is Map<String, Object?>
+        ? tr['s'] as Map<String, Object?>
+        : null;
     final Object? rRaw = tr['r'] ?? tr['rz'];
     final Map<String, Object?>? rProp =
         rRaw is Map<String, Object?> ? rRaw : null;
-    final Map<String, Object?>? soProp =
-        tr['so'] is Map<String, Object?> ? tr['so'] as Map<String, Object?> : null;
-    final Map<String, Object?>? eoProp =
-        tr['eo'] is Map<String, Object?> ? tr['eo'] as Map<String, Object?> : null;
+    final Map<String, Object?>? soProp = tr['so'] is Map<String, Object?>
+        ? tr['so'] as Map<String, Object?>
+        : null;
+    final Map<String, Object?>? eoProp = tr['eo'] is Map<String, Object?>
+        ? tr['eo'] as Map<String, Object?>
+        : null;
 
     final double baseOff = _staticScalar(oProp, 0.0);
     final (double baseAx, double baseAy) = _staticVec2(aProp, 0.0, 0.0);
@@ -6089,9 +6273,8 @@ final class LottieFrontend {
       final double k0 = ci + baseOff;
       final double frac0 = baseCopies > 1e-4 ? ci / baseCopies : 0.0;
       final double vis0 = cAnim ? (baseCopies - ci).clamp(0.0, 1.0) : 1.0;
-      final double op0 =
-          (((baseSo + (baseEo - baseSo) * frac0) / 100.0) * vis0)
-              .clamp(0.0, 1.0);
+      final double op0 = (((baseSo + (baseEo - baseSo) * frac0) / 100.0) * vis0)
+          .clamp(0.0, 1.0);
       final double sx0 = math.pow(baseSx / 100.0, k0).toDouble();
       final double sy0 = math.pow(baseSy / 100.0, k0).toDouble();
       final int wrapId = comp.nodes.length;
@@ -6168,27 +6351,73 @@ final class LottieFrontend {
             opVaries = true;
           }
 
-          posKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.vec2, vec2X: posX, vec2Y: posY));
-          ancKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.vec2, vec2X: axF, vec2Y: ayF));
-          scKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.vec2, vec2X: sxF, vec2Y: syF));
-          rotKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.scalar, scalarValue: rotF));
-          opKfs.add(IrKeyframe(frame: f, valueType: KeyframeValueType.scalar, scalarValue: opF));
+          posKfs.add(IrKeyframe(
+              frame: f,
+              valueType: KeyframeValueType.vec2,
+              vec2X: posX,
+              vec2Y: posY));
+          ancKfs.add(IrKeyframe(
+              frame: f,
+              valueType: KeyframeValueType.vec2,
+              vec2X: axF,
+              vec2Y: ayF));
+          scKfs.add(IrKeyframe(
+              frame: f,
+              valueType: KeyframeValueType.vec2,
+              vec2X: sxF,
+              vec2Y: syF));
+          rotKfs.add(IrKeyframe(
+              frame: f,
+              valueType: KeyframeValueType.scalar,
+              scalarValue: rotF));
+          opKfs.add(IrKeyframe(
+              frame: f, valueType: KeyframeValueType.scalar, scalarValue: opF));
         }
 
         if (posVaries) {
-          ctx.anim.tracks.add(IrTrack(targetKind: TrackTargetKind.node, compositionIndex: compIdx, targetId: wrapId, property: AnimatedProperty.position, valueType: KeyframeValueType.vec2, keyframes: posKfs));
+          ctx.anim.tracks.add(IrTrack(
+              targetKind: TrackTargetKind.node,
+              compositionIndex: compIdx,
+              targetId: wrapId,
+              property: AnimatedProperty.position,
+              valueType: KeyframeValueType.vec2,
+              keyframes: posKfs));
         }
         if (ancVaries) {
-          ctx.anim.tracks.add(IrTrack(targetKind: TrackTargetKind.node, compositionIndex: compIdx, targetId: wrapId, property: AnimatedProperty.anchor, valueType: KeyframeValueType.vec2, keyframes: ancKfs));
+          ctx.anim.tracks.add(IrTrack(
+              targetKind: TrackTargetKind.node,
+              compositionIndex: compIdx,
+              targetId: wrapId,
+              property: AnimatedProperty.anchor,
+              valueType: KeyframeValueType.vec2,
+              keyframes: ancKfs));
         }
         if (scVaries) {
-          ctx.anim.tracks.add(IrTrack(targetKind: TrackTargetKind.node, compositionIndex: compIdx, targetId: wrapId, property: AnimatedProperty.scale, valueType: KeyframeValueType.vec2, keyframes: scKfs));
+          ctx.anim.tracks.add(IrTrack(
+              targetKind: TrackTargetKind.node,
+              compositionIndex: compIdx,
+              targetId: wrapId,
+              property: AnimatedProperty.scale,
+              valueType: KeyframeValueType.vec2,
+              keyframes: scKfs));
         }
         if (rotVaries) {
-          ctx.anim.tracks.add(IrTrack(targetKind: TrackTargetKind.node, compositionIndex: compIdx, targetId: wrapId, property: AnimatedProperty.rotation, valueType: KeyframeValueType.scalar, keyframes: rotKfs));
+          ctx.anim.tracks.add(IrTrack(
+              targetKind: TrackTargetKind.node,
+              compositionIndex: compIdx,
+              targetId: wrapId,
+              property: AnimatedProperty.rotation,
+              valueType: KeyframeValueType.scalar,
+              keyframes: rotKfs));
         }
         if (opVaries) {
-          ctx.anim.tracks.add(IrTrack(targetKind: TrackTargetKind.node, compositionIndex: compIdx, targetId: wrapId, property: AnimatedProperty.opacity, valueType: KeyframeValueType.scalar, keyframes: opKfs));
+          ctx.anim.tracks.add(IrTrack(
+              targetKind: TrackTargetKind.node,
+              compositionIndex: compIdx,
+              targetId: wrapId,
+              property: AnimatedProperty.opacity,
+              valueType: KeyframeValueType.scalar,
+              keyframes: opKfs));
         }
       }
       return wrap;
@@ -6422,6 +6651,7 @@ final class LottieFrontend {
           final int b = (c >>> sh) & 0xFF;
           return (a + (b - a) * u).round().clamp(0, 255);
         }
+
         return (ch(24) << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
       }
       prevT = t;
@@ -6435,14 +6665,15 @@ final class LottieFrontend {
     final double copies = _staticScalar(raw['c'], 1.0);
     final double offset = _staticScalar(raw['o'], 0.0);
     final int composite = _int(raw['m'], 1); // 1 = Below, 2 = Above
-    final bool cAnim =
-        raw['c'] is Map<String, Object?> && _isAnimatedProp(raw['c'] as Map<String, Object?>);
+    final bool cAnim = raw['c'] is Map<String, Object?> &&
+        _isAnimatedProp(raw['c'] as Map<String, Object?>);
     final Map<String, Object?> tr =
         (raw['tr'] as Map<String, Object?>?) ?? const <String, Object?>{};
     final (double ax, double ay) = _staticVec2(tr['a'], 0, 0);
     final (double px, double py) = _staticVec2(tr['p'], 0, 0);
     final (double sx, double sy) = _staticVec2(tr['s'], 100, 100);
-    final double rot = _staticScalar(tr['r'] ?? tr['rz'], 0.0) * math.pi / 180.0;
+    final double rot =
+        _staticScalar(tr['r'] ?? tr['rz'], 0.0) * math.pi / 180.0;
     final double so = _staticScalar(tr['so'], 100.0) / 100.0;
     final double eo = _staticScalar(tr['eo'], 100.0) / 100.0;
 
@@ -6457,8 +6688,7 @@ final class LottieFrontend {
     final double effRot = reverseBelow ? -rot : rot;
     final double effSo =
         reverseBelow ? (so + (eo - so) * (copiesInt - 1) / copiesInt) : so;
-    final double effEo =
-        reverseBelow ? (so - (eo - so) / copiesInt) : eo;
+    final double effEo = reverseBelow ? (so - (eo - so) / copiesInt) : eo;
 
     final int fxId = ctx.doc.effects.length;
     ctx.doc.effects.add(
@@ -6530,8 +6760,7 @@ final class LottieFrontend {
           final int dims = _staticScalar(propAt(1), 1.0).round();
           // Match Skia / package:lottie `convertRadiusToSigma`:
           // `sigma = radius * 0.57735 + 0.5` when radius > 0, else 0.
-          final double staticSigma =
-              blur > 1e-4 ? blur * 0.57735 + 0.5 : 0.0;
+          final double staticSigma = blur > 1e-4 ? blur * 0.57735 + 0.5 : 0.0;
           final double sigmaX = dims == 3 ? 0.0 : staticSigma;
           final double sigmaY = dims == 2 ? 0.0 : staticSigma;
           final int fxId = ctx.doc.effects.length;
@@ -6681,10 +6910,26 @@ final class LottieFrontend {
               IrEffect(
                 kind: EffectKind.colorMatrix,
                 params: <double>[
-                  inv + amt * 0.2126 * dr, amt * 0.7152 * dr, amt * 0.0722 * dr, 0.0, amt * br * 255.0,
-                  amt * 0.2126 * dg, inv + amt * 0.7152 * dg, amt * 0.0722 * dg, 0.0, amt * bg * 255.0,
-                  amt * 0.2126 * db, amt * 0.7152 * db, inv + amt * 0.0722 * db, 0.0, amt * bb * 255.0,
-                  0.0, 0.0, 0.0, 1.0, 0.0,
+                  inv + amt * 0.2126 * dr,
+                  amt * 0.7152 * dr,
+                  amt * 0.0722 * dr,
+                  0.0,
+                  amt * br * 255.0,
+                  amt * 0.2126 * dg,
+                  inv + amt * 0.7152 * dg,
+                  amt * 0.0722 * dg,
+                  0.0,
+                  amt * bg * 255.0,
+                  amt * 0.2126 * db,
+                  amt * 0.7152 * db,
+                  inv + amt * 0.0722 * db,
+                  0.0,
+                  amt * bb * 255.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
                 ],
               ),
             );
@@ -6694,7 +6939,8 @@ final class LottieFrontend {
             final double v = _staticScalar(p, fallback);
             return v > 1.0 ? (v / 255.0).clamp(0.0, 1.0) : v.clamp(0.0, 1.0);
           }
-          Map<String, Object?>? findByMnOrName(String mnSuffix, String nameHint) {
+          Map<String, Object?>? findByMnOrName(
+              String mnSuffix, String nameHint) {
             for (final Object? item in values) {
               if (item is! Map<String, Object?>) continue;
               final String mn = (item['mn'] as String?) ?? '';
@@ -6712,8 +6958,8 @@ final class LottieFrontend {
               values.isNotEmpty && values[0] is Map<String, Object?>
                   ? values[0] as Map<String, Object?>
                   : null;
-          final bool firstLooksLikeChannel = firstItem != null &&
-              ((firstItem['mn'] as String?) ?? '').isEmpty;
+          final bool firstLooksLikeChannel =
+              firstItem != null && ((firstItem['mn'] as String?) ?? '').isEmpty;
           final int rawChannel = _staticScalar(
             channelByMn ?? (firstLooksLikeChannel ? propAt(0) : null),
             1.0,
@@ -6760,10 +7006,26 @@ final class LottieFrontend {
             IrEffect(
               kind: EffectKind.colorMatrix,
               params: <double>[
-                rS, 0.0, 0.0, 0.0, rB,
-                0.0, gS, 0.0, 0.0, gB,
-                0.0, 0.0, bS, 0.0, bB,
-                0.0, 0.0, 0.0, aS, aB,
+                rS,
+                0.0,
+                0.0,
+                0.0,
+                rB,
+                0.0,
+                gS,
+                0.0,
+                0.0,
+                gB,
+                0.0,
+                0.0,
+                bS,
+                0.0,
+                bB,
+                0.0,
+                0.0,
+                0.0,
+                aS,
+                aB,
               ],
             ),
           );
@@ -6773,8 +7035,7 @@ final class LottieFrontend {
           final Map<String, Object?>? dirProp = propAt(2);
           final Map<String, Object?>? distProp = propAt(3);
           final Map<String, Object?>? softProp = propAt(4);
-          final bool shadowOnly =
-              _staticScalar(propAt(5), 0.0).round() != 0;
+          final bool shadowOnly = _staticScalar(propAt(5), 0.0).round() != 0;
           final int rawColor = _staticColor(colorProp, 0xFF000000);
           final double rawOpacity = _staticScalar(opProp, 127.5);
           // AE Drop Shadow opacity is in [0..255]
@@ -6806,10 +7067,26 @@ final class LottieFrontend {
               IrEffect(
                 kind: EffectKind.colorMatrix,
                 params: <double>[
-                  0.0, 0.0, 0.0, 0.0, sr,
-                  0.0, 0.0, 0.0, 0.0, sg,
-                  0.0, 0.0, 0.0, 0.0, sb,
-                  0.0, 0.0, 0.0, effAlpha, 0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  sr,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  sg,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  sb,
+                  0.0,
+                  0.0,
+                  0.0,
+                  effAlpha,
+                  0.0,
                 ],
               ),
             );
@@ -6899,15 +7176,23 @@ final class LottieFrontend {
       switch (ty) {
         case 1: // Layer Style: Drop Shadow
           final Map<String, Object?>? colorProp =
-              raw['c'] is Map<String, Object?> ? raw['c'] as Map<String, Object?> : null;
-          final Map<String, Object?>? opProp =
-              raw['o'] is Map<String, Object?> ? raw['o'] as Map<String, Object?> : null;
-          final Map<String, Object?>? angProp =
-              raw['a'] is Map<String, Object?> ? raw['a'] as Map<String, Object?> : null;
+              raw['c'] is Map<String, Object?>
+                  ? raw['c'] as Map<String, Object?>
+                  : null;
+          final Map<String, Object?>? opProp = raw['o'] is Map<String, Object?>
+              ? raw['o'] as Map<String, Object?>
+              : null;
+          final Map<String, Object?>? angProp = raw['a'] is Map<String, Object?>
+              ? raw['a'] as Map<String, Object?>
+              : null;
           final Map<String, Object?>? distProp =
-              raw['d'] is Map<String, Object?> ? raw['d'] as Map<String, Object?> : null;
+              raw['d'] is Map<String, Object?>
+                  ? raw['d'] as Map<String, Object?>
+                  : null;
           final Map<String, Object?>? sizeProp =
-              raw['s'] is Map<String, Object?> ? raw['s'] as Map<String, Object?> : null;
+              raw['s'] is Map<String, Object?>
+                  ? raw['s'] as Map<String, Object?>
+                  : null;
           final int rawColor = _staticColor(colorProp, 0xFF000000);
           final double rawOpacity = _staticScalar(opProp, 75.0);
           final double opFrac = rawOpacity > 1.0
@@ -6946,13 +7231,17 @@ final class LottieFrontend {
           );
         case 7: // Layer Style: Color Overlay
           final Map<String, Object?>? colorProp =
-              raw['c'] is Map<String, Object?> ? raw['c'] as Map<String, Object?> : null;
-          final Map<String, Object?>? opProp =
-              raw['o'] is Map<String, Object?> ? raw['o'] as Map<String, Object?> : null;
+              raw['c'] is Map<String, Object?>
+                  ? raw['c'] as Map<String, Object?>
+                  : null;
+          final Map<String, Object?>? opProp = raw['o'] is Map<String, Object?>
+              ? raw['o'] as Map<String, Object?>
+              : null;
           final int color = _staticColor(colorProp, 0xFFFF0000);
           final double rawOp = _staticScalar(opProp, 100.0);
-          final double normOp =
-              rawOp > 1.0 ? (rawOp / 100.0).clamp(0.0, 1.0) : rawOp.clamp(0.0, 1.0);
+          final double normOp = rawOp > 1.0
+              ? (rawOp / 100.0).clamp(0.0, 1.0)
+              : rawOp.clamp(0.0, 1.0);
           final int fxId = ctx.doc.effects.length;
           node.effectIds.add(fxId);
           ctx.doc.effects.add(
@@ -7056,8 +7345,7 @@ final class LottieFrontend {
           final double fOp = opV > 1.0
               ? (opV / opacityMax).clamp(0.0, 1.0)
               : opV.clamp(0.0, 1.0);
-          final int alpha =
-              ((((c >>> 24) & 0xFF) * fOp)).round().clamp(0, 255);
+          final int alpha = ((((c >>> 24) & 0xFF) * fOp)).round().clamp(0, 255);
           cKfs.add(
             IrKeyframe(
               frame: f,
@@ -7090,12 +7378,10 @@ final class LottieFrontend {
       if (sampleFrames.length > 1) {
         final List<IrKeyframe> pKfs = <IrKeyframe>[];
         for (final double f in sampleFrames) {
-          final double deg = dirAnim
-              ? _sampleAnimatedScalar(dirProp, f, dirDeg)
-              : dirDeg;
-          final double dst = distAnim
-              ? _sampleAnimatedScalar(distProp, f, dist)
-              : dist;
+          final double deg =
+              dirAnim ? _sampleAnimatedScalar(dirProp, f, dirDeg) : dirDeg;
+          final double dst =
+              distAnim ? _sampleAnimatedScalar(distProp, f, dist) : dist;
           final double rad = deg * math.pi / 180.0;
           pKfs.add(
             IrKeyframe(
@@ -7205,10 +7491,12 @@ final class LottieFrontend {
         if (posXTr != null) px = _evalScalarTrackAt(posXTr, f, basePx);
         if (posYTr != null) py = _evalScalarTrackAt(posYTr, f, basePy);
       }
-      final double deg =
-          dirAnim ? _sampleAnimatedScalar(dirProp, f, staticDirDeg) : staticDirDeg;
-      final double dst =
-          distAnim ? _sampleAnimatedScalar(distProp, f, staticDist) : staticDist;
+      final double deg = dirAnim
+          ? _sampleAnimatedScalar(dirProp, f, staticDirDeg)
+          : staticDirDeg;
+      final double dst = distAnim
+          ? _sampleAnimatedScalar(distProp, f, staticDist)
+          : staticDist;
       final double rad = deg * math.pi / 180.0;
       outKfs.add(
         IrKeyframe(
@@ -7427,7 +7715,8 @@ final class LottieFrontend {
       if (base.kind == GeometryKind.rect && p.length >= 6) {
         switch (tr.property) {
           case AnimatedProperty.position:
-            final (double x, double y) = _evalVec2TrackAt(tr, frame, p[0], p[1]);
+            final (double x, double y) =
+                _evalVec2TrackAt(tr, frame, p[0], p[1]);
             p[0] = x;
             p[1] = y;
           case AnimatedProperty.positionX:
@@ -7448,7 +7737,8 @@ final class LottieFrontend {
       } else if (base.kind == GeometryKind.ellipse && p.length >= 4) {
         switch (tr.property) {
           case AnimatedProperty.position:
-            final (double x, double y) = _evalVec2TrackAt(tr, frame, p[0], p[1]);
+            final (double x, double y) =
+                _evalVec2TrackAt(tr, frame, p[0], p[1]);
             p[0] = x;
             p[1] = y;
           case AnimatedProperty.positionX:
@@ -7467,7 +7757,8 @@ final class LottieFrontend {
           case AnimatedProperty.starPoints:
             p[1] = _evalScalarTrackAt(tr, frame, p[1]);
           case AnimatedProperty.position:
-            final (double x, double y) = _evalVec2TrackAt(tr, frame, p[2], p[3]);
+            final (double x, double y) =
+                _evalVec2TrackAt(tr, frame, p[2], p[3]);
             p[2] = x;
             p[3] = y;
           case AnimatedProperty.positionX:
@@ -7745,7 +8036,8 @@ final class LottieFrontend {
         } else if (frame <= t) {
           if (prevMode == InterpolationMode.hold) return prevV;
           final double span = t - prevT;
-          double u = span > 1e-5 ? ((frame - prevT) / span).clamp(0.0, 1.0) : 0.0;
+          double u =
+              span > 1e-5 ? ((frame - prevT) / span).clamp(0.0, 1.0) : 0.0;
           if (prevMode == InterpolationMode.cubicBezier) {
             u = sampleCubicEasingCurve(u, ex1, ey1, ex2, ey2);
           }
@@ -7847,13 +8139,13 @@ final class LottieFrontend {
     final double boxH = hasBox ? _num(szList[1], 0.0) : 0.0;
     final bool strokeOverFill = docMap['of'] != false;
 
-    final bool anyFillInKfs =
-        textKeyframes.any((kf) => kf.$2['fc'] != null);
+    final bool anyFillInKfs = textKeyframes.any((kf) => kf.$2['fc'] != null);
     final int? fillPaintId;
     if (docMap['fc'] != null || anyFillInKfs) {
       final int fillColor = _colorFromArray(docMap['fc'], 0xFF000000);
       fillPaintId = ctx.doc.paints.length;
-      ctx.doc.paints.add(IrPaint(style: CodecPaintStyle.fill, color: fillColor));
+      ctx.doc.paints
+          .add(IrPaint(style: CodecPaintStyle.fill, color: fillColor));
     } else {
       fillPaintId = null;
     }
@@ -8408,7 +8700,8 @@ final class LottieFrontend {
           final double span = b.frame - a.frame;
           double u = span > 1e-6 ? ((f - a.frame) / span).clamp(0.0, 1.0) : 0.0;
           if (a.interpolation == InterpolationMode.cubicBezier) {
-            u = _sampleCubicBezier(u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
+            u = _sampleCubicBezier(
+                u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
           }
           return a.scalarValue + (b.scalarValue - a.scalarValue) * u;
         }
@@ -8428,9 +8721,11 @@ final class LottieFrontend {
               return (a.vec2X, a.vec2Y);
             }
             final double span = b.frame - a.frame;
-            double u = span > 1e-6 ? ((f - a.frame) / span).clamp(0.0, 1.0) : 0.0;
+            double u =
+                span > 1e-6 ? ((f - a.frame) / span).clamp(0.0, 1.0) : 0.0;
             if (a.interpolation == InterpolationMode.cubicBezier) {
-              u = _sampleCubicBezier(u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
+              u = _sampleCubicBezier(
+                  u, a.easingX1, a.easingY1, a.easingX2, a.easingY2);
             }
             if (a.hasSpatialTangents) {
               final double mu = 1.0 - u;
@@ -8464,7 +8759,12 @@ final class LottieFrontend {
     }
 
     final Set<double> knotSet = <double>{};
-    for (final IrTrack? tr in <IrTrack?>[posTrack, posXTrack, posYTrack, rotTrack]) {
+    for (final IrTrack? tr in <IrTrack?>[
+      posTrack,
+      posXTrack,
+      posYTrack,
+      rotTrack
+    ]) {
       if (tr == null) continue;
       for (final IrKeyframe k in tr.keyframes) {
         knotSet.add(k.frame);
@@ -8562,12 +8862,18 @@ final class LottieFrontend {
       if (item['s'] != null) {
         val = _extractFirstNum(item['s'], 0.0);
       } else if (i > 0 && rawKfs[i - 1] is Map<String, Object?>) {
-        val = _extractFirstNum((rawKfs[i - 1] as Map<String, Object?>)['e'], 0.0);
+        val =
+            _extractFirstNum((rawKfs[i - 1] as Map<String, Object?>)['e'], 0.0);
       } else {
         continue;
       }
-      final (InterpolationMode interp, double x1, double y1, double x2, double y2) =
-          _parseEasing(item);
+      final (
+        InterpolationMode interp,
+        double x1,
+        double y1,
+        double x2,
+        double y2
+      ) = _parseEasing(item);
       kfs.add(
         IrKeyframe(
           frame: t,
@@ -8665,8 +8971,13 @@ final class LottieFrontend {
               : null);
       if (src == null) continue;
       final (double vx, double vy) = _extractVec2(src, 0, 0);
-      final (InterpolationMode interp, double x1, double y1, double x2, double y2) =
-          _parseEasing(item);
+      final (
+        InterpolationMode interp,
+        double x1,
+        double y1,
+        double x2,
+        double y2
+      ) = _parseEasing(item);
       final List<Object?> toList = _list(item['to']);
       final List<Object?> tiList = _list(item['ti']);
       final double toX = toList.length >= 2 ? _num(toList[0], 0.0) : 0.0;
@@ -8796,10 +9107,20 @@ final class LottieFrontend {
               : null);
       if (src == null) continue;
       final (double vx, double vy) = _extractVec2(src, 0, 0);
-      final (InterpolationMode interpX, double x1X, double y1X, double x2X, double y2X) =
-          _parseEasing(item, axis: 0);
-      final (InterpolationMode interpY, double x1Y, double y1Y, double x2Y, double y2Y) =
-          _parseEasing(item, axis: 1);
+      final (
+        InterpolationMode interpX,
+        double x1X,
+        double y1X,
+        double x2X,
+        double y2X
+      ) = _parseEasing(item, axis: 0);
+      final (
+        InterpolationMode interpY,
+        double x1Y,
+        double y1Y,
+        double x2Y,
+        double y2Y
+      ) = _parseEasing(item, axis: 1);
       xKfs.add(
         IrKeyframe(
           frame: t,
@@ -8869,8 +9190,13 @@ final class LottieFrontend {
               ? (rawKfs[i - 1] as Map<String, Object?>)['e']
               : null);
       if (src == null) continue;
-      final (InterpolationMode interp, double x1, double y1, double x2, double y2) =
-          _parseEasing(item);
+      final (
+        InterpolationMode interp,
+        double x1,
+        double y1,
+        double x2,
+        double y2
+      ) = _parseEasing(item);
       kfs.add(
         IrKeyframe(
           frame: t,
@@ -8901,15 +9227,27 @@ final class LottieFrontend {
   }
 
   bool _hasDistinctPerAxisEasing(Map<String, Object?> prop) {
-    if (_isSplitVec2(prop) || !_isAnimatedProp(prop) || prop['k'] is! List<Object?>) {
+    if (_isSplitVec2(prop) ||
+        !_isAnimatedProp(prop) ||
+        prop['k'] is! List<Object?>) {
       return false;
     }
     for (final Object? item in prop['k'] as List<Object?>) {
       if (item is! Map<String, Object?>) continue;
-      final (InterpolationMode m0, double x10, double y10, double x20, double y20) =
-          _parseEasing(item, axis: 0);
-      final (InterpolationMode m1, double x11, double y11, double x21, double y21) =
-          _parseEasing(item, axis: 1);
+      final (
+        InterpolationMode m0,
+        double x10,
+        double y10,
+        double x20,
+        double y20
+      ) = _parseEasing(item, axis: 0);
+      final (
+        InterpolationMode m1,
+        double x11,
+        double y11,
+        double x21,
+        double y21
+      ) = _parseEasing(item, axis: 1);
       if (m0 != m1 ||
           (x10 - x11).abs() > 1e-4 ||
           (y10 - y11).abs() > 1e-4 ||
