@@ -1,6 +1,14 @@
 # vector_animations_compiler
 
+[![CI](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml/badge.svg)](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml)
+
 Ahead-of-time compiler, optimizer, backend selector, CLI, and Flutter build-time asset transformer for translating Animated SVG (SMIL & CSS `@keyframes`), Lottie JSON, dotLottie (`.lottie` / `.tgs`), SVGA (1.x & 2.0), and Rive v7 (`.riv`) assets into `.vanim`, `.vgpu` (Flutter GPU), or `.frag` (GLSL FragmentShader) outputs.
+
+## Screenshots
+
+| Showcase (Rive across backends) | Compare (Lottie across backends) |
+| :---: | :---: |
+| ![Showcase view rendering a Rive animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/showcase_rive_little_machine.png) | ![Compare view rendering a Lottie animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/compare_lottie_orbital.png) |
 
 ## Flutter Asset Transformer (Recommended)
 

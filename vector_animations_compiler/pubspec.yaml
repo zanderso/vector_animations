@@ -20,6 +20,12 @@ platforms:
   macos:
   windows:
 
+screenshots:
+  - description: 'Showcase view rendering a Rive animation across VANIM, canonical, Flutter GPU, and GLSL backends.'
+    path: screenshots/showcase_rive_little_machine.png
+  - description: 'Compare view rendering a Lottie animation across VANIM, canonical, Flutter GPU, and GLSL backends.'
+    path: screenshots/compare_lottie_orbital.png
+
 environment:
   sdk: ^3.6.0
 

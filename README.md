@@ -1,6 +1,14 @@
 # vector_animations
 
+[![CI](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml/badge.svg)](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml)
+
 A unified ahead-of-time compiler, compact binary codec, and Flutter runtime suite for playing **Animated SVG (SMIL & CSS)**, **Lottie JSON**, **dotLottie (`.lottie` / `.tgs`)**, **SVGA 1.x/2.0**, and **Rive (`.riv` v7+)** animations across mobile, desktop, and Web.
+
+## Screenshots
+
+| Showcase (Rive across backends) | Compare (Lottie across backends) |
+| :---: | :---: |
+| ![Showcase view rendering a Rive animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/showcase_rive_little_machine.png) | ![Compare view rendering a Lottie animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/compare_lottie_orbital.png) |
 
 ## Packages
 
