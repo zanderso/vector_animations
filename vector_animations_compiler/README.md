@@ -75,3 +75,12 @@ dart run vector_animations_compiler -i <input> [-o <output>] \
 1. **Frontends**: `SvgFrontend`, `LottieFrontend`, `SvgaFrontend`, and `RiveFrontend` lower source assets into a shared Intermediate Representation (`IrDocument`).
 2. **Optimizer**: Configurable pass pipeline (`OptimizationGoal.{size, balanced, speed, none}`) performing constant folding, keyframe reduction, path simplification, static sibling coalescing, opacity peepholes, resource deduplication, dead-code elimination, and static subtree tagging.
 3. **Backends & Selector**: `CodecEmitter` (`.vanim`), `FlutterGpuBackend` (`.vgpu`), `GlslShaderBackend` (`.frag`), and `BackendSelector` for automatic target selection.
+
+## Related packages & Limitations
+
+- [`vector_animations`](https://pub.dev/packages/vector_animations): Flutter Canvas/Impeller runtime for `.vanim` outputs.
+- [`vector_animations_codec`](https://pub.dev/packages/vector_animations_codec): Shared `.vanim` and `.vgpu` binary codec.
+- [`vector_animations_gpu`](https://pub.dev/packages/vector_animations_gpu): Opt-in `package:flutter_gpu` runtime for `.vgpu` outputs.
+- [`vector_animations_glsl`](https://pub.dev/packages/vector_animations_glsl): Opt-in `ui.FragmentProgram` widget for `.frag` outputs.
+
+Format support is partial across SVG/SMIL, Lottie, SVGA, and Rive, and each backend has specific feature constraints. See the [repository Limitations](https://github.com/zanderso/vector_animations#limitations) for details.
