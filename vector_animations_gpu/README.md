@@ -19,6 +19,7 @@ Opt-in Flutter GPU (`package:flutter_gpu`) runtime and widget package for render
 
 ## Requirements & Limitations
 
+- Requires **Flutter `>=3.51.0-0.1.pre`** (for `package:flutter_gpu` compute shader and `storageBuffers` support).
 - Depends on `package:flutter_gpu`, which is experimental and requires Flutter's Impeller backend on native platforms (`android`, `ios`, `linux`, `macos`, `windows`). Flutter Web is not supported.
 - Some advanced features supported by the `vector_animations` Canvas backend (such as live flex layout reflow and certain effect chains) are not implemented on the `.vgpu` backend. See the [repository Limitations](https://github.com/zanderso/vector_animations#limitations) for details.
 

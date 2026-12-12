@@ -1,3 +1,8 @@
+## 0.1.1
+
+- Updated the minimum Flutter SDK constraint to `>=3.51.0-0.1.pre` to match the `package:flutter_gpu` compute shader and `storageBuffers` APIs used by this package.
+- Documented the Flutter SDK version requirement in `README.md`.
+
 ## 0.1.0
 
 - Initial release of `vector_animations_gpu` with `FlutterGpuAnimation`, `FlutterGpuRenderer`, `FlutterGpuPipelineCache`, and `FlutterGpuAnimationWidget.asset`/`.memory`.
