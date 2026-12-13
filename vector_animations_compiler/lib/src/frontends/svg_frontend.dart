@@ -588,14 +588,151 @@ final class SvgAnimationFrontend {
     return Affine2D(s, 0.0, 0.0, s, tx, ty);
   }
 
+  static String? _useRefId(XmlElement el) {
+    final String? href =
+        el.getAttribute('href') ?? el.getAttribute('xlink:href');
+    if (href == null) return null;
+    final String trimmed = href.trim();
+    return trimmed.startsWith('#') && trimmed.length > 1
+        ? trimmed.substring(1)
+        : null;
+  }
+
   void _indexDefs(XmlElement el, _SvgContext ctx) {
     final String? id = el.getAttribute('id');
     if (id != null && id.isNotEmpty) {
       ctx.elementsById[id] = el;
     }
+    if (el.name.local == 'use') {
+      final String? refId = _useRefId(el);
+      if (refId != null) {
+        ctx.useRefCounts[refId] = (ctx.useRefCounts[refId] ?? 0) + 1;
+      }
+    }
     for (final XmlElement child in el.childElements) {
       _indexDefs(child, ctx);
     }
+  }
+
+  static bool _isMultiElementUseTarget(XmlElement target) {
+    final String tag = target.name.local;
+    if (tag != 'g' && tag != 'symbol' && tag != 'svg' && tag != 'a') {
+      return false;
+    }
+    int visualLeafCount = 0;
+    bool hasNestedUse = false;
+    void walk(XmlElement el) {
+      for (final XmlElement child in el.childElements) {
+        final String ct = child.name.local;
+        if (ct == 'defs' ||
+            ct == 'title' ||
+            ct == 'desc' ||
+            ct == 'metadata' ||
+            ct == 'style' ||
+            ct == 'animate' ||
+            ct == 'animateColor' ||
+            ct == 'animateTransform' ||
+            ct == 'animateMotion' ||
+            ct == 'set') {
+          continue;
+        }
+        if (ct == 'use') {
+          hasNestedUse = true;
+          return;
+        }
+        if (ct == 'g' || ct == 'a' || ct == 'switch') {
+          walk(child);
+        } else {
+          visualLeafCount++;
+          if (visualLeafCount >= 2) return;
+          walk(child);
+        }
+        if (visualLeafCount >= 2 || hasNestedUse) return;
+      }
+    }
+
+    walk(target);
+    return hasNestedUse || visualLeafCount >= 2;
+  }
+
+  bool _subtreeHasUseCycle(
+    XmlElement el,
+    Set<String> path,
+    _SvgContext ctx,
+    Set<String> safeIds,
+  ) {
+    for (final XmlElement child in el.childElements) {
+      final String tag = child.name.local;
+      if (tag == 'defs' ||
+          tag == 'title' ||
+          tag == 'desc' ||
+          tag == 'metadata' ||
+          tag == 'style') {
+        continue;
+      }
+      if (tag == 'use') {
+        final String? refId = _useRefId(child);
+        if (refId != null) {
+          if (path.contains(refId)) return true;
+          if (safeIds.contains(refId)) continue;
+          final XmlElement? next = ctx.elementsById[refId];
+          if (next != null) {
+            path.add(refId);
+            final bool hasCycle = _subtreeHasUseCycle(next, path, ctx, safeIds);
+            path.remove(refId);
+            if (hasCycle) return true;
+            safeIds.add(refId);
+          }
+        }
+      } else {
+        if (_subtreeHasUseCycle(child, path, ctx, safeIds)) return true;
+      }
+    }
+    return false;
+  }
+
+  bool _subtreeHasAnimations(
+    XmlElement el,
+    _InheritedStyle parentStyle,
+    _SvgContext ctx,
+    Set<String> visitedUseIds,
+  ) {
+    final String tag = el.name.local;
+    if (tag == 'animate' ||
+        tag == 'animateColor' ||
+        tag == 'animateTransform' ||
+        tag == 'animateMotion' ||
+        tag == 'set') {
+      return true;
+    }
+    if (tag == 'defs' ||
+        tag == 'title' ||
+        tag == 'desc' ||
+        tag == 'metadata' ||
+        tag == 'style') {
+      return false;
+    }
+    final _InheritedStyle st = parentStyle.merge(el, ctx);
+    if (_parseCssAnimations(st).isNotEmpty) {
+      return true;
+    }
+    final _InheritedStyle childStyle = st.forChildren();
+    if (tag == 'use') {
+      final String? refId = _useRefId(el);
+      if (refId != null && visitedUseIds.add(refId)) {
+        final XmlElement? target = ctx.elementsById[refId];
+        if (target != null &&
+            _subtreeHasAnimations(target, childStyle, ctx, visitedUseIds)) {
+          return true;
+        }
+      }
+    }
+    for (final XmlElement child in el.childElements) {
+      if (_subtreeHasAnimations(child, childStyle, ctx, visitedUseIds)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   static const css_parser.PreprocessorOptions _cssOptions =
@@ -1762,10 +1899,7 @@ final class SvgAnimationFrontend {
     }
 
     if (tag == 'use') {
-      final String? href =
-          el.getAttribute('href') ?? el.getAttribute('xlink:href');
-      final String? refId =
-          href != null && href.startsWith('#') ? href.substring(1) : null;
+      final String? refId = _useRefId(el);
       if (refId == null || ctx.activeUseIds.contains(refId)) {
         return;
       }
@@ -1817,21 +1951,118 @@ final class SvgAnimationFrontend {
           int childParentId =
               _attachSmilAnimations(el, useGroup, null, null, null, ctx);
           _attachCssAnimations(el, style, useGroup, null, null, null, ctx);
-          if (target.name.local == 'symbol') {
+
+          final _InheritedStyle childStyle = style.forChildren();
+          final double? useW = target.name.local == 'symbol'
+              ? _parseCssLength(
+                  el.getAttribute('width'),
+                  fontSize: style.fontSize,
+                  rootFontSize: ctx.rootFontSize,
+                  percentBase: ctx.viewportWidth,
+                )
+              : null;
+          final double? useH = target.name.local == 'symbol'
+              ? _parseCssLength(
+                  el.getAttribute('height'),
+                  fontSize: style.fontSize,
+                  rootFontSize: ctx.rootFontSize,
+                  percentBase: ctx.viewportHeight,
+                )
+              : null;
+
+          final bool canShareSubComp = (ctx.useRefCounts[refId] ?? 0) >= 2 &&
+              _isMultiElementUseTarget(target) &&
+              !_subtreeHasUseCycle(
+                target,
+                Set<String>.of(ctx.activeUseIds),
+                ctx,
+                <String>{},
+              ) &&
+              !_subtreeHasAnimations(
+                target,
+                childStyle,
+                ctx,
+                <String>{refId},
+              );
+
+          if (canShareSubComp) {
+            final String symbolViewBoxKey = target.name.local == 'symbol'
+                ? '${useW?.toStringAsFixed(4)}x${useH?.toStringAsFixed(4)}'
+                : '';
+            final String cacheKey =
+                '$refId|${childStyle.inheritedStyleCacheKey()}|'
+                '${ctx.viewportWidth.toStringAsFixed(4)}x'
+                '${ctx.viewportHeight.toStringAsFixed(4)}|$symbolViewBoxKey';
+            int? subCompIdx = ctx.sharedUseComps[cacheKey];
+            if (subCompIdx == null) {
+              final IrComposition subComp = IrComposition(
+                name: 'use_$refId',
+                width: ctx.viewportWidth,
+                height: ctx.viewportHeight,
+                clipToBounds: false,
+              );
+              subCompIdx = ctx.doc.compositions.length;
+              ctx.doc.compositions.add(subComp);
+              ctx.sharedUseComps[cacheKey] = subCompIdx;
+              final _SvgContext subCtx = ctx.subContext(subComp);
+              if (target.name.local == 'symbol') {
+                int subParentId = -1;
+                final (double, double, double, double)? symVb =
+                    _parseViewBox(target);
+                if (symVb != null &&
+                    useW != null &&
+                    useH != null &&
+                    useW > 0 &&
+                    useH > 0) {
+                  final Affine2D symTf = _computeViewBoxTransform(
+                    0.0,
+                    0.0,
+                    useW,
+                    useH,
+                    symVb.$1,
+                    symVb.$2,
+                    symVb.$3,
+                    symVb.$4,
+                    target.getAttribute('preserveAspectRatio'),
+                  );
+                  if (!symTf.isIdentity) {
+                    subParentId = subCtx.comp.nodes.length;
+                    subCtx.comp.nodes.add(
+                      IrNode(
+                        id: subParentId,
+                        kind: NodeKind.group,
+                        parentId: -1,
+                        transform: IrTransform(affineMatrix: symTf.toList()),
+                      ),
+                    );
+                  }
+                }
+                final _InheritedStyle symStyle =
+                    childStyle.merge(target, subCtx).forChildren();
+                for (final XmlElement child in target.childElements) {
+                  _visitElement(child, subParentId, symStyle, subCtx);
+                }
+              } else {
+                _visitElement(target, -1, childStyle, subCtx);
+              }
+            }
+            if (childParentId == nodeId) {
+              useGroup.kind = NodeKind.precomp;
+              useGroup.precompIndex = subCompIdx;
+            } else {
+              ctx.comp.nodes.add(
+                IrNode(
+                  id: ctx.comp.nodes.length,
+                  kind: NodeKind.precomp,
+                  parentId: childParentId,
+                  name: 'use_${refId}_ref',
+                  precompIndex: subCompIdx,
+                ),
+              );
+            }
+          } else if (target.name.local == 'symbol') {
             final (double, double, double, double)? symVb =
                 _parseViewBox(target);
-            final double? useW = _parseCssLength(
-              el.getAttribute('width'),
-              fontSize: style.fontSize,
-              rootFontSize: ctx.rootFontSize,
-              percentBase: ctx.viewportWidth,
-            );
-            final double? useH = _parseCssLength(
-              el.getAttribute('height'),
-              fontSize: style.fontSize,
-              rootFontSize: ctx.rootFontSize,
-              percentBase: ctx.viewportHeight,
-            );
             if (symVb != null &&
                 useW != null &&
                 useH != null &&
@@ -1862,14 +2093,14 @@ final class SvgAnimationFrontend {
               }
             }
             final _InheritedStyle symStyle =
-                style.forChildren().merge(target, ctx).forChildren();
+                childStyle.merge(target, ctx).forChildren();
             for (final XmlElement child in target.childElements) {
               _visitElement(child, childParentId, symStyle, ctx);
             }
           } else {
             // Visit `<g>` and all other targets directly so `<g>`'s own
             // attributes, transform, opacity, clip, and animations are preserved.
-            _visitElement(target, childParentId, style.forChildren(), ctx);
+            _visitElement(target, childParentId, childStyle, ctx);
           }
         } finally {
           ctx.activeUseIds.remove(refId);
@@ -2681,18 +2912,36 @@ final class SvgAnimationFrontend {
         }
       }
 
-      for (int row = 0; row < maxRows; row++) {
-        final double ty = py + (iyStart + row) * ph;
-        for (int col = 0; col < maxCols; col++) {
-          final double tx = px + (ixStart + col) * pw;
-          if (allSimpleShapes) {
+      final bool useSharedPatternRows = allSimpleShapes &&
+          maxRows >= 4 &&
+          maxCols >= 4 &&
+          maxRows * maxCols > 256;
+      if (useSharedPatternRows) {
+        final String patId = patternEl.getAttribute('id') ?? 'pat';
+        final String rowKey =
+            '$patId|${pw.toStringAsFixed(4)}|${ph.toStringAsFixed(4)}|'
+            '$maxCols|${patStyle.inheritedStyleCacheKey()}';
+        int? rowCompIdx = ctx.sharedPatternRowComps[rowKey];
+        if (rowCompIdx == null) {
+          final IrComposition rowComp = IrComposition(
+            name: 'pat_row_$patId',
+            width: ctx.viewportWidth,
+            height: ctx.viewportHeight,
+            clipToBounds: false,
+          );
+          rowCompIdx = ctx.doc.compositions.length;
+          ctx.doc.compositions.add(rowComp);
+          ctx.sharedPatternRowComps[rowKey] = rowCompIdx;
+          for (int col = 0; col < maxCols; col++) {
+            final double colX = col * pw;
             for (final s in fastShapes) {
-              final Affine2D cellTf = Affine2D.translate(tx, ty).multiply(s.tf);
-              ctx.comp.nodes.add(
+              final Affine2D cellTf =
+                  Affine2D.translate(colX, 0.0).multiply(s.tf);
+              rowComp.nodes.add(
                 IrNode(
-                  id: ctx.comp.nodes.length,
+                  id: rowComp.nodes.length,
                   kind: NodeKind.shape,
-                  parentId: tileParentId,
+                  parentId: -1,
                   opacity: s.op,
                   blendMode: s.blend,
                   transform: IrTransform(affineMatrix: cellTf.toList()),
@@ -2701,18 +2950,56 @@ final class SvgAnimationFrontend {
                 ),
               );
             }
-          } else {
-            final int tileId = ctx.comp.nodes.length;
-            ctx.comp.nodes.add(
-              IrNode(
-                id: tileId,
-                kind: NodeKind.group,
-                parentId: tileParentId,
-                transform: IrTransform(posX: tx, posY: ty),
-              ),
-            );
-            for (final XmlElement child in patternEl.childElements) {
-              _visitElement(child, tileId, patStyle, ctx);
+          }
+        }
+        final double originX = px + ixStart * pw;
+        for (int row = 0; row < maxRows; row++) {
+          final double ty = py + (iyStart + row) * ph;
+          ctx.comp.nodes.add(
+            IrNode(
+              id: ctx.comp.nodes.length,
+              kind: NodeKind.precomp,
+              parentId: tileParentId,
+              transform: IrTransform(posX: originX, posY: ty),
+              precompIndex: rowCompIdx,
+            ),
+          );
+        }
+      } else {
+        for (int row = 0; row < maxRows; row++) {
+          final double ty = py + (iyStart + row) * ph;
+          for (int col = 0; col < maxCols; col++) {
+            final double tx = px + (ixStart + col) * pw;
+            if (allSimpleShapes) {
+              for (final s in fastShapes) {
+                final Affine2D cellTf =
+                    Affine2D.translate(tx, ty).multiply(s.tf);
+                ctx.comp.nodes.add(
+                  IrNode(
+                    id: ctx.comp.nodes.length,
+                    kind: NodeKind.shape,
+                    parentId: tileParentId,
+                    opacity: s.op,
+                    blendMode: s.blend,
+                    transform: IrTransform(affineMatrix: cellTf.toList()),
+                    geometryIds: <int>[s.geomId],
+                    paintIds: List<int>.of(s.paintIds),
+                  ),
+                );
+              }
+            } else {
+              final int tileId = ctx.comp.nodes.length;
+              ctx.comp.nodes.add(
+                IrNode(
+                  id: tileId,
+                  kind: NodeKind.group,
+                  parentId: tileParentId,
+                  transform: IrTransform(posX: tx, posY: ty),
+                ),
+              );
+              for (final XmlElement child in patternEl.childElements) {
+                _visitElement(child, tileId, patStyle, ctx);
+              }
             }
           }
         }
@@ -8930,7 +9217,35 @@ final class _SvgContext {
     required this.fps,
     required this.viewportWidth,
     required this.viewportHeight,
-  });
+    this.rootFontSize = 16.0,
+    Map<String, XmlElement>? elementsById,
+    Map<String, int>? useRefCounts,
+    Map<String, int>? sharedUseComps,
+    Map<String, int>? sharedPatternRowComps,
+    Map<String, int>? shaderIdsById,
+    Map<String, List<int>>? filterEffectIdsById,
+    Set<String>? activeUseIds,
+    Set<IrTrack>? nonRepeatingTracks,
+    Map<IrTrack, _SmilTrackMeta>? trackMeta,
+    List<_CssRule>? cssRules,
+    Map<String, List<_CssKeyframeStop>>? cssKeyframes,
+    Map<XmlElement, (double, double)>? resolvedSmilTimes,
+    Map<String, (double, double)>? resolvedSmilTimesById,
+  })  : elementsById = elementsById ?? <String, XmlElement>{},
+        useRefCounts = useRefCounts ?? <String, int>{},
+        sharedUseComps = sharedUseComps ?? <String, int>{},
+        sharedPatternRowComps = sharedPatternRowComps ?? <String, int>{},
+        shaderIdsById = shaderIdsById ?? <String, int>{},
+        filterEffectIdsById = filterEffectIdsById ?? <String, List<int>>{},
+        activeUseIds = activeUseIds ?? <String>{},
+        nonRepeatingTracks = nonRepeatingTracks ?? <IrTrack>{},
+        trackMeta = trackMeta ?? <IrTrack, _SmilTrackMeta>{},
+        cssRules = cssRules ?? <_CssRule>[],
+        cssKeyframes = cssKeyframes ?? <String, List<_CssKeyframeStop>>{},
+        resolvedSmilTimes =
+            resolvedSmilTimes ?? <XmlElement, (double, double)>{},
+        resolvedSmilTimesById =
+            resolvedSmilTimesById ?? <String, (double, double)>{};
 
   final IrDocument doc;
   final IrComposition comp;
@@ -8938,26 +9253,49 @@ final class _SvgContext {
   final double fps;
   double viewportWidth;
   double viewportHeight;
-  double rootFontSize = 16.0;
+  double rootFontSize;
 
   double get viewportDiag =>
       math.sqrt(
           viewportWidth * viewportWidth + viewportHeight * viewportHeight) /
       math.sqrt2;
 
-  final Map<String, XmlElement> elementsById = <String, XmlElement>{};
-  final Map<String, int> shaderIdsById = <String, int>{};
-  final Map<String, List<int>> filterEffectIdsById = <String, List<int>>{};
-  final Set<String> activeUseIds = <String>{};
-  final Set<IrTrack> nonRepeatingTracks = <IrTrack>{};
-  final Map<IrTrack, _SmilTrackMeta> trackMeta = <IrTrack, _SmilTrackMeta>{};
-  final List<_CssRule> cssRules = <_CssRule>[];
-  final Map<String, List<_CssKeyframeStop>> cssKeyframes =
-      <String, List<_CssKeyframeStop>>{};
-  final Map<XmlElement, (double, double)> resolvedSmilTimes =
-      <XmlElement, (double, double)>{};
-  final Map<String, (double, double)> resolvedSmilTimesById =
-      <String, (double, double)>{};
+  final Map<String, XmlElement> elementsById;
+  final Map<String, int> useRefCounts;
+  final Map<String, int> sharedUseComps;
+  final Map<String, int> sharedPatternRowComps;
+  final Map<String, int> shaderIdsById;
+  final Map<String, List<int>> filterEffectIdsById;
+  final Set<String> activeUseIds;
+  final Set<IrTrack> nonRepeatingTracks;
+  final Map<IrTrack, _SmilTrackMeta> trackMeta;
+  final List<_CssRule> cssRules;
+  final Map<String, List<_CssKeyframeStop>> cssKeyframes;
+  final Map<XmlElement, (double, double)> resolvedSmilTimes;
+  final Map<String, (double, double)> resolvedSmilTimesById;
+
+  _SvgContext subContext(IrComposition subComp) => _SvgContext(
+        doc: doc,
+        comp: subComp,
+        anim: anim,
+        fps: fps,
+        viewportWidth: viewportWidth,
+        viewportHeight: viewportHeight,
+        rootFontSize: rootFontSize,
+        elementsById: elementsById,
+        useRefCounts: useRefCounts,
+        sharedUseComps: sharedUseComps,
+        sharedPatternRowComps: sharedPatternRowComps,
+        shaderIdsById: shaderIdsById,
+        filterEffectIdsById: filterEffectIdsById,
+        activeUseIds: activeUseIds,
+        nonRepeatingTracks: nonRepeatingTracks,
+        trackMeta: trackMeta,
+        cssRules: cssRules,
+        cssKeyframes: cssKeyframes,
+        resolvedSmilTimes: resolvedSmilTimes,
+        resolvedSmilTimesById: resolvedSmilTimesById,
+      );
 }
 
 final class _SmilTrackMeta {
@@ -10132,4 +10470,79 @@ final class _InheritedStyle {
         textAlign: textAlign,
         customProps: customProps,
       );
+
+  /// Canonical cache key capturing every inherited property propagated by
+  /// [forChildren], ensuring shared `<use>` sub-compositions never bleed
+  /// inherited styles across distinct instances.
+  String inheritedStyleCacheKey() {
+    final StringBuffer sb = StringBuffer()
+      ..write(fill ?? '')
+      ..write('|')
+      ..write(stroke ?? '')
+      ..write('|')
+      ..write(color)
+      ..write('|')
+      ..write(parentOpacity.toStringAsFixed(4))
+      ..write('|')
+      ..write(fillOpacity.toStringAsFixed(4))
+      ..write('|')
+      ..write(strokeOpacity.toStringAsFixed(4))
+      ..write('|')
+      ..write(strokeWidth.toStringAsFixed(4))
+      ..write('|')
+      ..write(strokeCap.index)
+      ..write('|')
+      ..write(strokeJoin.index)
+      ..write('|')
+      ..write(strokeMiterLimit.toStringAsFixed(3))
+      ..write('|');
+    if (dashArray != null) {
+      for (int i = 0; i < dashArray!.length; i++) {
+        if (i > 0) sb.write(',');
+        sb.write(dashArray![i].toStringAsFixed(3));
+      }
+    }
+    sb
+      ..write('|')
+      ..write(dashOffset.toStringAsFixed(3))
+      ..write('|')
+      ..write(fillRule.index)
+      ..write('|')
+      ..write(visible ? '1' : '0')
+      ..write(displayNone ? '1' : '0')
+      ..write(visibilityHidden ? '1' : '0')
+      ..write('|')
+      ..write(paintOrder ?? '')
+      ..write('|')
+      ..write(dominantBaseline ?? '')
+      ..write('|')
+      ..write(markerStart ?? '')
+      ..write('|')
+      ..write(markerMid ?? '')
+      ..write('|')
+      ..write(markerEnd ?? '')
+      ..write('|')
+      ..write(fontFamily ?? '')
+      ..write('|')
+      ..write(fontSize.toStringAsFixed(3))
+      ..write('|')
+      ..write(fontWeight)
+      ..write('|')
+      ..write(italic ? '1' : '0')
+      ..write('|')
+      ..write(letterSpacing.toStringAsFixed(3))
+      ..write('|')
+      ..write(textAlign);
+    if (customProps.isNotEmpty) {
+      final List<String> keys = customProps.keys.toList()..sort();
+      for (final String k in keys) {
+        sb
+          ..write('|')
+          ..write(k)
+          ..write('=')
+          ..write(customProps[k]);
+      }
+    }
+    return sb.toString();
+  }
 }

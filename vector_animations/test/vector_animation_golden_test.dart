@@ -339,6 +339,36 @@ Uint8List _goldenSvgaBytes() {
       .bytes;
 }
 
+Uint8List _goldenSvgUseCompositionsBytes() {
+  const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <g id="petal">
+      <path d="M 0 6 C -14 -4 -18 -20 0 -32 C 18 -20 14 -4 0 6 Z" stroke="#FFFFFF" stroke-width="1.5"/>
+      <path d="M 0 2 L 0 -22 M -5 -12 L 0 -17 L 5 -12" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.85"/>
+    </g>
+    <g id="blossom">
+      <use href="#petal" transform="rotate(0) translate(0 -12)"/>
+      <use href="#petal" transform="rotate(72) translate(0 -12)"/>
+      <use href="#petal" transform="rotate(144) translate(0 -12)"/>
+      <use href="#petal" transform="rotate(216) translate(0 -12)"/>
+      <use href="#petal" transform="rotate(288) translate(0 -12)"/>
+      <circle cx="0" cy="0" r="8" fill="#FBBF24" stroke="#92400E" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <rect x="8" y="8" width="224" height="224" rx="24" fill="#1E1B4B"/>
+  <use href="#blossom" transform="translate(74 76) scale(1.05)" fill="#C084FC" color="#F3E8FF"/>
+  <use href="#blossom" transform="translate(120 120) rotate(18) scale(0.55)" fill="#C084FC" color="#F3E8FF"/>
+  <use href="#blossom" transform="translate(166 164) rotate(24) scale(0.95)" fill="#F472B6" color="#FCE7F3"/>
+  <use href="#petal" transform="translate(178 72) rotate(-30) scale(1.0)" fill="#38BDF8" color="#E0F2FE"/>
+  <use href="#petal" transform="translate(64 176) rotate(35) scale(1.0)" fill="#34D399" color="#D1FAE5"/>
+</svg>
+''';
+  return const VectorAnimationCompiler()
+      .compileSvg(svg, goal: OptimizationGoal.balanced)
+      .bytes;
+}
+
 Future<void> _pumpAndVerifyGolden(
   WidgetTester tester, {
   required Uint8List bytes,
@@ -450,6 +480,18 @@ void main() {
         bytes: bytes,
         progress: 0.0,
         goldenFile: 'svg_text_paint_order.png',
+      );
+    });
+
+    testWidgets(
+        'SVG nested <use> shared sub-compositions render unclipped with distinct inherited fills',
+        (WidgetTester tester) async {
+      final Uint8List bytes = _goldenSvgUseCompositionsBytes();
+      await _pumpAndVerifyGolden(
+        tester,
+        bytes: bytes,
+        progress: 0.0,
+        goldenFile: 'svg_use_compositions.png',
       );
     });
   });

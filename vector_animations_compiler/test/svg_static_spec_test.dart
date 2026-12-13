@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:test/test.dart';
@@ -652,6 +653,222 @@ void main() {
       expect(overrideCfg.strokeFirst, isTrue);
       expect(overrideCfg.runs[0].strokeFirst, isTrue);
       expect(overrideCfg.runs[1].strokeFirst, isFalse);
+    });
+  });
+
+  group('Shared <use> sub-compositions', () {
+    test(
+        'repeated <use href="#flower"> emits NodeKind.precomp referencing a single shared IrComposition with clipToBounds == false',
+        () {
+      const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+  <defs>
+    <g id="flower">
+      <path d="M0 0 C-8 -6 -12 -14 -4 -18 C4 -14 8 -6 0 0 Z" fill="#bc9bec"/>
+      <circle cx="0" cy="0" r="3" fill="#d9b43d"/>
+    </g>
+  </defs>
+  <use id="f1" href="#flower" transform="translate(40 50)"/>
+  <use id="f2" href="#flower" transform="translate(100 80) rotate(30)"/>
+  <use id="f3" href="#flower" transform="translate(150 120) scale(1.2)"/>
+</svg>
+''';
+      final IrDocument doc = frontend.compile(svg);
+      expect(doc.compositions.length, equals(2));
+      final IrComposition subComp = doc.compositions[1];
+      expect(subComp.name, equals('use_flower'));
+      expect(subComp.clipToBounds, isFalse);
+
+      final List<IrNode> precomps = doc.compositions.first.nodes
+          .where((IrNode n) => n.kind == NodeKind.precomp)
+          .toList();
+      expect(precomps.length, equals(3));
+      expect(precomps.every((IrNode n) => n.precompIndex == 1), isTrue);
+
+      // Verify full compile + codec roundtrip preserves clipToBounds == false
+      final CompilationResult compiled = const VectorAnimationCompiler()
+          .compileSvg(svg, goal: OptimizationGoal.balanced);
+      final VectorAnimationData decoded =
+          const VectorAnimationsCodec().decode(compiled.bytes);
+      expect(decoded.compositions.length, equals(2));
+      expect(decoded.compositions[1].clipToBounds, isFalse);
+      expect(
+        decoded.compositions.first.nodes
+            .where((NodeData n) => n.kind == NodeKind.precomp)
+            .length,
+        equals(3),
+      );
+    });
+
+    test(
+        'nested <use> (#cluster using #flower, root using #cluster multiple times) shares sub-compositions recursively without node explosion',
+        () {
+      const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">
+  <defs>
+    <g id="flower">
+      <path d="M0 0 L-6 -10 L6 -10 Z" fill="#9671d0"/>
+      <path d="M0 0 L6 10 L-6 10 Z" fill="#bc9bec"/>
+      <circle r="2" fill="#d9b43d"/>
+    </g>
+    <g id="cluster">
+      <path d="M-20 0 L20 0" stroke="#3c481d" stroke-width="2"/>
+      <use href="#flower" transform="translate(-15 -5)"/>
+      <use href="#flower" transform="translate(0 5) rotate(25)"/>
+      <use href="#flower" transform="translate(15 -5) scale(0.9)"/>
+    </g>
+  </defs>
+  <use href="#cluster" transform="translate(50 50)"/>
+  <use href="#cluster" transform="translate(150 50) rotate(20)"/>
+  <use href="#cluster" transform="translate(250 50) rotate(-20)"/>
+  <use href="#cluster" transform="translate(100 150) scale(1.1)"/>
+  <use href="#cluster" transform="translate(200 150) scale(0.8)"/>
+  <use href="#flower" transform="translate(150 240)"/>
+</svg>
+''';
+      final IrDocument doc = frontend.compile(svg);
+      // Root + #cluster + #flower = 3 compositions total
+      expect(doc.compositions.length, equals(3));
+      expect(
+        doc.compositions.skip(1).every((IrComposition c) => !c.clipToBounds),
+        isTrue,
+      );
+      final int totalNodes = doc.compositions
+          .fold<int>(0, (int sum, IrComposition c) => sum + c.nodes.length);
+      // Without sharing: 5 clusters * (1 + 3*4) + 4 = 69+ nodes; with sharing: ~15 nodes
+      expect(totalNodes, lessThan(25));
+      // Cluster sub-composition itself contains precomp references to #flower
+      final IrComposition clusterComp = doc.compositions
+          .firstWhere((IrComposition c) => c.name == 'use_cluster');
+      final int flowerCompIdx = doc.compositions
+          .indexWhere((IrComposition c) => c.name == 'use_flower');
+      expect(flowerCompIdx, greaterThan(0));
+      expect(
+        clusterComp.nodes
+            .where((IrNode n) =>
+                n.kind == NodeKind.precomp && n.precompIndex == flowerCompIdx)
+            .length,
+        equals(3),
+      );
+    });
+
+    test(
+        '<use> with different inherited fill or color/currentColor produces distinct sub-compositions with distinct paint colors (zero style bleed)',
+        () {
+      const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">
+  <defs>
+    <g id="petal">
+      <path d="M-10 0 C-10 -15 10 -15 10 0 Z"/>
+      <circle cx="0" cy="-4" r="3" fill="currentColor"/>
+    </g>
+  </defs>
+  <use id="redPetal" href="#petal" x="40" y="60" fill="#ff0000" color="#ffff00"/>
+  <use id="bluePetal" href="#petal" x="120" y="60" fill="#0000ff" color="#00ffff"/>
+  <use id="redPetal2" href="#petal" x="200" y="60" fill="#ff0000" color="#ffff00"/>
+</svg>
+''';
+      final IrDocument doc = frontend.compile(svg);
+      // Two distinct inherited style variants: (red+yellow) shared by redPetal & redPetal2, and (blue+cyan) for bluePetal.
+      expect(doc.compositions.length, equals(3));
+      final IrNode red1 = doc.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'redPetal');
+      final IrNode blue = doc.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'bluePetal');
+      final IrNode red2 = doc.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'redPetal2');
+
+      expect(red1.kind, equals(NodeKind.precomp));
+      expect(blue.kind, equals(NodeKind.precomp));
+      expect(red2.kind, equals(NodeKind.precomp));
+      expect(red1.precompIndex, equals(red2.precompIndex));
+      expect(red1.precompIndex, isNot(equals(blue.precompIndex)));
+
+      Set<int> colorsInComp(int compIdx) {
+        final Set<int> out = <int>{};
+        for (final IrNode n in doc.compositions[compIdx].nodes) {
+          for (final int pid in n.paintIds) {
+            out.add(doc.paints[pid].color);
+          }
+        }
+        return out;
+      }
+
+      expect(
+        colorsInComp(red1.precompIndex!),
+        containsAll(<int>[0xFFFF0000, 0xFFFFFF00]),
+      );
+      expect(
+        colorsInComp(blue.precompIndex!),
+        containsAll(<int>[0xFF0000FF, 0xFF00FFFF]),
+      );
+    });
+
+    test('cyclic <use> (#a -> #b -> #a) terminates cleanly', () {
+      const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+  <defs>
+    <g id="a">
+      <rect width="10" height="10" fill="#ff0000"/>
+      <use href="#b" x="10"/>
+    </g>
+    <g id="b">
+      <circle cx="5" cy="5" r="4" fill="#00ff00"/>
+      <use href="#a" y="10"/>
+    </g>
+  </defs>
+  <use href="#a" x="0" y="0"/>
+  <use href="#a" x="50" y="0"/>
+  <use href="#b" x="0" y="50"/>
+  <use href="#b" x="50" y="50"/>
+  <rect id="afterCycle" x="80" y="80" width="10" height="10" fill="#0000ff"/>
+</svg>
+''';
+      final IrDocument doc = frontend.compile(svg);
+      expect(
+        doc.compositions.first.nodes.any((IrNode n) => n.name == 'afterCycle'),
+        isTrue,
+      );
+      expect(doc.validateReferences(), isEmpty);
+    });
+
+    test(
+        'qwen_lilac.svg uses shared precomps, keeps total nodes well under 1,000, and produces balanced VANIM smaller than 15.5 KB source SVG',
+        () {
+      final File svgFile =
+          File('../vector_animations/examples/gallery/assets/qwen_lilac.svg');
+      expect(svgFile.existsSync(), isTrue);
+      final String src = svgFile.readAsStringSync();
+      final int sourceBytes = utf8.encode(src).length;
+
+      final CompilationResult compiled = const VectorAnimationCompiler()
+          .compileSvg(src, goal: OptimizationGoal.balanced);
+      final VectorAnimationData decoded =
+          const VectorAnimationsCodec().decode(compiled.bytes);
+
+      expect(decoded.compositions.length, greaterThan(1));
+      expect(
+        decoded.compositions
+            .skip(1)
+            .every((CompositionData c) => !c.clipToBounds),
+        isTrue,
+      );
+      final int totalNodes = decoded.compositions.fold<int>(
+        0,
+        (int sum, CompositionData c) => sum + c.nodes.length,
+      );
+      expect(
+        totalNodes,
+        lessThan(1000),
+        reason:
+            'Shared precomps should keep qwen_lilac.svg well under 1,000 nodes',
+      );
+      expect(
+        compiled.bytes.length,
+        lessThan(sourceBytes),
+        reason:
+            'Balanced VANIM (${compiled.bytes.length} B) should be smaller than source SVG ($sourceBytes B)',
+      );
     });
   });
 }
