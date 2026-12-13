@@ -33,8 +33,24 @@ jobs:
       - name: Audit Compiled VANIM/VGPU/GLSL Asset Sizes
         run: dart run melos run audit-sizes
 
-  flutter-packages:
-    name: Analyze & Test All Flutter Packages, Examples & Benchmarks
+  flutter-analyze:
+    name: Analyze All Flutter Packages, Examples & Benchmarks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Resolve Workspace Dependencies
+        run: flutter pub get
+
+      - name: Analyze All Flutter Packages, Examples & Benchmarks
+        run: dart run melos run flutter-analyze
+
+  flutter-packages-test:
+    name: Test Flutter Packages & Basic Example
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,19 +59,95 @@ jobs:
           channel: beta
           cache: true
 
-      - name: Bootstrap Melos Workspace
-        run: |
-          flutter pub get
-          dart run melos bootstrap
+      - name: Resolve Workspace Dependencies
+        run: flutter pub get
 
-      - name: Analyze All Flutter Packages, Examples & Benchmarks
-        run: dart run melos run flutter-analyze
-
-      - name: Test Standard Flutter Packages & Examples
+      - name: Test Standard Flutter Packages & Basic Example
         run: dart run melos run flutter-test
 
-      - name: Test Flutter GPU & Gallery Suites
-        run: dart run melos run flutter-test-gpu
+      - name: Test Flutter GPU Package
+        working-directory: vector_animations_gpu
+        run: flutter test --enable-impeller --enable-flutter-gpu
+
+  gallery-tests:
+    name: Gallery Tests (${{ matrix.shard }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: canonical-screenshots
+            tests: >-
+              test/canonical_screenshot_test.dart
+          - shard: rive-controls-and-sm
+            tests: >-
+              test/rive_controls_test.dart
+              test/rive_state_machine_screenshot_test.dart
+              test/rive_rewards_interaction_test.dart
+              test/rive_pill_menu_interaction_test.dart
+              test/rive_sobo_parity_test.dart
+          - shard: conformance-and-marketplace
+            tests: >-
+              test/rive_marketplace_parity_test.dart
+              test/lottie_conformance_test.dart
+              test/svg_css_conformance_test.dart
+              test/svg_smil_chrome_conformance_test.dart
+              test/expanded_formats_pixel_test.dart
+              test/live_flex_text_canonical_parity_test.dart
+              test/treasure_valley_icon_descriptions_test.dart
+          - shard: widget-freshness-and-other
+            tests: __REMAINING__
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Resolve Workspace Dependencies & Setup Rive Native
+        run: |
+          flutter pub get
+          dart run melos run setup-rive
+
+      - name: Run Gallery Test Shard (${{ matrix.shard }})
+        working-directory: vector_animations/examples/gallery
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.tests }}" = "__REMAINING__" ]; then
+            assigned=(
+              test/canonical_screenshot_test.dart
+              test/rive_controls_test.dart
+              test/rive_state_machine_screenshot_test.dart
+              test/rive_rewards_interaction_test.dart
+              test/rive_pill_menu_interaction_test.dart
+              test/rive_sobo_parity_test.dart
+              test/rive_marketplace_parity_test.dart
+              test/lottie_conformance_test.dart
+              test/svg_css_conformance_test.dart
+              test/svg_smil_chrome_conformance_test.dart
+              test/expanded_formats_pixel_test.dart
+              test/live_flex_text_canonical_parity_test.dart
+              test/treasure_valley_icon_descriptions_test.dart
+            )
+            tests=()
+            for f in test/*_test.dart; do
+              skip=false
+              for a in "${assigned[@]}"; do
+                if [ "$f" = "$a" ]; then
+                  skip=true
+                  break
+                fi
+              done
+              if [ "$skip" = "false" ]; then
+                tests+=("$f")
+              fi
+            done
+          else
+            read -r -a tests <<< "${{ matrix.tests }}"
+          fi
+          echo "Running ${#tests[@]} test file(s): ${tests[*]}"
+          flutter test --enable-impeller --enable-flutter-gpu "${tests[@]}"
 
   benchmarks-macos:
     name: Run macOS Benchmarks (${{ matrix.mode }})
