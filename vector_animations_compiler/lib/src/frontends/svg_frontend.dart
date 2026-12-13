@@ -3275,7 +3275,15 @@ final class SvgAnimationFrontend {
 
     switch (el.name.local) {
       case 'path':
-        final String d = el.getAttribute('d') ?? '';
+        final String? cssD = style?.pathData;
+        final String d;
+        if (cssD != null) {
+          d = cssD.trim().toLowerCase() == 'none'
+              ? ''
+              : (_extractCssPathData(cssD) ?? el.getAttribute('d') ?? '');
+        } else {
+          d = el.getAttribute('d') ?? '';
+        }
         final (List<int> verbs, List<double> coords) = parseSvgPathData(d);
         final bool hasMorph = el.childElements.any(
           (XmlElement c) =>
@@ -5273,6 +5281,38 @@ final class SvgAnimationFrontend {
     return cut;
   }
 
+  /// Extracts an SVG path data string from a CSS `d` value such as
+  /// `path('M...')`, `path("M...")`, `path(evenodd, 'M...')`, or bare path
+  /// commands. Returns `null` for `none`, empty, or unrecognized values.
+  static String? _extractCssPathData(String raw) {
+    final String s = raw.trim();
+    if (s.isEmpty || s.toLowerCase() == 'none') return null;
+    final RegExpMatch? quoted = RegExp(
+      r'''^path\(\s*(?:(?:nonzero|evenodd)\s*,\s*)?(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")\s*\)$''',
+      caseSensitive: false,
+    ).firstMatch(s);
+    if (quoted != null) {
+      final String inner = (quoted.group(1) ?? quoted.group(2) ?? '').trim();
+      if (inner.isEmpty) return null;
+      return inner
+          .replaceAll(r"\'", "'")
+          .replaceAll(r'\"', '"')
+          .replaceAll(r'\\', r'\');
+    }
+    final RegExpMatch? unquoted = RegExp(
+      r'^path\(\s*(?:(?:nonzero|evenodd)\s*,\s*)?([^)]+?)\s*\)$',
+      caseSensitive: false,
+    ).firstMatch(s);
+    if (unquoted != null) {
+      final String inner = unquoted.group(1)!.trim();
+      return inner.isEmpty ? null : inner;
+    }
+    if (RegExp(r'^[Mm]').hasMatch(s)) {
+      return s;
+    }
+    return null;
+  }
+
   /// Lowers CSS `animation` / `@keyframes` declarations on [el] into IR tracks
   /// (`H-SVG-4`).
   void _attachCssAnimations(
@@ -5791,6 +5831,94 @@ final class SvgAnimationFrontend {
               frame: 0.0,
               valueType: KeyframeValueType.floatList,
               floatListValue: baseDash ?? arrays.first,
+            ),
+          );
+        } else if (prop == 'd' && geomId != null) {
+          final String basePathStr = style.pathData != null
+              ? (style.pathData!.trim().toLowerCase() == 'none'
+                  ? ''
+                  : (_extractCssPathData(style.pathData!) ??
+                      el.getAttribute('d') ??
+                      ''))
+              : (el.getAttribute('d') ?? '');
+          final cycle = _buildCssPropCycle(
+            stops,
+            prop,
+            basePathStr.isNotEmpty ? basePathStr : null,
+            spec,
+            durF,
+          );
+          if (cycle.stops.isEmpty || (!isZeroIter && cycle.stops.length < 2)) {
+            continue;
+          }
+          final List<(List<int>, List<double>)> parsedStops =
+              <(List<int>, List<double>)>[];
+          bool allValid = true;
+          for (final s in cycle.stops) {
+            final String? pathStr = _extractCssPathData(s.value);
+            if (pathStr == null) {
+              allValid = false;
+              break;
+            }
+            final (List<int> v, List<double> c) = parseSvgPathData(pathStr);
+            if (v.isEmpty || c.isEmpty) {
+              allValid = false;
+              break;
+            }
+            parsedStops.add((v, c));
+          }
+          if (!allValid || parsedStops.isEmpty) continue;
+
+          final IrGeometry g = ctx.doc.geometries[geomId];
+          final bool hasBaseGeom =
+              g.verbs.isNotEmpty && g.coordinates.isNotEmpty;
+          final List<(List<int>, List<double>)> shapesToHarmonize =
+              <(List<int>, List<double>)>[
+            if (hasBaseGeom) (g.verbs, g.coordinates),
+            ...parsedStops,
+          ];
+          final (List<int> uVerbs, List<List<double>> uCoords) =
+              harmonizeMorphPaths(shapesToHarmonize);
+          if (uVerbs.isEmpty || uCoords.isEmpty) continue;
+
+          final List<double> baseCoords = List<double>.of(uCoords.first);
+          final List<List<double>> stopCoords =
+              hasBaseGeom ? uCoords.sublist(1) : uCoords;
+          if (stopCoords.length != cycle.stops.length) continue;
+
+          g.kind = GeometryKind.morphPath;
+          g.verbs = uVerbs;
+          g.coordinates = List<double>.of(baseCoords);
+
+          final List<IrKeyframe> rawKfs = <IrKeyframe>[
+            for (int i = 0; i < cycle.stops.length; i++)
+              _makeCssKeyframe(
+                frame: beginF + cycle.stops[i].offset * cycle.cycleDurF,
+                valueType: KeyframeValueType.floatList,
+                timing: cycle.stops[i].timing,
+                floatListValue: stopCoords[i],
+              ),
+          ];
+          final List<IrKeyframe> kfs = _finalizeCssKeyframes(
+            rawKfs,
+            <_CssTiming>[for (final s in cycle.stops) s.timing],
+            truncateEndFrame:
+                !isInfinite && !isZeroIter ? beginF + cycle.activeDurF : null,
+          );
+          addCssTrack(
+            IrTrack(
+              targetKind: TrackTargetKind.geometry,
+              targetId: geomId,
+              property: AnimatedProperty.pathVertices,
+              valueType: KeyframeValueType.floatList,
+              keyframes: kfs,
+            ),
+            cycle.cycleDurF,
+            cycle.activeDurF,
+            IrKeyframe(
+              frame: 0.0,
+              valueType: KeyframeValueType.floatList,
+              floatListValue: List<double>.of(baseCoords),
             ),
           );
         }
@@ -9484,6 +9612,7 @@ final class _InheritedStyle {
     this.transform,
     this.transformOrigin,
     this.transformBox,
+    this.pathData,
   });
 
   final String? fill;
@@ -9532,6 +9661,7 @@ final class _InheritedStyle {
   final String? transform;
   final String? transformOrigin;
   final String? transformBox;
+  final String? pathData;
 
   _InheritedStyle copyWith({
     String? fill,
@@ -9584,6 +9714,7 @@ final class _InheritedStyle {
         transform: transform,
         transformOrigin: transformOrigin,
         transformBox: transformBox,
+        pathData: pathData,
       );
 
   _InheritedStyle merge(XmlElement el, _SvgContext ctx) {
@@ -9898,6 +10029,7 @@ final class _InheritedStyle {
       transform: cascadedCss['transform'],
       transformOrigin: get('transform-origin'),
       transformBox: get('transform-box'),
+      pathData: cascadedCss['d'],
     );
   }
 
