@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_animations/vector_animations.dart';
+import 'package:vector_animations_compiler/vector_animations_compiler.dart';
 
 Future<Uint8List> _renderToRgba(
   CompiledAnimation anim,
@@ -989,6 +990,92 @@ void main() {
         expect(r4, greaterThan(bgR + 50),
             reason: 'Small live inner feather lighten dropped under Impeller');
         expect(g4, greaterThan(bgG + 40));
+      },
+    );
+
+    test(
+      'SVG text paint-order="stroke" paints stroke behind fill (single-run and multi-run <tspan>)',
+      () async {
+        const VectorAnimationCompiler compiler = VectorAnimationCompiler();
+
+        Future<({int whitePixels, int cyanPixels})> renderAndCount(
+          String svg,
+        ) async {
+          final Uint8List bytes =
+              compiler.compileSvg(svg, goal: OptimizationGoal.balanced).bytes;
+          final CompiledAnimation anim = CompiledAnimation.fromBytesSync(bytes);
+          final Uint8List rgba = await _renderToRgba(
+            anim,
+            AnimationEvaluator(anim),
+            width: 200,
+            height: 120,
+          );
+          anim.dispose();
+          int white = 0;
+          int cyan = 0;
+          for (int i = 0; i < rgba.length; i += 4) {
+            final int r = rgba[i];
+            final int g = rgba[i + 1];
+            final int b = rgba[i + 2];
+            if (r > 235 && g > 235 && b > 235) {
+              white++;
+            } else if (r < 110 && g > 140 && b > 190) {
+              cyan++;
+            }
+          }
+          return (whitePixels: white, cyanPixels: cyan);
+        }
+
+        // Single-run <text>: thick stroke completely covers interior when fill-first,
+        // while stroke-first keeps the white glyph fill on top surrounded by cyan halo.
+        const String singleFillFirst = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">
+  <rect width="200" height="120" fill="#101420"/>
+  <text x="100" y="80" text-anchor="middle" font-size="40" font-weight="700"
+        fill="#FFFFFF" stroke="#45B4E2" stroke-width="44" paint-order="fill">AB</text>
+</svg>
+''';
+        const String singleStrokeFirst = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">
+  <rect width="200" height="120" fill="#101420"/>
+  <text x="100" y="80" text-anchor="middle" font-size="40" font-weight="700"
+        fill="#FFFFFF" stroke="#45B4E2" stroke-width="44" paint-order="stroke">AB</text>
+</svg>
+''';
+        final singleFillCounts = await renderAndCount(singleFillFirst);
+        final singleStrokeCounts = await renderAndCount(singleStrokeFirst);
+        expect(singleFillCounts.cyanPixels, greaterThan(500));
+        expect(singleFillCounts.whitePixels, equals(0),
+            reason:
+                'paint-order="fill" must draw thick stroke over white fill');
+        expect(singleStrokeCounts.whitePixels, greaterThan(500),
+            reason: 'paint-order="stroke" must preserve white fill on top');
+        expect(singleStrokeCounts.cyanPixels, greaterThan(500),
+            reason: 'paint-order="stroke" must still render outer cyan stroke');
+
+        // Multi-run <tspan>: mixed runs where one run uses paint-order="fill"
+        // and the second <tspan> overrides to paint-order="stroke".
+        const String multiRunFillOnly = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">
+  <rect width="200" height="120" fill="#101420"/>
+  <text x="100" y="80" text-anchor="middle" font-size="40" font-weight="700"
+        fill="#FFFFFF" stroke="#45B4E2" stroke-width="44" paint-order="fill">A<tspan paint-order="fill">B</tspan></text>
+</svg>
+''';
+        const String multiRunMixed = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">
+  <rect width="200" height="120" fill="#101420"/>
+  <text x="100" y="80" text-anchor="middle" font-size="40" font-weight="700"
+        fill="#FFFFFF" stroke="#45B4E2" stroke-width="44" paint-order="fill">A<tspan paint-order="stroke">B</tspan></text>
+</svg>
+''';
+        final multiFillCounts = await renderAndCount(multiRunFillOnly);
+        final multiMixedCounts = await renderAndCount(multiRunMixed);
+        expect(multiFillCounts.whitePixels, equals(0));
+        expect(multiMixedCounts.whitePixels, greaterThan(250),
+            reason:
+                '<tspan paint-order="stroke"> must paint fill above stroke');
+        expect(multiMixedCounts.cyanPixels, greaterThan(500));
       },
     );
   });

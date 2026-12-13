@@ -150,6 +150,7 @@ final class CodecEmitter {
             verticalAlign: t.verticalAlign,
             baselineMode: t.baselineMode,
             overflow: t.overflow,
+            strokeFirst: t.strokeFirst,
             runs: t.runs
                 .map(
                   (IrTextRun r) => TextRunData(
@@ -162,6 +163,7 @@ final class CodecEmitter {
                     fillPaintId: r.fillPaintId ?? kNoResourceId,
                     strokePaintId: r.strokePaintId ?? kNoResourceId,
                     blurSigma: r.blurSigma,
+                    strokeFirst: r.strokeFirst,
                     extraFillPaintIds: r.extraFillPaintIds.isEmpty
                         ? const <int>[]
                         : List<int>.of(r.extraFillPaintIds),

@@ -427,5 +427,30 @@ void main() {
           progress: 0.5,
           goldenFile: 'svg_css_path_morph_t50.png');
     });
+
+    testWidgets(
+        'SVG text paint-order="stroke" renders stroke behind fill vs paint-order="fill"',
+        (WidgetTester tester) async {
+      const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <rect width="240" height="240" fill="#121824"/>
+  <text x="120" y="96" text-anchor="middle" font-size="38" font-weight="700"
+        letter-spacing="10" fill="#FFFFFF" stroke="#45B4E2" stroke-width="16"
+        stroke-linejoin="round" paint-order="fill">ABCD</text>
+  <text x="120" y="182" text-anchor="middle" font-size="38" font-weight="700"
+        letter-spacing="10" fill="#FFFFFF" stroke="#45B4E2" stroke-width="16"
+        stroke-linejoin="round" paint-order="stroke">ABCD</text>
+</svg>
+''';
+      final Uint8List bytes = const VectorAnimationCompiler()
+          .compileSvg(svg, goal: OptimizationGoal.balanced)
+          .bytes;
+      await _pumpAndVerifyGolden(
+        tester,
+        bytes: bytes,
+        progress: 0.0,
+        goldenFile: 'svg_text_paint_order.png',
+      );
+    });
   });
 }

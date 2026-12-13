@@ -2816,6 +2816,11 @@ final class SvgAnimationFrontend {
       return (fillId, strokeId);
     }
 
+    bool isStrokeFirst(_InheritedStyle s) {
+      final List<String> order = _parsePaintOrder(s.paintOrder);
+      return order.indexOf('stroke') < order.indexOf('fill');
+    }
+
     if (!hasTspans) {
       final (int? fillId, int? strokeId) = createTextPaints(style);
       final int textCfgId = ctx.doc.textConfigs.length;
@@ -2830,6 +2835,7 @@ final class SvgAnimationFrontend {
           textAlign: style.textAlign,
           fillPaintId: fillId,
           strokePaintId: strokeId,
+          strokeFirst: isStrokeFirst(style),
         ),
       );
       final double yAdj = baseY +
@@ -2961,6 +2967,7 @@ final class SvgAnimationFrontend {
               letterSpacing: containerStyle.letterSpacing,
               fillPaintId: fillId,
               strokePaintId: strokeId,
+              strokeFirst: isStrokeFirst(containerStyle),
             ),
           );
           curX += collapsed.trim().length * containerStyle.fontSize * 0.6;
@@ -3033,6 +3040,7 @@ final class SvgAnimationFrontend {
           textAlign: style.textAlign,
           fillPaintId: firstRun.fillPaintId,
           strokePaintId: firstRun.strokePaintId,
+          strokeFirst: firstRun.strokeFirst,
           runs: chunk.runs,
         ),
       );
@@ -3113,6 +3121,7 @@ final class SvgAnimationFrontend {
           textAlign: chunk.baseStyle.textAlign,
           fillPaintId: firstRun.fillPaintId,
           strokePaintId: firstRun.strokePaintId,
+          strokeFirst: firstRun.strokeFirst,
           runs: chunk.runs,
         ),
       );
