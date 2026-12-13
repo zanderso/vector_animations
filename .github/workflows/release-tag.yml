@@ -1,0 +1,60 @@
+name: Tag and Start Release
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  tag-release:
+    name: Create tags for release
+    permissions:
+      actions: write
+      contents: write
+    runs-on: ubuntu-latest
+    if: contains(github.event.head_commit.message, 'chore(release)')
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - uses: bluefireteam/melos-action@v3
+        id: melos
+        with:
+          melos-version: '^7.0.0'
+          tag: true
+
+      - name: Trigger publish workflow for new tags
+        run: |
+          tags="${{ steps.melos.outputs.tags }}"
+          if [ -z "$tags" ]; then
+            echo "No new release tags created."
+            exit 0
+          fi
+
+          # Dispatch in dependency order so upstream packages publish first.
+          ordered=""
+          for prefix in vector_animations_codec vector_animations_compiler vector_animations vector_animations_gpu vector_animations_glsl; do
+            for tag in $tags; do
+              case "$tag" in
+                "${prefix}-v"*) ordered="$ordered $tag" ;;
+              esac
+            done
+          done
+          for tag in $tags; do
+            case " $ordered " in
+              *" $tag "*) ;;
+              *) ordered="$ordered $tag" ;;
+            esac
+          done
+
+          for tag in $ordered; do
+            echo "Triggering release-publish.yml for $tag"
+            gh workflow run release-publish.yml --ref "$tag"
+          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

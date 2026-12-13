@@ -1,0 +1,42 @@
+name: Publish Packages
+
+on:
+  push:
+    tags:
+      - 'vector_animations*-v*'
+  workflow_dispatch:
+
+# Serialize package publishes so dependent packages publish after their
+# upstream workspace dependencies finish uploading to pub.dev.
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
+
+jobs:
+  publish-packages:
+    name: Publish packages
+    permissions:
+      contents: write
+      id-token: write # Required for pub.dev OIDC authentication
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - uses: bluefireteam/melos-action@v3
+        with:
+          melos-version: '^7.0.0'
+          publish: true
+          create-release: true
+          # Use the Dart SDK bundled with Flutter beta instead of installing
+          # stable Dart via setup-dart (avoids dart-lang/setup-dart#198 and
+          # keeps Flutter >=3.51.0-0.1.pre active for vector_animations_gpu).
+          dart-version: none
+          token: ${{ secrets.GITHUB_TOKEN }}
