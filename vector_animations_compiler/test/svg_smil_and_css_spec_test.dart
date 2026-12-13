@@ -1334,11 +1334,15 @@ void main() {
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
   <style>
     .from-sheet { d: path('M 10 20 L 80 20 L 80 70 Z'); }
+    .with-rule-and-comment { d: path(evenodd, /* comment */ "M 5 5 L 45 5 L 25 45 Z"); }
+    .invalid-rule { d: path(bogus, 'M 1 1 L 2 2 Z'); }
     .cleared { d: none; }
   </style>
   <path id="sheetOverride" class="from-sheet" d="M 0 0 L 5 5 Z" fill="#f00"/>
   <path id="inlineOverride" d="M 0 0 L 5 5 Z" style="d: path('M 15 25 L 65 75')" stroke="#0f0"/>
   <path id="cssOnly" class="from-sheet" fill="#00f"/>
+  <path id="ruleComment" class="with-rule-and-comment" d="M 0 0 L 1 1 Z" fill="#0ff"/>
+  <path id="invalidRuleFallback" class="invalid-rule" d="M 3 4 L 8 9" stroke="#f0f"/>
   <path id="clearedPath" class="cleared" d="M 0 0 L 50 50 Z" fill="#000"/>
 </svg>
 ''';
@@ -1372,6 +1376,18 @@ void main() {
 
       final IrGeometry cssOnlyGeom = geomOf('cssOnly');
       expect(cssOnlyGeom.coordinates, equals(sheetGeom.coordinates));
+
+      final IrGeometry ruleCommentGeom = geomOf('ruleComment');
+      expect(
+        ruleCommentGeom.coordinates,
+        equals(<double>[5.0, 5.0, 45.0, 5.0, 25.0, 45.0]),
+      );
+
+      final IrGeometry invalidFallbackGeom = geomOf('invalidRuleFallback');
+      expect(
+        invalidFallbackGeom.coordinates,
+        equals(<double>[3.0, 4.0, 8.0, 9.0]),
+      );
 
       final IrGeometry clearedGeom = geomOf('clearedPath');
       expect(clearedGeom.verbs, isEmpty);

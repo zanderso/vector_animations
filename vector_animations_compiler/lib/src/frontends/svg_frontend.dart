@@ -5282,33 +5282,36 @@ final class SvgAnimationFrontend {
   }
 
   /// Extracts an SVG path data string from a CSS `d` value such as
-  /// `path('M...')`, `path("M...")`, `path(evenodd, 'M...')`, or bare path
-  /// commands. Returns `null` for `none`, empty, or unrecognized values.
+  /// `path('M...')`, `path("M...")`, `path(evenodd, 'M...')`, or bare SVG
+  /// `d` attribute commands using `package:csslib`'s AST parser. Returns `null`
+  /// for `none`, empty, or unrecognized values.
   static String? _extractCssPathData(String raw) {
     final String s = raw.trim();
     if (s.isEmpty || s.toLowerCase() == 'none') return null;
-    final RegExpMatch? quoted = RegExp(
-      r'''^path\(\s*(?:(?:nonzero|evenodd)\s*,\s*)?(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")\s*\)$''',
-      caseSensitive: false,
-    ).firstMatch(s);
-    if (quoted != null) {
-      final String inner = (quoted.group(1) ?? quoted.group(2) ?? '').trim();
-      if (inner.isEmpty) return null;
-      return inner
-          .replaceAll(r"\'", "'")
-          .replaceAll(r'\"', '"')
-          .replaceAll(r'\\', r'\');
-    }
-    final RegExpMatch? unquoted = RegExp(
-      r'^path\(\s*(?:(?:nonzero|evenodd)\s*,\s*)?([^)]+?)\s*\)$',
-      caseSensitive: false,
-    ).firstMatch(s);
-    if (unquoted != null) {
-      final String inner = unquoted.group(1)!.trim();
-      return inner.isEmpty ? null : inner;
-    }
-    if (RegExp(r'^[Mm]').hasMatch(s)) {
+    if (s.startsWith('M') || s.startsWith('m')) {
       return s;
+    }
+    try {
+      final List<css_parser.Message> errors = <css_parser.Message>[];
+      final css.StyleSheet sheet = css_parser.parse(
+        '* { d: $s; }',
+        errors: errors,
+        options: _cssOptions,
+      );
+      final _CssPathFunctionVisitor visitor = _CssPathFunctionVisitor();
+      for (final css.TreeNode node in sheet.topLevels) {
+        if (node is css.RuleSet) {
+          for (final css.TreeNode d in node.declarationGroup.declarations) {
+            if (d is css.Declaration && d.expression != null) {
+              d.expression!.visit(visitor);
+              if (visitor.pathData != null) return visitor.pathData;
+            }
+          }
+        }
+      }
+    } on Object {
+      // Guard against unhandled csslib 1.0.2 parser errors on malformed values.
+      return null;
     }
     return null;
   }
@@ -9042,6 +9045,61 @@ final class _CssTiming {
       return _CssTiming.steps(steps!, revPos);
     }
     return this;
+  }
+}
+
+/// `package:csslib` AST visitor that extracts the SVG path string argument
+/// from a CSS `path([<fill-rule>,] <string>)` function value.
+final class _CssPathFunctionVisitor extends css.Visitor {
+  String? pathData;
+  bool _inPathFunc = false;
+  final List<css.Expression> _args = <css.Expression>[];
+
+  @override
+  void visitFunctionTerm(css.FunctionTerm node) {
+    if (pathData != null) return;
+    if (node.text.trim().toLowerCase() != 'path') return;
+    _inPathFunc = true;
+    _args.clear();
+    super.visitFunctionTerm(node);
+    _inPathFunc = false;
+
+    int idx = 0;
+    if (_args.length >= 2 &&
+        _args[0] is css.LiteralTerm &&
+        _args[1] is css.OperatorComma) {
+      final String rule =
+          (_args[0] as css.LiteralTerm).text.trim().toLowerCase();
+      if (rule != 'nonzero' && rule != 'evenodd') return;
+      idx = 2;
+    }
+    if (_args.length != idx + 1) return;
+    final css.Expression arg = _args[idx];
+    if (arg is! css.LiteralTerm) return;
+    final String text = arg.text.trim();
+    if (text.length < 2) return;
+    final String quote = text[0];
+    if ((quote != "'" && quote != '"') || text[text.length - 1] != quote) {
+      return;
+    }
+    final String inner = text
+        .substring(1, text.length - 1)
+        .replaceAll(r"\'", "'")
+        .replaceAll(r'\"', '"')
+        .replaceAll(r'\\', r'\')
+        .trim();
+    if (inner.isNotEmpty) {
+      pathData = inner;
+    }
+  }
+
+  @override
+  void visitExpressions(css.Expressions node) {
+    if (_inPathFunc) {
+      _args.addAll(node.expressions);
+      return;
+    }
+    super.visitExpressions(node);
   }
 }
 
