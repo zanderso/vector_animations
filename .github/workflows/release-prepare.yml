@@ -1,0 +1,44 @@
+name: Prepare Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: 'Version as prerelease'
+        required: false
+        default: false
+        type: boolean
+      graduate:
+        description: 'Graduate prereleases to stable'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  prepare-release:
+    name: Prepare release
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - uses: bluefireteam/melos-action@v3
+        with:
+          melos-version: '^7.0.0'
+          run-versioning: ${{ !inputs.prerelease && !inputs.graduate }}
+          run-versioning-prerelease: ${{ inputs.prerelease && !inputs.graduate }}
+          run-versioning-graduate: ${{ inputs.graduate }}
+          publish-dry-run: true
+          create-pr: true
+          # If a PAT is configured as RELEASE_PAT, the created release PR will
+          # automatically trigger CI checks; otherwise falls back to GITHUB_TOKEN.
+          token: ${{ secrets.RELEASE_PAT || github.token }}
