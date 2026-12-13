@@ -1134,6 +1134,25 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     features: 'CSS animation-direction: normal, reverse, alternate, and alternate-reverse',
     svgCycleSeconds: 2.0,
   ),
+  // Qwen-SVG CSS-animated illustrations
+  _CatalogItem(
+    key: 'qwen_doraemon_tea',
+    format: _AssetFormat.svg,
+    ext: 'svg',
+    title: 'SVG (CSS): Doraemon Tea (Qwen-SVG)',
+    features:
+        'CSS @keyframes d: path() contour morphing, steps(1,end) expression swaps, transforms & subtitles',
+    svgCycleSeconds: 4.4,
+  ),
+  _CatalogItem(
+    key: 'qwen_butterfly',
+    format: _AssetFormat.svg,
+    ext: 'svg',
+    title: 'SVG (CSS): Butterflies in Garden (Qwen-SVG)',
+    features:
+        'Multi-layer CSS @keyframes flight paths, wing scaleX flapping, <use> defs & gradients',
+    svgCycleSeconds: 5.0,
+  ),
 ];
 
 /// Source asset paths (`assets/<key>.<ext>`) exposed in the example app catalog.

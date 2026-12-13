@@ -39,6 +39,42 @@ Uint8List _goldenSvgBytes() {
       .bytes;
 }
 
+Uint8List _goldenSvgCssPathMorphBytes() {
+  const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1A237E"/>
+      <stop offset="100%" stop-color="#006064"/>
+    </linearGradient>
+  </defs>
+  <style>
+    @keyframes blobMorph {
+      0% {
+        d: path('M 120 32 C 168 32 204 72 204 120 C 204 168 168 208 120 208 C 72 208 36 168 36 120 C 36 72 72 32 120 32 Z');
+      }
+      50% {
+        d: path('M 120 56 C 176 20 220 84 188 132 C 164 168 184 212 120 184 C 56 212 76 168 52 132 C 20 84 64 20 120 56 Z');
+      }
+      100% {
+        d: path('M 120 32 C 168 32 204 72 204 120 C 204 168 168 208 120 208 C 72 208 36 168 36 120 C 36 72 72 32 120 32 Z');
+      }
+    }
+    .morph-blob {
+      animation: blobMorph 2s linear 1 both;
+    }
+  </style>
+  <rect x="12" y="12" width="216" height="216" rx="28" fill="url(#bg)"/>
+  <path class="morph-blob"
+        d="M 120 32 C 168 32 204 72 204 120 C 204 168 168 208 120 208 C 72 208 36 168 36 120 C 36 72 72 32 120 32 Z"
+        fill="#FF7043" stroke="#FFF8E1" stroke-width="6" stroke-linejoin="round"/>
+</svg>
+''';
+  return const VectorAnimationCompiler()
+      .compileSvg(svg, goal: OptimizationGoal.balanced)
+      .bytes;
+}
+
 Uint8List _goldenLottieBytes() {
   final Map<String, Object?> lottie = <String, Object?>{
     'v': '5.9.0',
@@ -378,6 +414,18 @@ void main() {
           bytes: bytes, progress: 0.0, goldenFile: 'svga_t0.png');
       await _pumpAndVerifyGolden(tester,
           bytes: bytes, progress: 0.75, goldenFile: 'svga_t75.png');
+    });
+
+    testWidgets(
+        'Animated SVG CSS d: path() morph renders accurately at t=0.0 and t=0.5',
+        (WidgetTester tester) async {
+      final Uint8List bytes = _goldenSvgCssPathMorphBytes();
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes, progress: 0.0, goldenFile: 'svg_css_path_morph_t0.png');
+      await _pumpAndVerifyGolden(tester,
+          bytes: bytes,
+          progress: 0.5,
+          goldenFile: 'svg_css_path_morph_t50.png');
     });
   });
 }

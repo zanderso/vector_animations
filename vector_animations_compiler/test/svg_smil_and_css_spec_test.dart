@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -1205,6 +1206,237 @@ void main() {
       final Uint8List bytes = Uint8List.fromList(utf8.encode(svg));
       expect(compiler.compileBytes(bytes).bytes, isNotEmpty);
       expect(compiler.compileBytesToFlutterGpu(bytes).bytes, isNotEmpty);
+    });
+  });
+
+  group('CSS d: path() static & @keyframes morphing', () {
+    test(
+        'CSS @keyframes d: path() supports single/double quotes, comma offsets, linear/steps(1,end), both/forwards, and topology harmonization',
+        () {
+      const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <style>
+    @keyframes morphLinear {
+      0%, 25% { d: path('M 10 10 L 90 10 L 50 90 Z'); }
+      50% { d: path("M 10 10 L 90 10 L 90 90 L 10 90 Z"); }
+      75%, 100% { d: PATH( 'M 50 10 C 90 10 90 90 50 90 C 10 90 10 10 50 10 Z' ); }
+    }
+    @keyframes morphStep {
+      0% { d: path('M 0 0 L 20 0 L 20 20 Z'); }
+      100% { d: path("M 0 0 L 40 0 L 40 40 L 0 40 Z"); }
+    }
+    #linearPath { animation: morphLinear 2s linear 1 both; }
+    #stepPath { animation: morphStep 1s steps(1, end) 0.5s 1 forwards; }
+  </style>
+  <path id="linearPath" d="M 10 10 L 90 10 L 50 90 Z" fill="#e63946"/>
+  <path id="stepPath" d="M 0 0 L 10 0 L 10 10 Z" fill="#1d3557"/>
+</svg>
+''';
+      final IrDocument ir = frontend.compile(svg);
+      final List<IrTrack> tracks = ir.animations.first.tracks;
+
+      int expectedCoordLen(List<int> verbs) {
+        int total = 0;
+        for (final int v in verbs) {
+          total += switch (v) {
+            PathVerb.moveTo || PathVerb.lineTo => 2,
+            PathVerb.quadTo => 4,
+            PathVerb.cubicTo => 6,
+            _ => 0,
+          };
+        }
+        return total;
+      }
+
+      // 1. Linear morph with comma-separated offsets + mismatched segment counts
+      final IrNode linearNode = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'linearPath');
+      final IrGeometry linearGeom = ir.geometries[linearNode.geometryIds.first];
+      expect(linearGeom.kind, equals(GeometryKind.morphPath));
+      expect(linearGeom.verbs, isNotEmpty);
+      final int linCoordCount = expectedCoordLen(linearGeom.verbs);
+      expect(linearGeom.coordinates.length, equals(linCoordCount));
+
+      final IrTrack linTrack = tracks.firstWhere(
+        (IrTrack t) =>
+            t.targetKind == TrackTargetKind.geometry &&
+            t.targetId == linearNode.geometryIds.first &&
+            t.property == AnimatedProperty.pathVertices,
+      );
+      expect(linTrack.valueType, equals(KeyframeValueType.floatList));
+      // 0%, 25%, 50%, 75%, 100% -> 5 keyframes over 120 frames (2s @ 60fps)
+      expect(linTrack.keyframes.length, equals(5));
+      expect(linTrack.keyframes[0].frame, closeTo(0.0, 1e-3));
+      expect(linTrack.keyframes[1].frame, closeTo(30.0, 1e-3));
+      expect(linTrack.keyframes[2].frame, closeTo(60.0, 1e-3));
+      expect(linTrack.keyframes[3].frame, closeTo(90.0, 1e-3));
+      expect(linTrack.keyframes[4].frame, closeTo(120.0, 1e-3));
+      // 0% and 25% share the exact same path coordinates; 75% and 100% match.
+      expect(
+        linTrack.keyframes[0].floatListValue,
+        equals(linTrack.keyframes[1].floatListValue),
+      );
+      expect(
+        linTrack.keyframes[3].floatListValue,
+        equals(linTrack.keyframes[4].floatListValue),
+      );
+      for (final IrKeyframe kf in linTrack.keyframes) {
+        expect(kf.floatListValue, isNotNull);
+        expect(kf.floatListValue!.length, equals(linCoordCount));
+      }
+
+      // 2. steps(1, end) + positive delay + forwards fill mode
+      final IrNode stepNode = ir.compositions.first.nodes
+          .firstWhere((IrNode n) => n.name == 'stepPath');
+      final IrGeometry stepGeom = ir.geometries[stepNode.geometryIds.first];
+      expect(stepGeom.kind, equals(GeometryKind.morphPath));
+      final int stepCoordCount = expectedCoordLen(stepGeom.verbs);
+      expect(stepGeom.coordinates.length, equals(stepCoordCount));
+
+      final IrTrack stepTrack = tracks.firstWhere(
+        (IrTrack t) =>
+            t.targetKind == TrackTargetKind.geometry &&
+            t.targetId == stepNode.geometryIds.first &&
+            t.property == AnimatedProperty.pathVertices,
+      );
+      // Holding base at frame 0 (delay=0.5s, fill-mode=forwards), then step
+      // hold at frame 30 (0% stop), then final 100% stop at frame 90 (frozen).
+      expect(stepTrack.keyframes.length, equals(3));
+      expect(stepTrack.keyframes[0].frame, closeTo(0.0, 1e-3));
+      expect(
+        stepTrack.keyframes[0].interpolation,
+        equals(InterpolationMode.hold),
+      );
+      expect(
+        stepTrack.keyframes[0].floatListValue,
+        equals(stepGeom.coordinates),
+      );
+      expect(stepTrack.keyframes[1].frame, closeTo(30.0, 1e-3));
+      expect(
+        stepTrack.keyframes[1].interpolation,
+        equals(InterpolationMode.hold),
+      );
+      expect(stepTrack.keyframes[2].frame, closeTo(90.0, 1e-3));
+      for (final IrKeyframe kf in stepTrack.keyframes) {
+        expect(kf.floatListValue, isNotNull);
+        expect(kf.floatListValue!.length, equals(stepCoordCount));
+      }
+
+      // End-to-end compilation to VANIM & Flutter GPU succeeds cleanly.
+      final Uint8List bytes = Uint8List.fromList(utf8.encode(svg));
+      expect(compiler.compileBytes(bytes).bytes, isNotEmpty);
+      expect(compiler.compileBytesToFlutterGpu(bytes).bytes, isNotEmpty);
+    });
+
+    test('Static CSS d: path() overrides <path d="..."> and d: none empties it',
+        () {
+      const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <style>
+    .from-sheet { d: path('M 10 20 L 80 20 L 80 70 Z'); }
+    .with-rule-and-comment { d: path(evenodd, /* comment */ "M 5 5 L 45 5 L 25 45 Z"); }
+    .invalid-rule { d: path(bogus, 'M 1 1 L 2 2 Z'); }
+    .cleared { d: none; }
+  </style>
+  <path id="sheetOverride" class="from-sheet" d="M 0 0 L 5 5 Z" fill="#f00"/>
+  <path id="inlineOverride" d="M 0 0 L 5 5 Z" style="d: path('M 15 25 L 65 75')" stroke="#0f0"/>
+  <path id="cssOnly" class="from-sheet" fill="#00f"/>
+  <path id="ruleComment" class="with-rule-and-comment" d="M 0 0 L 1 1 Z" fill="#0ff"/>
+  <path id="invalidRuleFallback" class="invalid-rule" d="M 3 4 L 8 9" stroke="#f0f"/>
+  <path id="clearedPath" class="cleared" d="M 0 0 L 50 50 Z" fill="#000"/>
+</svg>
+''';
+      final IrDocument ir = frontend.compile(svg);
+      IrGeometry geomOf(String id) {
+        final IrNode node =
+            ir.compositions.first.nodes.firstWhere((IrNode n) => n.name == id);
+        return ir.geometries[node.geometryIds.first];
+      }
+
+      final IrGeometry sheetGeom = geomOf('sheetOverride');
+      expect(
+          sheetGeom.verbs,
+          equals(<int>[
+            PathVerb.moveTo,
+            PathVerb.lineTo,
+            PathVerb.lineTo,
+            PathVerb.close,
+          ]));
+      expect(
+        sheetGeom.coordinates,
+        equals(<double>[10.0, 20.0, 80.0, 20.0, 80.0, 70.0]),
+      );
+
+      final IrGeometry inlineGeom = geomOf('inlineOverride');
+      expect(inlineGeom.verbs, equals(<int>[PathVerb.moveTo, PathVerb.lineTo]));
+      expect(
+        inlineGeom.coordinates,
+        equals(<double>[15.0, 25.0, 65.0, 75.0]),
+      );
+
+      final IrGeometry cssOnlyGeom = geomOf('cssOnly');
+      expect(cssOnlyGeom.coordinates, equals(sheetGeom.coordinates));
+
+      final IrGeometry ruleCommentGeom = geomOf('ruleComment');
+      expect(
+        ruleCommentGeom.coordinates,
+        equals(<double>[5.0, 5.0, 45.0, 5.0, 25.0, 45.0]),
+      );
+
+      final IrGeometry invalidFallbackGeom = geomOf('invalidRuleFallback');
+      expect(
+        invalidFallbackGeom.coordinates,
+        equals(<double>[3.0, 4.0, 8.0, 9.0]),
+      );
+
+      final IrGeometry clearedGeom = geomOf('clearedPath');
+      expect(clearedGeom.verbs, isEmpty);
+      expect(clearedGeom.coordinates, isEmpty);
+    });
+
+    test(
+        'qwen_doraemon_tea.svg emits AnimatedProperty.pathVertices tracks for CSS d: path() contours',
+        () {
+      final File svgFile = File(
+        '../vector_animations/examples/gallery/assets/qwen_doraemon_tea.svg',
+      );
+      expect(svgFile.existsSync(), isTrue);
+      final String svg = svgFile.readAsStringSync();
+      final IrDocument ir = frontend.compile(svg);
+
+      final List<IrTrack> morphTracks = ir.animations.first.tracks
+          .where((IrTrack t) => t.property == AnimatedProperty.pathVertices)
+          .toList();
+      // `kf_head_outline`, `kf_face_contour`, and `kf_arm_contour` animate
+      // `d: path(...)`; `kf_face_features` animates `transform: translate(...)`.
+      expect(morphTracks.length, equals(3));
+      for (final IrTrack t in morphTracks) {
+        expect(t.targetKind, equals(TrackTargetKind.geometry));
+        expect(t.valueType, equals(KeyframeValueType.floatList));
+        expect(t.keyframes.length, greaterThanOrEqualTo(10));
+        final IrGeometry geom = ir.geometries[t.targetId];
+        expect(geom.kind, equals(GeometryKind.morphPath));
+        expect(geom.verbs, isNotEmpty);
+        for (final IrKeyframe kf in t.keyframes) {
+          expect(kf.floatListValue, isNotNull);
+          expect(kf.floatListValue!.length, equals(geom.coordinates.length));
+        }
+      }
+
+      // `kf_face_features` emits a 22-keyframe position track on the face group.
+      final List<IrTrack> posTracks = ir.animations.first.tracks
+          .where((IrTrack t) => t.property == AnimatedProperty.position)
+          .toList();
+      expect(posTracks.length, greaterThanOrEqualTo(4));
+      expect(
+        posTracks.any((IrTrack t) => t.keyframes.length >= 20),
+        isTrue,
+      );
+
+      // End-to-end compilation to VANIM & Flutter GPU succeeds cleanly.
+      final Uint8List raw = svgFile.readAsBytesSync();
+      expect(compiler.compileBytes(raw).bytes, isNotEmpty);
+      expect(compiler.compileBytesToFlutterGpu(raw).bytes, isNotEmpty);
     });
   });
 }
