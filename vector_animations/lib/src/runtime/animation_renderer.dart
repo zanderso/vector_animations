@@ -3700,12 +3700,6 @@ final class AnimationRenderer {
                 ? r.strokePaintId
                 : tc.strokePaintId,
         ];
-        final bool anyRunStroke = runStrokePaintIds.any(
-          (int pid) =>
-              pid != kNoResourceId &&
-              pid < evaluator.paintStates.length &&
-              evaluator.paintStates[pid].strokeWidth > 1e-4,
-        );
         bool hasActiveRunModifier = false;
         for (int ri = 0; ri < tc.runs.length; ri++) {
           final EvaluatedTextRunModifier? mod =
@@ -4000,17 +3994,25 @@ final class AnimationRenderer {
             final List<(ui.Paragraph, bool)> extraFills = runExtraFillParas[ri];
             final ui.Paragraph? sp = runStrokeParas[ri];
             if (rp == null) continue;
+            final bool runStrokeFirst = tc.runs[ri].strokeFirst;
+            void drawRunPasses(ui.Offset offset) {
+              if (runStrokeFirst && sp != null) {
+                canvas.drawParagraph(sp, offset);
+              }
+              canvas.drawParagraph(rp, offset);
+              for (final (ui.Paragraph ep, bool _) in extraFills) {
+                canvas.drawParagraph(ep, offset);
+              }
+              if (!runStrokeFirst && sp != null) {
+                canvas.drawParagraph(sp, offset);
+              }
+            }
+
             final double rw = rp.maxIntrinsicWidth;
             final EvaluatedTextRunModifier? mod =
                 evaluator.textRunModifiers[(node.textConfigId, ri)];
             if (mod == null || mod.isIdentity) {
-              canvas.drawParagraph(rp, ui.Offset(curX, baseDy));
-              for (final (ui.Paragraph ep, bool _) in extraFills) {
-                canvas.drawParagraph(ep, ui.Offset(curX, baseDy));
-              }
-              if (sp != null) {
-                canvas.drawParagraph(sp, ui.Offset(curX, baseDy));
-              }
+              drawRunPasses(ui.Offset(curX, baseDy));
             } else if (mod.opacity > 1e-4) {
               final List<ui.LineMetrics> metrics = rp.computeLineMetrics();
               final double runBaseline =
@@ -4034,18 +4036,10 @@ final class AnimationRenderer {
                     255,
                   );
                 canvas.saveLayer(null, opPaint);
-                canvas.drawParagraph(rp, ui.Offset.zero);
-                for (final (ui.Paragraph ep, bool _) in extraFills) {
-                  canvas.drawParagraph(ep, ui.Offset.zero);
-                }
-                if (sp != null) canvas.drawParagraph(sp, ui.Offset.zero);
+                drawRunPasses(ui.Offset.zero);
                 canvas.restore();
               } else {
-                canvas.drawParagraph(rp, ui.Offset.zero);
-                for (final (ui.Paragraph ep, bool _) in extraFills) {
-                  canvas.drawParagraph(ep, ui.Offset.zero);
-                }
-                if (sp != null) canvas.drawParagraph(sp, ui.Offset.zero);
+                drawRunPasses(ui.Offset.zero);
               }
               canvas.restore();
             }
@@ -4177,6 +4171,158 @@ final class AnimationRenderer {
           dy -= leadOffset;
         }
         dy += computeVerticalAlignDelta(paragraph, leadOffset);
+
+        bool anyBackStroke = false;
+        bool anyFrontStroke = false;
+        for (int ri = 0; ri < tc.runs.length; ri++) {
+          final int spid = runStrokePaintIds[ri];
+          if (spid != kNoResourceId &&
+              spid < evaluator.paintStates.length &&
+              evaluator.paintStates[spid].strokeWidth > 1e-4) {
+            if (tc.runs[ri].strokeFirst) {
+              anyBackStroke = true;
+            } else {
+              anyFrontStroke = true;
+            }
+          }
+        }
+
+        void drawMultiRunStrokePass({required bool strokeFirstPass}) {
+          bool anyDynStrokeShader = false;
+          final List<int> runStrokeColors = <int>[
+            for (int ri = 0; ri < tc.runs.length; ri++)
+              (tc.runs[ri].strokeFirst == strokeFirstPass &&
+                      runStrokePaintIds[ri] != kNoResourceId)
+                  ? resolvePaintArgb(runStrokePaintIds[ri], 0x00000000)
+                  : 0x00000000,
+          ];
+          final List<int> runStrokeWidthsQ = <int>[
+            for (int ri = 0; ri < tc.runs.length; ri++)
+              (tc.runs[ri].strokeFirst == strokeFirstPass &&
+                      runStrokePaintIds[ri] != kNoResourceId &&
+                      runStrokePaintIds[ri] < evaluator.paintStates.length)
+                  ? (evaluator.paintStates[runStrokePaintIds[ri]].strokeWidth *
+                          100)
+                      .round()
+                  : 0,
+          ];
+          final List<(ui.Shader?, int, bool)> runStrokeShaders =
+              <(ui.Shader?, int, bool)>[
+            for (int ri = 0; ri < tc.runs.length; ri++)
+              tc.runs[ri].strokeFirst == strokeFirstPass
+                  ? resolvePaintShader(runStrokePaintIds[ri])
+                  : (null, kNoResourceId, false),
+          ];
+          for (final (_, _, bool dyn) in runStrokeShaders) {
+            if (dyn) {
+              anyDynStrokeShader = true;
+              break;
+            }
+          }
+          final int strokeKey = Object.hash(
+            node.textConfigId,
+            strokeFirstPass ? 0x52535442 : 0x52535452, // 'RSTB' / 'RSTR'
+            layoutWidthQ,
+            Object.hashAll(runTexts),
+            Object.hashAll(runStrokeColors),
+            Object.hashAll(runStrokeWidthsQ),
+            Object.hashAll(
+              <int>[for (final (_, int sid, _) in runStrokeShaders) sid],
+            ),
+          );
+          ui.Paragraph? strokePara =
+              anyDynStrokeShader ? null : _paragraphCache[strokeKey];
+          if (strokePara == null) {
+            final ui.ParagraphBuilder spb = ui.ParagraphBuilder(
+              ui.ParagraphStyle(
+                textAlign: hasBox ? align : ui.TextAlign.left,
+                fontSize: tc.fontSize,
+                maxLines: overflowMaxLines,
+                ellipsis: overflowEllipsis,
+              ),
+            );
+            for (int ri = 0; ri < tc.runs.length; ri++) {
+              final TextRunData r = tc.runs[ri];
+              final String runText = runTexts[ri];
+              if (runText.isEmpty) continue;
+              final int spid = runStrokePaintIds[ri];
+              final bool hasRunStroke = r.strokeFirst == strokeFirstPass &&
+                  spid != kNoResourceId &&
+                  spid < evaluator.paintStates.length &&
+                  evaluator.paintStates[spid].strokeWidth > 1e-4;
+              final ui.Paint sfg = ui.Paint();
+              if (hasRunStroke) {
+                final ui.Shader? sShader = runStrokeShaders[ri].$1;
+                sfg
+                  ..color = sShader != null
+                      ? ui.Color.fromARGB(
+                          (runStrokeColors[ri] >>> 24) & 0xFF,
+                          255,
+                          255,
+                          255,
+                        )
+                      : ui.Color(runStrokeColors[ri])
+                  ..shader = sShader;
+                applyPaintStyleAttributes(
+                  sfg,
+                  spid,
+                  isStroke: true,
+                  strokeW: evaluator.paintStates[spid].strokeWidth,
+                );
+              } else {
+                sfg.color = const ui.Color(0x00000000);
+              }
+              final String? rFamily = animation.data.stringAt(
+                r.fontFamilyId != kNoResourceId
+                    ? r.fontFamilyId
+                    : tc.fontFamilyId,
+              );
+              final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
+                  resolveFontWeight(rFamily, r.fontWeight);
+              final String effectiveRunText = (ri == tc.runs.length - 1)
+                  ? preserveTrailingSpaces(runText)
+                  : runText;
+              spb
+                ..pushStyle(
+                  ui.TextStyle(
+                    foreground: sfg,
+                    fontSize: r.fontSize,
+                    fontFamily: rFamily,
+                    fontWeight: rWeight,
+                    fontVariations: rVars,
+                    fontStyle:
+                        r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+                    letterSpacing: r.letterSpacing,
+                    height:
+                        tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
+                            ? tc.lineHeight
+                            : null,
+                  ),
+                )
+                ..addText(effectiveRunText)
+                ..pop();
+            }
+            strokePara = spb.build()
+              ..layout(ui.ParagraphConstraints(width: layoutWidth));
+            if (!anyDynStrokeShader) {
+              if (_paragraphCache.length >= 256) {
+                for (final ui.Paragraph p in _paragraphCache.values) {
+                  p.dispose();
+                }
+                _paragraphCache.clear();
+              }
+              _paragraphCache[strokeKey] = strokePara;
+            }
+          }
+          canvas.drawParagraph(strokePara, ui.Offset(dx, dy));
+          if (anyDynStrokeShader) {
+            strokePara.dispose();
+          }
+        }
+
+        if (anyBackStroke) {
+          drawMultiRunStrokePass(strokeFirstPass: true);
+        }
         canvas.drawParagraph(paragraph, ui.Offset(dx, dy));
 
         // Multi-fill TextStyle extra stacked fill passes (`TextRunData.extraFillPaintIds`).
@@ -4306,128 +4452,8 @@ final class AnimationRenderer {
           }
         }
 
-        if (anyRunStroke) {
-          bool anyDynStrokeShader = false;
-          final List<int> runStrokeColors = <int>[
-            for (final int spid in runStrokePaintIds)
-              spid != kNoResourceId
-                  ? resolvePaintArgb(spid, 0x00000000)
-                  : 0x00000000,
-          ];
-          final List<int> runStrokeWidthsQ = <int>[
-            for (final int spid in runStrokePaintIds)
-              (spid != kNoResourceId && spid < evaluator.paintStates.length)
-                  ? (evaluator.paintStates[spid].strokeWidth * 100).round()
-                  : 0,
-          ];
-          final List<(ui.Shader?, int, bool)> runStrokeShaders =
-              <(ui.Shader?, int, bool)>[
-            for (final int spid in runStrokePaintIds) resolvePaintShader(spid),
-          ];
-          for (final (_, _, bool dyn) in runStrokeShaders) {
-            if (dyn) {
-              anyDynStrokeShader = true;
-              break;
-            }
-          }
-          final int strokeKey = Object.hash(
-            node.textConfigId,
-            0x52535452, // 'RSTR'
-            layoutWidthQ,
-            Object.hashAll(runTexts),
-            Object.hashAll(runStrokeColors),
-            Object.hashAll(runStrokeWidthsQ),
-            Object.hashAll(
-              <int>[for (final (_, int sid, _) in runStrokeShaders) sid],
-            ),
-          );
-          ui.Paragraph? strokePara =
-              anyDynStrokeShader ? null : _paragraphCache[strokeKey];
-          if (strokePara == null) {
-            final ui.ParagraphBuilder spb = ui.ParagraphBuilder(
-              ui.ParagraphStyle(
-                textAlign: hasBox ? align : ui.TextAlign.left,
-                fontSize: tc.fontSize,
-                maxLines: overflowMaxLines,
-                ellipsis: overflowEllipsis,
-              ),
-            );
-            for (int ri = 0; ri < tc.runs.length; ri++) {
-              final TextRunData r = tc.runs[ri];
-              final String runText = runTexts[ri];
-              if (runText.isEmpty) continue;
-              final int spid = runStrokePaintIds[ri];
-              final bool hasRunStroke = spid != kNoResourceId &&
-                  spid < evaluator.paintStates.length &&
-                  evaluator.paintStates[spid].strokeWidth > 1e-4;
-              final ui.Paint sfg = ui.Paint();
-              if (hasRunStroke) {
-                final ui.Shader? sShader = runStrokeShaders[ri].$1;
-                sfg
-                  ..color = sShader != null
-                      ? ui.Color.fromARGB(
-                          (runStrokeColors[ri] >>> 24) & 0xFF,
-                          255,
-                          255,
-                          255,
-                        )
-                      : ui.Color(runStrokeColors[ri])
-                  ..shader = sShader;
-                applyPaintStyleAttributes(
-                  sfg,
-                  spid,
-                  isStroke: true,
-                  strokeW: evaluator.paintStates[spid].strokeWidth,
-                );
-              } else {
-                sfg.color = const ui.Color(0x00000000);
-              }
-              final String? rFamily = animation.data.stringAt(
-                r.fontFamilyId != kNoResourceId
-                    ? r.fontFamilyId
-                    : tc.fontFamilyId,
-              );
-              final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
-                  resolveFontWeight(rFamily, r.fontWeight);
-              final String effectiveRunText = (ri == tc.runs.length - 1)
-                  ? preserveTrailingSpaces(runText)
-                  : runText;
-              spb
-                ..pushStyle(
-                  ui.TextStyle(
-                    foreground: sfg,
-                    fontSize: r.fontSize,
-                    fontFamily: rFamily,
-                    fontWeight: rWeight,
-                    fontVariations: rVars,
-                    fontStyle:
-                        r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-                    letterSpacing: r.letterSpacing,
-                    height:
-                        tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
-                            ? tc.lineHeight
-                            : null,
-                  ),
-                )
-                ..addText(effectiveRunText)
-                ..pop();
-            }
-            strokePara = spb.build()
-              ..layout(ui.ParagraphConstraints(width: layoutWidth));
-            if (!anyDynStrokeShader) {
-              if (_paragraphCache.length >= 256) {
-                for (final ui.Paragraph p in _paragraphCache.values) {
-                  p.dispose();
-                }
-                _paragraphCache.clear();
-              }
-              _paragraphCache[strokeKey] = strokePara;
-            }
-          }
-          canvas.drawParagraph(strokePara, ui.Offset(dx, dy));
-          if (anyDynStrokeShader) {
-            strokePara.dispose();
-          }
+        if (anyFrontStroke) {
+          drawMultiRunStrokePass(strokeFirstPass: false);
         }
 
         if (anyDynShader) {
@@ -4556,29 +4582,42 @@ final class AnimationRenderer {
         }
       }
 
-      if (tc.fillPaintId != kNoResourceId &&
-          tc.fillPaintId < evaluator.paintStates.length) {
-        drawPass(
-          0,
-          resolvePaintArgb(tc.fillPaintId, 0xFF000000),
-          paintId: tc.fillPaintId,
-        );
-      } else if (tc.strokePaintId == kNoResourceId) {
-        drawPass(0, 0xFF000000);
+      void drawFill() {
+        if (tc.fillPaintId != kNoResourceId &&
+            tc.fillPaintId < evaluator.paintStates.length) {
+          drawPass(
+            0,
+            resolvePaintArgb(tc.fillPaintId, 0xFF000000),
+            paintId: tc.fillPaintId,
+          );
+        } else if (tc.strokePaintId == kNoResourceId) {
+          drawPass(0, 0xFF000000);
+        }
       }
 
-      if (tc.strokePaintId != kNoResourceId &&
-          tc.strokePaintId < evaluator.paintStates.length) {
-        final EvaluatedPaintState ps = evaluator.paintStates[tc.strokePaintId];
-        if (ps.strokeWidth > 1e-4) {
-          drawPass(
-            1,
-            resolvePaintArgb(tc.strokePaintId, 0xFF000000),
-            paintId: tc.strokePaintId,
-            isStroke: true,
-            strokeW: ps.strokeWidth,
-          );
+      void drawStroke() {
+        if (tc.strokePaintId != kNoResourceId &&
+            tc.strokePaintId < evaluator.paintStates.length) {
+          final EvaluatedPaintState ps =
+              evaluator.paintStates[tc.strokePaintId];
+          if (ps.strokeWidth > 1e-4) {
+            drawPass(
+              1,
+              resolvePaintArgb(tc.strokePaintId, 0xFF000000),
+              paintId: tc.strokePaintId,
+              isStroke: true,
+              strokeW: ps.strokeWidth,
+            );
+          }
         }
+      }
+
+      if (tc.strokeFirst) {
+        drawStroke();
+        drawFill();
+      } else {
+        drawFill();
+        drawStroke();
       }
     } finally {
       if (hasOverflowClip) {

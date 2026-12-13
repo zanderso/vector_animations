@@ -378,6 +378,7 @@ final class VectorAnimationsCodec {
             tc.boxHeight > 0.0 ||
             tc.verticalAlign != 0 ||
             tc.overflow != 0 ||
+            tc.strokeFirst ||
             tc.runs.isNotEmpty,
       );
       if (hasTextRunExtras) {
@@ -389,7 +390,8 @@ final class VectorAnimationsCodec {
           final int bmByte = (tc.baselineMode & 0x03) |
               ((tc.verticalAlign & 0x03) << 2) |
               (hasBoxH ? 0x10 : 0) |
-              ((tc.overflow & 0x03) << 5);
+              ((tc.overflow & 0x03) << 5) |
+              (tc.strokeFirst ? 0x80 : 0);
           payload.putUint8(bmByte);
           if (hasBoxH) {
             payload.putFloat32(tc.boxHeight);
@@ -397,8 +399,9 @@ final class VectorAnimationsCodec {
           payload.putVarUint(tc.runs.length);
           for (final TextRunData r in tc.runs) {
             final bool hasExtraFills = r.extraFillPaintIds.isNotEmpty;
-            final int runFlags =
-                (r.italic ? 0x01 : 0) | (hasExtraFills ? 0x02 : 0);
+            final int runFlags = (r.italic ? 0x01 : 0) |
+                (hasExtraFills ? 0x02 : 0) |
+                (r.strokeFirst ? 0x04 : 0);
             payload
               ..putUint16(r.textId)
               ..putUint16(r.fontFamilyId)
@@ -1500,13 +1503,14 @@ final class VectorAnimationsCodec {
           }
           final int count = buf.getVarUint();
           buf.requireCount(count, minBytesPerItem: 2);
-          final List<(int, int, int, double, List<TextRunData>)> extras =
-              List<(int, int, int, double, List<TextRunData>)>.generate(count,
-                  (_) {
+          final List<(int, int, int, double, bool, List<TextRunData>)> extras =
+              List<(int, int, int, double, bool, List<TextRunData>)>.generate(
+                  count, (_) {
             final int bmByte = buf.getUint8();
             final int baselineMode = bmByte & 0x03;
             final int verticalAlign = (bmByte >> 2) & 0x03;
             final int overflow = (bmByte >> 5) & 0x03;
+            final bool strokeFirst = (bmByte & 0x80) != 0;
             final double boxHeight =
                 (bmByte & 0x10) != 0 ? buf.getFloat32() : 0.0;
             final int runCount = buf.getVarUint();
@@ -1521,6 +1525,7 @@ final class VectorAnimationsCodec {
                 final int runFlags = buf.getUint8();
                 final bool rItalic = (runFlags & 0x01) != 0;
                 final bool hasExtraFills = (runFlags & 0x02) != 0;
+                final bool rStrokeFirst = (runFlags & 0x04) != 0;
                 final double rLetterSpacing = buf.getFloat32();
                 final int rFillPaintId = buf.getUint16();
                 final int rStrokePaintId = buf.getUint16();
@@ -1547,12 +1552,20 @@ final class VectorAnimationsCodec {
                   fillPaintId: rFillPaintId,
                   strokePaintId: rStrokePaintId,
                   blurSigma: rBlurSigma,
+                  strokeFirst: rStrokeFirst,
                   extraFillPaintIds: extraFillPids,
                   extraFillBlurSigmas: extraFillBlurs,
                 );
               },
             );
-            return (baselineMode, verticalAlign, overflow, boxHeight, runs);
+            return (
+              baselineMode,
+              verticalAlign,
+              overflow,
+              boxHeight,
+              strokeFirst,
+              runs,
+            );
           });
           if (textConfigs.isNotEmpty) {
             textConfigs = List<TextConfigData>.generate(textConfigs.length, (
@@ -1565,6 +1578,7 @@ final class VectorAnimationsCodec {
                 int vAlign,
                 int overflow,
                 double boxH,
+                bool strokeFirst,
                 List<TextRunData> runs,
               ) = extras[i];
               return TextConfigData(
@@ -1583,6 +1597,7 @@ final class VectorAnimationsCodec {
                 verticalAlign: vAlign,
                 baselineMode: bm,
                 overflow: overflow,
+                strokeFirst: strokeFirst,
                 runs: runs,
               );
             });

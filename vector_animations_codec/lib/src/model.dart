@@ -542,6 +542,7 @@ final class TextRunData {
     this.blurSigma = 0.0,
     this.extraFillPaintIds = const <int>[],
     this.extraFillBlurSigmas = const <double>[],
+    this.strokeFirst = false,
   });
 
   /// String table index for this run's substring.
@@ -576,6 +577,9 @@ final class TextRunData {
 
   /// Per-extra-fill Gaussian blur sigmas aligned with [extraFillPaintIds].
   final List<double> extraFillBlurSigmas;
+
+  /// Whether stroke is painted behind fill (`SVG paint-order: stroke`).
+  final bool strokeFirst;
 }
 
 /// Text configuration resource.
@@ -598,6 +602,7 @@ final class TextConfigData {
     this.verticalAlign = 0,
     this.baselineMode = 0,
     this.overflow = 0,
+    this.strokeFirst = false,
     this.runs = const <TextRunData>[],
   });
 
@@ -645,6 +650,9 @@ final class TextConfigData {
 
   /// Vertical baseline convention (`0` = Lottie `-fontSize`, `1` = Rive top-origin).
   final int baselineMode;
+
+  /// Whether stroke is painted behind fill (`SVG paint-order: stroke`).
+  final bool strokeFirst;
 
   /// Optional ordered styled runs for multi-style text.
   final List<TextRunData> runs;

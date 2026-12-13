@@ -610,5 +610,48 @@ void main() {
       expect(my, closeTo(10.0, 1e-3));
       expect(mMid[0], closeTo(math.cos(math.pi / 4), 1e-3));
     });
+
+    test(
+        '<text> and <tspan> honor paint-order attribute, inline CSS style, and <g> inheritance',
+        () {
+      const String svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+  <text id="tDefault" x="10" y="30" fill="#ffffff" stroke="#45b4e2" stroke-width="6">Default</text>
+  <text id="tAttr" x="10" y="60" fill="#ffffff" stroke="#45b4e2" stroke-width="6" paint-order="stroke">Attr</text>
+  <text id="tStyle" x="10" y="90" fill="#ffffff" stroke="#45b4e2" stroke-width="6" style="paint-order: stroke fill">Style</text>
+  <g paint-order="stroke">
+    <text id="tInherited" x="10" y="120" fill="#ffffff" stroke="#45b4e2" stroke-width="6">Inherited</text>
+  </g>
+  <text id="tTspan" x="10" y="150" fill="#ffffff" stroke="#45b4e2" stroke-width="6">
+    Normal <tspan paint-order="stroke">StrokeFirst</tspan>
+  </text>
+  <text id="tTspanOverride" x="10" y="180" fill="#ffffff" stroke="#45b4e2" stroke-width="6" paint-order="stroke">
+    ParentStroke <tspan paint-order="fill">ChildFill</tspan>
+  </text>
+</svg>
+''';
+      final IrDocument doc = frontend.compile(svg);
+      IrTextConfig textConfigFor(String name) {
+        final IrNode node = doc.compositions.first.nodes
+            .firstWhere((IrNode n) => n.name == name);
+        return doc.textConfigs[node.textConfigId!];
+      }
+
+      expect(textConfigFor('tDefault').strokeFirst, isFalse);
+      expect(textConfigFor('tAttr').strokeFirst, isTrue);
+      expect(textConfigFor('tStyle').strokeFirst, isTrue);
+      expect(textConfigFor('tInherited').strokeFirst, isTrue);
+
+      final IrTextConfig tspanCfg = textConfigFor('tTspan');
+      expect(tspanCfg.runs, hasLength(2));
+      expect(tspanCfg.runs[0].strokeFirst, isFalse);
+      expect(tspanCfg.runs[1].strokeFirst, isTrue);
+
+      final IrTextConfig overrideCfg = textConfigFor('tTspanOverride');
+      expect(overrideCfg.runs, hasLength(2));
+      expect(overrideCfg.strokeFirst, isTrue);
+      expect(overrideCfg.runs[0].strokeFirst, isTrue);
+      expect(overrideCfg.runs[1].strokeFirst, isFalse);
+    });
   });
 }

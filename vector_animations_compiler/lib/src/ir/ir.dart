@@ -680,6 +680,7 @@ final class IrTextRun {
     this.fillPaintId,
     this.strokePaintId,
     this.blurSigma = 0.0,
+    this.strokeFirst = false,
     List<int>? extraFillPaintIds,
     List<double>? extraFillBlurSigmas,
   })  : extraFillPaintIds = extraFillPaintIds ?? <int>[],
@@ -712,6 +713,9 @@ final class IrTextRun {
   /// Optional Gaussian blur sigma (e.g. Rive feathered text fill).
   double blurSigma;
 
+  /// Whether stroke is painted behind fill (`SVG paint-order: stroke`).
+  bool strokeFirst;
+
   /// Additional stacked fill paint IDs for multi-fill Rive `TextStyle`s.
   final List<int> extraFillPaintIds;
 
@@ -738,6 +742,7 @@ final class IrTextConfig {
     this.verticalAlign = 0,
     this.baselineMode = 0,
     this.overflow = 0,
+    this.strokeFirst = false,
     List<IrTextRun>? runs,
   }) : runs = runs ?? <IrTextRun>[];
 
@@ -785,6 +790,9 @@ final class IrTextConfig {
 
   /// Vertical baseline mode (`0` = Lottie `-fontSize`, `1` = Rive top-origin).
   int baselineMode;
+
+  /// Whether stroke is painted behind fill (`SVG paint-order: stroke`).
+  bool strokeFirst;
 
   /// Optional ordered styled runs for multi-style text.
   List<IrTextRun> runs;

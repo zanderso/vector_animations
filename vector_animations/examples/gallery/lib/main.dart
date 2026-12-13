@@ -71,7 +71,8 @@ final class _CatalogItem {
   bool get hasDotdart => _dotdartBuilders.containsKey(key);
 
   String get sourceAsset => 'assets/$key.$ext';
-  String vanimAsset(OptimizationGoal goal) => 'assets/${key}_${goal.name}.vanim';
+  String vanimAsset(OptimizationGoal goal) =>
+      'assets/${key}_${goal.name}.vanim';
   String get vgpuAsset => 'assets/$key.vgpu';
 }
 
@@ -84,19 +85,79 @@ typedef _DotdartWidgetBuilder = Widget Function({
 
 final Map<String, _DotdartWidgetBuilder> _dotdartBuilders =
     <String, _DotdartWidgetBuilder>{
-  'lottie_job_cards': ({double? width, double? height, double? progress, LottiePlayback playback = LottiePlayback.loop}) =>
-      $DotdartLotties.lottieJobCards(width: width, height: height, progress: progress, playback: playback),
-  'complex_lottie': ({double? width, double? height, double? progress, LottiePlayback playback = LottiePlayback.loop}) =>
-      $DotdartLotties.complexLottie(width: width, height: height, progress: progress, playback: playback),
-  'lottie_nested_paints': ({double? width, double? height, double? progress, LottiePlayback playback = LottiePlayback.loop}) =>
-      $DotdartLotties.lottieNestedPaints(width: width, height: height, progress: progress, playback: playback),
-  'lottie_2parents_matte': ({double? width, double? height, double? progress, LottiePlayback playback = LottiePlayback.loop}) =>
-      $DotdartLotties.lottie2parentsMatte(width: width, height: height, progress: progress, playback: playback),
-  'lottie_animated_trim': ({double? width, double? height, double? progress, LottiePlayback playback = LottiePlayback.loop}) =>
-      $DotdartLotties.lottieAnimatedTrim(width: width, height: height, progress: progress, playback: playback),
-  'lottie_tent': ({double? width, double? height, double? progress, LottiePlayback playback = LottiePlayback.loop}) =>
-      $DotdartLotties.lottieTent(width: width, height: height, progress: progress, playback: playback),
-};
+      'lottie_job_cards':
+          ({
+            double? width,
+            double? height,
+            double? progress,
+            LottiePlayback playback = LottiePlayback.loop,
+          }) => $DotdartLotties.lottieJobCards(
+            width: width,
+            height: height,
+            progress: progress,
+            playback: playback,
+          ),
+      'complex_lottie':
+          ({
+            double? width,
+            double? height,
+            double? progress,
+            LottiePlayback playback = LottiePlayback.loop,
+          }) => $DotdartLotties.complexLottie(
+            width: width,
+            height: height,
+            progress: progress,
+            playback: playback,
+          ),
+      'lottie_nested_paints':
+          ({
+            double? width,
+            double? height,
+            double? progress,
+            LottiePlayback playback = LottiePlayback.loop,
+          }) => $DotdartLotties.lottieNestedPaints(
+            width: width,
+            height: height,
+            progress: progress,
+            playback: playback,
+          ),
+      'lottie_2parents_matte':
+          ({
+            double? width,
+            double? height,
+            double? progress,
+            LottiePlayback playback = LottiePlayback.loop,
+          }) => $DotdartLotties.lottie2parentsMatte(
+            width: width,
+            height: height,
+            progress: progress,
+            playback: playback,
+          ),
+      'lottie_animated_trim':
+          ({
+            double? width,
+            double? height,
+            double? progress,
+            LottiePlayback playback = LottiePlayback.loop,
+          }) => $DotdartLotties.lottieAnimatedTrim(
+            width: width,
+            height: height,
+            progress: progress,
+            playback: playback,
+          ),
+      'lottie_tent':
+          ({
+            double? width,
+            double? height,
+            double? progress,
+            LottiePlayback playback = LottiePlayback.loop,
+          }) => $DotdartLotties.lottieTent(
+            width: width,
+            height: height,
+            progress: progress,
+            playback: playback,
+          ),
+    };
 
 Widget _buildDotdartPreview(
   _CatalogItem item, {
@@ -152,7 +213,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive: Rocket',
-    features: 'ClippingShape mask, rounded-corner StraightVertex morphs, gradients',
+    features:
+        'ClippingShape mask, rounded-corner StraightVertex morphs, gradients',
     glslShader: ('shaders/rive_rocket.frag', 60.0, 1000),
   ),
   _CatalogItem(
@@ -160,7 +222,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive: Liquid Download',
-    features: 'Cubic morph waves, TrimPath strokes, multi-track progress timeline',
+    features:
+        'Cubic morph waves, TrimPath strokes, multi-track progress timeline',
   ),
   _CatalogItem(
     key: 'rive_rating',
@@ -197,14 +260,16 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive: Skins Demo',
-    features: 'Production Rive character with skin variants, layered fills & strokes',
+    features:
+        'Production Rive character with skin variants, layered fills & strokes',
   ),
   _CatalogItem(
     key: 'rive_url_event_button',
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive: URL Event Button',
-    features: 'Interactive Rive UI button with rounded geometry, strokes & timeline',
+    features:
+        'Interactive Rive UI button with rounded geometry, strokes & timeline',
   ),
   // Lottie (.json) — 17 examples (including dotdart CustomPainter comparisons!)
   _CatalogItem(
@@ -235,14 +300,16 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.lottie,
     ext: 'json',
     title: 'Lottie: 2-Parent Matte [dotdart]',
-    features: '2.5 KB parented alpha track matte, dotdart CustomPainter comparison',
+    features:
+        '2.5 KB parented alpha track matte, dotdart CustomPainter comparison',
   ),
   _CatalogItem(
     key: 'lottie_animated_trim',
     format: _AssetFormat.lottie,
     ext: 'json',
     title: 'Lottie: Animated Trim [dotdart]',
-    features: '7.8 KB animated TrimPath strokes, dotdart CustomPainter comparison',
+    features:
+        '7.8 KB animated TrimPath strokes, dotdart CustomPainter comparison',
     glslShader: ('shaders/lottie_animated_trim.frag', 48.0, 2000),
   ),
   _CatalogItem(
@@ -317,7 +384,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.lottie,
     ext: 'json',
     title: 'Lottie: Brain',
-    features: '13 masked TrimPath stroke reveal layers with staggered keyframes',
+    features:
+        '13 masked TrimPath stroke reveal layers with staggered keyframes',
   ),
   _CatalogItem(
     key: 'lottie_ellipse_direction',
@@ -349,7 +417,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Porsche [Stress]',
-    features: '167 KB real-world SVGA, 67 sprites, embedded PNGs, animated clipPaths',
+    features:
+        '167 KB real-world SVGA, 67 sprites, embedded PNGs, animated clipPaths',
   ),
   _CatalogItem(
     key: 'svga_empty_state',
@@ -363,7 +432,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Pin Jump [Stress]',
-    features: 'Real-world vector SVGA, per-frame path morphing & fill color changes',
+    features:
+        'Real-world vector SVGA, per-frame path morphing & fill color changes',
     glslShader: ('shaders/svga_pin_jump.frag', 93.0, 3100),
   ),
   _CatalogItem(
@@ -371,7 +441,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Clips & Dashes',
-    features: 'clipPath diamond mask, sliding stripes, animated dashed border, blink',
+    features:
+        'clipPath diamond mask, sliding stripes, animated dashed border, blink',
     glslShader: ('shaders/svga_clips_dashes.frag', 30.0, 1000),
   ),
   _CatalogItem(
@@ -379,7 +450,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Embedded Bitmaps',
-    features: 'Embedded RGBA PNG sprite composited with rotating vector dashed ring',
+    features:
+        'Embedded RGBA PNG sprite composited with rotating vector dashed ring',
   ),
   _CatalogItem(
     key: 'svga_paths_keep',
@@ -402,21 +474,24 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Angel [Stress]',
-    features: '210 KB real-world SVGA, layered bitmap sprites & affine transforms',
+    features:
+        '210 KB real-world SVGA, layered bitmap sprites & affine transforms',
   ),
   _CatalogItem(
     key: 'svga_audio_biling',
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Audio Biling',
-    features: '16 KB real-world SVGA audio equalizer & sparkle sprite animation',
+    features:
+        '16 KB real-world SVGA audio equalizer & sparkle sprite animation',
   ),
   _CatalogItem(
     key: 'svga_hamburger_arrow',
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Hamburger Arrow',
-    features: 'Vector SVGA morphing hamburger menu icon to back-arrow transition',
+    features:
+        'Vector SVGA morphing hamburger menu icon to back-arrow transition',
     glslShader: ('shaders/svga_hamburger_arrow.frag', 180.0, 6000),
   ),
   _CatalogItem(
@@ -424,7 +499,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Heartbeat [Stress]',
-    features: '124 KB real-world SVGA with pulsing bitmap/vector sprites & fades',
+    features:
+        '124 KB real-world SVGA with pulsing bitmap/vector sprites & fades',
   ),
   // Animated SVG (SMIL .svg) — 11 examples
   _CatalogItem(
@@ -441,7 +517,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svg,
     ext: 'svg',
     title: 'SVG: Ball Triangle [Stress]',
-    features: 'Real SamHerbert SVG-Loader, root <svg stroke>, animated cx/cy circles',
+    features:
+        'Real SamHerbert SVG-Loader, root <svg stroke>, animated cx/cy circles',
     svgCycleSeconds: 2.2,
     glslShader: ('shaders/svg_ball_triangle.frag', 132.0, 2200),
   ),
@@ -468,7 +545,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svg,
     ext: 'svg',
     title: 'SVG: Defs, Clips & Set',
-    features: '<defs>/<use> symbols, <clipPath>, userSpaceOnUse, <set>, evenodd arcs',
+    features:
+        '<defs>/<use> symbols, <clipPath>, userSpaceOnUse, <set>, evenodd arcs',
     svgCycleSeconds: 2.0,
     glslShader: ('shaders/svg_defs_clips_set.frag', 120.0, 2000),
   ),
@@ -495,7 +573,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svg,
     ext: 'svg',
     title: 'SVG: Pulsing Hearts',
-    features: 'SamHerbert SVG-Loader, staggered fill-opacity <animate> heart paths',
+    features:
+        'SamHerbert SVG-Loader, staggered fill-opacity <animate> heart paths',
     svgCycleSeconds: 2.1,
     glslShader: ('shaders/svg_hearts.frag', 126.0, 2100),
   ),
@@ -827,14 +906,16 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.lottie,
     ext: 'json',
     title: 'Lottie: Time-Stretch (Envelope)',
-    features: 'H-LOT-1 precomp time-stretch (sr != 1) lowered to timeRemap track',
+    features:
+        'H-LOT-1 precomp time-stretch (sr != 1) lowered to timeRemap track',
   ),
   _CatalogItem(
     key: 'lottie_fractional_fps',
     format: _AssetFormat.lottie,
     ext: 'json',
     title: 'Lottie: Low / Fractional FPS',
-    features: 'Non-standard frame-rate handling (3 fps) across VANIM, GPU & GLSL',
+    features:
+        'Non-standard frame-rate handling (3 fps) across VANIM, GPU & GLSL',
     glslShader: ('shaders/lottie_fractional_fps.frag', 3.0, 1000),
   ),
   _CatalogItem(
@@ -849,7 +930,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.lottie,
     ext: 'json',
     title: 'Lottie: Animated Repeater Offset',
-    features: 'AnimatedProperty.repeaterOffset driving repeated transform copies',
+    features:
+        'AnimatedProperty.repeaterOffset driving repeated transform copies',
   ),
   _CatalogItem(
     key: 'lottie_star_skew',
@@ -879,8 +961,7 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive: Deformable UV Mesh',
-    features:
-        'H-RIV-3 out-of-band ImageAsset + 290-vertex skeletal deformable UV triangle Mesh (drawVertices & GPU)',
+    features: 'H-RIV-3 out-of-band ImageAsset + 290-vertex skeletal deformable UV triangle Mesh (drawVertices & GPU)',
   ),
   _CatalogItem(
     key: 'rive_embedded_image',
@@ -965,7 +1046,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive Marketplace: Character Selection Menu',
-    features: '9 artboards, 9 SMs, ViewModel, 24 images, 3 fonts, interactive menu',
+    features:
+        '9 artboards, 9 SMs, ViewModel, 24 images, 3 fonts, interactive menu',
   ),
   _CatalogItem(
     key: 'rive_mp_maasai_inspired_event_hero_banner_concept',
@@ -1000,7 +1082,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive Marketplace: Kuzu Kuzu Mee',
-    features: '6 artboards, 6 SMs, ViewModel, embedded font, character animation',
+    features:
+        '6 artboards, 6 SMs, ViewModel, embedded font, character animation',
   ),
   _CatalogItem(
     key: 'rive_mp_interactive_character_follow',
@@ -1028,14 +1111,16 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive Marketplace: Sobo',
-    features: '13 artboards, 20 SMs, ViewModel, embedded font, multi-state character',
+    features:
+        '13 artboards, 20 SMs, ViewModel, embedded font, multi-state character',
   ),
   _CatalogItem(
     key: 'rive_mp_jazz_manouche_character',
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive Marketplace: Jazz Manouche Character',
-    features: '1 artboard, 1 SM, ViewModel, 2 fonts, expressive rigged musician',
+    features:
+        '1 artboard, 1 SM, ViewModel, 2 fonts, expressive rigged musician',
   ),
   // SVGA Grouped Multi-Sprite Matte & Dashed Morphed Strokes — E-PROM-15
   _CatalogItem(
@@ -1057,7 +1142,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Walkthrough (Dashed Morph)',
-    features: 'H-GPU-4 dashed strokes on morphed paths across VANIM & Flutter GPU',
+    features:
+        'H-GPU-4 dashed strokes on morphed paths across VANIM & Flutter GPU',
   ),
   // Animated SVG Mask/Pattern/Text/CSS & SMIL Syncbase/DashArray — E-PROM-16, 17
   _CatalogItem(
@@ -1140,8 +1226,7 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svg,
     ext: 'svg',
     title: 'SVG (CSS): Doraemon Tea (Qwen-SVG)',
-    features:
-        'CSS @keyframes d: path() contour morphing, steps(1,end) expression swaps, transforms & subtitles',
+    features: 'CSS @keyframes d: path() contour morphing, steps(1,end) expression swaps, transforms & subtitles',
     svgCycleSeconds: 4.4,
   ),
   _CatalogItem(
@@ -1149,9 +1234,16 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svg,
     ext: 'svg',
     title: 'SVG (CSS): Butterflies in Garden (Qwen-SVG)',
-    features:
-        'Multi-layer CSS @keyframes flight paths, wing scaleX flapping, <use> defs & gradients',
+    features: 'Multi-layer CSS @keyframes flight paths, wing scaleX flapping, <use> defs & gradients',
     svgCycleSeconds: 5.0,
+  ),
+  _CatalogItem(
+    key: 'qwen_spring_dawn',
+    format: _AssetFormat.svg,
+    ext: 'svg',
+    title: 'SVG (Qwen): Spring Dawn',
+    features: 'Qwen-SVG cursive calligraphy scroll, gradients, custom seal & quadratic Bézier glyph paths',
+    svgCycleSeconds: 2.0,
   ),
 ];
 
@@ -1192,12 +1284,12 @@ Future<void> main(List<String> args) async {
     }
   }
 
-  const MethodChannel benchChannel =
-      MethodChannel('vector_animations_example/bench');
+  const MethodChannel benchChannel = MethodChannel(
+    'vector_animations_example/bench',
+  );
   if ((singleTarget == null || singleTarget.isEmpty) && Platform.isAndroid) {
     try {
-      singleTarget =
-          await benchChannel.invokeMethod<String>('getBenchSingle');
+      singleTarget = await benchChannel.invokeMethod<String>('getBenchSingle');
     } catch (_) {
       // Running in unit/widget test or platform without channel.
     }
@@ -1205,8 +1297,9 @@ Future<void> main(List<String> args) async {
 
   if (singleTarget != null && singleTarget.isNotEmpty) {
     try {
-      final BenchmarkRow row =
-          await DesktopBenchmarkSuite.runSingle(singleTarget);
+      final BenchmarkRow row = await DesktopBenchmarkSuite.runSingle(
+        singleTarget,
+      );
       final String payload = jsonEncode(row.toJson());
       // ignore: avoid_print
       print('<<<BENCH_ROW_START>>>');
@@ -1404,9 +1497,12 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     }
     final double b = buildSum / timings.length;
     final double r = rasterSum / timings.length;
-    final double nextB = _avgBuildMs == null ? b : (_avgBuildMs! * 0.7 + b * 0.3);
-    final double nextR =
-        _avgRasterMs == null ? r : (_avgRasterMs! * 0.7 + r * 0.3);
+    final double nextB = _avgBuildMs == null
+        ? b
+        : (_avgBuildMs! * 0.7 + b * 0.3);
+    final double nextR = _avgRasterMs == null
+        ? r
+        : (_avgRasterMs! * 0.7 + r * 0.3);
     if ((_avgBuildMs == null || (nextB - _avgBuildMs!).abs() > 0.2) ||
         (_avgRasterMs == null || (nextR - _avgRasterMs!).abs() > 0.2)) {
       setState(() {
@@ -1444,8 +1540,11 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   }
 
   static const Map<String, (String assetPath, String nodeKey)>
-      _kOutOfBandRiveTextures = <String, (String, String)>{
-    'rive_mesh_ball_elements': ('assets/mesh_ball_basketball.png', 'Bubble.png'),
+  _kOutOfBandRiveTextures = <String, (String, String)>{
+    'rive_mesh_ball_elements': (
+      'assets/mesh_ball_basketball.png',
+      'Bubble.png',
+    ),
     'rive_out_of_band_image': ('assets/rive_clip_photo.png', '133-500x500.jpg'),
   };
 
@@ -1456,14 +1555,17 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     final ProceduralOverrideSwatch? cached = _outOfBandSwatches[itemKey];
     if (cached != null) return cached;
     final ByteData bd = await rootBundle.load(assetPath);
-    final Uint8List pngBytes =
-        bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+    final Uint8List pngBytes = bd.buffer.asUint8List(
+      bd.offsetInBytes,
+      bd.lengthInBytes,
+    );
     final ui.Codec codec = await ui.instantiateImageCodec(pngBytes);
     final ui.FrameInfo fi = await codec.getNextFrame();
     final ui.Image img = fi.image;
     codec.dispose();
-    final ByteData? rgbaBd =
-        await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final ByteData? rgbaBd = await img.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
     final ProceduralOverrideSwatch swatch = ProceduralOverrideSwatch(
       image: img,
       rgba: rgbaBd!.buffer.asUint8List(),
@@ -1482,8 +1584,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     final (String assetPath, String nodeKey)? spec =
         _kOutOfBandRiveTextures[item.key];
     if (spec == null) return;
-    final ProceduralOverrideSwatch swatch =
-        await _ensureOutOfBandSwatch(item.key, spec.$1);
+    final ProceduralOverrideSwatch swatch = await _ensureOutOfBandSwatch(
+      item.key,
+      spec.$1,
+    );
     if (!mounted || _selectedItem.key != item.key) return;
     _controller.setImage(spec.$2, swatch.image);
   }
@@ -1532,8 +1636,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     Uint8List? bytes = _themedVanimCache[cacheKey];
     if (bytes == null) {
       final ByteData bd = await rootBundle.load(_selectedItem.sourceAsset);
-      final Uint8List raw =
-          bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+      final Uint8List raw = bd.buffer.asUint8List(
+        bd.offsetInBytes,
+        bd.lengthInBytes,
+      );
       bytes = const VectorAnimationCompiler()
           .compileBytes(
             raw,
@@ -1670,10 +1776,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
 
   final GlobalKey _vanimDriverKey = GlobalKey();
 
-  Widget _buildVanimDriverWidget(
-    _CatalogItem item, {
-    required double size,
-  }) {
+  Widget _buildVanimDriverWidget(_CatalogItem item, {required double size}) {
     final String vanimPath = item.vanimAsset(_selectedGoal);
     final Uint8List? themed = _themedVanimBytes;
     return themed != null
@@ -1711,8 +1814,9 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
 
   bool _isGridImplSelected(_CatalogItem item, _ShowcaseViewMode mode) {
     final List<_ShowcaseViewMode> avail = _availableGridImplementations(item);
-    final bool anySelected =
-        avail.any((_ShowcaseViewMode m) => _gridImplementations.contains(m));
+    final bool anySelected = avail.any(
+      (_ShowcaseViewMode m) => _gridImplementations.contains(m),
+    );
     if (!anySelected) return true;
     return _gridImplementations.contains(mode);
   }
@@ -1827,11 +1931,15 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                 final bool showRightSmPanel = _controller.isStateMachineActive;
                 final double maxSmWidth = math.max(
                   200.0,
-                  (constraints.maxWidth - 32.0 - 310.0 - 360.0)
-                      .clamp(200.0, 620.0),
+                  (constraints.maxWidth - 32.0 - 310.0 - 360.0).clamp(
+                    200.0,
+                    620.0,
+                  ),
                 );
-                final double effectiveSmWidth =
-                    _smPanelWidth.clamp(180.0, maxSmWidth);
+                final double effectiveSmWidth = _smPanelWidth.clamp(
+                  180.0,
+                  maxSmWidth,
+                );
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -1903,8 +2011,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
         behavior: HitTestBehavior.translucent,
         onHorizontalDragUpdate: (DragUpdateDetails details) {
           setState(() {
-            _smPanelWidth =
-                (_smPanelWidth - details.delta.dx).clamp(180.0, maxWidth);
+            _smPanelWidth = (_smPanelWidth - details.delta.dx).clamp(
+              180.0,
+              maxWidth,
+            );
           });
         },
         child: SizedBox(
@@ -1968,8 +2078,9 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                       if (data == null || !_controller.isStateMachineActive) {
                         return const SizedBox.shrink();
                       }
-                      final List<String> joysticks =
-                          _extractJoystickNames(data);
+                      final List<String> joysticks = _extractJoystickNames(
+                        data,
+                      );
                       if (joysticks.isEmpty) return const SizedBox.shrink();
                       return Padding(
                         padding: const EdgeInsets.only(top: 10),
@@ -1980,9 +2091,11 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                             for (final String jName in joysticks) ...<Widget>[
                               JoystickControlPad(
                                 name: jName,
-                                x: _controller.getNumberInput('${jName}_x') ??
+                                x:
+                                    _controller.getNumberInput('${jName}_x') ??
                                     0.0,
-                                y: _controller.getNumberInput('${jName}_y') ??
+                                y:
+                                    _controller.getNumberInput('${jName}_y') ??
                                     0.0,
                                 onChanged: (double x, double y) =>
                                     _controller.setJoystickInput(jName, x, y),
@@ -1995,9 +2108,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                     },
                   ),
                   ListenableBuilder(
-                    listenable: Listenable.merge(
-                      <Listenable>[_controller, _canonicalVmNotifier],
-                    ),
+                    listenable: Listenable.merge(<Listenable>[
+                      _controller,
+                      _canonicalVmNotifier,
+                    ]),
                     builder: (BuildContext context, _) {
                       final _CanonicalVmBinding? vmBinding =
                           _canonicalVmNotifier.value;
@@ -2063,13 +2177,13 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
             child: Text(
               fmt.label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),
           ),
-          for (final _CatalogItem item
-              in _allTestInputs.where((_CatalogItem c) => c.format == fmt))
+          for (final _CatalogItem item in _allTestInputs.where(
+            (_CatalogItem c) => c.format == fmt,
+          ))
             Card(
               margin: const EdgeInsets.symmetric(vertical: 3),
               color: _selectedItem.key == item.key
@@ -2111,8 +2225,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   }
 
   Widget _buildCompactItemPickerBar() {
-    final int idx = _allTestInputs
-            .indexWhere((_CatalogItem c) => c.key == _selectedItem.key) +
+    final int idx =
+        _allTestInputs.indexWhere(
+          (_CatalogItem c) => c.key == _selectedItem.key,
+        ) +
         1;
     return Card(
       margin: EdgeInsets.zero,
@@ -2188,8 +2304,8 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
             final List<_CatalogItem> items = sheetFilter == null
                 ? _allTestInputs
                 : _allTestInputs
-                    .where((_CatalogItem c) => c.format == sheetFilter)
-                    .toList();
+                      .where((_CatalogItem c) => c.format == sheetFilter)
+                      .toList();
             return DraggableScrollableSheet(
               initialChildSize: 0.75,
               minChildSize: 0.45,
@@ -2338,25 +2454,32 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
         }
         if (clips.isEmpty && data.animations.isNotEmpty) {
           for (int i = 0; i < data.animations.length; i++) {
-            clips.add((i, data.stringAt(data.animations[i].nameId) ?? 'Clip $i'));
+            clips.add((
+              i,
+              data.stringAt(data.animations[i].nameId) ?? 'Clip $i',
+            ));
           }
         }
-        final List<(String, int)> imageEntries =
-            _extractImageOverrideEntries(data);
+        final List<(String, int)> imageEntries = _extractImageOverrideEntries(
+          data,
+        );
 
         final List<String> dotThemes = _selectedItem.dotLottieThemes;
-        final bool hasAnyControl = compNames.length > 1 ||
+        final bool hasAnyControl =
+            compNames.length > 1 ||
             smNames.isNotEmpty ||
             clips.length > 1 ||
             imageEntries.isNotEmpty ||
             dotThemes.isNotEmpty;
         if (!hasAnyControl) return const SizedBox.shrink();
 
-        final int activeOverrideCount = _controller.hiddenNodeNames.length +
+        final int activeOverrideCount =
+            _controller.hiddenNodeNames.length +
             _controller.imageOverrides.length;
-        final int activeClipVal = clips.any(
-          ((int, String) e) => e.$1 == _controller.activeAnimationIndex,
-        )
+        final int activeClipVal =
+            clips.any(
+              ((int, String) e) => e.$1 == _controller.activeAnimationIndex,
+            )
             ? _controller.activeAnimationIndex
             : clips.first.$1;
 
@@ -2428,8 +2551,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                     ),
                     if (_controller.isStateMachineActive &&
                         smNames
-                                .where((String n) =>
-                                    !n.startsWith('__nested_simple_'))
+                                .where(
+                                  (String n) =>
+                                      !n.startsWith('__nested_simple_'),
+                                )
                                 .length >
                             1) ...<Widget>[
                       const SizedBox(width: 6),
@@ -2553,9 +2678,11 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   }
 
   Widget _buildOverridesBar(List<(String key, int imageId)> entries) {
-    final List<(String, int)> capped =
-        entries.length > 24 ? entries.sublist(0, 24) : entries;
-    final bool hasActive = _controller.hiddenNodeNames.isNotEmpty ||
+    final List<(String, int)> capped = entries.length > 24
+        ? entries.sublist(0, 24)
+        : entries;
+    final bool hasActive =
+        _controller.hiddenNodeNames.isNotEmpty ||
         _controller.imageOverrides.isNotEmpty;
     return Card(
       margin: EdgeInsets.zero,
@@ -2581,11 +2708,14 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
               for (final (String key, int _) in capped) ...<Widget>[
                 Container(
                   margin: const EdgeInsets.only(right: 6),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
-                    color:
-                        Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -2607,8 +2737,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                         iconSize: 16,
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.all(2),
-                        constraints:
-                            const BoxConstraints(minWidth: 26, minHeight: 26),
+                        constraints: const BoxConstraints(
+                          minWidth: 26,
+                          minHeight: 26,
+                        ),
                         icon: Icon(
                           _controller.hiddenNodeNames.contains(key)
                               ? Icons.visibility_off
@@ -2630,8 +2762,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                         iconSize: 16,
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.all(2),
-                        constraints:
-                            const BoxConstraints(minWidth: 26, minHeight: 26),
+                        constraints: const BoxConstraints(
+                          minWidth: 26,
+                          minHeight: 26,
+                        ),
                         icon: Icon(
                           Icons.swap_horiz,
                           color: _controller.imageOverrides.containsKey(key)
@@ -2651,10 +2785,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildStressGridStage(
-    _CatalogItem item, {
-    required double cellSide,
-  }) {
+  Widget _buildStressGridStage(_CatalogItem item, {required double cellSide}) {
     final int count = _stressGridCount;
     final int cols = count >= 16 ? 4 : 2;
     final String vanimPath = item.vanimAsset(_selectedGoal);
@@ -2662,47 +2793,49 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
 
     Widget buildCell(int idx) {
       return switch (_viewMode) {
-        _ShowcaseViewMode.vanim => idx == 0
-            ? _buildVanimDriverWidget(item, size: cellSide)
-            : VectorAnimation.asset(
-                vanimPath,
-                key: ValueKey<String>(
-                  'stress_vanim_${idx}_${item.key}_${_selectedGoal.name}_$_enableStaticCache',
+        _ShowcaseViewMode.vanim =>
+          idx == 0
+              ? _buildVanimDriverWidget(item, size: cellSide)
+              : VectorAnimation.asset(
+                  vanimPath,
+                  key: ValueKey<String>(
+                    'stress_vanim_${idx}_${item.key}_${_selectedGoal.name}_$_enableStaticCache',
+                  ),
+                  autoPlay: _controller.isPlaying,
+                  enableStaticSubtreeCaching: _enableStaticCache,
+                  width: cellSide,
+                  height: cellSide,
+                  fit: BoxFit.contain,
                 ),
-                autoPlay: _controller.isPlaying,
-                enableStaticSubtreeCaching: _enableStaticCache,
-                width: cellSide,
-                height: cellSide,
-                fit: BoxFit.contain,
-              ),
         _ShowcaseViewMode.canonical => _buildCanonicalWidget(
-            item,
-            size: cellSide,
-            syncController: _controller,
-          ),
+          item,
+          size: cellSide,
+          syncController: _controller,
+        ),
         _ShowcaseViewMode.flutterGpu => _FlutterGpuPreview(
-            key: ValueKey<String>('stress_vgpu_${idx}_${item.key}'),
-            assetPath: item.vgpuAsset,
-            size: cellSide,
-            syncController: _controller,
-            overrideSwatch: _outOfBandSwatches[item.key] ?? _overrideSwatch,
-          ),
-        _ShowcaseViewMode.glsl => glsl != null
-            ? VectorAnimationShader.asset(
-                glsl.$1,
-                key: ValueKey<String>('stress_glsl_${idx}_${glsl.$1}'),
-                controller: _controller,
-                outPoint: glsl.$2,
-                duration: Duration(milliseconds: glsl.$3),
-                width: cellSide,
-                height: cellSide,
-              )
-            : const SizedBox.shrink(),
+          key: ValueKey<String>('stress_vgpu_${idx}_${item.key}'),
+          assetPath: item.vgpuAsset,
+          size: cellSide,
+          syncController: _controller,
+          overrideSwatch: _outOfBandSwatches[item.key] ?? _overrideSwatch,
+        ),
+        _ShowcaseViewMode.glsl =>
+          glsl != null
+              ? VectorAnimationShader.asset(
+                  glsl.$1,
+                  key: ValueKey<String>('stress_glsl_${idx}_${glsl.$1}'),
+                  controller: _controller,
+                  outPoint: glsl.$2,
+                  duration: Duration(milliseconds: glsl.$3),
+                  width: cellSide,
+                  height: cellSide,
+                )
+              : const SizedBox.shrink(),
         _ShowcaseViewMode.dotdart => _buildDotdartPreview(
-            item,
-            size: cellSide,
-            syncController: _controller,
-          ),
+          item,
+          size: cellSide,
+          syncController: _controller,
+        ),
         _ShowcaseViewMode.all => const SizedBox.shrink(),
       };
     }
@@ -2724,10 +2857,8 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
             mainAxisSpacing: 6,
             crossAxisSpacing: 6,
           ),
-          itemBuilder: (BuildContext context, int i) => FittedBox(
-            fit: BoxFit.contain,
-            child: buildCell(i),
-          ),
+          itemBuilder: (BuildContext context, int i) =>
+              FittedBox(fit: BoxFit.contain, child: buildCell(i)),
         ),
       ),
     );
@@ -2750,7 +2881,8 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     final List<_ShowcaseViewMode> availableGridModes =
         _availableGridImplementations(_selectedItem);
     final bool singleMode = _viewMode != _ShowcaseViewMode.all;
-    final bool isVanimVisible = _viewMode == _ShowcaseViewMode.vanim ||
+    final bool isVanimVisible =
+        _viewMode == _ShowcaseViewMode.vanim ||
         (_viewMode == _ShowcaseViewMode.all &&
             _isGridImplSelected(_selectedItem, _ShowcaseViewMode.vanim));
     final AssetSizeStats? sizeStats = _sizeCache[_selectedItem.key];
@@ -2817,10 +2949,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: <Widget>[
-                Text(
-                  'Grid:',
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
+                Text('Grid:', style: Theme.of(context).textTheme.labelMedium),
                 const SizedBox(width: 6),
                 for (final _ShowcaseViewMode mode
                     in availableGridModes) ...<Widget>[
@@ -2884,23 +3013,20 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                   stageConstraints.maxWidth,
                   stageConstraints.maxHeight - 36.0,
                 );
-                final double cellSide =
-                    ((minDim - (cols + 1) * 6.0) / cols).clamp(40.0, 220.0);
-                return _buildStressGridStage(
-                  _selectedItem,
-                  cellSide: cellSide,
-                );
+                final double cellSide = ((minDim - (cols + 1) * 6.0) / cols)
+                    .clamp(40.0, 220.0);
+                return _buildStressGridStage(_selectedItem, cellSide: cellSide);
               }
 
               final int visibleCount = singleMode
                   ? 1
                   : availableGridModes
-                      .where(
-                        (_ShowcaseViewMode m) =>
-                            _isGridImplSelected(_selectedItem, m),
-                      )
-                      .length
-                      .clamp(1, availableGridModes.length);
+                        .where(
+                          (_ShowcaseViewMode m) =>
+                              _isGridImplSelected(_selectedItem, m),
+                        )
+                        .length
+                        .clamp(1, availableGridModes.length);
               final int cols = visibleCount == 1 ? 1 : 2;
               final int rows = (visibleCount + cols - 1) ~/ cols;
               const double gap = 10.0;
@@ -2915,12 +3041,12 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
 
               final double panelSide = visibleCount == 1
                   ? math
-                          .min(
-                            stageConstraints.maxWidth,
-                            stageConstraints.maxHeight,
-                          )
-                          .clamp(120.0, 480.0) -
-                      44.0
+                            .min(
+                              stageConstraints.maxWidth,
+                              stageConstraints.maxHeight,
+                            )
+                            .clamp(120.0, 480.0) -
+                        44.0
                   : math.min(cellW - 24.0, cellH - 44.0).clamp(96.0, 460.0);
 
               final List<(String, Widget)> panels = _buildRendererPanels(
@@ -2931,8 +3057,8 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
               if (panels.length == 1) {
                 final String timingSuffix =
                     _avgBuildMs != null && _avgRasterMs != null
-                        ? ' • B ${_avgBuildMs!.toStringAsFixed(1)}ms / R ${_avgRasterMs!.toStringAsFixed(1)}ms'
-                        : '';
+                    ? ' • B ${_avgBuildMs!.toStringAsFixed(1)}ms / R ${_avgRasterMs!.toStringAsFixed(1)}ms'
+                    : '';
                 return _compareCard(
                   '${panels.first.$1}$timingSuffix',
                   panels.first.$2,
@@ -2978,9 +3104,11 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                           for (final String jName in joysticks) ...<Widget>[
                             JoystickControlPad(
                               name: jName,
-                              x: _controller.getNumberInput('${jName}_x') ??
+                              x:
+                                  _controller.getNumberInput('${jName}_x') ??
                                   0.0,
-                              y: _controller.getNumberInput('${jName}_y') ??
+                              y:
+                                  _controller.getNumberInput('${jName}_y') ??
                                   0.0,
                               onChanged: (double x, double y) =>
                                   _controller.setJoystickInput(jName, x, y),
@@ -3009,12 +3137,12 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
         ),
         if (showSmControlsInline)
           ListenableBuilder(
-            listenable: Listenable.merge(
-              <Listenable>[_controller, _canonicalVmNotifier],
-            ),
+            listenable: Listenable.merge(<Listenable>[
+              _controller,
+              _canonicalVmNotifier,
+            ]),
             builder: (BuildContext context, _) {
-              final _CanonicalVmBinding? vmBinding =
-                  _canonicalVmNotifier.value;
+              final _CanonicalVmBinding? vmBinding = _canonicalVmNotifier.value;
               if (vmBinding == null ||
                   vmBinding.props.isEmpty ||
                   !_controller.isStateMachineActive) {
@@ -3026,9 +3154,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                   key: const ValueKey<String>('vm_controls_card'),
                   margin: EdgeInsets.zero,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: compact ? 84 : 112,
-                    ),
+                    constraints: BoxConstraints(maxHeight: compact ? 84 : 112),
                     child: SingleChildScrollView(
                       padding: EdgeInsets.all(compact ? 6 : 8),
                       child: _buildViewModelControls(vmBinding),
@@ -3051,10 +3177,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            'ViewModel',
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
+          Text('ViewModel', style: Theme.of(context).textTheme.labelMedium),
           const SizedBox(height: 6),
           for (final CanonicalViewModelProp prop in binding.props) ...<Widget>[
             _buildSingleVmPropControl(binding, prop, vertical: true),
@@ -3068,10 +3191,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
-        Text(
-          'ViewModel:',
-          style: Theme.of(context).textTheme.labelMedium,
-        ),
+        Text('ViewModel:', style: Theme.of(context).textTheme.labelMedium),
         for (final CanonicalViewModelProp prop in binding.props)
           _buildSingleVmPropControl(binding, prop),
       ],
@@ -3104,8 +3224,9 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
             ? Align(alignment: Alignment.centerLeft, child: chip)
             : chip;
       case rive.DataType.boolean:
-        final rive.ViewModelInstanceBoolean? bProp =
-            prop.instance.boolean(prop.name);
+        final rive.ViewModelInstanceBoolean? bProp = prop.instance.boolean(
+          prop.name,
+        );
         final bool cur = bProp?.value ?? false;
         void toggle(bool next) {
           if (bProp != null) bProp.value = next;
@@ -3144,17 +3265,15 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                     ),
                   )
                 else
-                  Text(
-                    prop.path,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  Text(prop.path, style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
           ),
         );
       case rive.DataType.enumType:
-        final rive.ViewModelInstanceEnum? eProp =
-            prop.instance.enumerator(prop.name);
+        final rive.ViewModelInstanceEnum? eProp = prop.instance.enumerator(
+          prop.name,
+        );
         final String cur = eProp?.value ?? '';
         if (prop.enumValues.isEmpty) return const SizedBox.shrink();
         final List<Widget> chips = <Widget>[
@@ -3205,8 +3324,9 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
           ],
         );
       case rive.DataType.number:
-        final rive.ViewModelInstanceNumber? nProp =
-            prop.instance.number(prop.name);
+        final rive.ViewModelInstanceNumber? nProp = prop.instance.number(
+          prop.name,
+        );
         final double cur = nProp?.value ?? 0.0;
         final double maxV = cur > 100.0
             ? (cur * 2.0).ceilToDouble()
@@ -3261,8 +3381,8 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     final List<_CatalogItem> visible = _compareFilter == null
         ? _allTestInputs
         : _allTestInputs
-            .where((_CatalogItem c) => c.format == _compareFilter)
-            .toList();
+              .where((_CatalogItem c) => c.format == _compareFilter)
+              .toList();
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -3279,8 +3399,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                     FilterChip(
                       label: Text('All (${_allTestInputs.length})'),
                       selected: _compareFilter == null,
-                      onSelected: (_) =>
-                          setState(() => _compareFilter = null),
+                      onSelected: (_) => setState(() => _compareFilter = null),
                     ),
                     const SizedBox(width: 8),
                     for (final _AssetFormat fmt
@@ -3290,8 +3409,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                           '${fmt.label} (${_allTestInputs.where((_CatalogItem c) => c.format == fmt).length})',
                         ),
                         selected: _compareFilter == fmt,
-                        onSelected: (_) =>
-                            setState(() => _compareFilter = fmt),
+                        onSelected: (_) => setState(() => _compareFilter = fmt),
                       ),
                       const SizedBox(width: 8),
                     ],
@@ -3338,10 +3456,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(6),
-              child: FittedBox(
-                fit: BoxFit.contain,
-                child: child,
-              ),
+              child: FittedBox(fit: BoxFit.contain, child: child),
             ),
           ),
         ],
@@ -3386,84 +3501,82 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                         ),
                       )
                     : compact
-                        ? _buildCompactBenchmarkCards()
-                        : SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: SingleChildScrollView(
-                              child: DataTable(
-                                columns: const <DataColumn>[
-                                  DataColumn(label: Text('Format')),
-                                  DataColumn(label: Text('Implementation')),
-                                  DataColumn(
-                                    label: Text('Asset Size'),
-                                    numeric: true,
-                                  ),
-                                  DataColumn(
-                                    label: Text('Load Median'),
-                                    numeric: true,
-                                  ),
-                                  DataColumn(
-                                    label: Text('Frame CPU'),
-                                    numeric: true,
-                                  ),
-                                  DataColumn(
-                                    label: Text('GPU Raster'),
-                                    numeric: true,
-                                  ),
-                                  DataColumn(
-                                    label: Text('Max FPS (1x)'),
-                                    numeric: true,
-                                  ),
-                                  DataColumn(
-                                    label: Text('RSS Δ (100x)'),
-                                    numeric: true,
-                                  ),
-                                ],
-                                rows: _benchRows
-                                    .map(
-                                      (BenchmarkRow r) => DataRow(
-                                        cells: <DataCell>[
-                                          DataCell(Text(r.format)),
-                                          DataCell(Text(r.implementation)),
-                                          DataCell(
-                                            Text(
-                                              '${(r.assetBytes / 1024).toStringAsFixed(1)} KB',
-                                            ),
-                                          ),
-                                          DataCell(
-                                            Text(
-                                              '${r.loadMedianUs.toStringAsFixed(0)} µs',
-                                            ),
-                                          ),
-                                          DataCell(
-                                            Text(
-                                              '${r.frameCpuUs.toStringAsFixed(1)} µs',
-                                            ),
-                                          ),
-                                          DataCell(
-                                            Text(
-                                              r.gpuRasterUs < 0
-                                                  ? 'N/A (IPC)'
-                                                  : '${r.gpuRasterUs.toStringAsFixed(0)} µs',
-                                            ),
-                                          ),
-                                          DataCell(
-                                            Text(
-                                              r.maxFpsSingle.toStringAsFixed(0),
-                                            ),
-                                          ),
-                                          DataCell(
-                                            Text(
-                                              '${r.rssDeltaMb.toStringAsFixed(2)} MB',
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    )
-                                    .toList(),
+                    ? _buildCompactBenchmarkCards()
+                    : SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SingleChildScrollView(
+                          child: DataTable(
+                            columns: const <DataColumn>[
+                              DataColumn(label: Text('Format')),
+                              DataColumn(label: Text('Implementation')),
+                              DataColumn(
+                                label: Text('Asset Size'),
+                                numeric: true,
                               ),
-                            ),
+                              DataColumn(
+                                label: Text('Load Median'),
+                                numeric: true,
+                              ),
+                              DataColumn(
+                                label: Text('Frame CPU'),
+                                numeric: true,
+                              ),
+                              DataColumn(
+                                label: Text('GPU Raster'),
+                                numeric: true,
+                              ),
+                              DataColumn(
+                                label: Text('Max FPS (1x)'),
+                                numeric: true,
+                              ),
+                              DataColumn(
+                                label: Text('RSS Δ (100x)'),
+                                numeric: true,
+                              ),
+                            ],
+                            rows: _benchRows
+                                .map(
+                                  (BenchmarkRow r) => DataRow(
+                                    cells: <DataCell>[
+                                      DataCell(Text(r.format)),
+                                      DataCell(Text(r.implementation)),
+                                      DataCell(
+                                        Text(
+                                          '${(r.assetBytes / 1024).toStringAsFixed(1)} KB',
+                                        ),
+                                      ),
+                                      DataCell(
+                                        Text(
+                                          '${r.loadMedianUs.toStringAsFixed(0)} µs',
+                                        ),
+                                      ),
+                                      DataCell(
+                                        Text(
+                                          '${r.frameCpuUs.toStringAsFixed(1)} µs',
+                                        ),
+                                      ),
+                                      DataCell(
+                                        Text(
+                                          r.gpuRasterUs < 0
+                                              ? 'N/A (IPC)'
+                                              : '${r.gpuRasterUs.toStringAsFixed(0)} µs',
+                                        ),
+                                      ),
+                                      DataCell(
+                                        Text(r.maxFpsSingle.toStringAsFixed(0)),
+                                      ),
+                                      DataCell(
+                                        Text(
+                                          '${r.rssDeltaMb.toStringAsFixed(2)} MB',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                                .toList(),
                           ),
+                        ),
+                      ),
               ),
             ],
           ),
@@ -3501,7 +3614,9 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                     ),
                     Text('CPU: ${r.frameCpuUs.toStringAsFixed(1)} µs'),
                     Text('Load: ${r.loadMedianUs.toStringAsFixed(0)} µs'),
-                    Text('Size: ${(r.assetBytes / 1024).toStringAsFixed(1)} KB'),
+                    Text(
+                      'Size: ${(r.assetBytes / 1024).toStringAsFixed(1)} KB',
+                    ),
                     Text('RSS: ${r.rssDeltaMb.toStringAsFixed(1)} MB'),
                   ],
                 ),
@@ -3525,44 +3640,41 @@ Widget _buildCanonicalWidget(
 }) {
   return switch (item.format) {
     _AssetFormat.rive => _CanonicalRivePreview(
-        key: ValueKey<String>('canon_${item.key}'),
-        assetPath: item.sourceAsset,
-        size: size,
-        syncController: syncController,
-        canonicalVmNotifier: canonicalVmNotifier,
-      ),
-    _AssetFormat.lottie || _AssetFormat.dotLottie || _AssetFormat.tgs =>
-      _CanonicalDotLottiePreview(
-        key: ValueKey<String>('canon_${item.key}'),
-        assetPath: item.sourceAsset,
-        format: item.format,
-        size: size,
-        syncController: syncController,
-      ),
+      key: ValueKey<String>('canon_${item.key}'),
+      assetPath: item.sourceAsset,
+      size: size,
+      syncController: syncController,
+      canonicalVmNotifier: canonicalVmNotifier,
+    ),
+    _AssetFormat.lottie ||
+    _AssetFormat.dotLottie ||
+    _AssetFormat.tgs => _CanonicalDotLottiePreview(
+      key: ValueKey<String>('canon_${item.key}'),
+      assetPath: item.sourceAsset,
+      format: item.format,
+      size: size,
+      syncController: syncController,
+    ),
     _AssetFormat.svga => _CanonicalSvgaPreview(
-        key: ValueKey<String>('canon_${item.key}'),
-        assetPath: item.sourceAsset,
-        size: size,
-        syncController: syncController,
-      ),
+      key: ValueKey<String>('canon_${item.key}'),
+      assetPath: item.sourceAsset,
+      size: size,
+      syncController: syncController,
+    ),
     _AssetFormat.svg => _CanonicalVgSvgPreview(
-        key: ValueKey<String>('canon_${item.key}'),
-        assetPath: item.sourceAsset,
-        cycleSeconds: item.svgCycleSeconds,
-        size: size,
-        syncController: syncController,
-      ),
+      key: ValueKey<String>('canon_${item.key}'),
+      assetPath: item.sourceAsset,
+      cycleSeconds: item.svgCycleSeconds,
+      size: size,
+      syncController: syncController,
+    ),
   };
 }
 
 /// Compare-tab row that owns a shared [VectorAnimationController] so its VANIM,
 /// Canonical, and GLSL FragmentShader panels stay locked to the same frame.
 class _CompareRowCard extends StatefulWidget {
-  const _CompareRowCard({
-    required this.item,
-    required this.goal,
-    super.key,
-  });
+  const _CompareRowCard({required this.item, required this.goal, super.key});
 
   final _CatalogItem item;
   final OptimizationGoal goal;
@@ -3594,7 +3706,9 @@ class _CompareRowCardState extends State<_CompareRowCard> {
     final ui.FrameInfo fi = await codec.getNextFrame();
     final ui.Image img = fi.image;
     codec.dispose();
-    final ByteData? raw = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final ByteData? raw = await img.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
     if (!mounted || raw == null) {
       img.dispose();
       return;
@@ -3636,10 +3750,7 @@ class _CompareRowCardState extends State<_CompareRowCard> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: FittedBox(
-                fit: BoxFit.contain,
-                child: child,
-              ),
+              child: FittedBox(fit: BoxFit.contain, child: child),
             ),
           ),
         ],
@@ -3667,11 +3778,7 @@ class _CompareRowCardState extends State<_CompareRowCard> {
       _subPanel(
         context,
         'Canonical (${item.format.canonicalPackage})',
-        _buildCanonicalWidget(
-          item,
-          size: 180,
-          syncController: _rowController,
-        ),
+        _buildCanonicalWidget(item, size: 180, syncController: _rowController),
       ),
       _subPanel(
         context,
@@ -3702,11 +3809,7 @@ class _CompareRowCardState extends State<_CompareRowCard> {
         _subPanel(
           context,
           'dotdart (CustomPainter)',
-          _buildDotdartPreview(
-            item,
-            size: 180,
-            syncController: _rowController,
-          ),
+          _buildDotdartPreview(item, size: 180, syncController: _rowController),
         ),
     ];
 
@@ -3837,12 +3940,18 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
         activeComp >= data.compositions.length) {
       return widget.assetPath;
     }
-    final String? compName = data.stringAt(data.compositions[activeComp].nameId);
-    if (compName == null || compName.isEmpty || !widget.assetPath.endsWith('.vgpu')) {
+    final String? compName = data.stringAt(
+      data.compositions[activeComp].nameId,
+    );
+    if (compName == null ||
+        compName.isEmpty ||
+        !widget.assetPath.endsWith('.vgpu')) {
       return widget.assetPath;
     }
-    final String base =
-        widget.assetPath.substring(0, widget.assetPath.length - 5);
+    final String base = widget.assetPath.substring(
+      0,
+      widget.assetPath.length - 5,
+    );
     final String safe = compName.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     return '${base}_$safe.vgpu';
   }
@@ -3862,8 +3971,10 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
         bd = await rootBundle.load(widget.assetPath);
         fallbackPrimary = true;
       }
-      final Uint8List bytes =
-          bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+      final Uint8List bytes = bd.buffer.asUint8List(
+        bd.offsetInBytes,
+        bd.lengthInBytes,
+      );
       final FlutterGpuAnimation anim = await FlutterGpuAnimation.fromBytes(
         bytes,
         pipelines: cache,
@@ -3903,9 +4014,11 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
   ) {
     final Set<String> hidden = sync.hiddenNodeNames;
     final Set<String> swapped = sync.imageOverrides.keys.toSet();
-    final bool sameHidden = hidden.length == _appliedHidden.length &&
+    final bool sameHidden =
+        hidden.length == _appliedHidden.length &&
         hidden.every(_appliedHidden.contains);
-    final bool sameSwapped = swapped.length == _appliedSwapped.length &&
+    final bool sameSwapped =
+        swapped.length == _appliedSwapped.length &&
         swapped.every(_appliedSwapped.contains);
     final bool sameSwatch = identical(widget.overrideSwatch, _appliedSwatch);
     if (sameHidden && sameSwapped && sameSwatch) return;
@@ -3989,37 +4102,40 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
         final int defaultComp =
             sync.animation?.data.defaultCompositionIndex ?? 0;
         final bool isPerArtboardVgpu =
-            sync.activeCompositionIndex != defaultComp && !_loadedFallbackPrimary;
+            sync.activeCompositionIndex != defaultComp &&
+            !_loadedFallbackPrimary;
         final bool nonDefaultFallback =
-            sync.activeCompositionIndex != defaultComp && _loadedFallbackPrimary;
+            sync.activeCompositionIndex != defaultComp &&
+            _loadedFallbackPrimary;
 
         double frame = anim.inPoint + span * sync.progress.clamp(0.0, 1.0);
-        final bool hasMultiClip = anim.data.clipCount > 1 &&
+        final bool hasMultiClip =
+            anim.data.clipCount > 1 &&
             (anim.data.clipTrackStride > 0 || anim.data.morphVertCount > 0);
         if (sync.isStateMachineActive && hasMultiClip) {
           final List<(int, double, double)> rawSamples =
               sync.activeStateMachineSamples;
           final VectorAnimationData? syncData = sync.animation?.data;
           final List<(int, double, double)> mapped =
-              isPerArtboardVgpu && syncData != null && _localClipIdxByName.isNotEmpty
-                  ? <(int, double, double)>[
-                      for (final (int cIdx, double cFrame, double cW)
-                          in rawSamples)
-                        if (cIdx >= 0 && cIdx < syncData.animations.length)
-                          if (_localClipIdxByName[
-                                  syncData.stringAt(
-                                    syncData.animations[cIdx].nameId,
-                                  )] !=
-                              null)
-                            (
-                              _localClipIdxByName[syncData.stringAt(
-                                syncData.animations[cIdx].nameId,
-                              )]!,
-                              cFrame,
-                              cW,
-                            ),
-                    ]
-                  : rawSamples;
+              isPerArtboardVgpu &&
+                  syncData != null &&
+                  _localClipIdxByName.isNotEmpty
+              ? <(int, double, double)>[
+                  for (final (int cIdx, double cFrame, double cW) in rawSamples)
+                    if (cIdx >= 0 && cIdx < syncData.animations.length)
+                      if (_localClipIdxByName[syncData.stringAt(
+                            syncData.animations[cIdx].nameId,
+                          )] !=
+                          null)
+                        (
+                          _localClipIdxByName[syncData.stringAt(
+                            syncData.animations[cIdx].nameId,
+                          )]!,
+                          cFrame,
+                          cW,
+                        ),
+                ]
+              : rawSamples;
           renderer.setActiveClips(mapped);
           if (mapped.isNotEmpty) {
             frame = mapped.last.$2;
@@ -4031,8 +4147,10 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
           if (isPerArtboardVgpu &&
               syncData != null &&
               mappedIdx < syncData.animations.length) {
-            mappedIdx = _localClipIdxByName[
-                    syncData.stringAt(syncData.animations[mappedIdx].nameId)] ??
+            mappedIdx =
+                _localClipIdxByName[syncData.stringAt(
+                  syncData.animations[mappedIdx].nameId,
+                )] ??
                 0;
           }
           renderer.setActiveClips(<(int, double, double)>[
@@ -4361,8 +4479,10 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
         if (notifier.value != null) notifier.value = null;
         return;
       }
-      final List<CanonicalViewModelProp> props =
-          collectViewModelProperties(file, vmi);
+      final List<CanonicalViewModelProp> props = collectViewModelProperties(
+        file,
+        vmi,
+      );
       notifier.value = props.isEmpty
           ? null
           : _CanonicalVmBinding(
@@ -4439,15 +4559,17 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
       await initCanonicalRive();
       final rive.Factory factory = canonicalRiveFactory();
       final ByteData data = await rootBundle.load(widget.assetPath);
-      final Uint8List rivBytes =
-          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      final Uint8List rivBytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
       Uint8List? oobBytes;
       final String? oobTexturePath =
           widget.assetPath.endsWith('rive_mesh_ball_elements.riv')
-              ? 'assets/mesh_ball_basketball.png'
-              : widget.assetPath.endsWith('rive_out_of_band_image.riv')
-                  ? 'assets/rive_clip_photo.png'
-                  : null;
+          ? 'assets/mesh_ball_basketball.png'
+          : widget.assetPath.endsWith('rive_out_of_band_image.riv')
+          ? 'assets/rive_clip_photo.png'
+          : null;
       if (oobTexturePath != null) {
         final ByteData texBd = await rootBundle.load(oobTexturePath);
         oobBytes = texBd.buffer.asUint8List(
@@ -4479,8 +4601,9 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
         throw StateError('No artboard found in ${widget.assetPath}');
       }
       final rive.ViewModelInstance? vmi = bindDefaultViewModel(file, ab);
-      final rive.Animation? anim =
-          ab.animationCount() > 0 ? ab.animationAt(0) : null;
+      final rive.Animation? anim = ab.animationCount() > 0
+          ? ab.animationAt(0)
+          : null;
       advanceCanonicalArtboard(ab);
       if (!mounted) {
         anim?.dispose();
@@ -4549,7 +4672,8 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
     final bool hasNativeAxis = _smHasNativeAxisSliders(_sm);
     final bool wantJoyFile =
         sync.isJoystickUserControlled && _joyFile != null && !hasNativeAxis;
-    final bool needsRebuild = !_inStateMachine ||
+    final bool needsRebuild =
+        !_inStateMachine ||
         resetRequested ||
         _artboard == null ||
         _sm == null ||
@@ -4569,8 +4693,11 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
       if (sm == null && ab.stateMachineCount() > 0) {
         sm = ab.stateMachineAt(0);
       }
-      final rive.ViewModelInstance? vmi =
-          bindDefaultViewModel(activeFile, ab, sm: sm);
+      final rive.ViewModelInstance? vmi = bindDefaultViewModel(
+        activeFile,
+        ab,
+        sm: sm,
+      );
       _artboard = ab;
       _sm = sm;
       _vmi = vmi;
@@ -4668,8 +4795,12 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
       final rive.NumberInput? hInp = sm.number('Horizontal');
       // ignore: deprecated_member_use
       final rive.NumberInput? vInp = sm.number('Vertical');
-      if (hInp != null) hInp.value = ((firstXy.x + 1.0) * 50.0).clamp(0.0, 100.0);
-      if (vInp != null) vInp.value = ((firstXy.y + 1.0) * 50.0).clamp(0.0, 100.0);
+      if (hInp != null) {
+        hInp.value = ((firstXy.x + 1.0) * 50.0).clamp(0.0, 100.0);
+      }
+      if (vInp != null) {
+        vInp.value = ((firstXy.y + 1.0) * 50.0).clamp(0.0, 100.0);
+      }
     }
 
     double dt = 0.0;
@@ -4730,10 +4861,7 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
       return SizedBox(
         width: widget.size,
         height: widget.size,
-        child: rive.RiveArtboardWidget(
-          artboard: _artboard!,
-          painter: _painter,
-        ),
+        child: rive.RiveArtboardWidget(artboard: _artboard!, painter: _painter),
       );
     }
     return ListenableBuilder(
@@ -4742,17 +4870,17 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
         final List<String> compNames = sync.compositionNames;
         final String? compName =
             sync.activeCompositionIndex >= 0 &&
-                    sync.activeCompositionIndex < compNames.length
-                ? compNames[sync.activeCompositionIndex]
-                : null;
+                sync.activeCompositionIndex < compNames.length
+            ? compNames[sync.activeCompositionIndex]
+            : null;
 
         if (sync.isStateMachineActive) {
           final List<String> smNames = sync.stateMachineNames;
           final String? smName =
               sync.activeStateMachineIndex >= 0 &&
-                      sync.activeStateMachineIndex < smNames.length
-                  ? smNames[sync.activeStateMachineIndex]
-                  : null;
+                  sync.activeStateMachineIndex < smNames.length
+              ? smNames[sync.activeStateMachineIndex]
+              : null;
           _syncStateMachine(file, sync, compName, smName);
           return SizedBox(
             width: widget.size,
@@ -4768,9 +4896,9 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
         final List<String> clipNames = sync.animationNames;
         final String? clipName =
             sync.activeAnimationIndex >= 0 &&
-                    sync.activeAnimationIndex < clipNames.length
-                ? clipNames[sync.activeAnimationIndex]
-                : null;
+                sync.activeAnimationIndex < clipNames.length
+            ? clipNames[sync.activeAnimationIndex]
+            : null;
         final double progress = sync.progress.clamp(0.0, 1.0);
         final bool switchedOutOfSm = _inStateMachine;
         final bool changedTarget =
@@ -4784,7 +4912,8 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
         }
         // Re-instantiate cleanly when switching artboard/clip, leaving SM, or
         // scrubbing backwards/looping so non-keyed Rive properties stay exact.
-        final bool rebuiltTimeline = _artboard == null ||
+        final bool rebuiltTimeline =
+            _artboard == null ||
             switchedOutOfSm ||
             changedTarget ||
             progress < _lastProgress - 1e-4;
@@ -4793,8 +4922,11 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
           final rive.Artboard ab = _instantiateArtboard(file, compName);
           _artboard = ab;
           _vmi = bindDefaultViewModel(file, ab);
-          _linearAnim =
-              _findLinearAnim(ab, clipName, sync.activeAnimationIndex);
+          _linearAnim = _findLinearAnim(
+            ab,
+            clipName,
+            sync.activeAnimationIndex,
+          );
           _activeCompName = compName;
           _activeClipName = clipName;
           _lastTimelineTime = 0.0;
@@ -4833,10 +4965,7 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
         return SizedBox(
           width: widget.size,
           height: widget.size,
-          child: rive.RiveArtboardWidget(
-            artboard: ab,
-            painter: _painter,
-          ),
+          child: rive.RiveArtboardWidget(artboard: ab, painter: _painter),
         );
       },
     );
@@ -4905,12 +5034,17 @@ class _CanonicalSvgaPreviewState extends State<_CanonicalSvgaPreview>
     }
   }
 
-  void _syncDynamicOverrides(MovieEntity movie, VectorAnimationController sync) {
+  void _syncDynamicOverrides(
+    MovieEntity movie,
+    VectorAnimationController sync,
+  ) {
     final Set<String> hidden = sync.hiddenNodeNames;
     final Map<String, ui.Image> images = sync.imageOverrides;
-    final bool sameHidden = hidden.length == _appliedHidden.length &&
+    final bool sameHidden =
+        hidden.length == _appliedHidden.length &&
         hidden.every(_appliedHidden.contains);
-    final bool sameImages = images.length == _appliedImages.length &&
+    final bool sameImages =
+        images.length == _appliedImages.length &&
         images.entries.every(
           (MapEntry<String, ui.Image> e) => _appliedImages[e.key] == e.value,
         );
@@ -5074,8 +5208,10 @@ class _CanonicalVgSvgPreviewState extends State<_CanonicalVgSvgPreview>
   }
 
   Widget _paintFrame(List<PictureInfo> frames, double progress) {
-    final int idx =
-        (progress.clamp(0.0, 0.9999) * frames.length).floor().clamp(0, frames.length - 1);
+    final int idx = (progress.clamp(0.0, 0.9999) * frames.length).floor().clamp(
+      0,
+      frames.length - 1,
+    );
     final PictureInfo info = frames[idx];
     return SizedBox(
       width: widget.size,
@@ -5104,7 +5240,8 @@ class _CanonicalVgSvgPreviewState extends State<_CanonicalVgSvgPreview>
     if (sync != null) {
       return ListenableBuilder(
         listenable: sync,
-        builder: (BuildContext context, _) => _paintFrame(frames, sync.progress),
+        builder: (BuildContext context, _) =>
+            _paintFrame(frames, sync.progress),
       );
     }
     return AnimatedBuilder(

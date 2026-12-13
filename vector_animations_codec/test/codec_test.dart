@@ -2536,5 +2536,130 @@ void main() {
       expect(extDecoded.liveFlexNodes[2].posLeft, closeTo(10.0, 1e-4));
       expect(extDecoded.liveFlexNodes[2].posTop, closeTo(12.5, 1e-4));
     });
+
+    test(
+        'TextConfigData.strokeFirst and TextRunData.strokeFirst roundtrip with zero overhead when false',
+        () {
+      const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
+
+      VectorAnimationData buildDoc(List<TextConfigData> textConfigs) =>
+          VectorAnimationData(
+            width: 240,
+            height: 120,
+            fps: 60,
+            inPoint: 0,
+            outPoint: 60,
+            flags: CodecFlags.none,
+            strings: const <String>['Hello World', 'Hello ', 'World'],
+            images: const <ImageAssetData>[],
+            geometries: const <GeometryData>[],
+            shaders: const <ShaderData>[],
+            paints: const <PaintData>[
+              PaintData(style: CodecPaintStyle.fill, color: 0xFFFFFFFF),
+              PaintData(
+                style: CodecPaintStyle.stroke,
+                color: 0xFF45B4E2,
+                strokeWidth: 8.0,
+              ),
+            ],
+            textConfigs: textConfigs,
+            effects: const <EffectData>[],
+            compositions: const <CompositionData>[],
+            animations: const <AnimationClipData>[],
+            stateMachines: const <StateMachineData>[],
+          );
+
+      // 1) Default strokeFirst == false must NOT emit SectionTag.textRuns.
+      final VectorAnimationData defaultDoc = buildDoc(const <TextConfigData>[
+        TextConfigData(
+          textId: 0,
+          fontSize: 32,
+          fillPaintId: 0,
+          strokePaintId: 1,
+        ),
+      ]);
+      final Uint8List defaultBytes = vanimCodec.encode(defaultDoc);
+      final VectorAnimationData explicitFalseDoc =
+          buildDoc(const <TextConfigData>[
+        TextConfigData(
+          textId: 0,
+          fontSize: 32,
+          fillPaintId: 0,
+          strokePaintId: 1,
+          strokeFirst: false,
+        ),
+      ]);
+      final Uint8List explicitFalseBytes = vanimCodec.encode(explicitFalseDoc);
+      expect(explicitFalseBytes, equals(defaultBytes));
+      final VectorAnimationData decodedDefault =
+          vanimCodec.decode(defaultBytes);
+      expect(decodedDefault.textConfigs.single.strokeFirst, isFalse);
+
+      // 2) Single-run TextConfigData with strokeFirst: true roundtrips via bmByte bit 7.
+      final VectorAnimationData singleStrokeFirst =
+          buildDoc(const <TextConfigData>[
+        TextConfigData(
+          textId: 0,
+          fontSize: 32,
+          fillPaintId: 0,
+          strokePaintId: 1,
+          strokeFirst: true,
+        ),
+      ]);
+      final Uint8List singleBytes = vanimCodec.encode(singleStrokeFirst);
+      expect(singleBytes.length, greaterThan(defaultBytes.length));
+      final VectorAnimationData decodedSingle = vanimCodec.decode(singleBytes);
+      expect(decodedSingle.textConfigs.single.strokeFirst, isTrue);
+      expect(decodedSingle.textConfigs.single.baselineMode, 0);
+      expect(decodedSingle.textConfigs.single.verticalAlign, 0);
+      expect(decodedSingle.textConfigs.single.overflow, 0);
+      expect(decodedSingle.textConfigs.single.boxHeight, 0.0);
+
+      // 3) Multi-run TextRunData roundtrips mixed strokeFirst alongside other flags.
+      final VectorAnimationData multiRun = buildDoc(const <TextConfigData>[
+        TextConfigData(
+          textId: 0,
+          fontSize: 32,
+          fillPaintId: 0,
+          strokePaintId: 1,
+          baselineMode: 1,
+          verticalAlign: 2,
+          overflow: 3,
+          boxHeight: 80.0,
+          strokeFirst: true,
+          runs: <TextRunData>[
+            TextRunData(
+              textId: 1,
+              fontSize: 32,
+              italic: true,
+              fillPaintId: 0,
+              strokePaintId: 1,
+              strokeFirst: true,
+            ),
+            TextRunData(
+              textId: 2,
+              fontSize: 32,
+              italic: false,
+              fillPaintId: 0,
+              strokePaintId: 1,
+              strokeFirst: false,
+            ),
+          ],
+        ),
+      ]);
+      final VectorAnimationData decodedMulti =
+          vanimCodec.decode(vanimCodec.encode(multiRun));
+      final TextConfigData tc = decodedMulti.textConfigs.single;
+      expect(tc.strokeFirst, isTrue);
+      expect(tc.baselineMode, 1);
+      expect(tc.verticalAlign, 2);
+      expect(tc.overflow, 3);
+      expect(tc.boxHeight, closeTo(80.0, 1e-4));
+      expect(tc.runs, hasLength(2));
+      expect(tc.runs[0].italic, isTrue);
+      expect(tc.runs[0].strokeFirst, isTrue);
+      expect(tc.runs[1].italic, isFalse);
+      expect(tc.runs[1].strokeFirst, isFalse);
+    });
   });
 }
