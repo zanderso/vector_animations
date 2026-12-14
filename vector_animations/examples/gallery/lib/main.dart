@@ -1245,6 +1245,14 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     features: 'Qwen-SVG cursive calligraphy scroll, gradients, custom seal & quadratic Bézier glyph paths',
     svgCycleSeconds: 2.0,
   ),
+  // Qwen-SVG complex multi-layer illustrations
+  _CatalogItem(
+    key: 'qwen_lilac',
+    format: _AssetFormat.svg,
+    ext: 'svg',
+    title: 'Qwen-SVG: Lilac & Tea Still Life',
+    features: 'Nested <use> shared precompositions (clipToBounds: false), dense <pattern> fiber rows & linear gradients',
+  ),
 ];
 
 /// Source asset paths (`assets/<key>.<ext>`) exposed in the example app catalog.
