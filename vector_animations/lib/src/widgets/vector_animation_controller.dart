@@ -39,7 +39,11 @@ final class VectorAnimationController extends ChangeNotifier {
         _speed = speed,
         _loopModeOverride = loopMode,
         _requestedAnimationName = initialAnimationName,
-        _requestedStateMachineName = initialStateMachineName;
+        _requestedStateMachineName = initialStateMachineName {
+    if (kFlutterMemoryAllocationsEnabled) {
+      ChangeNotifier.maybeDispatchObjectCreation(this);
+    }
+  }
 
   /// Callback invoked when a [AnimationLoopMode.oneShot] clip finishes.
   VoidCallback? onComplete;

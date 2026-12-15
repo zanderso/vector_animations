@@ -12,6 +12,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart'
+    show FlutterMemoryAllocations, kFlutterMemoryAllocationsEnabled;
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 /// Optional callback used to resolve [ShaderKind.customGlsl] shaders into a
@@ -39,7 +41,15 @@ final class CompiledAnimation {
     this.luminanceMatteProgram,
     this.tintEffectProgram,
     this.customShaderResolver,
-  }) : _embeddedFontSignatureByFamily = embeddedFontSignatureByFamily;
+  }) : _embeddedFontSignatureByFamily = embeddedFontSignatureByFamily {
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectCreated(
+        library: 'package:vector_animations/vector_animations.dart',
+        className: '$CompiledAnimation',
+        object: this,
+      );
+    }
+  }
 
   /// Raw decoded codec model.
   final VectorAnimationData data;
@@ -185,10 +195,6 @@ final class CompiledAnimation {
   }) async {
     const VectorAnimationsCodec codec = VectorAnimationsCodec();
     final VectorAnimationData data = codec.decode(bytes);
-    final CompiledAnimation syncAnim = _buildSync(
-      data,
-      customShaderResolver: customShaderResolver,
-    );
 
     // Register embedded TrueType/OpenType fonts concurrently (deduplicated
     // before lazy decompression via `signatureBytes` so already-registered
@@ -216,6 +222,8 @@ final class CompiledAnimation {
     }
 
     // Decode embedded images concurrently
+    final List<ui.Image?> decodedImages =
+        List<ui.Image?>.filled(data.images.length, null);
     if (data.images.isNotEmpty) {
       await Future.wait<void>(
         List<Future<void>>.generate(data.images.length, (int i) async {
@@ -230,12 +238,12 @@ final class CompiledAnimation {
                 ui.PixelFormat.rgba8888,
                 c.complete,
               );
-              syncAnim.decodedImages[i] = await c.future;
+              decodedImages[i] = await c.future;
             } else {
               final ui.Codec imgCodec =
                   await ui.instantiateImageCodec(img.bytes);
               final ui.FrameInfo fi = await imgCodec.getNextFrame();
-              syncAnim.decodedImages[i] = fi.image;
+              decodedImages[i] = fi.image;
               imgCodec.dispose();
             }
           } catch (_) {
@@ -269,18 +277,9 @@ final class CompiledAnimation {
       );
     }
 
-    return CompiledAnimation._(
-      data: data,
-      staticPaths: syncAnim.staticPaths,
-      staticShaders: syncAnim.staticShaders,
-      decodedImages: syncAnim.decodedImages,
-      childrenByComp: syncAnim.childrenByComp,
-      rootNodesByComp: syncAnim.rootNodesByComp,
-      fontAscentRatioByFamily: syncAnim.fontAscentRatioByFamily,
-      fontDescentRatioByFamily: syncAnim.fontDescentRatioByFamily,
-      embeddedFontFamilies: syncAnim.embeddedFontFamilies,
-      variableWghtFontFamilies: syncAnim.variableWghtFontFamilies,
-      embeddedFontSignatureByFamily: syncAnim._embeddedFontSignatureByFamily,
+    return _buildSync(
+      data,
+      decodedImages: decodedImages,
       luminanceMatteProgram: lumaProg,
       tintEffectProgram: tintProg,
       customShaderResolver: customShaderResolver,
@@ -297,6 +296,9 @@ final class CompiledAnimation {
 
   static CompiledAnimation _buildSync(
     VectorAnimationData data, {
+    List<ui.Image?>? decodedImages,
+    ui.FragmentProgram? luminanceMatteProgram,
+    ui.FragmentProgram? tintEffectProgram,
     CustomShaderResolver? customShaderResolver,
   }) {
     // Identify animated geometries so static geometries are cached once
@@ -344,8 +346,8 @@ final class CompiledAnimation {
       ),
     );
 
-    final List<ui.Image?> decodedImages =
-        List<ui.Image?>.filled(data.images.length, null);
+    final List<ui.Image?> resolvedImages =
+        decodedImages ?? List<ui.Image?>.filled(data.images.length, null);
 
     // Precompute tree adjacency lists for O(N) zero-allocation traversal
     final List<List<List<int>>> childrenByComp = <List<List<int>>>[];
@@ -401,7 +403,7 @@ final class CompiledAnimation {
       data: data,
       staticPaths: staticPaths,
       staticShaders: staticShaders,
-      decodedImages: decodedImages,
+      decodedImages: resolvedImages,
       childrenByComp: childrenByComp,
       rootNodesByComp: rootNodesByComp,
       fontAscentRatioByFamily: fontAscentRatioByFamily,
@@ -409,6 +411,8 @@ final class CompiledAnimation {
       embeddedFontFamilies: embeddedFontFamilies,
       variableWghtFontFamilies: variableWghtFontFamilies,
       embeddedFontSignatureByFamily: embeddedFontSignatureByFamily,
+      luminanceMatteProgram: luminanceMatteProgram,
+      tintEffectProgram: tintEffectProgram,
       customShaderResolver: customShaderResolver,
     );
   }
@@ -712,6 +716,9 @@ final class CompiledAnimation {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectDisposed(object: this);
+    }
     for (final ui.Picture pic in staticSubtreePictures.values) {
       pic.dispose();
     }
