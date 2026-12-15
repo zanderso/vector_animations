@@ -105,32 +105,35 @@ final class FlutterGpuAnimationPainter extends CustomPainter {
     final double curFrame = frameListenable?.value ?? frame;
     final ui.Image? img = renderer.renderFrame(curFrame, pw, ph);
     if (img == null) return;
+    try {
+      // Account for any 1px rounding padding inside renderFrame's internal contain viewport.
+      final double imgW = img.width.toDouble();
+      final double imgH = img.height.toDouble();
+      final double internalScale = math.min(imgW / srcW, imgH / srcH);
+      final double internalPadX = (imgW - srcW * internalScale) * 0.5;
+      final double internalPadY = (imgH - srcH * internalScale) * 0.5;
 
-    // Account for any 1px rounding padding inside renderFrame's internal contain viewport.
-    final double imgW = img.width.toDouble();
-    final double imgH = img.height.toDouble();
-    final double internalScale = math.min(imgW / srcW, imgH / srcH);
-    final double internalPadX = (imgW - srcW * internalScale) * 0.5;
-    final double internalPadY = (imgH - srcH * internalScale) * 0.5;
+      final Rect imgSrcRect = Rect.fromLTWH(
+        internalPadX + srcSubRect.left * internalScale,
+        internalPadY + srcSubRect.top * internalScale,
+        srcSubRect.width * internalScale,
+        srcSubRect.height * internalScale,
+      );
 
-    final Rect imgSrcRect = Rect.fromLTWH(
-      internalPadX + srcSubRect.left * internalScale,
-      internalPadY + srcSubRect.top * internalScale,
-      srcSubRect.width * internalScale,
-      srcSubRect.height * internalScale,
-    );
-
-    final bool needsClip = dstSubRect.left < -0.5 ||
-        dstSubRect.top < -0.5 ||
-        dstSubRect.right > size.width + 0.5 ||
-        dstSubRect.bottom > size.height + 0.5;
-    if (needsClip) {
-      canvas.save();
-      canvas.clipRect(Offset.zero & size);
-      canvas.drawImageRect(img, imgSrcRect, dstSubRect, _blitPaint);
-      canvas.restore();
-    } else {
-      canvas.drawImageRect(img, imgSrcRect, dstSubRect, _blitPaint);
+      final bool needsClip = dstSubRect.left < -0.5 ||
+          dstSubRect.top < -0.5 ||
+          dstSubRect.right > size.width + 0.5 ||
+          dstSubRect.bottom > size.height + 0.5;
+      if (needsClip) {
+        canvas.save();
+        canvas.clipRect(Offset.zero & size);
+        canvas.drawImageRect(img, imgSrcRect, dstSubRect, _blitPaint);
+        canvas.restore();
+      } else {
+        canvas.drawImageRect(img, imgSrcRect, dstSubRect, _blitPaint);
+      }
+    } finally {
+      img.dispose();
     }
   }
 

@@ -95,7 +95,15 @@ final class FlutterGpuAnimation {
         _imageTextures = imageTextures,
         _imageBindingSets = imageBindingSets,
         _fullscreenCoverVertsBuf = fullscreenCoverVertsBuf,
-        loadWarnings = List<String>.unmodifiable(loadWarnings);
+        loadWarnings = List<String>.unmodifiable(loadWarnings) {
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectCreated(
+        library: 'package:vector_animations_gpu/vector_animations_gpu.dart',
+        className: '$FlutterGpuAnimation',
+        object: this,
+      );
+    }
+  }
 
   /// Decoded `.vgpu` CPU metadata & flat command tape.
   final VgpuData data;
@@ -194,6 +202,9 @@ final class FlutterGpuAnimation {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectDisposed(object: this);
+    }
     _trackHeadersBuf = null;
     _keyframeFloatsBuf = null;
     _motionSamplesBuf = null;
@@ -611,6 +622,13 @@ final class FlutterGpuRenderer {
           _cmdInstView[ci] = instView(cmds[off + 3], cmds[off + 4]);
       }
     }
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectCreated(
+        library: 'package:vector_animations_gpu/vector_animations_gpu.dart',
+        className: '$FlutterGpuRenderer',
+        object: this,
+      );
+    }
   }
 
   /// Target animation asset.
@@ -684,6 +702,9 @@ final class FlutterGpuRenderer {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectDisposed(object: this);
+    }
     _surface = null;
     _surfaceW = 0;
     _surfaceH = 0;

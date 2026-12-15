@@ -16,6 +16,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart'
+    show
+        FlutterMemoryAllocations,
+        kFlutterMemoryAllocationsEnabled,
+        visibleForTesting;
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 import 'animation_evaluator.dart';
@@ -35,7 +40,15 @@ final class AnimationRenderer {
         _staticSubtreeEligibleByComp =
             _computeStaticSubtreeEligibility(animation),
         _dynamicGeomPaths =
-            List<ui.Path?>.filled(animation.data.geometries.length, null);
+            List<ui.Path?>.filled(animation.data.geometries.length, null) {
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectCreated(
+        library: 'package:vector_animations/vector_animations.dart',
+        className: '$AnimationRenderer',
+        object: this,
+      );
+    }
+  }
 
   AnimationRenderer._shared({
     required this.animation,
@@ -50,7 +63,15 @@ final class AnimationRenderer {
         _canCacheBlurredShapeByComp = canCacheBlurredShapeByComp,
         _staticSubtreeEligibleByComp = staticSubtreeEligibleByComp,
         _dynamicGeomPaths =
-            List<ui.Path?>.filled(animation.data.geometries.length, null);
+            List<ui.Path?>.filled(animation.data.geometries.length, null) {
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectCreated(
+        library: 'package:vector_animations/vector_animations.dart',
+        className: '$AnimationRenderer',
+        object: this,
+      );
+    }
+  }
 
   /// Precomputed per-node flag: true when a node's dynamic opacity can be
   /// folded straight into a single single-paint leaf descendant (or leaf image)
@@ -133,9 +154,37 @@ final class AnimationRenderer {
     _currFrameVertices.clear();
   }
 
+  bool _disposed = false;
+
+  /// Whether [dispose] has been called.
+  bool get isDisposed => _disposed;
+
+  /// Number of cached GPU, paragraph, path, and nested-renderer entries
+  /// currently retained by this renderer (expected to be `0` after [dispose]).
+  @visibleForTesting
+  int get debugActiveResourceCount =>
+      _paragraphCache.length +
+      _prevFrameImages.length +
+      _currFrameImages.length +
+      _prevFrameShaders.length +
+      _currFrameShaders.length +
+      _prevFrameVertices.length +
+      _currFrameVertices.length +
+      _nestedRenderers.length +
+      _hoveredNodesByRunner.length +
+      _pressedNodesByRunner.length +
+      _combinedStaticNodePaths.length +
+      _trimmedPathCache.length +
+      _motionPathCache.length;
+
   /// Releases cached `ui.Paragraph`s, transient per-frame GPU resources, and
   /// nested renderers owned by this [AnimationRenderer].
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    if (kFlutterMemoryAllocationsEnabled) {
+      FlutterMemoryAllocations.instance.dispatchObjectDisposed(object: this);
+    }
     for (final ui.Paragraph p in _paragraphCache.values) {
       p.dispose();
     }

@@ -330,6 +330,17 @@ class VectorAnimation extends StatefulWidget {
   /// Whether pointer events are routed to interactive state machine listeners.
   final bool enablePointerListeners;
 
+  /// Number of active entries currently retained in the shared
+  /// [CompiledAnimation] cache pool.
+  @visibleForTesting
+  static int get debugPoolEntryCount => _CompiledAnimationPool._entries.length;
+
+  /// Number of in-flight loads currently tracked by the shared
+  /// [CompiledAnimation] cache pool.
+  @visibleForTesting
+  static int get debugPoolInFlightCount =>
+      _CompiledAnimationPool._inFlight.length;
+
   @override
   State<VectorAnimation> createState() => _VectorAnimationState();
 }
