@@ -1,3 +1,7 @@
+## 0.1.1-dev.0+1
+
+ - Update a dependency to the latest release.
+
 ## 0.1.1
 
 - Updated the minimum Flutter SDK constraint to `>=3.51.0-0.1.pre` to match the `package:flutter_gpu` compute shader and `storageBuffers` APIs used by this package.

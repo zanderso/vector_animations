@@ -1,3 +1,7 @@
+## 0.1.0-dev.0+1
+
+ - Update a dependency to the latest release.
+
 ## 0.1.0
 
 - Initial release of `vector_animations_glsl` with `VectorAnimationShader.asset`/`.program` and `VectorAnimationShaderPainter`.

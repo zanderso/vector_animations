@@ -11,7 +11,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  vector_animations_glsl: ^0.1.0
+  vector_animations_glsl: ^0.1.0-dev.0+1
 
 flutter:
   uses-material-design: true
