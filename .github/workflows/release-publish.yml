@@ -35,8 +35,8 @@ jobs:
           melos-version: '^7.0.0'
           publish: true
           create-release: true
-          # Use the Dart SDK bundled with Flutter beta instead of installing
-          # stable Dart via setup-dart (avoids dart-lang/setup-dart#198 and
-          # keeps Flutter >=3.51.0-0.1.pre active for vector_animations_gpu).
-          dart-version: none
+          # Allow melos-action's internal dart-lang/setup-dart step to run so
+          # it configures the pub.dev OIDC token, using beta to match Flutter
+          # beta (>=3.51.0-0.1.pre required by vector_animations_gpu).
+          dart-version: beta
           token: ${{ secrets.GITHUB_TOKEN }}
