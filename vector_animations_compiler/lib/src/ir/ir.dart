@@ -252,222 +252,177 @@ final class IrDocument {
   /// (empty when valid).
   List<String> validateReferences() {
     final List<String> errors = <String>[];
-    for (int ci = 0; ci < compositions.length; ci++) {
-      final IrComposition comp = compositions[ci];
-      for (int ni = 0; ni < comp.nodes.length; ni++) {
-        final IrNode n = comp.nodes[ni];
-        for (final int gid in n.geometryIds) {
-          if (gid < 0 || gid >= geometries.length) {
-            errors.add(
-                'comp[$ci].node[$ni].geometryId=$gid out of 0..${geometries.length - 1}');
-          }
-        }
-        for (final int pid in n.paintIds) {
-          if (pid < 0 || pid >= paints.length) {
-            errors.add(
-                'comp[$ci].node[$ni].paintId=$pid out of 0..${paints.length - 1}');
-          }
-        }
-        for (final int eid in n.effectIds) {
-          if (eid < 0 || eid >= effects.length) {
-            errors.add(
-                'comp[$ci].node[$ni].effectId=$eid out of 0..${effects.length - 1}');
-          }
-        }
-        for (final IrMask m in n.masks) {
-          if (m.geometryId < 0 || m.geometryId >= geometries.length) {
-            errors.add(
-                'comp[$ci].node[$ni].mask.geometryId=${m.geometryId} out of 0..${geometries.length - 1}');
-          }
-        }
-        if (n.imageId != null &&
-            (n.imageId! < 0 || n.imageId! >= images.length)) {
-          errors.add(
-              'comp[$ci].node[$ni].imageId=${n.imageId} out of 0..${images.length - 1}');
-        }
-        if (n.textConfigId != null &&
-            (n.textConfigId! < 0 || n.textConfigId! >= textConfigs.length)) {
-          errors.add(
-              'comp[$ci].node[$ni].textConfigId=${n.textConfigId} out of 0..${textConfigs.length - 1}');
-        }
-        if (n.precompIndex != null &&
-            (n.precompIndex! < 0 || n.precompIndex! >= compositions.length)) {
-          errors.add(
-              'comp[$ci].node[$ni].precompIndex=${n.precompIndex} out of 0..${compositions.length - 1}');
-        }
-        if (n.motionPathGeometryId != null &&
-            (n.motionPathGeometryId! < 0 ||
-                n.motionPathGeometryId! >= geometries.length)) {
-          errors.add(
-              'comp[$ci].node[$ni].motionPathGeometryId=${n.motionPathGeometryId} out of 0..${geometries.length - 1}');
-        }
-      }
-    }
+    _validateCompositionNodes(errors);
     for (int pi = 0; pi < paints.length; pi++) {
-      final int? sid = paints[pi].shaderId;
-      if (sid != null && (sid < 0 || sid >= shaders.length)) {
-        errors.add('paint[$pi].shaderId=$sid out of 0..${shaders.length - 1}');
+      _checkIndex(
+          errors, paints[pi].shaderId, shaders.length, 'paint[$pi].shaderId');
+    }
+    _validateTextConfigs(errors);
+    _validateAnimationTracks(errors);
+    _validateLiveFlexNodes(errors);
+    _validateDataBindings(errors);
+    return errors;
+  }
+
+  void _validateCompositionNodes(List<String> errors) {
+    for (int ci = 0; ci < compositions.length; ci++) {
+      final List<IrNode> nodes = compositions[ci].nodes;
+      for (int ni = 0; ni < nodes.length; ni++) {
+        _validateNodeReferences(errors, nodes[ni], 'comp[$ci].node[$ni]');
       }
     }
+  }
+
+  void _validateNodeReferences(List<String> errors, IrNode n, String prefix) {
+    for (final int gid in n.geometryIds) {
+      _checkIndex(errors, gid, geometries.length, '$prefix.geometryId');
+    }
+    for (final int pid in n.paintIds) {
+      _checkIndex(errors, pid, paints.length, '$prefix.paintId');
+    }
+    for (final int eid in n.effectIds) {
+      _checkIndex(errors, eid, effects.length, '$prefix.effectId');
+    }
+    for (final IrMask m in n.masks) {
+      _checkIndex(
+          errors, m.geometryId, geometries.length, '$prefix.mask.geometryId');
+    }
+    _checkIndex(errors, n.imageId, images.length, '$prefix.imageId');
+    _checkIndex(
+        errors, n.textConfigId, textConfigs.length, '$prefix.textConfigId');
+    _checkIndex(
+        errors, n.precompIndex, compositions.length, '$prefix.precompIndex');
+    _checkIndex(errors, n.motionPathGeometryId, geometries.length,
+        '$prefix.motionPathGeometryId');
+  }
+
+  void _validateTextConfigs(List<String> errors) {
     for (int ti = 0; ti < textConfigs.length; ti++) {
       final IrTextConfig tc = textConfigs[ti];
-      if (tc.fillPaintId != null &&
-          (tc.fillPaintId! < 0 || tc.fillPaintId! >= paints.length)) {
-        errors.add(
-            'textConfig[$ti].fillPaintId=${tc.fillPaintId} out of 0..${paints.length - 1}');
-      }
-      if (tc.strokePaintId != null &&
-          (tc.strokePaintId! < 0 || tc.strokePaintId! >= paints.length)) {
-        errors.add(
-            'textConfig[$ti].strokePaintId=${tc.strokePaintId} out of 0..${paints.length - 1}');
-      }
+      _checkIndex(
+          errors, tc.fillPaintId, paints.length, 'textConfig[$ti].fillPaintId');
+      _checkIndex(errors, tc.strokePaintId, paints.length,
+          'textConfig[$ti].strokePaintId');
       for (int ri = 0; ri < tc.runs.length; ri++) {
         final IrTextRun r = tc.runs[ri];
-        if (r.fillPaintId != null &&
-            (r.fillPaintId! < 0 || r.fillPaintId! >= paints.length)) {
-          errors.add(
-              'textConfig[$ti].run[$ri].fillPaintId=${r.fillPaintId} out of 0..${paints.length - 1}');
-        }
-        if (r.strokePaintId != null &&
-            (r.strokePaintId! < 0 || r.strokePaintId! >= paints.length)) {
-          errors.add(
-              'textConfig[$ti].run[$ri].strokePaintId=${r.strokePaintId} out of 0..${paints.length - 1}');
-        }
+        _checkIndex(errors, r.fillPaintId, paints.length,
+            'textConfig[$ti].run[$ri].fillPaintId');
+        _checkIndex(errors, r.strokePaintId, paints.length,
+            'textConfig[$ti].run[$ri].strokePaintId');
         for (int ei = 0; ei < r.extraFillPaintIds.length; ei++) {
-          final int epid = r.extraFillPaintIds[ei];
-          if (epid < 0 || epid >= paints.length) {
-            errors.add(
-                'textConfig[$ti].run[$ri].extraFillPaintIds[$ei]=$epid out of 0..${paints.length - 1}');
-          }
+          _checkIndex(errors, r.extraFillPaintIds[ei], paints.length,
+              'textConfig[$ti].run[$ri].extraFillPaintIds[$ei]');
         }
       }
     }
+  }
+
+  void _validateAnimationTracks(List<String> errors) {
     for (int ai = 0; ai < animations.length; ai++) {
-      final IrAnimation a = animations[ai];
-      for (int ki = 0; ki < a.tracks.length; ki++) {
-        final IrTrack tr = a.tracks[ki];
+      final List<IrTrack> tracks = animations[ai].tracks;
+      for (int ki = 0; ki < tracks.length; ki++) {
+        final IrTrack tr = tracks[ki];
+        final String prefix = 'anim[$ai].track[$ki]';
         switch (tr.targetKind) {
           case TrackTargetKind.paint:
-            if (tr.targetId < 0 || tr.targetId >= paints.length) {
-              errors.add(
-                  'anim[$ai].track[$ki].paint=${tr.targetId} out of 0..${paints.length - 1}');
-            }
+            _checkIndex(errors, tr.targetId, paints.length, '$prefix.paint');
           case TrackTargetKind.geometry:
-            if (tr.targetId < 0 || tr.targetId >= geometries.length) {
-              errors.add(
-                  'anim[$ai].track[$ki].geometry=${tr.targetId} out of 0..${geometries.length - 1}');
-            }
+            _checkIndex(
+                errors, tr.targetId, geometries.length, '$prefix.geometry');
           case TrackTargetKind.effect:
-            if (tr.targetId < 0 || tr.targetId >= effects.length) {
-              errors.add(
-                  'anim[$ai].track[$ki].effect=${tr.targetId} out of 0..${effects.length - 1}');
-            }
+            _checkIndex(errors, tr.targetId, effects.length, '$prefix.effect');
           case TrackTargetKind.shader:
-            if (tr.targetId < 0 || tr.targetId >= shaders.length) {
-              errors.add(
-                  'anim[$ai].track[$ki].shader=${tr.targetId} out of 0..${shaders.length - 1}');
-            }
+            _checkIndex(errors, tr.targetId, shaders.length, '$prefix.shader');
           case TrackTargetKind.textRun:
-            final int tcId = tr.targetId >> 6;
-            if (tcId < 0 || tcId >= textConfigs.length) {
-              errors.add(
-                  'anim[$ai].track[$ki].textRun tcId=$tcId out of 0..${textConfigs.length - 1}');
-            }
+            _checkIndex(errors, tr.targetId >> 6, textConfigs.length,
+                '$prefix.textRun tcId');
           case TrackTargetKind.node:
             if (tr.compositionIndex < 0 ||
                 tr.compositionIndex >= compositions.length ||
                 tr.targetId < 0 ||
                 tr.targetId >= compositions[tr.compositionIndex].nodes.length) {
               errors.add(
-                  'anim[$ai].track[$ki].node=${tr.targetId} in comp=${tr.compositionIndex} out of bounds');
+                '$prefix.node=${tr.targetId} in comp=${tr.compositionIndex} '
+                'out of bounds',
+              );
             }
           case TrackTargetKind.liveConstraint:
-            if (tr.targetId < 0 || tr.targetId >= liveConstraints.length) {
-              errors.add(
-                  'anim[$ai].track[$ki].liveConstraint=${tr.targetId} out of 0..${liveConstraints.length - 1}');
-            }
+            _checkIndex(errors, tr.targetId, liveConstraints.length,
+                '$prefix.liveConstraint');
           case TrackTargetKind.liveFlex:
-            if (tr.targetId < 0 || tr.targetId >= liveFlexNodes.length) {
-              errors.add(
-                  'anim[$ai].track[$ki].liveFlex=${tr.targetId} out of 0..${liveFlexNodes.length - 1}');
-            }
+            _checkIndex(
+                errors, tr.targetId, liveFlexNodes.length, '$prefix.liveFlex');
           case TrackTargetKind.nestedInput:
           case TrackTargetKind.viewModelProperty:
             break;
         }
       }
     }
+  }
+
+  void _validateLiveFlexNodes(List<String> errors) {
     for (int fi = 0; fi < liveFlexNodes.length; fi++) {
       final IrLiveFlexNode lf = liveFlexNodes[fi];
-      if (lf.compositionIndex < 0 ||
-          lf.compositionIndex >= compositions.length) {
-        errors.add(
-            'liveFlex[$fi].compositionIndex=${lf.compositionIndex} out of bounds');
-      } else {
-        if (lf.nodeId < 0 ||
-            lf.nodeId >= compositions[lf.compositionIndex].nodes.length) {
-          errors.add(
-              'liveFlex[$fi].nodeId=${lf.nodeId} out of bounds in comp ${lf.compositionIndex}');
-        }
-        if (lf.textNodeIndex >= 0 &&
-            lf.textNodeIndex >=
-                compositions[lf.compositionIndex].nodes.length) {
-          errors.add(
-              'liveFlex[$fi].textNodeIndex=${lf.textNodeIndex} out of bounds in comp ${lf.compositionIndex}');
-        }
-      }
       if (lf.parentFlexIndex >= fi || lf.parentFlexIndex < -1) {
         errors.add(
             'liveFlex[$fi].parentFlexIndex=${lf.parentFlexIndex} not topological');
       }
-      if (lf.rectGeometryId != kNoResourceId &&
-          (lf.rectGeometryId < 0 || lf.rectGeometryId >= geometries.length)) {
+      if (lf.rectGeometryId != kNoResourceId) {
+        _checkIndex(errors, lf.rectGeometryId, geometries.length,
+            'liveFlex[$fi].rectGeometryId');
+      }
+      if (lf.compositionIndex < 0 ||
+          lf.compositionIndex >= compositions.length) {
         errors.add(
-            'liveFlex[$fi].rectGeometryId=${lf.rectGeometryId} out of 0..${geometries.length - 1}');
+            'liveFlex[$fi].compositionIndex=${lf.compositionIndex} out of bounds');
+        continue;
+      }
+      final int nodeCount = compositions[lf.compositionIndex].nodes.length;
+      if (lf.nodeId < 0 || lf.nodeId >= nodeCount) {
+        errors.add(
+            'liveFlex[$fi].nodeId=${lf.nodeId} out of bounds in comp ${lf.compositionIndex}');
+      }
+      if (lf.textNodeIndex >= nodeCount) {
+        errors.add(
+            'liveFlex[$fi].textNodeIndex=${lf.textNodeIndex} out of bounds in comp ${lf.compositionIndex}');
       }
     }
+  }
+
+  void _validateDataBindings(List<String> errors) {
     for (int di = 0; di < dataBindings.length; di++) {
       final IrDataBind db = dataBindings[di];
+      final String label = 'dataBind[$di].${db.targetKind.name}';
       switch (db.targetKind) {
         case DataBindTargetKind.paintColor:
         case DataBindTargetKind.paintOpacity:
         case DataBindTargetKind.strokeThickness:
-          if (db.targetId < 0 || db.targetId >= paints.length) {
-            errors.add(
-                'dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${paints.length - 1}');
-          }
+          _checkIndex(errors, db.targetId, paints.length, label);
         case DataBindTargetKind.shaderGradStartX:
         case DataBindTargetKind.shaderGradStartY:
         case DataBindTargetKind.shaderGradEndX:
         case DataBindTargetKind.shaderGradEndY:
         case DataBindTargetKind.gradientStopColor:
         case DataBindTargetKind.gradientStopPos:
-          if (db.targetId < 0 || db.targetId >= shaders.length) {
-            errors.add(
-                'dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${shaders.length - 1}');
-          }
+          _checkIndex(errors, db.targetId, shaders.length, label);
         case DataBindTargetKind.textRun:
-          if (db.targetId < 0 || db.targetId >= textConfigs.length) {
-            errors.add(
-                'dataBind[$di].textRun=${db.targetId} out of 0..${textConfigs.length - 1}');
-          }
+          _checkIndex(errors, db.targetId, textConfigs.length, label);
         case DataBindTargetKind.trimStart:
         case DataBindTargetKind.trimEnd:
         case DataBindTargetKind.trimOffset:
-          if (db.targetId < 0 || db.targetId >= effects.length) {
-            errors.add(
-                'dataBind[$di].${db.targetKind.name}=${db.targetId} out of 0..${effects.length - 1}');
-          }
+          _checkIndex(errors, db.targetId, effects.length, label);
         case DataBindTargetKind.layoutWidth:
-          if (db.targetId < 0 || db.targetId >= geometries.length) {
-            errors.add(
-                'dataBind[$di].layoutWidth=${db.targetId} out of 0..${geometries.length - 1}');
-          }
+          _checkIndex(errors, db.targetId, geometries.length, label);
         default:
           break;
       }
     }
-    return errors;
+  }
+}
+
+void _checkIndex(List<String> errors, int? id, int length, String label) {
+  if (id != null && (id < 0 || id >= length)) {
+    errors.add('$label=$id out of 0..${length - 1}');
   }
 }
 

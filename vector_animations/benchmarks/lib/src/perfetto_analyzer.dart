@@ -245,7 +245,8 @@ final class PerfettoReport {
 
     buf
       ..writeln('=== PER-THREAD CPU TIME DURING a2a_steady_state ===')
-      ..writeln('"thread_name","sched_slices","cpu_ms","cpu_pct_1core","window_ms"');
+      ..writeln(
+          '"thread_name","sched_slices","cpu_ms","cpu_pct_1core","window_ms"');
     for (final ThreadCpuRow r in threadCpu) {
       buf.writeln(
         '${_csvStr(r.threadName)},${r.schedSlices},${r.cpuMs.toStringAsFixed(6)},'
@@ -255,7 +256,8 @@ final class PerfettoReport {
 
     buf
       ..writeln('=== TOTAL PROCESS CPU DURING a2a_steady_state ===')
-      ..writeln('"process_name","total_cpu_ms","total_cpu_pct_1core","window_ms"');
+      ..writeln(
+          '"process_name","total_cpu_ms","total_cpu_pct_1core","window_ms"');
     if (totalCpu != null) {
       final TotalCpuSummary tc = totalCpu!;
       buf.writeln(
@@ -292,8 +294,10 @@ final class PerfettoReport {
     }
 
     buf
-      ..writeln('=== SURFACEFLINGER ACTUAL FRAME TIMELINE DURING a2a_steady_state ===')
-      ..writeln('"layer_name","sf_frames","avg_dur_ms","max_dur_ms","jank_frames","late_presents"');
+      ..writeln(
+          '=== SURFACEFLINGER ACTUAL FRAME TIMELINE DURING a2a_steady_state ===')
+      ..writeln(
+          '"layer_name","sf_frames","avg_dur_ms","max_dur_ms","jank_frames","late_presents"');
     for (final SurfaceFlingerLayerRow r in surfaceFlingerLayers) {
       buf.writeln(
         '${_csvStr(r.layerName)},${r.sfFrames},${r.avgDurMs.toStringAsFixed(6)},'
@@ -335,7 +339,8 @@ final class PerfettoAnalyzer {
     if (cached.existsSync()) {
       return cached.path;
     }
-    if (existingFallbackPath != null && File(existingFallbackPath).existsSync()) {
+    if (existingFallbackPath != null &&
+        File(existingFallbackPath).existsSync()) {
       return existingFallbackPath;
     }
 
@@ -400,7 +405,14 @@ final class PerfettoAnalyzer {
       if (exportRes.exitCode != 0) {
         throw ProcessException(
           traceProcessorPath,
-          <String>['export', '--quiet', 'sqlite', '-o', dbFile.path, pftraceFile.path],
+          <String>[
+            'export',
+            '--quiet',
+            'sqlite',
+            '-o',
+            dbFile.path,
+            pftraceFile.path
+          ],
           exportRes.stderr,
           exportRes.exitCode,
         );
@@ -564,6 +576,59 @@ final class PerfettoAnalyzer {
       <Object?>[upid, t1, t0],
     );
 
+    final (
+      :Map<String, ({int count, int ns})> byThread,
+      :List<({int cpu, int s0, int s1})> clampedSpans,
+      :int totalNs,
+    ) = _collectClampedSchedSpans(schedRows, t0, t1);
+
+    final double windowMs = _round(winDur / 1e6, 1);
+    final List<ThreadCpuRow> threads = <ThreadCpuRow>[
+      for (final MapEntry<String, ({int count, int ns})> e in byThread.entries)
+        ThreadCpuRow(
+          threadName: e.key,
+          schedSlices: e.value.count,
+          cpuMs: _round(e.value.ns / 1e6, 3),
+          cpuPct1Core: _round(100.0 * e.value.ns / winDur, 2),
+          windowMs: windowMs,
+        ),
+    ]..sort((ThreadCpuRow a, ThreadCpuRow b) {
+        final int byCpu = b.cpuMs.compareTo(a.cpuMs);
+        return byCpu != 0 ? byCpu : a.threadName.compareTo(b.threadName);
+      });
+
+    final TotalCpuSummary total = TotalCpuSummary(
+      processName: packageName,
+      totalCpuMs: _round(totalNs / 1e6, 3),
+      totalCpuPct1Core: _round(100.0 * totalNs / winDur, 2),
+      windowMs: windowMs,
+    );
+
+    final Map<int, List<({int f0, int f1, double freqKhz})>> freqByCpu =
+        _loadCpuFreqSpans(db, t1);
+    final (:int coveredNs, :double weightedNsKhz) =
+        _integrateCpuCycles(clampedSpans, freqByCpu);
+
+    final double totalMcycles = weightedNsKhz / 1e12;
+    final CpuCyclesSummary cycles = CpuCyclesSummary(
+      processName: packageName,
+      freqCoveredCpuMs: _round(coveredNs / 1e6, 3),
+      weightedAvgFreqMhz:
+          coveredNs > 0 ? _round(weightedNsKhz / coveredNs / 1e3, 1) : 0.0,
+      totalMcycles: _round(totalMcycles, 3),
+      sfFrames: maxSfFrames,
+      mcyclesPerFrame:
+          maxSfFrames > 0 ? _round(totalMcycles / maxSfFrames, 3) : null,
+    );
+
+    return _CpuQueryResult(threads: threads, total: total, cycles: cycles);
+  }
+
+  static ({
+    Map<String, ({int count, int ns})> byThread,
+    List<({int cpu, int s0, int s1})> clampedSpans,
+    int totalNs,
+  }) _collectClampedSchedSpans(ResultSet schedRows, int t0, int t1) {
     final Map<String, ({int count, int ns})> byThread =
         <String, ({int count, int ns})>{};
     final List<({int cpu, int s0, int s1})> clampedSpans =
@@ -588,38 +653,20 @@ final class PerfettoAnalyzer {
         ns: (prev?.ns ?? 0) + ov,
       );
     }
+    return (byThread: byThread, clampedSpans: clampedSpans, totalNs: totalNs);
+  }
 
-    final double windowMs = _round(winDur / 1e6, 1);
-    final List<ThreadCpuRow> threads = <ThreadCpuRow>[
-      for (final MapEntry<String, ({int count, int ns})> e in byThread.entries)
-        ThreadCpuRow(
-          threadName: e.key,
-          schedSlices: e.value.count,
-          cpuMs: _round(e.value.ns / 1e6, 3),
-          cpuPct1Core: _round(100.0 * e.value.ns / winDur, 2),
-          windowMs: windowMs,
-        ),
-    ]..sort((ThreadCpuRow a, ThreadCpuRow b) {
-        final int byCpu = b.cpuMs.compareTo(a.cpuMs);
-        return byCpu != 0 ? byCpu : a.threadName.compareTo(b.threadName);
-      });
-
-    final TotalCpuSummary total = TotalCpuSummary(
-      processName: packageName,
-      totalCpuMs: _round(totalNs / 1e6, 3),
-      totalCpuPct1Core: _round(100.0 * totalNs / winDur, 2),
-      windowMs: windowMs,
-    );
-
-    // Frequency-normalized CPU cycles: build per-CPU sorted cpufreq spans
-    // and intersect each clamped scheduling span via binary search.
+  static Map<int, List<({int f0, int f1, double freqKhz})>> _loadCpuFreqSpans(
+    Database db,
+    int fallbackMaxEnd,
+  ) {
     final ResultSet maxEndRows = db.select(
       'SELECT max(ts + dur) AS max_end FROM __intrinsic_sched_slice',
     );
     final int traceMaxEnd =
         (maxEndRows.isNotEmpty && maxEndRows.first['max_end'] != null)
             ? (maxEndRows.first['max_end'] as num).toInt()
-            : t1;
+            : fallbackMaxEnd;
 
     final ResultSet freqRows = db.select('''
       SELECT
@@ -635,8 +682,6 @@ final class PerfettoAnalyzer {
       ORDER BY a.int_value, c.ts
     ''');
 
-    final Map<int, List<({int f0, int f1, double freqKhz})>> freqByCpu =
-        <int, List<({int f0, int f1, double freqKhz})>>{};
     final Map<int, List<({int ts, double freqKhz})>> rawFreqByCpu =
         <int, List<({int ts, double freqKhz})>>{};
     for (final Row r in freqRows) {
@@ -646,38 +691,60 @@ final class PerfettoAnalyzer {
       (rawFreqByCpu[cpu] ??= <({int ts, double freqKhz})>[])
           .add((ts: ts, freqKhz: freqKhz));
     }
+
+    final Map<int, List<({int f0, int f1, double freqKhz})>> freqByCpu =
+        <int, List<({int f0, int f1, double freqKhz})>>{};
     for (final MapEntry<int, List<({int ts, double freqKhz})>> entry
         in rawFreqByCpu.entries) {
-      final List<({int ts, double freqKhz})> pts = entry.value;
-      final List<({int f0, int f1, double freqKhz})> spans =
-          <({int f0, int f1, double freqKhz})>[];
-      for (int i = 0; i < pts.length; i++) {
-        final int f0 = pts[i].ts;
-        final int f1 = i + 1 < pts.length ? pts[i + 1].ts : traceMaxEnd;
-        if (f1 > f0) {
-          spans.add((f0: f0, f1: f1, freqKhz: pts[i].freqKhz));
-        }
-      }
-      freqByCpu[entry.key] = spans;
+      freqByCpu[entry.key] = _buildFreqSpans(entry.value, traceMaxEnd);
     }
+    return freqByCpu;
+  }
 
+  static List<({int f0, int f1, double freqKhz})> _buildFreqSpans(
+    List<({int ts, double freqKhz})> pts,
+    int traceMaxEnd,
+  ) {
+    final List<({int f0, int f1, double freqKhz})> spans =
+        <({int f0, int f1, double freqKhz})>[];
+    for (int i = 0; i < pts.length; i++) {
+      final int f0 = pts[i].ts;
+      final int f1 = i + 1 < pts.length ? pts[i + 1].ts : traceMaxEnd;
+      if (f1 > f0) {
+        spans.add((f0: f0, f1: f1, freqKhz: pts[i].freqKhz));
+      }
+    }
+    return spans;
+  }
+
+  static int _lowerBoundFreqSpan(
+    List<({int f0, int f1, double freqKhz})> fSpans,
+    int startTs,
+  ) {
+    int lo = 0;
+    int hi = fSpans.length;
+    while (lo < hi) {
+      final int mid = (lo + hi) >> 1;
+      if (fSpans[mid].f1 <= startTs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
+
+  static ({int coveredNs, double weightedNsKhz}) _integrateCpuCycles(
+    List<({int cpu, int s0, int s1})> clampedSpans,
+    Map<int, List<({int f0, int f1, double freqKhz})>> freqByCpu,
+  ) {
     int coveredNs = 0;
     double weightedNsKhz = 0.0;
     for (final ({int cpu, int s0, int s1}) span in clampedSpans) {
       final List<({int f0, int f1, double freqKhz})>? fSpans =
           freqByCpu[span.cpu];
       if (fSpans == null || fSpans.isEmpty) continue;
-      // Binary search for first frequency span with f1 > span.s0.
-      int lo = 0;
-      int hi = fSpans.length;
-      while (lo < hi) {
-        final int mid = (lo + hi) >> 1;
-        if (fSpans[mid].f1 <= span.s0) {
-          lo = mid + 1;
-        } else {
-          hi = mid;
-        }
-      }
+      final int lo = _lowerBoundFreqSpan(fSpans, span.s0);
       for (int i = lo; i < fSpans.length && fSpans[i].f0 < span.s1; i++) {
         final int ov =
             math.min(span.s1, fSpans[i].f1) - math.max(span.s0, fSpans[i].f0);
@@ -687,20 +754,7 @@ final class PerfettoAnalyzer {
         }
       }
     }
-
-    final double totalMcycles = weightedNsKhz / 1e12;
-    final CpuCyclesSummary cycles = CpuCyclesSummary(
-      processName: packageName,
-      freqCoveredCpuMs: _round(coveredNs / 1e6, 3),
-      weightedAvgFreqMhz:
-          coveredNs > 0 ? _round(weightedNsKhz / coveredNs / 1e3, 1) : 0.0,
-      totalMcycles: _round(totalMcycles, 3),
-      sfFrames: maxSfFrames,
-      mcyclesPerFrame:
-          maxSfFrames > 0 ? _round(totalMcycles / maxSfFrames, 3) : null,
-    );
-
-    return _CpuQueryResult(threads: threads, total: total, cycles: cycles);
+    return (coveredNs: coveredNs, weightedNsKhz: weightedNsKhz);
   }
 
   List<CpuIdleRow> _queryCpuIdle(Database db, int t0, int t1) {

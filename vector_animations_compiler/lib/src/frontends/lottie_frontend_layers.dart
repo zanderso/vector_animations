@@ -1,0 +1,1067 @@
+// Copyright 2026 The Flutter Authors.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+part of 'lottie_frontend.dart';
+
+typedef _LayerCompileTables = ({
+  List<Map<String, Object?>> layers,
+  Map<int, Map<String, Object?>> layerByInd,
+  Set<int> matteSourceRawIndices,
+  Map<int, int> rootNodeIdByRawIndex,
+});
+
+typedef _Matte3Spec = ({
+  int matteLayerInd,
+  int channel,
+  bool invert,
+});
+
+// ---------------------------------------------------------------------------
+// Root compilation (fonts, glyphs, assets, precomps, layers, markers)
+// ---------------------------------------------------------------------------
+
+_CompiledRootInfo _compileRootIntoDocument(
+  IrDocument doc,
+  Map<String, Object?> effectiveRoot, {
+  String? animationNameOverride,
+  double speed = 1.0,
+  AnimationLoopMode loopMode = AnimationLoopMode.loop,
+  Map<String, Uint8List>? archiveImages,
+  Map<String, Uint8List>? archiveFonts,
+}) {
+  final double w = _num(effectiveRoot['w'], 512.0);
+  final double h = _num(effectiveRoot['h'], 512.0);
+  final double fps = _num(effectiveRoot['fr'], 60.0);
+  final double ip = _num(effectiveRoot['ip'], 0.0);
+  final double op = _num(effectiveRoot['op'], 60.0);
+
+  final int rootCompIdx = doc.compositions.length;
+  doc.compositions.add(
+    IrComposition(
+      name: animationNameOverride ?? (effectiveRoot['nm'] as String?) ?? 'root',
+      width: w,
+      height: h,
+    ),
+  );
+
+  final int mainAnimIdx = doc.animations.length;
+  final IrAnimation mainAnim = IrAnimation(
+    name: animationNameOverride ?? (effectiveRoot['nm'] as String?) ?? 'main',
+    compositionIndex: rootCompIdx,
+    fps: fps,
+    inPoint: ip,
+    outPoint: op,
+    loopMode: loopMode,
+    speed: speed,
+  );
+  doc.animations.add(mainAnim);
+
+  final _LottieContext ctx = _LottieContext(doc: doc, anim: mainAnim);
+  _indexRootFonts(doc, effectiveRoot, archiveFonts, ctx);
+  _indexRootGlyphs(effectiveRoot, ctx);
+  final List<(int, Map<String, Object?>)> precompDefs =
+      _indexRootAssets(doc, effectiveRoot, archiveImages, ctx);
+
+  for (final (int compIdx, Map<String, Object?> def) in precompDefs) {
+    _compileLayers(_list(def['layers']), compIdx, ctx);
+  }
+  _compileLayers(_list(effectiveRoot['layers']), rootCompIdx, ctx);
+
+  final Map<String, int> markerAnimIndices = _compileRootMarkers(
+    doc,
+    effectiveRoot,
+    mainAnim,
+  );
+  return (
+    compIndex: rootCompIdx,
+    animIndex: mainAnimIdx,
+    markerAnimIndices: markerAnimIndices,
+  );
+}
+
+void _indexRootFonts(
+  IrDocument doc,
+  Map<String, Object?> effectiveRoot,
+  Map<String, Uint8List>? archiveFonts,
+  _LottieContext ctx,
+) {
+  final Map<String, (String normPath, Uint8List bytes)> fontLookup =
+      _buildArchiveFontLookup(archiveFonts);
+  final Set<String> registeredFontNames = <String>{
+    for (final IrFontAsset existing in doc.fonts) existing.name,
+  };
+  final Set<String> consumedArchiveFonts = <String>{};
+
+  final Map<String, Object?>? fontsMap = _asMapOrNull(effectiveRoot['fonts']);
+  for (final Object? rawFont in _list(fontsMap?['list'])) {
+    if (rawFont is! Map<String, Object?>) continue;
+    _registerFontListEntry(
+      doc,
+      rawFont,
+      fontLookup,
+      registeredFontNames,
+      consumedArchiveFonts,
+      ctx,
+    );
+  }
+  // Register any remaining embedded archive font files (`f/*.ttf`, `f/*.otf`)
+  // not explicitly referenced in `fonts.list`.
+  if (archiveFonts == null || archiveFonts.isEmpty) return;
+  for (final MapEntry<String, Uint8List> e in archiveFonts.entries) {
+    final String norm = _normArchivePath(e.key);
+    if (consumedArchiveFonts.contains(norm)) continue;
+    final String stem = _archiveFileStem(norm);
+    if (stem.isNotEmpty && registeredFontNames.add(stem)) {
+      doc.fonts.add(IrFontAsset(name: stem, bytes: e.value));
+    }
+  }
+}
+
+String _archiveFileStem(String normPath) {
+  final int slash = normPath.lastIndexOf('/');
+  final String base = slash >= 0 ? normPath.substring(slash + 1) : normPath;
+  final int dot = base.lastIndexOf('.');
+  return dot > 0 ? base.substring(0, dot) : base;
+}
+
+Map<String, (String normPath, Uint8List bytes)> _buildArchiveFontLookup(
+  Map<String, Uint8List>? archiveFonts,
+) {
+  final Map<String, (String, Uint8List)> fontLookup =
+      <String, (String, Uint8List)>{};
+  if (archiveFonts == null || archiveFonts.isEmpty) return fontLookup;
+  for (final MapEntry<String, Uint8List> e in archiveFonts.entries) {
+    final String norm = _normArchivePath(e.key);
+    final int slash = norm.lastIndexOf('/');
+    final String base = slash >= 0 ? norm.substring(slash + 1) : norm;
+    final String stem = _archiveFileStem(norm);
+    final (String, Uint8List) rec = (norm, e.value);
+    fontLookup[norm.toLowerCase()] = rec;
+    fontLookup.putIfAbsent(base.toLowerCase(), () => rec);
+    fontLookup.putIfAbsent(stem.toLowerCase(), () => rec);
+  }
+  return fontLookup;
+}
+
+void _registerFontListEntry(
+  IrDocument doc,
+  Map<String, Object?> rawFont,
+  Map<String, (String normPath, Uint8List bytes)> fontLookup,
+  Set<String> registeredFontNames,
+  Set<String> consumedArchiveFonts,
+  _LottieContext ctx,
+) {
+  final String fName = (rawFont['fName'] as String?) ?? '';
+  final String fFamily = (rawFont['fFamily'] as String?) ?? fName;
+  final String fStyle = (rawFont['fStyle'] as String?) ?? 'Regular';
+  final String fPath = (rawFont['fPath'] as String?) ?? '';
+  if (fName.isNotEmpty) ctx.fontInfoByName[fName] = (fFamily, fStyle);
+
+  final String regName = fFamily.isNotEmpty ? fFamily : fName;
+  if (regName.isEmpty) return;
+
+  Uint8List? fontBytes = fPath.isNotEmpty ? _decodeDataUri(fPath) : null;
+  if (fontBytes == null && fontLookup.isNotEmpty) {
+    final (String, Uint8List)? hit =
+        _lookupArchiveFont(fontLookup, fPath, fName, fFamily);
+    if (hit != null) {
+      fontBytes = hit.$2;
+      consumedArchiveFonts.add(hit.$1);
+    }
+  }
+  if (fontBytes != null && registeredFontNames.add(regName)) {
+    doc.fonts.add(IrFontAsset(name: regName, bytes: fontBytes));
+  }
+}
+
+(String, Uint8List)? _lookupArchiveFont(
+  Map<String, (String, Uint8List)> fontLookup,
+  String fPath,
+  String fName,
+  String fFamily,
+) {
+  final List<String> candidates = <String>[
+    if (fPath.isNotEmpty) ...<String>[
+      _normArchivePath(fPath).toLowerCase(),
+      _normArchivePath(fPath).split('/').last.toLowerCase(),
+    ],
+    for (final String token in <String>[fName, fFamily])
+      if (token.isNotEmpty) ...<String>[
+        token.toLowerCase(),
+        '${token.toLowerCase()}.ttf',
+        '${token.toLowerCase()}.otf',
+      ],
+  ];
+  for (final String key in candidates) {
+    final (String, Uint8List)? hit = fontLookup[key];
+    if (hit != null) return hit;
+  }
+  return null;
+}
+
+void _indexRootGlyphs(Map<String, Object?> effectiveRoot, _LottieContext ctx) {
+  for (final Object? rawChar in _list(effectiveRoot['chars'])) {
+    if (rawChar is! Map<String, Object?>) continue;
+    final String ch = (rawChar['ch'] as String?) ?? '';
+    if (ch.isEmpty) continue;
+    final String fFamily = (rawChar['fFamily'] as String?) ?? '';
+    final String style = (rawChar['style'] as String?) ?? '';
+    final Map<String, Object?>? dataMap = _asMapOrNull(rawChar['data']);
+    final _LottieGlyph glyph = _LottieGlyph(
+      width: _num(rawChar['w'], 50.0),
+      shapes: _list(dataMap?['shapes']),
+    );
+    ctx.glyphs[(fFamily, style, ch)] = glyph;
+    ctx.glyphsByChar.putIfAbsent(ch, () => glyph);
+  }
+}
+
+List<(int, Map<String, Object?>)> _indexRootAssets(
+  IrDocument doc,
+  Map<String, Object?> effectiveRoot,
+  Map<String, Uint8List>? archiveImages,
+  _LottieContext ctx,
+) {
+  final double w = _num(effectiveRoot['w'], 512.0);
+  final double h = _num(effectiveRoot['h'], 512.0);
+  final List<(int, Map<String, Object?>)> precompDefs =
+      <(int, Map<String, Object?>)>[];
+  for (final Object? raw in _list(effectiveRoot['assets'])) {
+    if (raw is! Map<String, Object?>) continue;
+    final String id = (raw['id'] ?? '').toString();
+    if (raw['layers'] is List<Object?>) {
+      final int compIdx = doc.compositions.length;
+      doc.compositions.add(
+        IrComposition(
+          name: (raw['nm'] as String?) ?? id,
+          width: _num(raw['w'], w),
+          height: _num(raw['h'], h),
+        ),
+      );
+      ctx.precompIndexById[id] = compIdx;
+      ctx.precompDefById[id] = raw;
+      precompDefs.add((compIdx, raw));
+    } else if (raw['p'] is String) {
+      _registerImageAsset(doc, id, raw, archiveImages, ctx);
+    }
+  }
+  return precompDefs;
+}
+
+void _registerImageAsset(
+  IrDocument doc,
+  String id,
+  Map<String, Object?> raw,
+  Map<String, Uint8List>? archiveImages,
+  _LottieContext ctx,
+) {
+  final String p = raw['p']! as String;
+  final String u = (raw['u'] as String?) ?? '';
+  Uint8List? bytes = _decodeDataUri(p);
+  if (bytes == null && archiveImages != null && archiveImages.isNotEmpty) {
+    final String normP = _normArchivePath(p);
+    final String joined = _normArchivePath('$u$p');
+    final int slash = normP.lastIndexOf('/');
+    final String baseP = slash >= 0 ? normP.substring(slash + 1) : normP;
+    bytes = archiveImages[joined] ??
+        archiveImages[normP] ??
+        archiveImages['i/$baseP'] ??
+        archiveImages['images/$baseP'] ??
+        archiveImages[baseP];
+  }
+  if (bytes == null) return;
+
+  final String lowerP = p.toLowerCase();
+  final CodecImageFormat hintFallback =
+      (lowerP.endsWith('.jpg') || lowerP.endsWith('.jpeg'))
+          ? CodecImageFormat.jpeg
+          : (lowerP.endsWith('.webp')
+              ? CodecImageFormat.webp
+              : CodecImageFormat.png);
+  final (CodecImageFormat fmt, int probedW, int probedH) = inspectEncodedImage(
+    bytes,
+    fallbackFormat: hintFallback,
+    fallbackWidth: 64,
+    fallbackHeight: 64,
+  );
+  final double rawW = _num(raw['w'], 0.0);
+  final double rawH = _num(raw['h'], 0.0);
+  ctx.imageIdByAssetId[id] = doc.images.length;
+  doc.images.add(
+    IrImageAsset(
+      format: fmt,
+      width: rawW > 0.0 ? rawW.round() : probedW,
+      height: rawH > 0.0 ? rawH.round() : probedH,
+      bytes: bytes,
+      name: id,
+    ),
+  );
+}
+
+Map<String, int> _compileRootMarkers(
+  IrDocument doc,
+  Map<String, Object?> effectiveRoot,
+  IrAnimation mainAnim,
+) {
+  // Lower Lottie `root['markers']` (`[{cm: "intro", tm: 0, dr: 30}, ...]`)
+  // into named `IrAnimation` sub-clips clamped to `[ip, op]`.
+  final Map<String, int> markerAnimIndices = <String, int>{};
+  final double rangeLo = math.min(mainAnim.inPoint, mainAnim.outPoint);
+  final double rangeHi = math.max(mainAnim.inPoint, mainAnim.outPoint);
+  for (final Object? rawMarker in _list(effectiveRoot['markers'])) {
+    if (rawMarker is! Map<String, Object?>) continue;
+    final String cm =
+        ((rawMarker['cm'] ?? rawMarker['name']) ?? '').toString().trim();
+    if (cm.isEmpty) continue;
+    final double tm = _num(rawMarker['tm'], rangeLo);
+    final double dr = math.max(0.0, _num(rawMarker['dr'], 0.0));
+    final double mIn = tm.clamp(rangeLo, rangeHi);
+    final double mOut = (tm + dr).clamp(mIn, rangeHi);
+    final int markerIdx = doc.animations.length;
+    doc.animations.add(
+      IrAnimation(
+        name: cm,
+        compositionIndex: mainAnim.compositionIndex,
+        fps: mainAnim.fps,
+        inPoint: mIn,
+        outPoint: mOut,
+        loopMode: mainAnim.loopMode,
+        speed: mainAnim.speed,
+        tracks: _sliceTracksForMarkerRange(mainAnim.tracks, mIn, mOut),
+      ),
+    );
+    markerAnimIndices[cm] = markerIdx;
+  }
+  return markerAnimIndices;
+}
+
+// ---------------------------------------------------------------------------
+// Layer compilation, parenting, masks & track mattes
+// ---------------------------------------------------------------------------
+
+_Matte3Spec? _findMatte3Effect(Map<String, Object?> layer) {
+  for (final Object? rawEf in _list(layer['ef'])) {
+    if (rawEf is! Map<String, Object?> ||
+        _int(rawEf['ty'], -1) != 23 ||
+        _int(rawEf['en'], 1) == 0) {
+      continue;
+    }
+    final List<Object?> vals = _list(rawEf['ef']);
+    if (vals.isEmpty || vals[0] is! Map<String, Object?>) continue;
+    final int matteLayerInd =
+        _staticScalar((vals[0]! as Map<String, Object?>)['v'], -1).round();
+    final int channel = vals.length > 1 && vals[1] is Map<String, Object?>
+        ? _staticScalar((vals[1]! as Map<String, Object?>)['v'], 4).round()
+        : 4; // 4 = alpha, 5 = luminance
+    final bool invert = vals.length > 2 && vals[2] is Map<String, Object?>
+        ? _staticScalar((vals[2]! as Map<String, Object?>)['v'], 0).round() != 0
+        : false;
+    return (matteLayerInd: matteLayerInd, channel: channel, invert: invert);
+  }
+  return null;
+}
+
+// Note: Per After Effects / Bodymovin / `package:lottie` (`base_layer.dart`),
+// layer-level `sr` (time stretch) is ALREADY baked into keyframe timestamps
+// on non-precomp layers (`ty != 0`) at export time and MUST ONLY be applied
+// to precomp (`ty == 0`) child timelines via `(frame - st) / sr`.
+
+void _compileLayers(
+  List<Object?> rawLayers,
+  int compIdx,
+  _LottieContext ctx,
+) {
+  final IrComposition comp = ctx.doc.compositions[compIdx];
+  final List<Map<String, Object?>> layers =
+      rawLayers.whereType<Map<String, Object?>>().toList();
+
+  final Map<int, Map<String, Object?>> layerByInd =
+      <int, Map<String, Object?>>{};
+  final Map<int, int> rawIndexByInd = <int, int>{};
+  for (int ri = 0; ri < layers.length; ri++) {
+    final int ind = _int(layers[ri]['ind'], ri);
+    layerByInd[ind] = layers[ri];
+    rawIndexByInd[ind] = ri;
+  }
+
+  final _LayerCompileTables tables = (
+    layers: layers,
+    layerByInd: layerByInd,
+    matteSourceRawIndices: _scanMatteSourceRawIndices(layers, rawIndexByInd),
+    rootNodeIdByRawIndex: <int, int>{},
+  );
+
+  // Traverse in reverse (back-to-front draw order).
+  for (int ri = layers.length - 1; ri >= 0; ri--) {
+    final Map<String, Object?> layer = layers[ri];
+    // Skip non-rendering After Effects guide layers (`guide: true` or `1`).
+    // Guide layers remain in `layerByInd` so child layers still inherit their
+    // parent transform chain.
+    if (layer['guide'] == true || layer['guide'] == 1) continue;
+    _compileSingleLayer(layer, ri, compIdx, tables, ctx);
+  }
+
+  for (int ri = 0; ri < layers.length; ri++) {
+    final int? targetNodeId = tables.rootNodeIdByRawIndex[ri];
+    if (targetNodeId == null) continue;
+    _wireSingleLayerMatte(
+      layers,
+      ri,
+      targetNodeId,
+      comp,
+      tables.rootNodeIdByRawIndex,
+    );
+  }
+}
+
+Set<int> _scanMatteSourceRawIndices(
+  List<Map<String, Object?>> layers,
+  Map<int, int> rawIndexByInd,
+) {
+  final Set<int> matteSourceRawIndices = <int>{};
+  for (int ri = 0; ri < layers.length; ri++) {
+    final Map<String, Object?> layer = layers[ri];
+    if (_int(layer['td'], 0) != 0) matteSourceRawIndices.add(ri);
+    final int? srcIdx = _resolveMatteSourceRawIndex(layer, ri, rawIndexByInd);
+    if (srcIdx != null) matteSourceRawIndices.add(srcIdx);
+  }
+  return matteSourceRawIndices;
+}
+
+int? _resolveMatteSourceRawIndex(
+  Map<String, Object?> layer,
+  int ri,
+  Map<int, int> rawIndexByInd,
+) {
+  if (_int(layer['tt'], 0) > 0) {
+    if (layer['tp'] != null) return rawIndexByInd[_int(layer['tp'], -1)];
+    return ri > 0 ? ri - 1 : null;
+  }
+  final _Matte3Spec? matte3 = _findMatte3Effect(layer);
+  if (matte3 == null) return null;
+  final int? mi = rawIndexByInd[matte3.matteLayerInd];
+  return (mi != null && mi != ri) ? mi : null;
+}
+
+int _emitParentTransformChain(
+  Map<String, Object?> layer,
+  int selfInd,
+  Map<int, Map<String, Object?>> layerByInd,
+  int compIdx,
+  _LottieContext ctx, {
+  int baseParentId = -1,
+}) {
+  if (layer['parent'] == null) return baseParentId;
+  final List<Map<String, Object?>> chain = <Map<String, Object?>>[];
+  final Set<int> visited = <int>{selfInd};
+  Object? curParent = layer['parent'];
+  while (curParent != null) {
+    final int pInd = _int(curParent, -1);
+    if (!visited.add(pInd)) {
+      throw FormatException(
+        'Cyclic Lottie layer parent chain detected at layer ind $pInd.',
+      );
+    }
+    final Map<String, Object?>? pLayer = layerByInd[pInd];
+    if (pLayer == null) break;
+    chain.add(pLayer);
+    curParent = pLayer['parent'];
+  }
+  final IrComposition comp = ctx.doc.compositions[compIdx];
+  int parentId = baseParentId;
+  for (int i = chain.length - 1; i >= 0; i--) {
+    final Map<String, Object?> pLayer = chain[i];
+    final int wId = comp.nodes.length;
+    final IrNode wrapper = IrNode(
+      id: wId,
+      kind: NodeKind.group,
+      parentId: parentId,
+      inFrame: -1e9,
+      outFrame: 1e9,
+    );
+    if (pLayer['ks'] case final Map<String, Object?> ks) {
+      _parseTransform(ks, wrapper, compIdx, ctx, includeOpacity: false);
+    }
+    comp.nodes.add(wrapper);
+    parentId = wId;
+  }
+  return parentId;
+}
+
+void _applyLayerTransform(
+  Map<String, Object?> layer,
+  IrNode targetNode,
+  int compIdx,
+  _LottieContext ctx, {
+  bool includeOpacity = true,
+}) {
+  if (layer['ks'] case final Map<String, Object?> ksMap) {
+    _parseTransform(
+      ksMap,
+      targetNode,
+      compIdx,
+      ctx,
+      includeOpacity: includeOpacity,
+    );
+    if (_int(layer['ao'], 0) == 1) {
+      _applyAutoOrient(targetNode, compIdx, ctx);
+    }
+  }
+}
+
+void _compileSingleLayer(
+  Map<String, Object?> layer,
+  int ri,
+  int compIdx,
+  _LayerCompileTables tables,
+  _LottieContext ctx,
+) {
+  final IrComposition comp = ctx.doc.compositions[compIdx];
+  final int ty = _int(layer['ty'], -1);
+  final int ind = _int(layer['ind'], ri);
+  final bool hidden = layer['hd'] == true;
+  final double ip = _snapFrame(_num(layer['ip'], 0.0));
+  final double op = _snapFrame(_num(layer['op'], ctx.doc.outPoint));
+  final bool isMatteSource = _int(layer['td'], 0) != 0;
+
+  final List<Map<String, Object?>> rawMasks = _list(layer['masksProperties'])
+      .whereType<Map<String, Object?>>()
+      .where((Map<String, Object?> m) => ((m['mode'] as String?) ?? 'a') != 'n')
+      .toList();
+  final bool hasTranslucentMask = rawMasks.any(_isTranslucentMask);
+  final bool hasParent = layer['parent'] != null;
+  final bool hasExplicitMatte =
+      _int(layer['tt'], 0) > 0 || _findMatte3Effect(layer) != null;
+  final bool needMatteHost =
+      (hasExplicitMatte && (hasParent || hasTranslucentMask)) ||
+          ((isMatteSource || tables.matteSourceRawIndices.contains(ri)) &&
+              hasParent);
+
+  final int firstNodeBefore = comp.nodes.length;
+  int baseParentId = -1;
+  if (needMatteHost) {
+    baseParentId = comp.nodes.length;
+    comp.nodes.add(
+      IrNode(
+        id: baseParentId,
+        kind: NodeKind.group,
+        parentId: -1,
+        inFrame: ip,
+        outFrame: op,
+        visible: !hidden,
+        isMatteSource: isMatteSource,
+      ),
+    );
+  }
+
+  final int parentWrapperId = _emitParentTransformChain(
+    layer,
+    ind,
+    tables.layerByInd,
+    compIdx,
+    ctx,
+    baseParentId: baseParentId,
+  );
+  final int nodeId = comp.nodes.length;
+  tables.rootNodeIdByRawIndex[ri] =
+      (needMatteHost || parentWrapperId >= 0) ? firstNodeBefore : nodeId;
+
+  final IrNode node = IrNode(
+    id: nodeId,
+    kind: switch (ty) {
+      0 => NodeKind.precomp,
+      1 => NodeKind.shape,
+      2 => NodeKind.image,
+      3 => NodeKind.nullNode,
+      5 => NodeKind.text,
+      _ => NodeKind.group,
+    },
+    parentId: parentWrapperId,
+    name: layer['nm'] as String?,
+    inFrame: ip,
+    outFrame: op,
+    visible: !hidden,
+    blendMode: _mapBlendMode(_int(layer['bm'], 0)),
+    isMatteSource: (!needMatteHost && parentWrapperId < 0) && isMatteSource,
+  );
+  if (isMatteSource && !needMatteHost && parentWrapperId >= 0) {
+    comp.nodes[firstNodeBefore].isMatteSource = true;
+  }
+  comp.nodes.add(node);
+
+  _applyLayerTransform(layer, node, compIdx, ctx);
+  _compileLayerMasks(
+    layer,
+    node,
+    rawMasks,
+    hasTranslucentMask: hasTranslucentMask,
+    compIdx: compIdx,
+    ctx: ctx,
+  );
+  _parseLayerEffects(_list(layer['ef']), node, ctx, compIdx: compIdx);
+  _parseLayerStyles(_list(layer['sy']), node, ctx);
+  _compileLayerPayload(ty, layer, node, compIdx, ctx);
+}
+
+bool _isTranslucentMask(Map<String, Object?> m) {
+  final Object? oProp = m['o'];
+  final double staticOp = _staticScalar(oProp, 100.0) / 100.0;
+  final bool animOp = oProp is Map<String, Object?> && _isAnimatedProp(oProp);
+  return animOp || staticOp < 0.999;
+}
+
+int? _compileMaskPathWithExpansion(
+  Map<String, Object?> rawMask,
+  _LottieContext ctx,
+) {
+  final int? maskGeomId = _compileShapePathProperty(
+    _asMapOrNull(rawMask['pt']),
+    PathFillRule.nonZero,
+    ctx,
+  );
+  if (maskGeomId == null) return null;
+  final Object? xProp = rawMask['x'];
+  if (xProp == null) return maskGeomId;
+  final bool xAnim = xProp is Map<String, Object?> && _isAnimatedProp(xProp);
+  if (!xAnim && _staticScalar(xProp, 0.0).abs() <= 1e-4) return maskGeomId;
+  final List<int> ids = <int>[maskGeomId];
+  _applyGeometricShapeModifier(
+    ids,
+    <String, Object?>{
+      'a': xProp,
+      'lj': 2, // After Effects mask expansion uses smooth rounded corners
+      'ml': 4.0,
+    },
+    ctx,
+    kind: 'op',
+  );
+  return ids.first;
+}
+
+int _createMaskOpacityPaint(Object? oProp, _LottieContext ctx) {
+  final double staticOp = (_staticScalar(oProp, 100.0) / 100.0).clamp(0.0, 1.0);
+  final int mPaintId = ctx.doc.paints.length;
+  ctx.doc.paints.add(
+    IrPaint(
+      style: CodecPaintStyle.fill,
+      color: 0xFFFFFFFF,
+      opacity: staticOp,
+    ),
+  );
+  _parseScalarProperty(
+    oProp,
+    TrackTargetKind.paint,
+    mPaintId,
+    AnimatedProperty.opacity,
+    scale: 0.01,
+    ctx: ctx,
+  );
+  return mPaintId;
+}
+
+void _compileLayerMasks(
+  Map<String, Object?> layer,
+  IrNode node,
+  List<Map<String, Object?>> rawMasks, {
+  required bool hasTranslucentMask,
+  required int compIdx,
+  required _LottieContext ctx,
+}) {
+  if (rawMasks.isEmpty) return;
+  if (hasTranslucentMask && rawMasks.length == 1) {
+    _compileSingleTranslucentMask(layer, node, rawMasks.first, compIdx, ctx);
+    return;
+  }
+  if (hasTranslucentMask) {
+    _compileMultiTranslucentMasks(layer, node, rawMasks, compIdx, ctx);
+    return;
+  }
+  for (final Map<String, Object?> rawMask in rawMasks) {
+    final int? maskGeomId = _compileMaskPathWithExpansion(rawMask, ctx);
+    if (maskGeomId == null) continue;
+    final MaskMode mode = switch ((rawMask['mode'] as String?) ?? 'a') {
+      's' => MaskMode.subtract,
+      'i' => MaskMode.intersect,
+      'f' => MaskMode.difference,
+      _ => MaskMode.add,
+    };
+    node.masks.add(
+      IrMask(
+        geometryId: maskGeomId,
+        mode: mode,
+        inverted: rawMask['inv'] == true,
+        opacity: _staticScalar(rawMask['o'], 100.0) / 100.0,
+      ),
+    );
+  }
+}
+
+void _compileSingleTranslucentMask(
+  Map<String, Object?> layer,
+  IrNode node,
+  Map<String, Object?> rawMask,
+  int compIdx,
+  _LottieContext ctx,
+) {
+  final int? maskGeomId = _compileMaskPathWithExpansion(rawMask, ctx);
+  if (maskGeomId == null) return;
+  final IrComposition comp = ctx.doc.compositions[compIdx];
+  final int mPaintId = _createMaskOpacityPaint(rawMask['o'], ctx);
+  final int mNodeId = comp.nodes.length;
+  final IrNode mNode = IrNode(
+    id: mNodeId,
+    kind: NodeKind.shape,
+    parentId: node.parentId,
+    inFrame: node.inFrame,
+    outFrame: node.outFrame,
+    isMatteSource: true,
+    transform: node.transform.clone(),
+    geometryIds: <int>[maskGeomId],
+    paintIds: <int>[mPaintId],
+  );
+  comp.nodes.add(mNode);
+  _applyLayerTransform(layer, mNode, compIdx, ctx, includeOpacity: false);
+  final String modeStr = (rawMask['mode'] as String?) ?? 'a';
+  final bool inv = (rawMask['inv'] == true) ^ (modeStr == 's');
+  node.matteMode = inv ? MatteMode.alphaInverted : MatteMode.alpha;
+  node.matteSourceNodeId = mNodeId;
+}
+
+void _compileMultiTranslucentMasks(
+  Map<String, Object?> layer,
+  IrNode node,
+  List<Map<String, Object?>> rawMasks,
+  int compIdx,
+  _LottieContext ctx,
+) {
+  final IrComposition comp = ctx.doc.compositions[compIdx];
+  final int matteGroupId = comp.nodes.length;
+  final IrNode matteGroup = IrNode(
+    id: matteGroupId,
+    kind: NodeKind.group,
+    parentId: node.parentId,
+    inFrame: node.inFrame,
+    outFrame: node.outFrame,
+    isMatteSource: true,
+    transform: node.transform.clone(),
+  );
+  comp.nodes.add(matteGroup);
+  _applyLayerTransform(layer, matteGroup, compIdx, ctx, includeOpacity: false);
+
+  bool hasAnyChild = false;
+  final String firstMode = (rawMasks.first['mode'] as String?) ?? 'a';
+  if (firstMode == 's' || (firstMode == 'a' && rawMasks.first['inv'] == true)) {
+    _addFullCanvasMaskBackdrop(comp, matteGroupId, node, ctx);
+    hasAnyChild = true;
+  }
+  for (final Map<String, Object?> rawMask in rawMasks) {
+    final int? maskGeomId = _compileMaskPathWithExpansion(rawMask, ctx);
+    if (maskGeomId == null) continue;
+    final CodecBlendMode maskBlend = _resolveMultiMaskBlendMode(
+      (rawMask['mode'] as String?) ?? 'a',
+      rawMask['inv'] == true,
+      hasAnyChild: hasAnyChild,
+    );
+    final int mPaintId = _createMaskOpacityPaint(rawMask['o'], ctx);
+    comp.nodes.add(
+      IrNode(
+        id: comp.nodes.length,
+        kind: NodeKind.shape,
+        parentId: matteGroupId,
+        inFrame: node.inFrame,
+        outFrame: node.outFrame,
+        blendMode: maskBlend,
+        geometryIds: <int>[maskGeomId],
+        paintIds: <int>[mPaintId],
+      ),
+    );
+    hasAnyChild = true;
+  }
+  if (hasAnyChild) {
+    node.matteMode = MatteMode.alpha;
+    node.matteSourceNodeId = matteGroupId;
+  }
+}
+
+void _addFullCanvasMaskBackdrop(
+  IrComposition comp,
+  int matteGroupId,
+  IrNode node,
+  _LottieContext ctx,
+) {
+  final int bgGid = ctx.doc.geometries.length;
+  ctx.doc.geometries.add(
+    IrGeometry(
+      kind: GeometryKind.rect,
+      params: <double>[
+        -comp.width,
+        -comp.height,
+        comp.width * 3.0,
+        comp.height * 3.0,
+        0.0,
+        0.0,
+      ],
+    ),
+  );
+  final int bgPid = ctx.doc.paints.length;
+  ctx.doc.paints.add(IrPaint(style: CodecPaintStyle.fill, color: 0xFFFFFFFF));
+  comp.nodes.add(
+    IrNode(
+      id: comp.nodes.length,
+      kind: NodeKind.shape,
+      parentId: matteGroupId,
+      inFrame: node.inFrame,
+      outFrame: node.outFrame,
+      geometryIds: <int>[bgGid],
+      paintIds: <int>[bgPid],
+    ),
+  );
+}
+
+CodecBlendMode _resolveMultiMaskBlendMode(
+  String modeStr,
+  bool inv, {
+  required bool hasAnyChild,
+}) =>
+    switch ((modeStr, inv)) {
+      ('s', false) || ('a', true) => CodecBlendMode.dstOut,
+      ('i', true) => CodecBlendMode.dstOut,
+      ('i', false) => CodecBlendMode.dstIn,
+      ('f', _) => CodecBlendMode.difference,
+      _ => hasAnyChild ? CodecBlendMode.plus : CodecBlendMode.srcOver,
+    };
+
+void _compileLayerPayload(
+  int ty,
+  Map<String, Object?> layer,
+  IrNode node,
+  int compIdx,
+  _LottieContext ctx,
+) {
+  switch (ty) {
+    case 0: // Precomp
+      _compilePrecompLayer(layer, node, compIdx, ctx);
+    case 1: // Solid color layer
+      final IrComposition comp = ctx.doc.compositions[compIdx];
+      final double sw = _num(layer['sw'], comp.width);
+      final double sh = _num(layer['sh'], comp.height);
+      final int color = parseCssColor(layer['sc'] as String?) ?? 0xFFFFFFFF;
+      final int gid = ctx.doc.geometries.length;
+      ctx.doc.geometries.add(
+        IrGeometry(
+            kind: GeometryKind.rect, params: <double>[0, 0, sw, sh, 0, 0]),
+      );
+      final int pid = ctx.doc.paints.length;
+      ctx.doc.paints.add(IrPaint(style: CodecPaintStyle.fill, color: color));
+      node.geometryIds.add(gid);
+      node.paintIds.add(pid);
+    case 2: // Image layer
+      final String refId = (layer['refId'] ?? '').toString();
+      node.imageId = ctx.imageIdByAssetId[refId];
+      if (node.imageId != null) {
+        final IrImageAsset img = ctx.doc.images[node.imageId!];
+        node.imageWidth = img.width.toDouble();
+        node.imageHeight = img.height.toDouble();
+      }
+    case 4: // Shape layer children
+      if (layer['shapes'] is List<Object?>) {
+        _compileShapeItems(_list(layer['shapes']), node.id, compIdx, ctx);
+      }
+    case 5: // Text layer
+      _compileTextLayer(layer, node, compIdx, ctx);
+  }
+}
+
+void _compilePrecompLayer(
+  Map<String, Object?> layer,
+  IrNode node,
+  int compIdx,
+  _LottieContext ctx,
+) {
+  final String refId = (layer['refId'] ?? '').toString();
+  final double rawSr = _num(layer['sr'], 1.0);
+  final double sr = rawSr.abs() > 1e-5 ? rawSr : 1.0;
+  final double st = _snapFrame(_num(layer['st'], 0.0));
+  node.precompIndex = ctx.precompIndexById[refId];
+  node.precompStartTime = st;
+
+  if (node.precompIndex != null) {
+    node.precompIndex = _resolveSizedPrecompIndex(
+      refId,
+      node.precompIndex!,
+      layer,
+      ctx,
+    );
+  }
+
+  if (layer['tm'] is Map<String, Object?>) {
+    _parseScalarProperty(
+      layer['tm'],
+      TrackTargetKind.node,
+      node.id,
+      AnimatedProperty.timeRemap,
+      compIdx: compIdx,
+      ctx: ctx,
+    );
+  } else if ((sr - 1.0).abs() > 1e-4 && ctx.doc.fps > 1e-4) {
+    // H-LOT-1: Lower precomp time stretch (`subFrame = (frame - st) / sr`)
+    // into a linear timeRemap track so VANIM & Flutter GPU both match AE/Lottie.
+    final double f0 = ctx.doc.inPoint;
+    final double f1 = ctx.doc.outPoint > f0 ? ctx.doc.outPoint : f0 + 1.0;
+    ctx.anim.tracks.add(
+      IrTrack(
+        targetKind: TrackTargetKind.node,
+        compositionIndex: compIdx,
+        targetId: node.id,
+        property: AnimatedProperty.timeRemap,
+        valueType: KeyframeValueType.scalar,
+        keyframes: <IrKeyframe>[
+          IrKeyframe(
+            frame: f0,
+            valueType: KeyframeValueType.scalar,
+            interpolation: InterpolationMode.linear,
+            scalarValue: ((f0 - st) / sr) / ctx.doc.fps,
+          ),
+          IrKeyframe(
+            frame: f1,
+            valueType: KeyframeValueType.scalar,
+            interpolation: InterpolationMode.linear,
+            scalarValue: ((f1 - st) / sr) / ctx.doc.fps,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+int _resolveSizedPrecompIndex(
+  String refId,
+  int primaryIdx,
+  Map<String, Object?> layer,
+  _LottieContext ctx,
+) {
+  final IrComposition primaryPc = ctx.doc.compositions[primaryIdx];
+  final Map<String, Object?>? def = ctx.precompDefById[refId];
+  final bool hasLayerSize = layer['w'] is num &&
+      layer['h'] is num &&
+      (layer['w']! as num).toDouble() > 0 &&
+      (layer['h']! as num).toDouble() > 0;
+  if (hasLayerSize) {
+    final double lw = (layer['w']! as num).toDouble();
+    final double lh = (layer['h']! as num).toDouble();
+    if (!ctx.precompSizedFromLayer.contains(primaryIdx) &&
+        !ctx.precompDefaultUsed.contains(primaryIdx)) {
+      primaryPc.width = lw;
+      primaryPc.height = lh;
+      ctx.precompSizedFromLayer.add(primaryIdx);
+      ctx.precompIndexByIdAndSize[(refId, lw, lh)] = primaryIdx;
+      return primaryIdx;
+    }
+    if ((lw - primaryPc.width).abs() <= 1e-3 &&
+        (lh - primaryPc.height).abs() <= 1e-3) {
+      ctx.precompIndexByIdAndSize[(refId, lw, lh)] = primaryIdx;
+      return primaryIdx;
+    }
+    return _getOrClonePrecompForSize(refId, def, (lw, lh), ctx) ?? primaryIdx;
+  }
+
+  final double defW = _num(def?['w'], ctx.doc.width);
+  final double defH = _num(def?['h'], ctx.doc.height);
+  if (ctx.precompSizedFromLayer.contains(primaryIdx) &&
+      ((defW - primaryPc.width).abs() > 1e-3 ||
+          (defH - primaryPc.height).abs() > 1e-3)) {
+    return _getOrClonePrecompForSize(refId, def, (defW, defH), ctx) ??
+        primaryIdx;
+  }
+  ctx.precompDefaultUsed.add(primaryIdx);
+  return primaryIdx;
+}
+
+int? _getOrClonePrecompForSize(
+  String refId,
+  Map<String, Object?>? def,
+  (double w, double h) size,
+  _LottieContext ctx,
+) {
+  if (def == null || ctx.activePrecompCloneIds.contains(refId)) return null;
+  final (double w, double h) = size;
+  final (String, double, double) sizeKey = (refId, w, h);
+  final int? existingIdx = ctx.precompIndexByIdAndSize[sizeKey];
+  if (existingIdx != null) return existingIdx;
+
+  final int cloneIdx = ctx.doc.compositions.length;
+  ctx.doc.compositions.add(
+    IrComposition(name: (def['nm'] as String?) ?? refId, width: w, height: h),
+  );
+  ctx.precompIndexByIdAndSize[sizeKey] = cloneIdx;
+  ctx.activePrecompCloneIds.add(refId);
+  try {
+    _compileLayers(_list(def['layers']), cloneIdx, ctx);
+  } finally {
+    ctx.activePrecompCloneIds.remove(refId);
+  }
+  return cloneIdx;
+}
+
+void _wireSingleLayerMatte(
+  List<Map<String, Object?>> layers,
+  int ri,
+  int targetNodeId,
+  IrComposition comp,
+  Map<int, int> rootNodeIdByRawIndex,
+) {
+  final Map<String, Object?> layer = layers[ri];
+  final int tt = _int(layer['tt'], 0);
+  if (tt > 0) {
+    final int? matteNodeId = layer['tp'] != null
+        ? _findRootNodeByLayerInd(
+            layers,
+            _int(layer['tp'], -1),
+            rootNodeIdByRawIndex,
+          )
+        : (ri > 0 ? rootNodeIdByRawIndex[ri - 1] : null);
+    if (matteNodeId == null) return;
+    comp.nodes[targetNodeId].matteMode = switch (tt) {
+      1 => MatteMode.alpha,
+      2 => MatteMode.alphaInverted,
+      3 => MatteMode.luma,
+      4 => MatteMode.lumaInverted,
+      _ => MatteMode.none,
+    };
+    comp.nodes[targetNodeId].matteSourceNodeId = matteNodeId;
+    comp.nodes[matteNodeId].isMatteSource = true;
+    return;
+  }
+  final _Matte3Spec? matte3 = _findMatte3Effect(layer);
+  if (matte3 == null) return;
+  final int? matteNodeId = _findRootNodeByLayerInd(
+    layers,
+    matte3.matteLayerInd,
+    rootNodeIdByRawIndex,
+  );
+  if (matteNodeId == null || matteNodeId == targetNodeId) return;
+  comp.nodes[targetNodeId].matteMode = switch ((
+    matte3.channel == 5,
+    matte3.invert,
+  )) {
+    (true, true) => MatteMode.lumaInverted,
+    (true, false) => MatteMode.luma,
+    (false, true) => MatteMode.alphaInverted,
+    (false, false) => MatteMode.alpha,
+  };
+  comp.nodes[targetNodeId].matteSourceNodeId = matteNodeId;
+}
+
+int? _findRootNodeByLayerInd(
+  List<Map<String, Object?>> layers,
+  int targetInd,
+  Map<int, int> rootNodeIdByRawIndex,
+) {
+  for (int mi = 0; mi < layers.length; mi++) {
+    if (_int(layers[mi]['ind'], mi) == targetInd) {
+      return rootNodeIdByRawIndex[mi];
+    }
+  }
+  return null;
+}

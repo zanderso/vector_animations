@@ -27,7 +27,6 @@ import 'package:vector_animations/vector_animations.dart';
 import 'package:vector_animations_gpu/vector_animations_gpu.dart';
 
 import 'canonical_rive.dart';
-
 import 'gen/dotdart_lotties.g.dart';
 import 'xml_svg_baseline.dart';
 
@@ -111,22 +110,38 @@ final class BenchmarkRow {
 
   /// Converts to JSON-encodable map.
   Map<String, Object> toJson() => <String, Object>{
-        'id': id,
-        'format': format,
-        'implementation': implementation,
-        'assetBytes': assetBytes,
-        'loadMedianUs': loadMedianUs,
-        'loadP95Us': loadP95Us,
-        'frameCpuUs': frameCpuUs,
-        'gpuRasterUs': gpuRasterUs,
-        'maxFpsSingle': maxFpsSingle,
-        'maxFps10x': maxFps10x,
-        'maxFps50x': maxFps50x,
-        'rssDeltaMb': rssDeltaMb,
-        'rssInstanceCount': rssInstanceCount,
-        'rssMode': rssMode,
-        if (rssSharedDeltaMb != null) 'rssSharedDeltaMb': rssSharedDeltaMb!,
-      };
+    'id': id,
+    'format': format,
+    'implementation': implementation,
+    'assetBytes': assetBytes,
+    'loadMedianUs': loadMedianUs,
+    'loadP95Us': loadP95Us,
+    'frameCpuUs': frameCpuUs,
+    'gpuRasterUs': gpuRasterUs,
+    'maxFpsSingle': maxFpsSingle,
+    'maxFps10x': maxFps10x,
+    'maxFps50x': maxFps50x,
+    'rssDeltaMb': rssDeltaMb,
+    'rssInstanceCount': rssInstanceCount,
+    'rssMode': rssMode,
+    if (rssSharedDeltaMb != null) 'rssSharedDeltaMb': rssSharedDeltaMb!,
+  };
+}
+
+final class _BenchAssetSuite {
+  const _BenchAssetSuite({
+    required this.format,
+    required this.assetBase,
+    required this.sourceExt,
+    this.glslOutPoint,
+    this.dotdart,
+  });
+
+  final String format;
+  final String assetBase;
+  final String sourceExt;
+  final double? glslOutPoint;
+  final ({int aotBytes, Widget Function(double progress) buildWidget})? dotdart;
 }
 
 /// Runs the desktop benchmark comparison suite inside the compiled macOS host
@@ -219,449 +234,200 @@ final class DesktopBenchmarkSuite {
     'mp_pill_bal',
   ];
 
+  static final Map<String, _BenchAssetSuite> _suites =
+      <String, _BenchAssetSuite>{
+        'lottie': _BenchAssetSuite(
+          format: 'Lottie (complex)',
+          assetBase: 'complex_lottie',
+          sourceExt: 'json',
+          glslOutPoint: 120.0,
+          dotdart: (
+            aotBytes: 192816,
+            buildWidget: (double p) => $DotdartLotties.complexLottie(
+              width: kGpuRasterSize.toDouble(),
+              height: kGpuRasterSize.toDouble(),
+              progress: p,
+            ),
+          ),
+        ),
+        'job_cards': _BenchAssetSuite(
+          format: 'Lottie (job_cards 979KB)',
+          assetBase: 'lottie_job_cards',
+          sourceExt: 'json',
+          dotdart: (
+            aotBytes: 1558272,
+            buildWidget: (double p) => $DotdartLotties.lottieJobCards(
+              width: kGpuRasterSize.toDouble(),
+              height: kGpuRasterSize.toDouble(),
+              progress: p,
+            ),
+          ),
+        ),
+        'rive': const _BenchAssetSuite(
+          format: 'Rive (vehicles)',
+          assetBase: 'vehicles',
+          sourceExt: 'riv',
+        ),
+        'svga': const _BenchAssetSuite(
+          format: 'SVGA (complex)',
+          assetBase: 'complex_svga',
+          sourceExt: 'svga',
+          glslOutPoint: 60.0,
+        ),
+        'svg': const _BenchAssetSuite(
+          format: 'SVG (complex)',
+          assetBase: 'complex_svg',
+          sourceExt: 'svg',
+          glslOutPoint: 180.0,
+        ),
+        'stress_rive': const _BenchAssetSuite(
+          format: 'Rive Stress (little_machine)',
+          assetBase: 'rive_little_machine',
+          sourceExt: 'riv',
+          glslOutPoint: 60.0,
+        ),
+        'rive_rocket': const _BenchAssetSuite(
+          format: 'Rive (rocket)',
+          assetBase: 'rive_rocket',
+          sourceExt: 'riv',
+          glslOutPoint: 60.0,
+        ),
+        'rive_rating': const _BenchAssetSuite(
+          format: 'Rive (rating)',
+          assetBase: 'rive_rating',
+          sourceExt: 'riv',
+          glslOutPoint: 60.0,
+        ),
+        'rive_car': const _BenchAssetSuite(
+          format: 'Rive (off_road_car)',
+          assetBase: 'rive_off_road_car',
+          sourceExt: 'riv',
+        ),
+        'rive_rewards': const _BenchAssetSuite(
+          format: 'Rive (joystick_rewards)',
+          assetBase: 'rive_joystick_rewards',
+          sourceExt: 'riv',
+        ),
+        'stress_lottie': const _BenchAssetSuite(
+          format: 'Lottie Stress (PinJump)',
+          assetBase: 'lottie_pin_jump',
+          sourceExt: 'json',
+          glslOutPoint: 93.0,
+        ),
+        'stress_svga': const _BenchAssetSuite(
+          format: 'SVGA Stress (pin_jump)',
+          assetBase: 'svga_pin_jump',
+          sourceExt: 'svga',
+          glslOutPoint: 93.0,
+        ),
+        'stress_svg': const _BenchAssetSuite(
+          format: 'SVG Stress (clock)',
+          assetBase: 'svg_clock',
+          sourceExt: 'svg',
+          glslOutPoint: 540.0,
+        ),
+        'mp_aquarium': const _BenchAssetSuite(
+          format: 'Rive MP (aquarium)',
+          assetBase: 'rive_mp_interactive_aquarium',
+          sourceExt: 'riv',
+        ),
+        'mp_kuzu': const _BenchAssetSuite(
+          format: 'Rive MP (kuzu_mee)',
+          assetBase: 'rive_mp_kuzu_kuzu_mee',
+          sourceExt: 'riv',
+        ),
+        'mp_raivu': const _BenchAssetSuite(
+          format: 'Rive MP (raivu_hero)',
+          assetBase: 'rive_mp_raivu_website_hero',
+          sourceExt: 'riv',
+        ),
+        'mp_pill': const _BenchAssetSuite(
+          format: 'Rive MP (pill_menu)',
+          assetBase: 'rive_mp_auto_wrapping_pill_menu',
+          sourceExt: 'riv',
+        ),
+      };
+
   static Future<Uint8List> _loadAsset(String path) async {
     final ByteData bd = await rootBundle.load(path);
     return bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
   }
 
+  static double _rssDeltaMb(int rssBefore) =>
+      ((ProcessInfo.currentRss - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+
   /// Runs a single benchmark target by [targetId].
   static Future<BenchmarkRow> runSingle(String targetId) async {
-    return switch (targetId) {
-      // --- Existing Core Benchmarks ---
-      'lottie_native' => _benchLottieNative(
-          'lottie_native',
-          'Lottie (complex)',
-          await _loadAsset('assets/complex_lottie.json'),
-        ),
-      'lottie_size' => _benchVanim(
-          'lottie_size',
-          'Lottie (complex)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/complex_lottie_size.vanim'),
-        ),
-      'lottie_speed' => _benchVanim(
-          'lottie_speed',
-          'Lottie (complex)',
-          'VANIM (Speed-Opt)',
-          await _loadAsset('assets/complex_lottie_speed.vanim'),
-        ),
-      'lottie_glsl' => _benchGlslShader(
-          'lottie_glsl',
-          'Lottie (complex)',
-          'shaders/complex_lottie.frag',
-          outPoint: 120.0,
-        ),
-      'lottie_gpu' => _benchFlutterGpu(
-          'lottie_gpu',
-          'Lottie (complex)',
-          await _loadAsset('assets/complex_lottie.vgpu'),
-        ),
-      'lottie_dotdart' => _benchDotdart(
-          'lottie_dotdart',
-          'Lottie (complex)',
-          aotBinaryDeltaBytes: 192816,
-          buildWidget: (double p) => $DotdartLotties.complexLottie(
-            width: kGpuRasterSize.toDouble(),
-            height: kGpuRasterSize.toDouble(),
-            progress: p,
-          ),
-        ),
-      'job_cards_native' => _benchLottieNative(
-          'job_cards_native',
-          'Lottie (job_cards 979KB)',
-          await _loadAsset('assets/lottie_job_cards.json'),
-        ),
-      'job_cards_size' => _benchVanim(
-          'job_cards_size',
-          'Lottie (job_cards 979KB)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/lottie_job_cards_size.vanim'),
-        ),
-      'job_cards_bal' => _benchVanim(
-          'job_cards_bal',
-          'Lottie (job_cards 979KB)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/lottie_job_cards_balanced.vanim'),
-        ),
-      'job_cards_speed' => _benchVanim(
-          'job_cards_speed',
-          'Lottie (job_cards 979KB)',
-          'VANIM (Speed-Opt)',
-          await _loadAsset('assets/lottie_job_cards_speed.vanim'),
-        ),
-      'job_cards_gpu' => _benchFlutterGpu(
-          'job_cards_gpu',
-          'Lottie (job_cards 979KB)',
-          await _loadAsset('assets/lottie_job_cards.vgpu'),
-        ),
-      'job_cards_dotdart' => _benchDotdart(
-          'job_cards_dotdart',
-          'Lottie (job_cards 979KB)',
-          aotBinaryDeltaBytes: 1558272,
-          buildWidget: (double p) => $DotdartLotties.lottieJobCards(
-            width: kGpuRasterSize.toDouble(),
-            height: kGpuRasterSize.toDouble(),
-            progress: p,
-          ),
-        ),
-      'rive_native' => _benchRiveNative(
-          'rive_native',
-          'Rive (vehicles)',
-          await _loadAsset('assets/vehicles.riv'),
-        ),
-      'rive_renderer' => _benchRiveHardwareRenderer(
-          'rive_renderer',
-          'Rive (vehicles)',
-          await _loadAsset('assets/vehicles.riv'),
-        ),
-      'rive_size' => _benchVanim(
-          'rive_size',
-          'Rive (vehicles)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/vehicles_size.vanim'),
-        ),
-      'rive_speed' => _benchVanim(
-          'rive_speed',
-          'Rive (vehicles)',
-          'VANIM (Speed-Opt)',
-          await _loadAsset('assets/vehicles_speed.vanim'),
-        ),
-      'rive_gpu' => _benchFlutterGpu(
-          'rive_gpu',
-          'Rive (vehicles)',
-          await _loadAsset('assets/vehicles.vgpu'),
-        ),
-      'svga_native' => _benchSvgaNative(
-          'svga_native',
-          'SVGA (complex)',
-          await _loadAsset('assets/complex_svga.svga'),
-        ),
-      'svga_size' => _benchVanim(
-          'svga_size',
-          'SVGA (complex)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/complex_svga_size.vanim'),
-        ),
-      'svga_speed' => _benchVanim(
-          'svga_speed',
-          'SVGA (complex)',
-          'VANIM (Speed-Opt)',
-          await _loadAsset('assets/complex_svga_speed.vanim'),
-        ),
-      'svga_glsl' => _benchGlslShader(
-          'svga_glsl',
-          'SVGA (complex)',
-          'shaders/complex_svga.frag',
-          outPoint: 60.0,
-        ),
-      'svga_gpu' => _benchFlutterGpu(
-          'svga_gpu',
-          'SVGA (complex)',
-          await _loadAsset('assets/complex_svga.vgpu'),
-        ),
-      'svg_native' => _benchSvgBaseline(
-          await _loadAsset('assets/complex_svg.svg'),
-        ),
-      'svg_size' => _benchVanim(
-          'svg_size',
-          'SVG (complex)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/complex_svg_size.vanim'),
-        ),
-      'svg_speed' => _benchVanim(
-          'svg_speed',
-          'SVG (complex)',
-          'VANIM (Speed-Opt)',
-          await _loadAsset('assets/complex_svg_speed.vanim'),
-        ),
-      'svg_glsl' => _benchGlslShader(
-          'svg_glsl',
-          'SVG (complex)',
-          'shaders/complex_svg.frag',
-          outPoint: 180.0,
-        ),
-      'svg_gpu' => _benchFlutterGpu(
-          'svg_gpu',
-          'SVG (complex)',
-          await _loadAsset('assets/complex_svg.vgpu'),
-        ),
-
-      // --- New Real-World Web Stress-Test Benchmarks ---
-      'stress_rive_native' => _benchRiveNative(
-          'stress_rive_native',
-          'Rive Stress (little_machine)',
-          await _loadAsset('assets/rive_little_machine.riv'),
-        ),
-      'stress_rive_renderer' => _benchRiveHardwareRenderer(
-          'stress_rive_renderer',
-          'Rive Stress (little_machine)',
-          await _loadAsset('assets/rive_little_machine.riv'),
-        ),
-      'stress_rive_bal' => _benchVanim(
-          'stress_rive_bal',
-          'Rive Stress (little_machine)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_little_machine_balanced.vanim'),
-        ),
-      'stress_rive_glsl' => _benchGlslShader(
-          'stress_rive_glsl',
-          'Rive Stress (little_machine)',
-          'shaders/rive_little_machine.frag',
-          outPoint: 60.0,
-        ),
-      'stress_rive_gpu' => _benchFlutterGpu(
-          'stress_rive_gpu',
-          'Rive Stress (little_machine)',
-          await _loadAsset('assets/rive_little_machine.vgpu'),
-        ),
-      // --- Extended Rive Examples Comparison Targets ---
-      'rive_rocket_flutter' => _benchRiveNative(
-          'rive_rocket_flutter',
-          'Rive (rocket)',
-          await _loadAsset('assets/rive_rocket.riv'),
-        ),
-      'rive_rocket_renderer' => _benchRiveHardwareRenderer(
-          'rive_rocket_renderer',
-          'Rive (rocket)',
-          await _loadAsset('assets/rive_rocket.riv'),
-        ),
-      'rive_rocket_bal' => _benchVanim(
-          'rive_rocket_bal',
-          'Rive (rocket)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_rocket_balanced.vanim'),
-        ),
-      'rive_rocket_glsl' => _benchGlslShader(
-          'rive_rocket_glsl',
-          'Rive (rocket)',
-          'shaders/rive_rocket.frag',
-          outPoint: 60.0,
-        ),
-      'rive_rocket_gpu' => _benchFlutterGpu(
-          'rive_rocket_gpu',
-          'Rive (rocket)',
-          await _loadAsset('assets/rive_rocket.vgpu'),
-        ),
-      'rive_rating_flutter' => _benchRiveNative(
-          'rive_rating_flutter',
-          'Rive (rating)',
-          await _loadAsset('assets/rive_rating.riv'),
-        ),
-      'rive_rating_renderer' => _benchRiveHardwareRenderer(
-          'rive_rating_renderer',
-          'Rive (rating)',
-          await _loadAsset('assets/rive_rating.riv'),
-        ),
-      'rive_rating_bal' => _benchVanim(
-          'rive_rating_bal',
-          'Rive (rating)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_rating_balanced.vanim'),
-        ),
-      'rive_rating_glsl' => _benchGlslShader(
-          'rive_rating_glsl',
-          'Rive (rating)',
-          'shaders/rive_rating.frag',
-          outPoint: 60.0,
-        ),
-      'rive_rating_gpu' => _benchFlutterGpu(
-          'rive_rating_gpu',
-          'Rive (rating)',
-          await _loadAsset('assets/rive_rating.vgpu'),
-        ),
-      'rive_car_flutter' => _benchRiveNative(
-          'rive_car_flutter',
-          'Rive (off_road_car)',
-          await _loadAsset('assets/rive_off_road_car.riv'),
-        ),
-      'rive_car_renderer' => _benchRiveHardwareRenderer(
-          'rive_car_renderer',
-          'Rive (off_road_car)',
-          await _loadAsset('assets/rive_off_road_car.riv'),
-        ),
-      'rive_car_bal' => _benchVanim(
-          'rive_car_bal',
-          'Rive (off_road_car)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_off_road_car_balanced.vanim'),
-        ),
-      'rive_car_gpu' => _benchFlutterGpu(
-          'rive_car_gpu',
-          'Rive (off_road_car)',
-          await _loadAsset('assets/rive_off_road_car.vgpu'),
-        ),
-      'rive_rewards_flutter' => _benchRiveNative(
-          'rive_rewards_flutter',
-          'Rive (joystick_rewards)',
-          await _loadAsset('assets/rive_joystick_rewards.riv'),
-        ),
-      'rive_rewards_renderer' => _benchRiveHardwareRenderer(
-          'rive_rewards_renderer',
-          'Rive (joystick_rewards)',
-          await _loadAsset('assets/rive_joystick_rewards.riv'),
-        ),
-      'rive_rewards_bal' => _benchVanim(
-          'rive_rewards_bal',
-          'Rive (joystick_rewards)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_joystick_rewards_balanced.vanim'),
-        ),
-      'rive_rewards_gpu' => _benchFlutterGpu(
-          'rive_rewards_gpu',
-          'Rive (joystick_rewards)',
-          await _loadAsset('assets/rive_joystick_rewards.vgpu'),
-        ),
-      'stress_lottie_native' => _benchLottieNative(
-          'stress_lottie_native',
-          'Lottie Stress (PinJump)',
-          await _loadAsset('assets/lottie_pin_jump.json'),
-        ),
-      'stress_lottie_bal' => _benchVanim(
-          'stress_lottie_bal',
-          'Lottie Stress (PinJump)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/lottie_pin_jump_balanced.vanim'),
-        ),
-      'stress_lottie_glsl' => _benchGlslShader(
-          'stress_lottie_glsl',
-          'Lottie Stress (PinJump)',
-          'shaders/lottie_pin_jump.frag',
-          outPoint: 93.0,
-        ),
-      'stress_lottie_gpu' => _benchFlutterGpu(
-          'stress_lottie_gpu',
-          'Lottie Stress (PinJump)',
-          await _loadAsset('assets/lottie_pin_jump.vgpu'),
-        ),
-      'stress_svga_native' => _benchSvgaNative(
-          'stress_svga_native',
-          'SVGA Stress (pin_jump)',
-          await _loadAsset('assets/svga_pin_jump.svga'),
-        ),
-      'stress_svga_bal' => _benchVanim(
-          'stress_svga_bal',
-          'SVGA Stress (pin_jump)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/svga_pin_jump_balanced.vanim'),
-        ),
-      'stress_svga_glsl' => _benchGlslShader(
-          'stress_svga_glsl',
-          'SVGA Stress (pin_jump)',
-          'shaders/svga_pin_jump.frag',
-          outPoint: 93.0,
-        ),
-      'stress_svga_gpu' => _benchFlutterGpu(
-          'stress_svga_gpu',
-          'SVGA Stress (pin_jump)',
-          await _loadAsset('assets/svga_pin_jump.vgpu'),
-        ),
-      'stress_svg_bal' => _benchVanim(
-          'stress_svg_bal',
-          'SVG Stress (clock)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/svg_clock_balanced.vanim'),
-        ),
-      'stress_svg_glsl' => _benchGlslShader(
-          'stress_svg_glsl',
-          'SVG Stress (clock)',
-          'shaders/svg_clock.frag',
-          outPoint: 540.0,
-        ),
-      'stress_svg_gpu' => _benchFlutterGpu(
-          'stress_svg_gpu',
-          'SVG Stress (clock)',
-          await _loadAsset('assets/svg_clock.vgpu'),
-        ),
-      // --- Representative Rive Marketplace Benchmarks ---
-      'mp_aquarium_flutter' => _benchRiveNative(
-          'mp_aquarium_flutter',
-          'Rive MP (aquarium)',
-          await _loadAsset('assets/rive_mp_interactive_aquarium.riv'),
-        ),
-      'mp_aquarium_renderer' => _benchRiveHardwareRenderer(
-          'mp_aquarium_renderer',
-          'Rive MP (aquarium)',
-          await _loadAsset('assets/rive_mp_interactive_aquarium.riv'),
-        ),
-      'mp_aquarium_size' => _benchVanim(
-          'mp_aquarium_size',
-          'Rive MP (aquarium)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/rive_mp_interactive_aquarium_size.vanim'),
-        ),
-      'mp_aquarium_bal' => _benchVanim(
-          'mp_aquarium_bal',
-          'Rive MP (aquarium)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_mp_interactive_aquarium_balanced.vanim'),
-        ),
-      'mp_kuzu_flutter' => _benchRiveNative(
-          'mp_kuzu_flutter',
-          'Rive MP (kuzu_mee)',
-          await _loadAsset('assets/rive_mp_kuzu_kuzu_mee.riv'),
-        ),
-      'mp_kuzu_renderer' => _benchRiveHardwareRenderer(
-          'mp_kuzu_renderer',
-          'Rive MP (kuzu_mee)',
-          await _loadAsset('assets/rive_mp_kuzu_kuzu_mee.riv'),
-        ),
-      'mp_kuzu_size' => _benchVanim(
-          'mp_kuzu_size',
-          'Rive MP (kuzu_mee)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/rive_mp_kuzu_kuzu_mee_size.vanim'),
-        ),
-      'mp_kuzu_bal' => _benchVanim(
-          'mp_kuzu_bal',
-          'Rive MP (kuzu_mee)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_mp_kuzu_kuzu_mee_balanced.vanim'),
-        ),
-      'mp_raivu_flutter' => _benchRiveNative(
-          'mp_raivu_flutter',
-          'Rive MP (raivu_hero)',
-          await _loadAsset('assets/rive_mp_raivu_website_hero.riv'),
-        ),
-      'mp_raivu_renderer' => _benchRiveHardwareRenderer(
-          'mp_raivu_renderer',
-          'Rive MP (raivu_hero)',
-          await _loadAsset('assets/rive_mp_raivu_website_hero.riv'),
-        ),
-      'mp_raivu_size' => _benchVanim(
-          'mp_raivu_size',
-          'Rive MP (raivu_hero)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/rive_mp_raivu_website_hero_size.vanim'),
-        ),
-      'mp_raivu_bal' => _benchVanim(
-          'mp_raivu_bal',
-          'Rive MP (raivu_hero)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_mp_raivu_website_hero_balanced.vanim'),
-        ),
-      'mp_pill_flutter' => _benchRiveNative(
-          'mp_pill_flutter',
-          'Rive MP (pill_menu)',
-          await _loadAsset('assets/rive_mp_auto_wrapping_pill_menu.riv'),
-        ),
-      'mp_pill_renderer' => _benchRiveHardwareRenderer(
-          'mp_pill_renderer',
-          'Rive MP (pill_menu)',
-          await _loadAsset('assets/rive_mp_auto_wrapping_pill_menu.riv'),
-        ),
-      'mp_pill_size' => _benchVanim(
-          'mp_pill_size',
-          'Rive MP (pill_menu)',
-          'VANIM (Size-Opt)',
-          await _loadAsset('assets/rive_mp_auto_wrapping_pill_menu_size.vanim'),
-        ),
-      'mp_pill_bal' => _benchVanim(
-          'mp_pill_bal',
-          'Rive MP (pill_menu)',
-          'VANIM (Balanced)',
-          await _loadAsset('assets/rive_mp_auto_wrapping_pill_menu_balanced.vanim'),
-        ),
+    final int splitIdx = allIds.contains(targetId)
+        ? targetId.lastIndexOf('_')
+        : -1;
+    final _BenchAssetSuite? suite = splitIdx > 0
+        ? _suites[targetId.substring(0, splitIdx)]
+        : null;
+    if (suite == null) {
+      throw ArgumentError('Unknown benchmark target: $targetId');
+    }
+    final String variant = targetId.substring(splitIdx + 1);
+    final String base = suite.assetBase;
+    return switch (variant) {
+      'size' => _benchVanim(
+        targetId,
+        suite.format,
+        'VANIM (Size-Opt)',
+        await _loadAsset('assets/${base}_size.vanim'),
+      ),
+      'bal' => _benchVanim(
+        targetId,
+        suite.format,
+        'VANIM (Balanced)',
+        await _loadAsset('assets/${base}_balanced.vanim'),
+      ),
+      'speed' => _benchVanim(
+        targetId,
+        suite.format,
+        'VANIM (Speed-Opt)',
+        await _loadAsset('assets/${base}_speed.vanim'),
+      ),
+      'gpu' => _benchFlutterGpu(
+        targetId,
+        suite.format,
+        await _loadAsset('assets/$base.vgpu'),
+      ),
+      'glsl' => _benchGlslShader(
+        targetId,
+        suite.format,
+        'shaders/$base.frag',
+        outPoint: suite.glslOutPoint!,
+      ),
+      'dotdart' => _benchDotdart(
+        targetId,
+        suite.format,
+        aotBinaryDeltaBytes: suite.dotdart!.aotBytes,
+        buildWidget: suite.dotdart!.buildWidget,
+      ),
+      'renderer' => _benchRiveHardwareRenderer(
+        targetId,
+        suite.format,
+        await _loadAsset('assets/$base.riv'),
+      ),
+      'flutter' || 'native' => _runNativeVariant(targetId, suite),
       _ => throw ArgumentError('Unknown benchmark target: $targetId'),
+    };
+  }
+
+  static Future<BenchmarkRow> _runNativeVariant(
+    String targetId,
+    _BenchAssetSuite suite,
+  ) async {
+    final Uint8List raw = await _loadAsset(
+      'assets/${suite.assetBase}.${suite.sourceExt}',
+    );
+    return switch (suite.sourceExt) {
+      'json' => _benchLottieNative(targetId, suite.format, raw),
+      'riv' => _benchRiveNative(targetId, suite.format, raw),
+      'svga' => _benchSvgaNative(targetId, suite.format, raw),
+      'svg' => _benchSvgBaseline(raw),
+      _ => throw ArgumentError('Unsupported format: ${suite.sourceExt}'),
     };
   }
 
@@ -678,30 +444,67 @@ final class DesktopBenchmarkSuite {
     return rows;
   }
 
+  static double _measureCpuFrameUs(
+    void Function(ui.Canvas canvas, int i) drawFrame, {
+    int warmup = 10,
+    int frames = 300,
+  }) {
+    void recordFrames(int count) {
+      for (int i = 0; i < count; i++) {
+        final ui.PictureRecorder rec = ui.PictureRecorder();
+        drawFrame(ui.Canvas(rec), i);
+        rec.endRecording().dispose();
+      }
+    }
+
+    recordFrames(warmup);
+    final Stopwatch frameSw = Stopwatch()..start();
+    recordFrames(frames);
+    frameSw.stop();
+    return frameSw.elapsedMicroseconds / frames;
+  }
+
+  static Future<void> _rasterizeFrames(
+    void Function(ui.Canvas canvas, int i) drawFrame,
+    int count,
+  ) async {
+    for (int i = 0; i < count; i++) {
+      final ui.PictureRecorder rec = ui.PictureRecorder();
+      drawFrame(ui.Canvas(rec), i);
+      final ui.Picture pic = rec.endRecording();
+      final ui.Image img = await pic.toImage(kGpuRasterSize, kGpuRasterSize);
+      img.dispose();
+      pic.dispose();
+    }
+  }
+
   static Future<double> _measureGpuRasterUs(
     void Function(ui.Canvas canvas, int i) drawFrame,
   ) async {
     const int warmup = 3;
     const int runs = 20;
-    for (int i = 0; i < warmup; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      final ui.Picture pic = rec.endRecording();
-      final ui.Image img = await pic.toImage(kGpuRasterSize, kGpuRasterSize);
-      img.dispose();
-      pic.dispose();
-    }
+    await _rasterizeFrames(drawFrame, warmup);
     final Stopwatch sw = Stopwatch()..start();
-    for (int i = 0; i < runs; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      final ui.Picture pic = rec.endRecording();
-      final ui.Image img = await pic.toImage(kGpuRasterSize, kGpuRasterSize);
-      img.dispose();
-      pic.dispose();
-    }
+    await _rasterizeFrames(drawFrame, runs);
     sw.stop();
     return sw.elapsedMicroseconds / runs;
+  }
+
+  static Future<List<double>> _measureLoadTimes<T>(
+    FutureOr<T> Function() load,
+    void Function(T value) dispose, {
+    int runs = 25,
+  }) async {
+    dispose(await load());
+    final List<double> loadTimes = <double>[];
+    for (int i = 0; i < runs; i++) {
+      final Stopwatch sw = Stopwatch()..start();
+      final T value = await load();
+      sw.stop();
+      loadTimes.add(sw.elapsedMicroseconds.toDouble());
+      dispose(value);
+    }
+    return loadTimes;
   }
 
   static Future<BenchmarkRow> _benchGlslShader(
@@ -717,19 +520,20 @@ final class DesktopBenchmarkSuite {
     // engine caches FragmentPrograms by asset key after the first load, so
     // subsequent calls only measure cache lookup).
     final Stopwatch coldSw = Stopwatch()..start();
-    final ui.FragmentProgram prog =
-        await ui.FragmentProgram.fromAsset(shaderAsset);
+    final ui.FragmentProgram prog = await ui.FragmentProgram.fromAsset(
+      shaderAsset,
+    );
     coldSw.stop();
-    final List<double> loadTimes = <double>[coldSw.elapsedMicroseconds.toDouble()];
+    final List<double> loadTimes = <double>[
+      coldSw.elapsedMicroseconds.toDouble(),
+    ];
 
     final int rssBefore = ProcessInfo.currentRss;
     final List<ui.FragmentShader> retained = List<ui.FragmentShader>.generate(
       kRssInstanceCount,
       (_) => prog.fragmentShader(),
     );
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+    final double rssDeltaMb = _rssDeltaMb(rssBefore);
 
     final ui.FragmentShader shader = retained.first;
     final ui.Paint paint = ui.Paint()..shader = shader;
@@ -749,23 +553,7 @@ final class DesktopBenchmarkSuite {
       canvas.drawRect(rect, paint);
     }
 
-    // Warmup CPU recording
-    for (int i = 0; i < 10; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-
-    const int frames = 300;
-    final Stopwatch frameSw = Stopwatch()..start();
-    for (int i = 0; i < frames; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-    frameSw.stop();
-    final double cpuUs = frameSw.elapsedMicroseconds / frames;
-
+    final double cpuUs = _measureCpuFrameUs(drawFrame);
     final double gpuUs = await _measureGpuRasterUs(drawFrame);
 
     for (final ui.FragmentShader s in retained) {
@@ -793,30 +581,24 @@ final class DesktopBenchmarkSuite {
   ) async {
     // Load the shared pipeline bundle once (analogous to RiveFile.initialize()).
     final FlutterGpuPipelineCache cache = await FlutterGpuPipelineCache.load();
-
-    const int loadRuns = 25;
-    final List<double> loadTimes = <double>[];
-    await FlutterGpuAnimation.fromBytes(bytes, pipelines: cache);
-    for (int i = 0; i < loadRuns; i++) {
-      final Stopwatch sw = Stopwatch()..start();
-      await FlutterGpuAnimation.fromBytes(bytes, pipelines: cache);
-      sw.stop();
-      loadTimes.add(sw.elapsedMicroseconds.toDouble());
-    }
+    final List<double> loadTimes = await _measureLoadTimes<FlutterGpuAnimation>(
+      () => FlutterGpuAnimation.fromBytes(bytes, pipelines: cache),
+      (_) {},
+    );
 
     // 1. Measure shared-asset multi-instance RSS (100 FlutterGpuRenderers
     // sharing 1 decoded FlutterGpuAnimation, analogous to GLSL FragmentShaders).
-    final FlutterGpuAnimation sharedBase =
-        await FlutterGpuAnimation.fromBytes(bytes, pipelines: cache);
+    final FlutterGpuAnimation sharedBase = await FlutterGpuAnimation.fromBytes(
+      bytes,
+      pipelines: cache,
+    );
     final int rssSharedBefore = ProcessInfo.currentRss;
     final List<FlutterGpuRenderer> sharedRenderers =
         List<FlutterGpuRenderer>.generate(
-      kRssInstanceCount,
-      (_) => FlutterGpuRenderer(sharedBase),
-    );
-    final int rssSharedAfter = ProcessInfo.currentRss;
-    final double rssSharedDeltaMb =
-        ((rssSharedAfter - rssSharedBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+          kRssInstanceCount,
+          (_) => FlutterGpuRenderer(sharedBase),
+        );
+    final double rssSharedDeltaMb = _rssDeltaMb(rssSharedBefore);
     for (final FlutterGpuRenderer r in sharedRenderers) {
       r.dispose();
     }
@@ -827,11 +609,11 @@ final class DesktopBenchmarkSuite {
     final int rssBefore = ProcessInfo.currentRss;
     final List<FlutterGpuAnimation> retained = <FlutterGpuAnimation>[];
     for (int i = 0; i < kRssInstanceCount; i++) {
-      retained.add(await FlutterGpuAnimation.fromBytes(bytes, pipelines: cache));
+      retained.add(
+        await FlutterGpuAnimation.fromBytes(bytes, pipelines: cache),
+      );
     }
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+    final double rssDeltaMb = _rssDeltaMb(rssBefore);
 
     final FlutterGpuAnimation anim = retained.first;
     final FlutterGpuRenderer renderer = FlutterGpuRenderer(anim);
@@ -847,8 +629,11 @@ final class DesktopBenchmarkSuite {
 
     void drawFrame(ui.Canvas canvas, int i) {
       final double f = startF + (i % 120) / 120.0 * span;
-      final ui.Image? img =
-          renderer.renderFrame(f, kGpuRasterSize, kGpuRasterSize);
+      final ui.Image? img = renderer.renderFrame(
+        f,
+        kGpuRasterSize,
+        kGpuRasterSize,
+      );
       if (img != null) {
         canvas.drawImageRect(
           img,
@@ -866,15 +651,7 @@ final class DesktopBenchmarkSuite {
     }
 
     // Measure Frame CPU (encoding compute + render CommandBuffer + Canvas blit)
-    const int frames = 300;
-    final Stopwatch frameSw = Stopwatch()..start();
-    for (int i = 0; i < frames; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-    frameSw.stop();
-    final double cpuUs = frameSw.elapsedMicroseconds / frames;
+    final double cpuUs = _measureCpuFrameUs(drawFrame, warmup: 0);
 
     // Drain any in-flight command buffers before measuring end-to-end GPU raster
     await renderer.renderFrameAsync(startF, kGpuRasterSize, kGpuRasterSize);
@@ -908,16 +685,10 @@ final class DesktopBenchmarkSuite {
     String impl,
     Uint8List bytes,
   ) async {
-    const int loadRuns = 25;
-    final List<double> loadTimes = <double>[];
-    CompiledAnimation.fromBytesSync(bytes).dispose();
-    for (int i = 0; i < loadRuns; i++) {
-      final Stopwatch sw = Stopwatch()..start();
-      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(bytes);
-      sw.stop();
-      loadTimes.add(sw.elapsedMicroseconds.toDouble());
-      anim.dispose();
-    }
+    final List<double> loadTimes = await _measureLoadTimes<CompiledAnimation>(
+      () => CompiledAnimation.fromBytesSync(bytes),
+      (CompiledAnimation a) => a.dispose(),
+    );
 
     // 1. Shared-asset multi-instance RSS (100 evaluator+renderer views sharing
     // 1 decoded CompiledAnimation, matching VectorAnimation's cacheKey pool).
@@ -925,16 +696,14 @@ final class DesktopBenchmarkSuite {
     final int rssSharedBefore = ProcessInfo.currentRss;
     final List<AnimationRenderer> sharedRenderers =
         List<AnimationRenderer>.generate(
-      kRssInstanceCount,
-      (_) => AnimationRenderer(
-        animation: sharedBase,
-        evaluator: AnimationEvaluator(sharedBase),
-        enableStaticSubtreeCaching: true,
-      ),
-    );
-    final int rssSharedAfter = ProcessInfo.currentRss;
-    final double rssSharedDeltaMb =
-        ((rssSharedAfter - rssSharedBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+          kRssInstanceCount,
+          (_) => AnimationRenderer(
+            animation: sharedBase,
+            evaluator: AnimationEvaluator(sharedBase),
+            enableStaticSubtreeCaching: true,
+          ),
+        );
+    final double rssSharedDeltaMb = _rssDeltaMb(rssSharedBefore);
     for (final AnimationRenderer r in sharedRenderers) {
       r.dispose();
     }
@@ -947,9 +716,7 @@ final class DesktopBenchmarkSuite {
       kRssInstanceCount,
       (_) => CompiledAnimation.fromBytesSync(bytes),
     );
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+    final double rssDeltaMb = _rssDeltaMb(rssBefore);
 
     final CompiledAnimation anim = retained.first;
     final AnimationEvaluator eval = AnimationEvaluator(anim);
@@ -967,21 +734,7 @@ final class DesktopBenchmarkSuite {
       renderer.paint(canvas, currentFrame: f);
     }
 
-    for (int i = 0; i < 10; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-
-    const int frames = 300;
-    final Stopwatch frameSw = Stopwatch()..start();
-    for (int i = 0; i < frames; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-    frameSw.stop();
-    final double cpuUs = frameSw.elapsedMicroseconds / frames;
+    final double cpuUs = _measureCpuFrameUs(drawFrame);
     final double gpuUs = await _measureGpuRasterUs(drawFrame);
 
     renderer.dispose();
@@ -1045,58 +798,37 @@ final class DesktopBenchmarkSuite {
     required int aotBinaryDeltaBytes,
     required Widget Function(double progress) buildWidget,
   }) async {
-    const int loadRuns = 25;
-    final List<double> loadTimes = <double>[];
     // dotdart compiles into Dart code, so "load" is widget/painter instantiation.
-    final (_, VoidCallback warmDispose) =
-        _mountOffscreenPainter(buildWidget(0.0));
-    warmDispose();
-    for (int i = 0; i < loadRuns; i++) {
-      final Stopwatch sw = Stopwatch()..start();
-      final (_, VoidCallback d) = _mountOffscreenPainter(buildWidget(0.0));
-      sw.stop();
-      loadTimes.add(sw.elapsedMicroseconds.toDouble());
-      d();
-    }
+    final List<double> loadTimes =
+        await _measureLoadTimes<(CustomPainter, VoidCallback)>(
+          () => _mountOffscreenPainter(buildWidget(0.0)),
+          ((CustomPainter, VoidCallback) pair) => pair.$2(),
+        );
 
     final int rssBefore = ProcessInfo.currentRss;
     final List<(CustomPainter, VoidCallback)> retained =
         List<(CustomPainter, VoidCallback)>.generate(
-      kRssInstanceCount,
-      (int i) => _mountOffscreenPainter(buildWidget((i % 120) / 120.0)),
-    );
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+          kRssInstanceCount,
+          (int i) => _mountOffscreenPainter(buildWidget((i % 120) / 120.0)),
+        );
+    final double rssDeltaMb = _rssDeltaMb(rssBefore);
 
     // Keep 20 live mounted painters across 0..1 progress (avoids TextPainter
     // disposal before painting).
     final List<(CustomPainter, VoidCallback)> painters =
         List<(CustomPainter, VoidCallback)>.generate(
-      20,
-      (int i) => _mountOffscreenPainter(buildWidget(i / 20.0)),
+          20,
+          (int i) => _mountOffscreenPainter(buildWidget(i / 20.0)),
+        );
+    const ui.Size canvasSize = ui.Size(
+      kGpuRasterSize * 1.0,
+      kGpuRasterSize * 1.0,
     );
-    const ui.Size canvasSize =
-        ui.Size(kGpuRasterSize * 1.0, kGpuRasterSize * 1.0);
     void drawFrame(ui.Canvas canvas, int i) {
       painters[i % painters.length].$1.paint(canvas, canvasSize);
     }
 
-    for (int i = 0; i < 10; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-
-    const int frames = 300;
-    final Stopwatch frameSw = Stopwatch()..start();
-    for (int i = 0; i < frames; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-    frameSw.stop();
-    final double cpuUs = frameSw.elapsedMicroseconds / frames;
+    final double cpuUs = _measureCpuFrameUs(drawFrame);
     final double gpuUs = await _measureGpuRasterUs(drawFrame);
 
     for (final (_, VoidCallback d) in painters) {
@@ -1121,8 +853,9 @@ final class DesktopBenchmarkSuite {
   /// Optional widget stage used to mount platform-view-backed canonical players
   /// (such as `package:dotlottie_flutter`'s `DotLottieView`) during live
   /// macOS/Android benchmarks.
-  static final ValueNotifier<Widget?> benchStageWidget =
-      ValueNotifier<Widget?>(null);
+  static final ValueNotifier<Widget?> benchStageWidget = ValueNotifier<Widget?>(
+    null,
+  );
 
   static bool _stageHostMounted = false;
 
@@ -1180,10 +913,7 @@ final class DesktopBenchmarkSuite {
           },
         ),
       );
-      await loaded.future.timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {},
-      );
+      await loaded.future.timeout(const Duration(seconds: 5), onTimeout: () {});
       sw.stop();
       return (ctrl, sw.elapsedMicroseconds.toDouble());
     }
@@ -1220,9 +950,7 @@ final class DesktopBenchmarkSuite {
     }
     frameSw.stop();
     final double frameUs = frameSw.elapsedMicroseconds / frames;
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+    final double rssDeltaMb = _rssDeltaMb(rssBefore);
 
     await activeCtrl?.dispose();
     benchStageWidget.value = null;
@@ -1245,29 +973,31 @@ final class DesktopBenchmarkSuite {
     );
   }
 
-  static Future<BenchmarkRow> _benchRiveNative(
-    String id,
-    String format,
-    Uint8List rawBytes,
-  ) async {
-    await initCanonicalRive();
-    const int loadRuns = 25;
-    final List<double> loadTimes = <double>[];
-    final rive.File? warmup = await decodeCanonicalRiveFile(
-      rawBytes,
-      factory: rive.Factory.flutter,
-    );
-    warmup?.dispose();
-    for (int i = 0; i < loadRuns; i++) {
-      final Stopwatch sw = Stopwatch()..start();
-      final rive.File? f = await decodeCanonicalRiveFile(
-        rawBytes,
-        factory: rive.Factory.flutter,
-      );
-      sw.stop();
-      f?.dispose();
-      loadTimes.add(sw.elapsedMicroseconds.toDouble());
+  static void _advanceRiveFrame(rive.Artboard ab, rive.Animation? anim) {
+    if (anim != null) {
+      anim.advanceAndApply(1 / 60.0);
+    } else {
+      advanceCanonicalArtboard(ab, 1 / 60.0);
     }
+  }
+
+  static Future<BenchmarkRow> _benchRiveWithFactory({
+    required String id,
+    required String format,
+    required Uint8List rawBytes,
+    required rive.Factory factory,
+    required String implementation,
+    required Future<(double cpuUs, double gpuUs)> Function(
+      rive.Artboard ab,
+      rive.Animation? anim,
+    )
+    measureFrames,
+  }) async {
+    await initCanonicalRive();
+    final List<double> loadTimes = await _measureLoadTimes<rive.File?>(
+      () => decodeCanonicalRiveFile(rawBytes, factory: factory),
+      (rive.File? f) => f?.dispose(),
+    );
 
     final int rssBefore = ProcessInfo.currentRss;
     final List<rive.File> retainedFiles = <rive.File>[];
@@ -1275,7 +1005,7 @@ final class DesktopBenchmarkSuite {
     for (int i = 0; i < kRssInstanceCount; i++) {
       final rive.File? f = await decodeCanonicalRiveFile(
         rawBytes,
-        factory: rive.Factory.flutter,
+        factory: factory,
       );
       if (f != null) {
         retainedFiles.add(f);
@@ -1283,45 +1013,18 @@ final class DesktopBenchmarkSuite {
         if (abInst != null) retained.add(abInst);
       }
     }
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+    final double rssDeltaMb = _rssDeltaMb(rssBefore);
 
     final rive.Artboard ab = retained.first;
-    final rive.ViewModelInstance? vmi =
-        bindDefaultViewModel(retainedFiles.first, ab);
-    final rive.Animation? anim =
-        ab.animationCount() > 0 ? ab.animationAt(0) : null;
+    final rive.ViewModelInstance? vmi = bindDefaultViewModel(
+      retainedFiles.first,
+      ab,
+    );
+    final rive.Animation? anim = ab.animationCount() > 0
+        ? ab.animationAt(0)
+        : null;
 
-    void drawFrame(ui.Canvas canvas, int i) {
-      if (anim != null) {
-        anim.advanceAndApply(1 / 60.0);
-      } else {
-        advanceCanonicalArtboard(ab, 1 / 60.0);
-      }
-      drawCanonicalArtboardToCanvas(
-        canvas,
-        ab,
-        const ui.Size(kGpuRasterSize * 1.0, kGpuRasterSize * 1.0),
-      );
-    }
-
-    for (int i = 0; i < 10; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-
-    const int frames = 300;
-    final Stopwatch frameSw = Stopwatch()..start();
-    for (int i = 0; i < frames; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-    frameSw.stop();
-    final double cpuUs = frameSw.elapsedMicroseconds / frames;
-    final double gpuUs = await _measureGpuRasterUs(drawFrame);
+    final (double cpuUs, double gpuUs) = await measureFrames(ab, anim);
 
     anim?.dispose();
     vmi?.dispose();
@@ -1335,7 +1038,7 @@ final class DesktopBenchmarkSuite {
     return _buildRow(
       id: id,
       format: format,
-      implementation: 'package:rive 0.14 (Factory.flutter)',
+      implementation: implementation,
       assetBytes: rawBytes.length,
       loadTimes: loadTimes,
       frameCpuUs: cpuUs,
@@ -1343,6 +1046,32 @@ final class DesktopBenchmarkSuite {
       rssDeltaMb: rssDeltaMb,
     );
   }
+
+  static Future<BenchmarkRow> _benchRiveNative(
+    String id,
+    String format,
+    Uint8List rawBytes,
+  ) => _benchRiveWithFactory(
+    id: id,
+    format: format,
+    rawBytes: rawBytes,
+    factory: rive.Factory.flutter,
+    implementation: 'package:rive 0.14 (Factory.flutter)',
+    measureFrames: (rive.Artboard ab, rive.Animation? anim) async {
+      void drawFrame(ui.Canvas canvas, int i) {
+        _advanceRiveFrame(ab, anim);
+        drawCanonicalArtboardToCanvas(
+          canvas,
+          ab,
+          const ui.Size(kGpuRasterSize * 1.0, kGpuRasterSize * 1.0),
+        );
+      }
+
+      final double cpuUs = _measureCpuFrameUs(drawFrame);
+      final double gpuUs = await _measureGpuRasterUs(drawFrame);
+      return (cpuUs, gpuUs);
+    },
+  );
 
   static Future<BenchmarkRow> _benchRiveHardwareRenderer(
     String id,
@@ -1353,50 +1082,22 @@ final class DesktopBenchmarkSuite {
     if (!rive.Factory.rive.isSupported) {
       return _benchRiveNative(id, format, rawBytes);
     }
-    const int loadRuns = 25;
-    final List<double> loadTimes = <double>[];
-    final rive.File? warmup = await decodeCanonicalRiveFile(
-      rawBytes,
+    return _benchRiveWithFactory(
+      id: id,
+      format: format,
+      rawBytes: rawBytes,
       factory: rive.Factory.rive,
+      implementation: 'package:rive 0.14 (Factory.rive)',
+      measureFrames: _measureRiveHardwareFrames,
     );
-    warmup?.dispose();
-    for (int i = 0; i < loadRuns; i++) {
-      final Stopwatch sw = Stopwatch()..start();
-      final rive.File? f = await decodeCanonicalRiveFile(
-        rawBytes,
-        factory: rive.Factory.rive,
-      );
-      sw.stop();
-      f?.dispose();
-      loadTimes.add(sw.elapsedMicroseconds.toDouble());
-    }
+  }
 
-    final int rssBefore = ProcessInfo.currentRss;
-    final List<rive.File> retainedFiles = <rive.File>[];
-    final List<rive.Artboard> retained = <rive.Artboard>[];
-    for (int i = 0; i < kRssInstanceCount; i++) {
-      final rive.File? f = await decodeCanonicalRiveFile(
-        rawBytes,
-        factory: rive.Factory.rive,
-      );
-      if (f != null) {
-        retainedFiles.add(f);
-        final rive.Artboard? abInst = f.defaultArtboard();
-        if (abInst != null) retained.add(abInst);
-      }
-    }
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
-
+  static Future<(double, double)> _measureRiveHardwareFrames(
+    rive.Artboard ab,
+    rive.Animation? anim,
+  ) async {
     final rive.RenderTexture rt = rive.RiveNative.instance.makeRenderTexture();
     await rt.makeRenderTexture(kGpuRasterSize, kGpuRasterSize);
-
-    final rive.Artboard ab = retained.first;
-    final rive.ViewModelInstance? vmi =
-        bindDefaultViewModel(retainedFiles.first, ab);
-    final rive.Animation? anim =
-        ab.animationCount() > 0 ? ab.animationAt(0) : null;
     final rive.AABB targetBounds = rive.AABB.fromValues(
       0,
       0,
@@ -1405,11 +1106,7 @@ final class DesktopBenchmarkSuite {
     );
 
     void renderToTexture() {
-      if (anim != null) {
-        anim.advanceAndApply(1 / 60.0);
-      } else {
-        advanceCanonicalArtboard(ab, 1 / 60.0);
-      }
+      _advanceRiveFrame(ab, anim);
       rt.clear(const Color(0x00000000));
       final rive.Renderer r = rt.renderer;
       r.save();
@@ -1422,7 +1119,6 @@ final class DesktopBenchmarkSuite {
     for (int i = 0; i < 10; i++) {
       renderToTexture();
     }
-
     const int frames = 300;
     final Stopwatch frameSw = Stopwatch()..start();
     for (int i = 0; i < frames; i++) {
@@ -1432,42 +1128,22 @@ final class DesktopBenchmarkSuite {
     final double cpuUs = frameSw.elapsedMicroseconds / frames;
 
     // End-to-end GPU raster + Flutter texture composite (`RenderTexture.toImage`)
-    const int gpuWarmup = 3;
+    Future<void> compositeFrames(int count) async {
+      for (int i = 0; i < count; i++) {
+        renderToTexture();
+        final ui.Image img = await rt.toImage();
+        img.dispose();
+      }
+    }
+
+    await compositeFrames(3);
     const int gpuRuns = 20;
-    for (int i = 0; i < gpuWarmup; i++) {
-      renderToTexture();
-      final ui.Image img = await rt.toImage();
-      img.dispose();
-    }
     final Stopwatch gpuSw = Stopwatch()..start();
-    for (int i = 0; i < gpuRuns; i++) {
-      renderToTexture();
-      final ui.Image img = await rt.toImage();
-      img.dispose();
-    }
+    await compositeFrames(gpuRuns);
     gpuSw.stop();
     final double gpuUs = gpuSw.elapsedMicroseconds / gpuRuns;
-
     rt.dispose();
-    anim?.dispose();
-    vmi?.dispose();
-    for (final rive.Artboard a in retained) {
-      a.dispose();
-    }
-    for (final rive.File f in retainedFiles) {
-      f.dispose();
-    }
-    retained.clear();
-    return _buildRow(
-      id: id,
-      format: format,
-      implementation: 'package:rive 0.14 (Factory.rive)',
-      assetBytes: rawBytes.length,
-      loadTimes: loadTimes,
-      frameCpuUs: cpuUs,
-      gpuRasterUs: gpuUs,
-      rssDeltaMb: rssDeltaMb,
-    );
+    return (cpuUs, gpuUs);
   }
 
   static Future<BenchmarkRow> _benchSvgaNative(
@@ -1475,33 +1151,26 @@ final class DesktopBenchmarkSuite {
     String format,
     Uint8List rawBytes,
   ) async {
-    const int loadRuns = 25;
-    final List<double> loadTimes = <double>[];
-    final MovieEntity warm = await SVGAParser.shared.decodeFromBuffer(rawBytes);
-    warm.dispose();
-    for (int i = 0; i < loadRuns; i++) {
-      final Stopwatch sw = Stopwatch()..start();
-      final MovieEntity m = await SVGAParser.shared.decodeFromBuffer(rawBytes);
-      sw.stop();
-      loadTimes.add(sw.elapsedMicroseconds.toDouble());
-      m.dispose();
-    }
+    final List<double> loadTimes = await _measureLoadTimes<MovieEntity>(
+      () => SVGAParser.shared.decodeFromBuffer(rawBytes),
+      (MovieEntity m) => m.dispose(),
+    );
 
     final int rssBefore = ProcessInfo.currentRss;
     final List<MovieEntity> retained = <MovieEntity>[];
     for (int i = 0; i < kRssInstanceCount; i++) {
       retained.add(await SVGAParser.shared.decodeFromBuffer(rawBytes));
     }
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+    final double rssDeltaMb = _rssDeltaMb(rssBefore);
 
     final MovieEntity movie = retained.first;
     final SVGAAnimationController svgaCtrl = SVGAAnimationController(
       vsync: const _BenchTickerProvider(),
     )..videoItem = movie;
-    final (CustomPainter svgaPainter, VoidCallback disposeSvgaPainter) =
-        _mountOffscreenPainter(
+    final (
+      CustomPainter svgaPainter,
+      VoidCallback disposeSvgaPainter,
+    ) = _mountOffscreenPainter(
       SVGAImage(
         svgaCtrl,
         fit: BoxFit.contain,
@@ -1511,34 +1180,19 @@ final class DesktopBenchmarkSuite {
         ),
       ),
     );
-    final int totalFrames =
-        movie.params.frames > 0 ? movie.params.frames : 1;
-    const ui.Size canvasSize =
-        ui.Size(kGpuRasterSize * 1.0, kGpuRasterSize * 1.0);
+    final int totalFrames = movie.params.frames > 0 ? movie.params.frames : 1;
+    const ui.Size canvasSize = ui.Size(
+      kGpuRasterSize * 1.0,
+      kGpuRasterSize * 1.0,
+    );
 
     void drawSvgaFrame(ui.Canvas canvas, int fIdx) {
       svgaCtrl.value = (fIdx % totalFrames) / totalFrames;
       svgaPainter.paint(canvas, canvasSize);
     }
 
-    for (int i = 0; i < totalFrames; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawSvgaFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-
-    const int frames = 300;
-    final Stopwatch frameSw = Stopwatch()..start();
-    for (int i = 0; i < frames; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawSvgaFrame(ui.Canvas(rec), i % totalFrames);
-      rec.endRecording().dispose();
-    }
-    frameSw.stop();
-    final double cpuUs = frameSw.elapsedMicroseconds / frames;
-    final double gpuUs = await _measureGpuRasterUs(
-      (ui.Canvas c, int i) => drawSvgaFrame(c, i % totalFrames),
-    );
+    final double cpuUs = _measureCpuFrameUs(drawSvgaFrame, warmup: totalFrames);
+    final double gpuUs = await _measureGpuRasterUs(drawSvgaFrame);
 
     disposeSvgaPainter();
     svgaCtrl.videoItem = null;
@@ -1560,45 +1214,24 @@ final class DesktopBenchmarkSuite {
 
   static Future<BenchmarkRow> _benchSvgBaseline(Uint8List rawBytes) async {
     final String source = utf8.decode(rawBytes);
-    const int loadRuns = 25;
-    final List<double> loadTimes = <double>[];
-    XmlSvgSmilBaseline.parse(source);
-    for (int i = 0; i < loadRuns; i++) {
-      final Stopwatch sw = Stopwatch()..start();
-      XmlSvgSmilBaseline.parse(source);
-      sw.stop();
-      loadTimes.add(sw.elapsedMicroseconds.toDouble());
-    }
+    final List<double> loadTimes = await _measureLoadTimes<XmlSvgSmilBaseline>(
+      () => XmlSvgSmilBaseline.parse(source),
+      (_) {},
+    );
 
     final int rssBefore = ProcessInfo.currentRss;
     final List<XmlSvgSmilBaseline> retained = List<XmlSvgSmilBaseline>.generate(
       kRssInstanceCount,
       (_) => XmlSvgSmilBaseline.parse(source),
     );
-    final int rssAfter = ProcessInfo.currentRss;
-    final double rssDeltaMb =
-        ((rssAfter - rssBefore).clamp(0, 1 << 30)) / (1024 * 1024);
+    final double rssDeltaMb = _rssDeltaMb(rssBefore);
 
     final XmlSvgSmilBaseline baseline = retained.first;
     void drawFrame(ui.Canvas canvas, int i) {
       baseline.paint(canvas, (i % 120) / 120.0);
     }
 
-    for (int i = 0; i < 5; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-
-    const int frames = 120;
-    final Stopwatch frameSw = Stopwatch()..start();
-    for (int i = 0; i < frames; i++) {
-      final ui.PictureRecorder rec = ui.PictureRecorder();
-      drawFrame(ui.Canvas(rec), i);
-      rec.endRecording().dispose();
-    }
-    frameSw.stop();
-    final double cpuUs = frameSw.elapsedMicroseconds / frames;
+    final double cpuUs = _measureCpuFrameUs(drawFrame, warmup: 5, frames: 120);
     final double gpuUs = await _measureGpuRasterUs(drawFrame);
 
     retained.clear();

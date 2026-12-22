@@ -17,6 +17,8 @@ import 'package:rive/rive.dart' as rive;
 import 'package:vector_animations/vector_animations.dart';
 import 'package:vector_animations_example/canonical_rive.dart';
 
+import 'canonical_rive_test_utils.dart';
+
 const int _kSize = 384;
 final Directory _outDir = Directory('test/comparison_screenshots');
 

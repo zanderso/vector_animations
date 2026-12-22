@@ -407,49 +407,7 @@ abstract final class VgpuCodec {
 
   /// Decodes a `.vgpu` binary stream into [VgpuData].
   static VgpuData decode(Uint8List bytes) {
-    if (bytes.length < 12) {
-      throw const FormatException('VGPU stream too short.');
-    }
-    final ByteData hdr = ByteData.sublistView(bytes, 0, 12);
-    final int magic = hdr.getUint32(0, Endian.big);
-    if (magic != kVgpuMagicNumber) {
-      throw FormatException(
-        'Invalid VGPU magic: 0x${magic.toRadixString(16)}',
-      );
-    }
-    final int version = hdr.getUint16(4, Endian.little);
-    if (version != kVgpuVersion) {
-      throw FormatException('Unsupported VGPU version: $version');
-    }
-    final int flags = hdr.getUint16(6, Endian.little);
-    if ((flags & ~kVgpuKnownFlags) != 0) {
-      throw FormatException(
-        'Unknown VGPU header flags: 0x${flags.toRadixString(16)}',
-      );
-    }
-    final int expectedRawBodyLen = hdr.getUint32(8, Endian.little);
-    if (expectedRawBodyLen > kVgpuMaxBodyBytes) {
-      throw FormatException(
-        'VGPU declared body size $expectedRawBodyLen exceeds maximum allowed '
-        '$kVgpuMaxBodyBytes bytes.',
-      );
-    }
-    final Uint8List bodyBytes;
-    if ((flags & kVgpuFlagCompressed) != 0) {
-      try {
-        bodyBytes = zlibDecompress(Uint8List.sublistView(bytes, 12));
-      } on Object catch (e) {
-        throw FormatException('Invalid compressed VGPU payload: $e');
-      }
-    } else {
-      bodyBytes = Uint8List.sublistView(bytes, 12);
-    }
-    if (bodyBytes.length != expectedRawBodyLen) {
-      throw FormatException(
-        'VGPU body size mismatch: header declared $expectedRawBodyLen bytes, '
-        'got ${bodyBytes.length}.',
-      );
-    }
+    final (:int flags, :Uint8List bodyBytes) = _decodeVgpuHeader(bytes);
 
     final ByteData bd = ByteData.sublistView(bodyBytes);
     final int totalLen = bodyBytes.length;
@@ -484,33 +442,28 @@ abstract final class VgpuCodec {
       return slice;
     }
 
-    Float32List readF32List() {
+    Uint8List readWordAlignedBytes(String typeName) {
       final Uint8List b = readBytesAligned();
       if ((b.lengthInBytes & 3) != 0) {
         throw FormatException(
-          'Unaligned VGPU Float32List byte length: ${b.lengthInBytes}.',
+          'Unaligned VGPU $typeName byte length: ${b.lengthInBytes}.',
         );
       }
+      return b;
+    }
+
+    Float32List readF32List() {
+      final Uint8List b = readWordAlignedBytes('Float32List');
       return b.buffer.asFloat32List(b.offsetInBytes, b.lengthInBytes ~/ 4);
     }
 
     Uint32List readU32List() {
-      final Uint8List b = readBytesAligned();
-      if ((b.lengthInBytes & 3) != 0) {
-        throw FormatException(
-          'Unaligned VGPU Uint32List byte length: ${b.lengthInBytes}.',
-        );
-      }
+      final Uint8List b = readWordAlignedBytes('Uint32List');
       return b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ 4);
     }
 
     Int32List readI32List() {
-      final Uint8List b = readBytesAligned();
-      if ((b.lengthInBytes & 3) != 0) {
-        throw FormatException(
-          'Unaligned VGPU Int32List byte length: ${b.lengthInBytes}.',
-        );
-      }
+      final Uint8List b = readWordAlignedBytes('Int32List');
       return b.buffer.asInt32List(b.offsetInBytes, b.lengthInBytes ~/ 4);
     }
 
@@ -674,4 +627,51 @@ abstract final class VgpuCodec {
       clipToBounds: (flags & kVgpuFlagUnclipped) == 0,
     );
   }
+}
+
+({int flags, Uint8List bodyBytes}) _decodeVgpuHeader(Uint8List bytes) {
+  if (bytes.length < 12) {
+    throw const FormatException('VGPU stream too short.');
+  }
+  final ByteData hdr = ByteData.sublistView(bytes, 0, 12);
+  final int magic = hdr.getUint32(0, Endian.big);
+  if (magic != kVgpuMagicNumber) {
+    throw FormatException(
+      'Invalid VGPU magic: 0x${magic.toRadixString(16)}',
+    );
+  }
+  final int version = hdr.getUint16(4, Endian.little);
+  if (version != kVgpuVersion) {
+    throw FormatException('Unsupported VGPU version: $version');
+  }
+  final int flags = hdr.getUint16(6, Endian.little);
+  if ((flags & ~kVgpuKnownFlags) != 0) {
+    throw FormatException(
+      'Unknown VGPU header flags: 0x${flags.toRadixString(16)}',
+    );
+  }
+  final int expectedRawBodyLen = hdr.getUint32(8, Endian.little);
+  if (expectedRawBodyLen > kVgpuMaxBodyBytes) {
+    throw FormatException(
+      'VGPU declared body size $expectedRawBodyLen exceeds maximum allowed '
+      '$kVgpuMaxBodyBytes bytes.',
+    );
+  }
+  final Uint8List bodyBytes;
+  if ((flags & kVgpuFlagCompressed) != 0) {
+    try {
+      bodyBytes = zlibDecompress(Uint8List.sublistView(bytes, 12));
+    } on Object catch (e) {
+      throw FormatException('Invalid compressed VGPU payload: $e');
+    }
+  } else {
+    bodyBytes = Uint8List.sublistView(bytes, 12);
+  }
+  if (bodyBytes.length != expectedRawBodyLen) {
+    throw FormatException(
+      'VGPU body size mismatch: header declared $expectedRawBodyLen bytes, '
+      'got ${bodyBytes.length}.',
+    );
+  }
+  return (flags: flags, bodyBytes: bodyBytes);
 }

@@ -87,6 +87,53 @@ melos:
       description: Run static analysis across every package in the workspace.
       run: dart run melos run dart-analyze && dart run melos run flutter-analyze
 
+    analytica-complexity:
+      description: Enforce Cognitive Complexity <= 15 across all workspace library and CLI entrypoints.
+      run: >-
+        dart run cognitive_complexity --fail-threshold 15
+        vector_animations_codec/lib
+        vector_animations_compiler/lib
+        vector_animations_compiler/bin
+        vector_animations/lib
+        vector_animations_gpu/lib
+        vector_animations_glsl/lib
+        vector_animations/examples/basic/lib
+        vector_animations/examples/gallery/lib
+        vector_animations/benchmarks/lib
+        vector_animations/benchmarks/bin
+
+    analytica-undead:
+      description: Enforce zero unreachable/dead declarations across all workspace packages.
+      run: >-
+        dart run undead --fail-on-undead vector_animations_codec &&
+        dart run undead --fail-on-undead vector_animations_compiler &&
+        dart run undead --fail-on-undead vector_animations &&
+        dart run undead --fail-on-undead vector_animations_gpu &&
+        dart run undead --fail-on-undead vector_animations_glsl &&
+        dart run undead --mode=closed-app --fail-on-undead vector_animations/examples/basic &&
+        dart run undead --mode=closed-app --fail-on-undead vector_animations/examples/gallery &&
+        dart run undead --mode=closed-app --fail-on-undead vector_animations/benchmarks
+
+    analytica-dedupe:
+      description: Enforce bounded structural code duplication (<= 5%) across all workspace libraries.
+      run: >-
+        dart run dedupe --fail-threshold 5
+        vector_animations_codec/lib
+        vector_animations_compiler/lib
+        vector_animations/lib
+        vector_animations_gpu/lib
+        vector_animations_glsl/lib
+        vector_animations/examples/basic/lib
+        vector_animations/examples/gallery/lib
+        vector_animations/benchmarks/lib
+
+    analytica:
+      description: Run cognitive_complexity, undead, and dedupe checks across the workspace.
+      run: >-
+        dart run melos run analytica-complexity &&
+        dart run melos run analytica-undead &&
+        dart run melos run analytica-dedupe
+
     dart-test:
       description: Run `dart test` across all pure-Dart packages.
       run: dart run melos exec --no-flutter --dir-exists=test --concurrency=1 --fail-fast -- dart test

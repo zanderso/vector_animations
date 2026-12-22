@@ -17,6 +17,8 @@ import 'package:vector_animations/vector_animations.dart';
 import 'package:vector_animations_gpu/vector_animations_gpu.dart';
 import 'package:vector_animations_example/canonical_rive.dart';
 
+import 'canonical_rive_test_utils.dart';
+
 const int _kSize = 256;
 const double _kVanimSmMaxRms = 0.017;
 const double _kGpuSmMaxRms = 0.024;

@@ -362,17 +362,29 @@ class _VectorAnimationState extends State<VectorAnimation>
   VectorAnimationController get _controller =>
       widget.controller ?? _internalController!;
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.controller == null) {
-      _internalController = VectorAnimationController(
+  VectorAnimationController _createInternalController() =>
+      VectorAnimationController(
         autoPlay: widget.autoPlay,
         speed: widget.speed,
         loopMode: widget.loopMode,
         initialAnimationName: widget.animationName,
         initialStateMachineName: widget.stateMachineName,
       );
+
+  void _rebuildRenderer() {
+    _renderer?.dispose();
+    _renderer = AnimationRenderer(
+      animation: _compiled!,
+      evaluator: _controller.evaluator!,
+      enableStaticSubtreeCaching: widget.enableStaticSubtreeCaching,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller == null) {
+      _internalController = _createInternalController();
     }
     _controller.addListener(_onControllerChanged);
     _ticker = createTicker(_onTick);
@@ -390,64 +402,9 @@ class _VectorAnimationState extends State<VectorAnimation>
   void didUpdateWidget(covariant VectorAnimation oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      (oldWidget.controller ?? _internalController)
-          ?.removeListener(_onControllerChanged);
-      if (oldWidget.controller != null) {
-        oldWidget.controller!.detach();
-      }
-      if (widget.controller != null && _internalController != null) {
-        _internalController!.dispose();
-        _internalController = null;
-      } else if (widget.controller == null && _internalController == null) {
-        _internalController = VectorAnimationController(
-          autoPlay: widget.autoPlay,
-          speed: widget.speed,
-          loopMode: widget.loopMode,
-          initialAnimationName: widget.animationName,
-          initialStateMachineName: widget.stateMachineName,
-        );
-      }
-      _controller.addListener(_onControllerChanged);
-      if (_compiled != null) {
-        _controller.attach(_compiled!);
-        _renderer?.dispose();
-        _renderer = AnimationRenderer(
-          animation: _compiled!,
-          evaluator: _controller.evaluator!,
-          enableStaticSubtreeCaching: widget.enableStaticSubtreeCaching,
-        );
-      }
-      _lastStateMachineActive = _controller.isStateMachineActive;
-      _syncTicker();
+      _replaceController(oldWidget);
     } else if (_internalController != null) {
-      if (oldWidget.speed != widget.speed) {
-        _internalController!.speed = widget.speed;
-      }
-      if (oldWidget.loopMode != widget.loopMode) {
-        if (widget.loopMode != null) {
-          _internalController!.loopMode = widget.loopMode!;
-        } else {
-          _internalController!.clearLoopModeOverride();
-        }
-      }
-      if (oldWidget.autoPlay != widget.autoPlay) {
-        if (widget.autoPlay) {
-          _internalController!.play();
-        } else {
-          _internalController!.pause();
-        }
-      }
-      if (oldWidget.stateMachineName != widget.stateMachineName) {
-        if (widget.stateMachineName != null) {
-          _internalController!.activateStateMachine(widget.stateMachineName);
-        } else {
-          _internalController!.deactivateStateMachine();
-        }
-      }
-      if (oldWidget.animationName != widget.animationName &&
-          widget.animationName != null) {
-        _internalController!.selectAnimationByName(widget.animationName!);
-      }
+      _syncInternalController(oldWidget);
     }
     if (oldWidget.loader != widget.loader) {
       unawaited(_load());
@@ -456,12 +413,54 @@ class _VectorAnimationState extends State<VectorAnimation>
             widget.enableStaticSubtreeCaching &&
         _compiled != null &&
         _controller.evaluator != null) {
-      _renderer?.dispose();
-      _renderer = AnimationRenderer(
-        animation: _compiled!,
-        evaluator: _controller.evaluator!,
-        enableStaticSubtreeCaching: widget.enableStaticSubtreeCaching,
-      );
+      _rebuildRenderer();
+    }
+  }
+
+  void _replaceController(VectorAnimation oldWidget) {
+    (oldWidget.controller ?? _internalController)
+        ?.removeListener(_onControllerChanged);
+    oldWidget.controller?.detach();
+    if (widget.controller != null && _internalController != null) {
+      _internalController!.dispose();
+      _internalController = null;
+    } else if (widget.controller == null && _internalController == null) {
+      _internalController = _createInternalController();
+    }
+    _controller.addListener(_onControllerChanged);
+    if (_compiled != null) {
+      _controller.attach(_compiled!);
+      _rebuildRenderer();
+    }
+    _lastStateMachineActive = _controller.isStateMachineActive;
+    _syncTicker();
+  }
+
+  void _syncInternalController(VectorAnimation oldWidget) {
+    final VectorAnimationController ctrl = _internalController!;
+    if (oldWidget.speed != widget.speed) {
+      ctrl.speed = widget.speed;
+    }
+    if (oldWidget.loopMode != widget.loopMode) {
+      if (widget.loopMode != null) {
+        ctrl.loopMode = widget.loopMode!;
+      } else {
+        ctrl.clearLoopModeOverride();
+      }
+    }
+    if (oldWidget.autoPlay != widget.autoPlay) {
+      widget.autoPlay ? ctrl.play() : ctrl.pause();
+    }
+    if (oldWidget.stateMachineName != widget.stateMachineName) {
+      if (widget.stateMachineName != null) {
+        ctrl.activateStateMachine(widget.stateMachineName);
+      } else {
+        ctrl.deactivateStateMachine();
+      }
+    }
+    if (oldWidget.animationName != widget.animationName &&
+        widget.animationName != null) {
+      ctrl.selectAnimationByName(widget.animationName!);
     }
   }
 
@@ -494,18 +493,13 @@ class _VectorAnimationState extends State<VectorAnimation>
         _CompiledAnimationPool.release(cacheKey, compiled);
         return;
       }
-      _renderer?.dispose();
       _CompiledAnimationPool.release(_compiledCacheKey, _compiled);
       _compiled = compiled;
       _compiledCacheKey = cacheKey;
       _error = null;
       _stackTrace = null;
       _controller.attach(compiled);
-      _renderer = AnimationRenderer(
-        animation: compiled,
-        evaluator: _controller.evaluator!,
-        enableStaticSubtreeCaching: widget.enableStaticSubtreeCaching,
-      );
+      _rebuildRenderer();
       widget.onLoaded?.call(compiled, _controller);
       _syncTicker();
       setState(() {});
@@ -590,22 +584,41 @@ class _VectorAnimationState extends State<VectorAnimation>
     _controller.dispatchPointerEvent(event, localPos, _renderer!);
   }
 
+  Widget _buildSizedAnimation(Widget fitted, ui.Size intrinsic) {
+    double? w = widget.width;
+    double? h = widget.height;
+    if (w == null && h == null) {
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final ui.Size resolved =
+              _resolveConstrainedSize(constraints, intrinsic);
+          return SizedBox(
+            width: resolved.width,
+            height: resolved.height,
+            child: fitted,
+          );
+        },
+      );
+    }
+    if (w != null && h == null && intrinsic.width > 0) {
+      h = w * intrinsic.height / intrinsic.width;
+    } else if (h != null && w == null && intrinsic.height > 0) {
+      w = h * intrinsic.width / intrinsic.height;
+    }
+    return SizedBox(width: w, height: h, child: fitted);
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget child;
     if (_compiled != null && _renderer != null) {
-      final int compIdx = _controller.activeCompositionIndex.clamp(
-        0,
-        _compiled!.data.compositions.isEmpty
-            ? 0
-            : _compiled!.data.compositions.length - 1,
-      );
-      final ui.Size intrinsic = _compiled!.data.compositions.isNotEmpty
-          ? ui.Size(
-              _compiled!.data.compositions[compIdx].width,
-              _compiled!.data.compositions[compIdx].height,
-            )
-          : _compiled!.size;
+      ui.Size intrinsic = _compiled!.size;
+      final List<CompositionData> comps = _compiled!.data.compositions;
+      if (comps.isNotEmpty) {
+        final CompositionData comp = comps[
+            _controller.activeCompositionIndex.clamp(0, comps.length - 1)];
+        intrinsic = ui.Size(comp.width, comp.height);
+      }
 
       Widget painted = CustomPaint(
         size: intrinsic,
@@ -662,48 +675,7 @@ class _VectorAnimationState extends State<VectorAnimation>
         child: SizedBox.fromSize(size: intrinsic, child: painted),
       );
 
-      double? w = widget.width;
-      double? h = widget.height;
-      if (w == null && h == null) {
-        child = LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            double resolvedW = intrinsic.width;
-            double resolvedH = intrinsic.height;
-            if (constraints.hasBoundedWidth &&
-                !constraints.hasBoundedHeight &&
-                intrinsic.width > 0) {
-              if (constraints.hasTightWidth ||
-                  intrinsic.width > constraints.maxWidth) {
-                resolvedW = constraints.maxWidth;
-                resolvedH = resolvedW * intrinsic.height / intrinsic.width;
-              } else if (intrinsic.width < constraints.minWidth) {
-                resolvedW = constraints.minWidth;
-                resolvedH = resolvedW * intrinsic.height / intrinsic.width;
-              }
-            } else if (constraints.hasBoundedHeight &&
-                !constraints.hasBoundedWidth &&
-                intrinsic.height > 0) {
-              if (constraints.hasTightHeight ||
-                  intrinsic.height > constraints.maxHeight) {
-                resolvedH = constraints.maxHeight;
-                resolvedW = resolvedH * intrinsic.width / intrinsic.height;
-              } else if (intrinsic.height < constraints.minHeight) {
-                resolvedH = constraints.minHeight;
-                resolvedW = resolvedH * intrinsic.width / intrinsic.height;
-              }
-            }
-            return SizedBox(width: resolvedW, height: resolvedH, child: fitted);
-          },
-        );
-      } else {
-        if (w != null && h == null && intrinsic.width > 0) {
-          h = w * intrinsic.height / intrinsic.width;
-        } else if (h != null && w == null && intrinsic.height > 0) {
-          w = h * intrinsic.width / intrinsic.height;
-        }
-        child = SizedBox(width: w, height: h, child: fitted);
-      }
-      child = RepaintBoundary(child: child);
+      child = RepaintBoundary(child: _buildSizedAnimation(fitted, intrinsic));
     } else if (_error != null && widget.errorBuilder != null) {
       child = widget.errorBuilder!(
         context,
@@ -726,6 +698,46 @@ class _VectorAnimationState extends State<VectorAnimation>
 
     return child;
   }
+}
+
+ui.Size _resolveConstrainedSize(
+  BoxConstraints constraints,
+  ui.Size intrinsic,
+) {
+  if (constraints.hasBoundedWidth &&
+      !constraints.hasBoundedHeight &&
+      intrinsic.width > 0) {
+    final double w = _clampAxisToConstraint(
+      intrinsic.width,
+      constraints.minWidth,
+      constraints.maxWidth,
+      constraints.hasTightWidth,
+    );
+    return ui.Size(w, w * intrinsic.height / intrinsic.width);
+  }
+  if (constraints.hasBoundedHeight &&
+      !constraints.hasBoundedWidth &&
+      intrinsic.height > 0) {
+    final double h = _clampAxisToConstraint(
+      intrinsic.height,
+      constraints.minHeight,
+      constraints.maxHeight,
+      constraints.hasTightHeight,
+    );
+    return ui.Size(h * intrinsic.width / intrinsic.height, h);
+  }
+  return intrinsic;
+}
+
+double _clampAxisToConstraint(
+  double value,
+  double min,
+  double max,
+  bool isTight,
+) {
+  if (isTight || value > max) return max;
+  if (value < min) return min;
+  return value;
 }
 
 final class _VectorAnimationPainter extends CustomPainter {

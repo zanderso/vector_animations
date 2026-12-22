@@ -113,33 +113,31 @@ void _addCommonFilterOptions(ArgParser parser) {
   );
 }
 
-int _parsePositiveInt(String raw, String optionName) {
+int _parseBoundedInt(String raw, String optionName, {required int min}) {
   final int? parsed = int.tryParse(raw);
-  if (parsed == null || parsed < 1) {
+  if (parsed == null || parsed < min) {
     throw FormatException(
-      'Invalid --$optionName "$raw". Expected an integer >= 1.',
+      'Invalid --$optionName "$raw". Expected an integer >= $min.',
     );
   }
   return parsed;
 }
 
-int _parseNonNegativeInt(String raw, String optionName) {
-  final int? parsed = int.tryParse(raw);
-  if (parsed == null || parsed < 0) {
-    throw FormatException(
-      'Invalid --$optionName "$raw". Expected an integer >= 0.',
-    );
-  }
-  return parsed;
-}
-
-final class _MacosCommand extends Command<int> {
-  _MacosCommand({
-    required this.benchmarksDir,
-    required this.processRunner,
+abstract base class _BenchCommand extends Command<int> {
+  _BenchCommand({
     required this.outSink,
     required this.errSink,
-  }) {
+  });
+
+  final StringSink outSink;
+  final StringSink errSink;
+
+  String? get _firstRestArg {
+    final List<String> rest = argResults!.rest;
+    return rest.isNotEmpty ? rest.first : null;
+  }
+
+  void _addModeAndRunOptions({required String pfHelp}) {
     _addCommonFilterOptions(argParser);
     argParser
       ..addOption(
@@ -150,14 +148,35 @@ final class _MacosCommand extends Command<int> {
       ..addOption(
         'pf-runs',
         defaultsTo: '1',
-        help: 'Number of final runs to sample M1 GPU utilization.',
+        help: pfHelp,
       );
+  }
+
+  ({String? mode, int runs, int pfRuns, String? filter}) _parseRunArgs() {
+    final ArgResults results = argResults!;
+    return (
+      mode: results.option('mode'),
+      runs: _parseBoundedInt(results.option('runs')!, 'runs', min: 1),
+      pfRuns: _parseBoundedInt(results.option('pf-runs')!, 'pf-runs', min: 0),
+      filter: _firstRestArg,
+    );
+  }
+}
+
+final class _MacosCommand extends _BenchCommand {
+  _MacosCommand({
+    required this.benchmarksDir,
+    required this.processRunner,
+    required super.outSink,
+    required super.errSink,
+  }) {
+    _addModeAndRunOptions(
+      pfHelp: 'Number of final runs to sample M1 GPU utilization.',
+    );
   }
 
   final String benchmarksDir;
   final ProcessRunner processRunner;
-  final StringSink outSink;
-  final StringSink errSink;
 
   @override
   String get name => 'macos';
@@ -171,11 +190,8 @@ final class _MacosCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final ArgResults results = argResults!;
-    final String? mode = results.option('mode');
-    final int runs = _parsePositiveInt(results.option('runs')!, 'runs');
-    final int pfRuns = _parseNonNegativeInt(results.option('pf-runs')!, 'pf-runs');
-    final String? filter = results.rest.isNotEmpty ? results.rest.first : null;
+    final (:String? mode, :int runs, :int pfRuns, :String? filter) =
+        _parseRunArgs();
 
     final MacosBenchmarkRunner runner = MacosBenchmarkRunner(
       benchmarksDir: benchmarksDir,
@@ -194,26 +210,19 @@ final class _MacosCommand extends Command<int> {
   }
 }
 
-final class _AndroidCommand extends Command<int> {
+final class _AndroidCommand extends _BenchCommand {
   _AndroidCommand({
     required this.benchmarksDir,
     required this.processRunner,
     required this.perfettoAnalyzer,
-    required this.outSink,
-    required this.errSink,
+    required super.outSink,
+    required super.errSink,
   }) {
-    _addCommonFilterOptions(argParser);
+    _addModeAndRunOptions(
+      pfHelp:
+          'Number of final runs to capture Perfetto traces & dumpsys stats.',
+    );
     argParser
-      ..addOption(
-        'runs',
-        defaultsTo: '3',
-        help: 'Number of cold start runs per target.',
-      )
-      ..addOption(
-        'pf-runs',
-        defaultsTo: '1',
-        help: 'Number of final runs to capture Perfetto traces & dumpsys stats.',
-      )
       ..addOption(
         'thermal-soak',
         defaultsTo: '0',
@@ -221,7 +230,12 @@ final class _AndroidCommand extends Command<int> {
       )
       ..addOption(
         'target-platform',
-        allowed: const <String>['auto', 'android-arm64', 'android-x64', 'android-arm'],
+        allowed: const <String>[
+          'auto',
+          'android-arm64',
+          'android-x64',
+          'android-arm',
+        ],
         defaultsTo: 'auto',
         help:
             'Flutter Android target platform ABI (defaults to auto-detecting from adb).',
@@ -229,7 +243,8 @@ final class _AndroidCommand extends Command<int> {
       ..addFlag(
         'build-only',
         negatable: false,
-        help: 'Only build release APKs and size reports without running on a device.',
+        help:
+            'Only build release APKs and size reports without running on a device.',
       )
       ..addFlag(
         'skip-build',
@@ -241,8 +256,6 @@ final class _AndroidCommand extends Command<int> {
   final String benchmarksDir;
   final ProcessRunner processRunner;
   final PerfettoAnalyzer perfettoAnalyzer;
-  final StringSink outSink;
-  final StringSink errSink;
 
   @override
   String get name => 'android';
@@ -257,19 +270,16 @@ final class _AndroidCommand extends Command<int> {
   @override
   Future<int> run() async {
     final ArgResults results = argResults!;
-    final String? mode = results.option('mode');
-    final int runs = _parsePositiveInt(results.option('runs')!, 'runs');
-    final int pfRuns = _parseNonNegativeInt(results.option('pf-runs')!, 'pf-runs');
-    final int thermalSoak = _parseNonNegativeInt(
+    final (:String? mode, :int runs, :int pfRuns, :String? filter) =
+        _parseRunArgs();
+    final int thermalSoak = _parseBoundedInt(
       results.option('thermal-soak')!,
       'thermal-soak',
+      min: 0,
     );
     final String rawTargetPlatform = results.option('target-platform')!;
     final String? targetPlatform =
         rawTargetPlatform == 'auto' ? null : rawTargetPlatform;
-    final bool buildOnly = results.flag('build-only');
-    final bool skipBuild = results.flag('skip-build');
-    final String? filter = results.rest.isNotEmpty ? results.rest.first : null;
 
     final AndroidBenchmarkRunner runner = AndroidBenchmarkRunner(
       benchmarksDir: benchmarksDir,
@@ -283,8 +293,8 @@ final class _AndroidCommand extends Command<int> {
         modeFilter: mode,
         nameFilter: filter,
         targetPlatform: targetPlatform,
-        buildOnly: buildOnly,
-        skipBuild: skipBuild,
+        buildOnly: results.flag('build-only'),
+        skipBuild: results.flag('skip-build'),
         totalRuns: runs,
         pfRuns: pfRuns,
         thermalSoakSeconds: thermalSoak,
@@ -293,16 +303,13 @@ final class _AndroidCommand extends Command<int> {
   }
 }
 
-final class _ListCommand extends Command<int> {
+final class _ListCommand extends _BenchCommand {
   _ListCommand({
-    required this.outSink,
-    required this.errSink,
+    required super.outSink,
+    required super.errSink,
   }) {
     _addCommonFilterOptions(argParser);
   }
-
-  final StringSink outSink;
-  final StringSink errSink;
 
   @override
   String get name => 'list';
@@ -315,13 +322,10 @@ final class _ListCommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final ArgResults results = argResults!;
-    final String? mode = results.option('mode');
-    final String? filter = results.rest.isNotEmpty ? results.rest.first : null;
     final List<BenchmarkTarget> targets = filterTargets(
       kBenchmarkTargets,
-      modeFilter: mode,
-      nameFilter: filter,
+      modeFilter: argResults!.option('mode'),
+      nameFilter: _firstRestArg,
     );
     for (final BenchmarkTarget t in targets) {
       outSink.writeln('${t.appDir.padRight(28)} ${t.mode.cliName}');
@@ -330,33 +334,33 @@ final class _ListCommand extends Command<int> {
   }
 }
 
-final class _AnalyzeTraceCommand extends Command<int> {
+final class _AnalyzeTraceCommand extends _BenchCommand {
   _AnalyzeTraceCommand({
     required this.benchmarksDir,
     required this.processRunner,
     required this.perfettoAnalyzer,
-    required this.outSink,
-    required this.errSink,
+    required super.outSink,
+    required super.errSink,
   }) {
     argParser
       ..addOption(
         'package',
         abbr: 'p',
         mandatory: true,
-        help: 'Android package name for report labels (e.g. com.example.bench_lottie_vanim_size).',
+        help:
+            'Android package name for report labels (e.g. com.example.bench_lottie_vanim_size).',
       )
       ..addOption(
         'output',
         abbr: 'o',
-        help: 'Optional output report file path (prints to stdout when omitted).',
+        help:
+            'Optional output report file path (prints to stdout when omitted).',
       );
   }
 
   final String benchmarksDir;
   final ProcessRunner processRunner;
   final PerfettoAnalyzer perfettoAnalyzer;
-  final StringSink outSink;
-  final StringSink errSink;
 
   @override
   String get name => 'analyze-trace';
@@ -366,15 +370,17 @@ final class _AnalyzeTraceCommand extends Command<int> {
       'Export a Perfetto .pftrace to SQLite and run programmatic SQLite analytics.';
 
   @override
-  String get invocation => 'bench analyze-trace --package=<pkg> <trace.pftrace>';
+  String get invocation =>
+      'bench analyze-trace --package=<pkg> <trace.pftrace>';
 
   @override
   Future<int> run() async {
     final ArgResults results = argResults!;
-    if (results.rest.isEmpty) {
+    final String? tracePath = _firstRestArg;
+    if (tracePath == null) {
       usageException('Missing required <trace.pftrace> path.');
     }
-    final File traceFile = File(results.rest.first);
+    final File traceFile = File(tracePath);
     if (!traceFile.existsSync()) {
       errSink.writeln('Trace file not found: ${traceFile.path}');
       return ExitCode.noInput.code;

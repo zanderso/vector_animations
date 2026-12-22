@@ -284,6 +284,32 @@ final class VectorAnimationCompiler {
     };
   }
 
+  static const List<int> _kRiveMagic = <int>[0x52, 0x49, 0x56, 0x45];
+  static const List<int> _kGzipMagic = <int>[0x1F, 0x8B];
+  static const List<int> _kZipLocalMagic = <int>[0x50, 0x4B, 0x03, 0x04];
+  static const List<int> _kZipCdMagic = <int>[0x50, 0x4B, 0x01, 0x02];
+  static const List<int> _kZipEocdMagic = <int>[0x50, 0x4B, 0x05, 0x06];
+  static const List<int> _kUtf8Bom = <int>[0xEF, 0xBB, 0xBF];
+
+  static const Map<String, InputAnimationFormat> _kExtensionFormats =
+      <String, InputAnimationFormat>{
+    '.riv': InputAnimationFormat.rive,
+    '.svga': InputAnimationFormat.svga,
+    '.tgs': InputAnimationFormat.tgs,
+    '.lottie': InputAnimationFormat.dotLottie,
+    '.zip': InputAnimationFormat.dotLottie,
+    '.svg': InputAnimationFormat.svg,
+    '.json': InputAnimationFormat.lottieJson,
+  };
+
+  static bool _hasMagic(Uint8List bytes, int offset, List<int> magic) {
+    if (offset < 0 || offset + magic.length > bytes.length) return false;
+    for (int i = 0; i < magic.length; i++) {
+      if (bytes[offset + i] != magic[i]) return false;
+    }
+    return true;
+  }
+
   /// Validates an RFC 1950 zlib header (`CMF`/`FLG`) without preset dictionary,
   /// avoiding false positives on plain ASCII text starting with `'x'` (`0x78`).
   static bool _looksLikeZlibHeader(Uint8List bytes) {
@@ -302,68 +328,54 @@ final class VectorAnimationCompiler {
   static int _readU32Le(Uint8List b, int off) =>
       b[off] | (b[off + 1] << 8) | (b[off + 2] << 16) | (b[off + 3] << 24);
 
-  /// Scans ZIP directory entry names directly (without decompressing entries)
-  /// to detect SVGA 1.x archives containing `movie.spec`.
-  static bool _zipContainsMovieSpec(Uint8List bytes) {
+  static bool _zipNameIsMovieSpec(Uint8List bytes, int nameOff, int nameLen) {
+    if (nameLen <= 0 || nameOff + nameLen > bytes.length) return false;
+    final String rawName = utf8.decode(
+      Uint8List.sublistView(bytes, nameOff, nameOff + nameLen),
+      allowMalformed: true,
+    );
+    final String norm = rawName.replaceAll('\\', '/');
+    return norm == 'movie.spec' || norm.endsWith('/movie.spec');
+  }
+
+  static bool? _scanZipCentralDirectory(Uint8List bytes) {
     final int len = bytes.length;
-    if (len < 22) return false;
-
-    bool matchesMovieSpec(int nameOff, int nameLen) {
-      if (nameLen <= 0 || nameOff + nameLen > len) return false;
-      final String rawName = utf8.decode(
-        Uint8List.sublistView(bytes, nameOff, nameOff + nameLen),
-        allowMalformed: true,
-      );
-      final String norm = rawName.replaceAll('\\', '/');
-      return norm == 'movie.spec' || norm.endsWith('/movie.spec');
-    }
-
-    // 1. Fast Central Directory scan via End-of-Central-Directory (PK\x05\x06).
     final int minEocd = math.max(0, len - 22 - 65535);
+    int? cdStart;
+    int cdEnd = 0;
     for (int eocd = len - 22; eocd >= minEocd; eocd--) {
-      if (bytes[eocd] == 0x50 &&
-          bytes[eocd + 1] == 0x4B &&
-          bytes[eocd + 2] == 0x05 &&
-          bytes[eocd + 3] == 0x06) {
-        final int cdSize = _readU32Le(bytes, eocd + 12);
-        final int cdOffset = _readU32Le(bytes, eocd + 16);
-        final int cdEnd = cdOffset + cdSize;
-        if (cdOffset >= 0 && cdSize >= 0 && cdEnd <= len) {
-          int pos = cdOffset;
-          while (pos + 46 <= cdEnd) {
-            if (bytes[pos] != 0x50 ||
-                bytes[pos + 1] != 0x4B ||
-                bytes[pos + 2] != 0x01 ||
-                bytes[pos + 3] != 0x02) {
-              break;
-            }
-            final int nameLen = _readU16Le(bytes, pos + 28);
-            final int extraLen = _readU16Le(bytes, pos + 30);
-            final int commentLen = _readU16Le(bytes, pos + 32);
-            if (pos + 46 + nameLen > cdEnd) break;
-            if (matchesMovieSpec(pos + 46, nameLen)) return true;
-            pos += 46 + nameLen + extraLen + commentLen;
-          }
-          return false;
-        }
-      }
-    }
-
-    // 2. Fallback: walk Local File Headers (PK\x03\x04) if EOCD is missing.
-    int pos = 0;
-    while (pos + 30 <= len) {
-      if (bytes[pos] != 0x50 ||
-          bytes[pos + 1] != 0x4B ||
-          bytes[pos + 2] != 0x03 ||
-          bytes[pos + 3] != 0x04) {
+      if (!_hasMagic(bytes, eocd, _kZipEocdMagic)) continue;
+      final int cdSize = _readU32Le(bytes, eocd + 12);
+      final int cdOffset = _readU32Le(bytes, eocd + 16);
+      if (cdOffset >= 0 && cdSize >= 0 && cdOffset + cdSize <= len) {
+        cdStart = cdOffset;
+        cdEnd = cdOffset + cdSize;
         break;
       }
+    }
+    if (cdStart == null) return null;
+    int pos = cdStart;
+    while (pos + 46 <= cdEnd && _hasMagic(bytes, pos, _kZipCdMagic)) {
+      final int nameLen = _readU16Le(bytes, pos + 28);
+      final int extraLen = _readU16Le(bytes, pos + 30);
+      final int commentLen = _readU16Le(bytes, pos + 32);
+      if (pos + 46 + nameLen > cdEnd) break;
+      if (_zipNameIsMovieSpec(bytes, pos + 46, nameLen)) return true;
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+    return false;
+  }
+
+  static bool _scanZipLocalHeaders(Uint8List bytes) {
+    final int len = bytes.length;
+    int pos = 0;
+    while (pos + 30 <= len && _hasMagic(bytes, pos, _kZipLocalMagic)) {
       final int flags = _readU16Le(bytes, pos + 6);
       final int compSize = _readU32Le(bytes, pos + 18);
       final int nameLen = _readU16Le(bytes, pos + 26);
       final int extraLen = _readU16Le(bytes, pos + 28);
       if (pos + 30 + nameLen > len) break;
-      if (matchesMovieSpec(pos + 30, nameLen)) return true;
+      if (_zipNameIsMovieSpec(bytes, pos + 30, nameLen)) return true;
       if ((flags & 0x08) != 0) {
         break; // Streaming data descriptor; sizes unknown
       }
@@ -374,54 +386,48 @@ final class VectorAnimationCompiler {
     return false;
   }
 
+  /// Scans ZIP directory entry names directly (without decompressing entries)
+  /// to detect SVGA 1.x archives containing `movie.spec`.
+  static bool _zipContainsMovieSpec(Uint8List bytes) {
+    if (bytes.length < 22) return false;
+    return _scanZipCentralDirectory(bytes) ?? _scanZipLocalHeaders(bytes);
+  }
+
   static String _decodeUtf8(Uint8List bytes, {bool allowMalformed = false}) {
-    final int start = bytes.length >= 3 &&
-            bytes[0] == 0xEF &&
-            bytes[1] == 0xBB &&
-            bytes[2] == 0xBF
-        ? 3
-        : 0;
-    final Uint8List view =
-        start == 0 ? bytes : Uint8List.sublistView(bytes, start);
+    final Uint8List view = _hasMagic(bytes, 0, _kUtf8Bom)
+        ? Uint8List.sublistView(bytes, 3)
+        : bytes;
     return utf8.decode(view, allowMalformed: allowMalformed);
   }
 
   /// Auto-detects the input format from [bytes] and optional [filenameHint].
   InputAnimationFormat detectFormat(Uint8List bytes, {String? filenameHint}) {
-    if (bytes.length >= 4 &&
-        bytes[0] == 0x52 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x56 &&
-        bytes[3] == 0x45) {
+    if (_hasMagic(bytes, 0, _kRiveMagic)) {
       return InputAnimationFormat.rive;
     }
     // Gzip header (0x1F 0x8B): Telegram Animated Sticker (.tgs)
-    if (bytes.length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B) {
+    if (_hasMagic(bytes, 0, _kGzipMagic)) {
       return InputAnimationFormat.tgs;
     }
     // ZIP container (PK\x03\x04): distinguish SVGA 1.x (`movie.spec`) from
     // dotLottie v1/v2 / Lottie ZIP archives without decompressing entries.
-    if (bytes.length >= 4 &&
-        bytes[0] == 0x50 &&
-        bytes[1] == 0x4B &&
-        bytes[2] == 0x03 &&
-        bytes[3] == 0x04) {
-      if (_zipContainsMovieSpec(bytes)) return InputAnimationFormat.svga;
-      return InputAnimationFormat.dotLottie;
+    if (_hasMagic(bytes, 0, _kZipLocalMagic)) {
+      return _zipContainsMovieSpec(bytes)
+          ? InputAnimationFormat.svga
+          : InputAnimationFormat.dotLottie;
     }
     if (_looksLikeZlibHeader(bytes)) {
       return InputAnimationFormat.svga;
     }
 
-    final String lower = (filenameHint ?? '').toLowerCase();
-    if (lower.endsWith('.riv')) return InputAnimationFormat.rive;
-    if (lower.endsWith('.svga')) return InputAnimationFormat.svga;
-    if (lower.endsWith('.tgs')) return InputAnimationFormat.tgs;
-    if (lower.endsWith('.lottie') || lower.endsWith('.zip')) {
-      return InputAnimationFormat.dotLottie;
+    if (filenameHint != null) {
+      final int dot = filenameHint.lastIndexOf('.');
+      if (dot >= 0) {
+        final InputAnimationFormat? extFmt =
+            _kExtensionFormats[filenameHint.substring(dot).toLowerCase()];
+        if (extFmt != null) return extFmt;
+      }
     }
-    if (lower.endsWith('.svg')) return InputAnimationFormat.svg;
-    if (lower.endsWith('.json')) return InputAnimationFormat.lottieJson;
 
     // Sniff UTF-8 prefix (stripping optional UTF-8 BOM)
     final int prefixLen = math.min(bytes.length, 259);
@@ -471,6 +477,60 @@ final class VectorAnimationCompiler {
           ),
       };
 
+  ({
+    InputAnimationFormat format,
+    OptimizationConfig config,
+    IrDocument ir,
+    OptimizationReport report,
+  }) _prepareOptimizedIr(
+    Uint8List bytes, {
+    required OptimizationConfig baseConfig,
+    required bool enableNativeSkins,
+    InputAnimationFormat? format,
+    String? filenameHint,
+    String? dotLottieAnimationId,
+    String? dotLottieThemeId,
+    String? artboardName,
+    bool? pruneUnusedArtboards,
+  }) {
+    final InputAnimationFormat fmt =
+        format ?? detectFormat(bytes, filenameHint: filenameHint);
+    final OptimizationConfig cfg = pruneUnusedArtboards == null
+        ? baseConfig
+        : baseConfig.copyWith(pruneUnusedArtboards: pruneUnusedArtboards);
+    final IrDocument ir = _parseToIr(
+      bytes,
+      fmt,
+      dotLottieAnimationId: dotLottieAnimationId,
+      dotLottieThemeId: dotLottieThemeId,
+      artboardName: artboardName,
+      pruneUnusedArtboards: cfg.pruneUnusedArtboards,
+      enableNativeSkins: enableNativeSkins,
+    );
+    final OptimizationReport report = IrOptimizer(cfg).optimize(ir);
+    return (format: fmt, config: cfg, ir: ir, report: report);
+  }
+
+  FlutterGpuOutput _emitFlutterGpu(
+    IrDocument ir,
+    OptimizationConfig cfg,
+    FlutterGpuOptions? options,
+  ) {
+    final List<String> webpWarnings = <String>[];
+    if (cfg.embeddedImageFormat == EmbeddedImageFormat.webp) {
+      reencodeEmbeddedImagesToWebp(
+        ir,
+        quality: cfg.embeddedImageQuality,
+        warnings: webpWarnings,
+      );
+    }
+    final FlutterGpuOutput gpu = _resolveFlutterGpuBackend(options).emit(ir);
+    if (webpWarnings.isNotEmpty) {
+      gpu.warnings.addAll(webpWarnings);
+    }
+    return gpu;
+  }
+
   /// Compiles raw input [bytes] into an optimized VANIM binary stream (or a
   /// UTF-8 GLSL fragment shader / `.vgpu` binary when [outputFormat] is
   /// [OutputFormat.glslShader] / [OutputFormat.flutterGpu]).
@@ -488,24 +548,23 @@ final class VectorAnimationCompiler {
     GlslShaderOptions? glslOptions,
     FlutterGpuOptions? flutterGpuOptions,
   }) {
-    final InputAnimationFormat fmt =
-        format ?? detectFormat(bytes, filenameHint: filenameHint);
-    final OptimizationConfig baseCfg =
-        optimization ?? resolveTargetConfig(goal, outputFormat);
-    final OptimizationConfig cfg = pruneUnusedArtboards == null
-        ? baseCfg
-        : baseCfg.copyWith(pruneUnusedArtboards: pruneUnusedArtboards);
-    final IrDocument ir = _parseToIr(
+    final (
+      format: InputAnimationFormat resolvedFormat,
+      config: OptimizationConfig cfg,
+      :IrDocument ir,
+      :OptimizationReport report,
+    ) = _prepareOptimizedIr(
       bytes,
-      fmt,
+      baseConfig: optimization ?? resolveTargetConfig(goal, outputFormat),
+      enableNativeSkins: outputFormat != OutputFormat.glslShader,
+      format: format,
+      filenameHint: filenameHint,
       dotLottieAnimationId: dotLottieAnimationId,
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
-      pruneUnusedArtboards: cfg.pruneUnusedArtboards,
-      enableNativeSkins: outputFormat != OutputFormat.glslShader,
+      pruneUnusedArtboards: pruneUnusedArtboards,
     );
 
-    final OptimizationReport report = IrOptimizer(cfg).optimize(ir);
     final List<String> warnings = <String>[];
     if (outputFormat != OutputFormat.glslShader &&
         cfg.embeddedImageFormat == EmbeddedImageFormat.webp) {
@@ -532,7 +591,7 @@ final class VectorAnimationCompiler {
     }
 
     return CompilationResult(
-      format: fmt,
+      format: resolvedFormat,
       ir: ir,
       report: report,
       bytes: outBytes,
@@ -556,40 +615,27 @@ final class VectorAnimationCompiler {
     OptimizationGoal goal = OptimizationGoal.balanced,
     FlutterGpuOptions? flutterGpuOptions,
   }) {
-    final InputAnimationFormat fmt =
-        format ?? detectFormat(bytes, filenameHint: filenameHint);
-    final OptimizationConfig baseCfg =
-        optimization ?? resolveTargetConfig(goal, OutputFormat.flutterGpu);
-    final OptimizationConfig cfg = pruneUnusedArtboards == null
-        ? baseCfg
-        : baseCfg.copyWith(pruneUnusedArtboards: pruneUnusedArtboards);
-    final IrDocument ir = _parseToIr(
+    final (
+      format: InputAnimationFormat resolvedFormat,
+      config: OptimizationConfig cfg,
+      :IrDocument ir,
+      :OptimizationReport report,
+    ) = _prepareOptimizedIr(
       bytes,
-      fmt,
+      baseConfig:
+          optimization ?? resolveTargetConfig(goal, OutputFormat.flutterGpu),
+      enableNativeSkins: true,
+      format: format,
+      filenameHint: filenameHint,
       dotLottieAnimationId: dotLottieAnimationId,
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
-      pruneUnusedArtboards: cfg.pruneUnusedArtboards,
-      enableNativeSkins: true,
+      pruneUnusedArtboards: pruneUnusedArtboards,
     );
-
-    final OptimizationReport report = IrOptimizer(cfg).optimize(ir);
-    final List<String> webpWarnings = <String>[];
-    if (cfg.embeddedImageFormat == EmbeddedImageFormat.webp) {
-      reencodeEmbeddedImagesToWebp(
-        ir,
-        quality: cfg.embeddedImageQuality,
-        warnings: webpWarnings,
-      );
-    }
-    final FlutterGpuOutput gpu =
-        _resolveFlutterGpuBackend(flutterGpuOptions).emit(ir);
-    if (webpWarnings.isNotEmpty) {
-      gpu.warnings.addAll(webpWarnings);
-    }
+    final FlutterGpuOutput gpu = _emitFlutterGpu(ir, cfg, flutterGpuOptions);
 
     return FlutterGpuCompilationResult(
-      format: fmt,
+      format: resolvedFormat,
       ir: ir,
       report: report,
       gpu: gpu,
@@ -612,30 +658,30 @@ final class VectorAnimationCompiler {
     OptimizationGoal goal = OptimizationGoal.balanced,
     GlslShaderOptions? glslOptions,
   }) {
-    final InputAnimationFormat fmt =
-        format ?? detectFormat(bytes, filenameHint: filenameHint);
-    final OptimizationConfig baseCfg =
-        optimization ?? resolveTargetConfig(goal, OutputFormat.glslShader);
-    final OptimizationConfig cfg = pruneUnusedArtboards == null
-        ? baseCfg
-        : baseCfg.copyWith(pruneUnusedArtboards: pruneUnusedArtboards);
-    final IrDocument ir = _parseToIr(
+    final (
+      format: InputAnimationFormat resolvedFormat,
+      :IrDocument ir,
+      :OptimizationReport report,
+      config: _,
+    ) = _prepareOptimizedIr(
       bytes,
-      fmt,
+      baseConfig:
+          optimization ?? resolveTargetConfig(goal, OutputFormat.glslShader),
+      enableNativeSkins: false,
+      format: format,
+      filenameHint: filenameHint,
       dotLottieAnimationId: dotLottieAnimationId,
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
-      pruneUnusedArtboards: cfg.pruneUnusedArtboards,
-      enableNativeSkins: false,
+      pruneUnusedArtboards: pruneUnusedArtboards,
     );
 
-    final OptimizationReport report = IrOptimizer(cfg).optimize(ir);
     // GLSL shaders are pure-procedural and never embed raster images; skip
     // WebP re-encoding even if requested in [optimization].
     final GlslShaderOutput shader = _resolveGlslBackend(glslOptions).emit(ir);
 
     return GlslCompilationResult(
-      format: fmt,
+      format: resolvedFormat,
       ir: ir,
       report: report,
       shader: shader,
@@ -747,6 +793,37 @@ final class VectorAnimationCompiler {
         : neutral.copyWith(pruneUnusedArtboards: pruneUnusedArtboards);
   }
 
+  ({
+    InputAnimationFormat format,
+    OptimizationConfig config,
+    IrDocument ir,
+    OptimizationReport report,
+  }) _preparePreSelectionIr(
+    Uint8List inputBytes, {
+    required OptimizationGoal goal,
+    OptimizationConfig? optimization,
+    bool? pruneUnusedArtboards,
+    InputAnimationFormat? format,
+    String? filenameHint,
+    String? dotLottieAnimationId,
+    String? dotLottieThemeId,
+    String? artboardName,
+  }) =>
+      _prepareOptimizedIr(
+        inputBytes,
+        baseConfig: _resolvePreSelectionConfig(
+          goal: goal,
+          optimization: optimization,
+          pruneUnusedArtboards: pruneUnusedArtboards,
+        ),
+        enableNativeSkins: true,
+        format: format,
+        filenameHint: filenameHint,
+        dotLottieAnimationId: dotLottieAnimationId,
+        dotLottieThemeId: dotLottieThemeId,
+        artboardName: artboardName,
+      );
+
   /// Analyzes [inputBytes] on post-optimization IR and recommends the optimal
   /// backend target under [context] using [BackendSelector] (`H-AUTO-1`).
   BackendSelectionResult selectBackend(
@@ -762,23 +839,18 @@ final class VectorAnimationCompiler {
     SelectionContext context = const SelectionContext(),
     BackendSelector selector = const BackendSelector(),
   }) {
-    final InputAnimationFormat resolved =
-        format ?? detectFormat(inputBytes, filenameHint: filenameHint);
-    final OptimizationConfig preCfg = _resolvePreSelectionConfig(
+    final (:IrDocument ir, format: _, config: _, report: _) =
+        _preparePreSelectionIr(
+      inputBytes,
       goal: goal,
       optimization: optimization,
       pruneUnusedArtboards: pruneUnusedArtboards,
-    );
-    final IrDocument ir = _parseToIr(
-      inputBytes,
-      resolved,
+      format: format,
+      filenameHint: filenameHint,
       dotLottieAnimationId: dotLottieAnimationId,
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
-      pruneUnusedArtboards: preCfg.pruneUnusedArtboards,
-      enableNativeSkins: true,
     );
-    IrOptimizer(preCfg).optimize(ir);
     return selector.select(ir, context: context);
   }
 
@@ -800,25 +872,24 @@ final class VectorAnimationCompiler {
     GlslShaderOptions? glslOptions,
     FlutterGpuOptions? flutterGpuOptions,
   }) {
-    final InputAnimationFormat resolved =
-        format ?? detectFormat(inputBytes, filenameHint: filenameHint);
-    final OptimizationConfig preCfg = _resolvePreSelectionConfig(
+    // Single parse + backend-neutral IR optimization before backend selection.
+    final (
+      format: InputAnimationFormat resolved,
+      config: OptimizationConfig preCfg,
+      :IrDocument ir,
+      report: OptimizationReport initialReport,
+    ) = _preparePreSelectionIr(
+      inputBytes,
       goal: goal,
       optimization: optimization,
       pruneUnusedArtboards: pruneUnusedArtboards,
-    );
-
-    // Single parse + backend-neutral IR optimization before backend selection.
-    final IrDocument ir = _parseToIr(
-      inputBytes,
-      resolved,
+      format: format,
+      filenameHint: filenameHint,
       dotLottieAnimationId: dotLottieAnimationId,
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
-      pruneUnusedArtboards: preCfg.pruneUnusedArtboards,
-      enableNativeSkins: true,
     );
-    OptimizationReport report = IrOptimizer(preCfg).optimize(ir);
+    OptimizationReport report = initialReport;
 
     final BackendSelectionResult selection = selector.select(
       ir,
@@ -844,19 +915,8 @@ final class VectorAnimationCompiler {
           glsl: r,
         );
       case OutputFormat.flutterGpu:
-        final List<String> webpWarnings = <String>[];
-        if (preCfg.embeddedImageFormat == EmbeddedImageFormat.webp) {
-          reencodeEmbeddedImagesToWebp(
-            ir,
-            quality: preCfg.embeddedImageQuality,
-            warnings: webpWarnings,
-          );
-        }
         final FlutterGpuOutput gpu =
-            _resolveFlutterGpuBackend(flutterGpuOptions).emit(ir);
-        if (webpWarnings.isNotEmpty) {
-          gpu.warnings.addAll(webpWarnings);
-        }
+            _emitFlutterGpu(ir, preCfg, flutterGpuOptions);
         final FlutterGpuCompilationResult r = FlutterGpuCompilationResult(
           format: resolved,
           ir: ir,
@@ -936,6 +996,12 @@ final class VectorAnimationCompiler {
     }
   }
 
+  static const Map<CodecImageFormat, String> _kWebpSourceExts =
+      <CodecImageFormat, String>{
+    CodecImageFormat.png: 'png',
+    CodecImageFormat.jpeg: 'jpg',
+  };
+
   /// Optionally re-encodes embedded PNG/JPEG raster assets in [doc] to WebP
   /// using native `cwebp` (falling back to ImageMagick `magick` if unavailable).
   /// Replaces an image's bytes ONLY when the WebP output is strictly smaller.
@@ -950,84 +1016,107 @@ final class VectorAnimationCompiler {
     String magickExecutable = 'magick',
   }) {
     if (doc.images.isEmpty) return;
-    final int q = quality.clamp(0, 100);
+    final _WebpEncodeConfig cfg = _WebpEncodeConfig(
+      quality: quality.clamp(0, 100),
+      cwebpExecutable: cwebpExecutable,
+      magickExecutable: magickExecutable,
+    );
     Directory? tmpDir;
     try {
       for (int i = 0; i < doc.images.length; i++) {
         final IrImageAsset img = doc.images[i];
-        if ((img.format != CodecImageFormat.png &&
-                img.format != CodecImageFormat.jpeg) ||
-            img.bytes.length < 64) {
-          continue;
-        }
+        final String? ext = _kWebpSourceExts[img.format];
+        if (ext == null || img.bytes.length < 64) continue;
         tmpDir ??= Directory.systemTemp.createTempSync('vanim_webp_');
-        final String ext = img.format == CodecImageFormat.jpeg ? 'jpg' : 'png';
         final File inFile = File('${tmpDir.path}/in_$i.$ext')
           ..writeAsBytesSync(img.bytes);
         final File outFile = File('${tmpDir.path}/out_$i.webp');
-        final List<String> cwebpArgs = q >= 100
-            ? <String>[
-                '-quiet',
-                '-lossless',
-                '-z',
-                '9',
-                inFile.path,
-                '-o',
-                outFile.path
-              ]
-            : <String>[
-                '-quiet',
-                '-q',
-                '$q',
-                '-m',
-                '6',
-                inFile.path,
-                '-o',
-                outFile.path
-              ];
-        bool ok = false;
-        try {
-          final ProcessResult r = Process.runSync(cwebpExecutable, cwebpArgs);
-          ok = r.exitCode == 0 && outFile.existsSync();
-        } on ProcessException {
-          try {
-            final List<String> magickArgs = q >= 100
-                ? <String>[
-                    inFile.path,
-                    '-define',
-                    'webp:lossless=true',
-                    outFile.path
-                  ]
-                : <String>[inFile.path, '-quality', '$q', outFile.path];
-            final ProcessResult r =
-                Process.runSync(magickExecutable, magickArgs);
-            ok = r.exitCode == 0 && outFile.existsSync();
-          } on ProcessException {
-            warnings?.add(
-              'WebP re-encoding requested (--image-format=webp), but neither '
-              '"$cwebpExecutable" nor "$magickExecutable" was found on PATH; '
-              'keeping original embedded images.',
-            );
-            return; // Neither cwebp nor magick installed; keep originals safely.
-          }
+        final _WebpEncodeStatus status =
+            _encodeFileToWebp(inFile, outFile, cfg);
+        if (status == _WebpEncodeStatus.missingTools) {
+          warnings?.add(
+            'WebP re-encoding requested (--image-format=webp), but neither '
+            '"$cwebpExecutable" nor "$magickExecutable" was found on PATH; '
+            'keeping original embedded images.',
+          );
+          return; // Neither cwebp nor magick installed; keep originals safely.
         }
-        if (ok) {
-          final Uint8List webpBytes = outFile.readAsBytesSync();
-          if (webpBytes.isNotEmpty && webpBytes.length < img.bytes.length) {
-            doc.images[i] = IrImageAsset(
-              format: CodecImageFormat.webp,
-              width: img.width,
-              height: img.height,
-              bytes: webpBytes,
-              name: img.name,
-            );
-          }
+        if (status != _WebpEncodeStatus.encoded) continue;
+        final Uint8List webpBytes = outFile.readAsBytesSync();
+        if (webpBytes.isNotEmpty && webpBytes.length < img.bytes.length) {
+          doc.images[i] = IrImageAsset(
+            format: CodecImageFormat.webp,
+            width: img.width,
+            height: img.height,
+            bytes: webpBytes,
+            name: img.name,
+          );
         }
       }
     } finally {
       try {
         tmpDir?.deleteSync(recursive: true);
       } catch (_) {}
+    }
+  }
+}
+
+enum _WebpEncodeStatus { encoded, failed, missingTools }
+
+final class _WebpEncodeConfig {
+  const _WebpEncodeConfig({
+    required this.quality,
+    required this.cwebpExecutable,
+    required this.magickExecutable,
+  });
+
+  final int quality;
+  final String cwebpExecutable;
+  final String magickExecutable;
+}
+
+_WebpEncodeStatus _encodeFileToWebp(
+  File inFile,
+  File outFile,
+  _WebpEncodeConfig cfg,
+) {
+  final int q = cfg.quality;
+  final List<String> cwebpArgs = q >= 100
+      ? <String>[
+          '-quiet',
+          '-lossless',
+          '-z',
+          '9',
+          inFile.path,
+          '-o',
+          outFile.path
+        ]
+      : <String>[
+          '-quiet',
+          '-q',
+          '$q',
+          '-m',
+          '6',
+          inFile.path,
+          '-o',
+          outFile.path
+        ];
+  try {
+    final ProcessResult r = Process.runSync(cfg.cwebpExecutable, cwebpArgs);
+    return (r.exitCode == 0 && outFile.existsSync())
+        ? _WebpEncodeStatus.encoded
+        : _WebpEncodeStatus.failed;
+  } on ProcessException {
+    final List<String> magickArgs = q >= 100
+        ? <String>[inFile.path, '-define', 'webp:lossless=true', outFile.path]
+        : <String>[inFile.path, '-quality', '$q', outFile.path];
+    try {
+      final ProcessResult r = Process.runSync(cfg.magickExecutable, magickArgs);
+      return (r.exitCode == 0 && outFile.existsSync())
+          ? _WebpEncodeStatus.encoded
+          : _WebpEncodeStatus.failed;
+    } on ProcessException {
+      return _WebpEncodeStatus.missingTools;
     }
   }
 }

@@ -40,33 +40,34 @@ int floatToHalf(double value) {
     int sub = sig >> shift;
     final int halfBit = 1 << (shift - 1);
     final int rem = sig & ((1 << shift) - 1);
-    if (rem > halfBit || (rem == halfBit && (sub & 1) != 0)) {
+    if (rem + (sub & 1) > halfBit) {
       sub += 1;
     }
     return sign | sub;
-  } else if (exponent == 0xFF - 127 + 15) {
+  }
+  if (exponent == 0xFF - 127 + 15) {
     if (mantissa == 0) {
       return sign | 0x7C00; // Infinity
     }
     mantissa >>= 13;
     return sign | 0x7C00 | mantissa | (mantissa == 0 ? 1 : 0); // NaN
-  } else {
-    // Normal half-precision with IEEE 754 round-to-nearest-even.
-    final int halfMant = mantissa >> 13;
-    final int rem = mantissa & 0x1FFF;
-    int rounded = halfMant;
-    if (rem > 0x1000 || (rem == 0x1000 && (halfMant & 1) != 0)) {
-      rounded += 1;
-      if (rounded == 0x0400) {
-        rounded = 0;
-        exponent += 1;
-      }
-    }
-    if (exponent > 30) {
-      return sign | 0x7C00; // Overflow to infinity
-    }
-    return sign | (exponent << 10) | rounded;
   }
+
+  // Normal half-precision with IEEE 754 round-to-nearest-even.
+  final int halfMant = mantissa >> 13;
+  final int rem = mantissa & 0x1FFF;
+  int rounded = halfMant;
+  if (rem + (halfMant & 1) > 0x1000) {
+    rounded += 1;
+    if (rounded == 0x0400) {
+      rounded = 0;
+      exponent += 1;
+    }
+  }
+  if (exponent > 30) {
+    return sign | 0x7C00; // Overflow to infinity
+  }
+  return sign | (exponent << 10) | rounded;
 }
 
 /// Decodes a 16-bit IEEE 754 half-precision bit pattern [half] back to a Dart

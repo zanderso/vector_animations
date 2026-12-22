@@ -10,6 +10,12 @@ import 'dart:math' as math;
 
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
+typedef _ResolvedProp = (
+  LiveViewModelInstance inst,
+  int pi,
+  ViewModelPropertyData prop,
+);
+
 /// Callback notified whenever a property on a [LiveViewModelInstance] changes.
 typedef ViewModelPropertyListener = void Function(
   LiveViewModelInstance instance,
@@ -224,6 +230,13 @@ final class LiveViewModelInstance {
 final class ViewModelRuntime {
   /// Constructs a [ViewModelRuntime] initialized from [data]'s ViewModel presets.
   ViewModelRuntime(this.data) {
+    final List<LiveViewModelInstance?> presetGlobalSlots =
+        _initPresetInstances();
+    _initActiveInstances(presetGlobalSlots);
+    _linkNestedAndListProperties(presetGlobalSlots);
+  }
+
+  List<LiveViewModelInstance?> _initPresetInstances() {
     final Map<int, List<LiveViewModelInstance>> byVm =
         <int, List<LiveViewModelInstance>>{};
     final List<LiveViewModelInstance?> presetGlobalSlots =
@@ -234,11 +247,10 @@ final class ViewModelRuntime {
     for (int i = 0; i < data.viewModelInstances.length; i++) {
       final ViewModelInstanceData preset = data.viewModelInstances[i];
       if (preset.viewModelIndex >= data.viewModels.length) continue;
-      final ViewModelDefData def = data.viewModels[preset.viewModelIndex];
       final LiveViewModelInstance inst = LiveViewModelInstance(
         viewModelIndex: preset.viewModelIndex,
         name: data.stringAt(preset.nameId) ?? 'Instance_$i',
-        def: def,
+        def: data.viewModels[preset.viewModelIndex],
         data: data,
         preset: preset,
       );
@@ -250,19 +262,22 @@ final class ViewModelRuntime {
     }
     // Ensure every declared ViewModel has at least one default instance.
     for (int vmIdx = 0; vmIdx < data.viewModels.length; vmIdx++) {
-      if (!byVm.containsKey(vmIdx) || byVm[vmIdx]!.isEmpty) {
-        final LiveViewModelInstance fallback = LiveViewModelInstance(
-          viewModelIndex: vmIdx,
-          name: 'Default_$vmIdx',
-          def: data.viewModels[vmIdx],
-          data: data,
-        );
-        _instances.add(fallback);
-        byVm.putIfAbsent(vmIdx, () => <LiveViewModelInstance>[]).add(fallback);
-      }
+      final List<LiveViewModelInstance>? existing = byVm[vmIdx];
+      if (existing != null && existing.isNotEmpty) continue;
+      final LiveViewModelInstance fallback = LiveViewModelInstance(
+        viewModelIndex: vmIdx,
+        name: 'Default_$vmIdx',
+        def: data.viewModels[vmIdx],
+        data: data,
+      );
+      _instances.add(fallback);
+      byVm.putIfAbsent(vmIdx, () => <LiveViewModelInstance>[]).add(fallback);
     }
     _instancesByVm.addAll(byVm);
+    return presetGlobalSlots;
+  }
 
+  void _initActiveInstances(List<LiveViewModelInstance?> presetGlobalSlots) {
     // Initialize active default instance per ViewModel honoring
     // `ViewModelDefData.defaultInstanceId` (`Rive prop 567`).
     for (int vmIdx = 0; vmIdx < data.viewModels.length; vmIdx++) {
@@ -272,14 +287,44 @@ final class ViewModelRuntime {
         _activeInstanceByVm[vmIdx] = list[defId];
       } else if (defId >= 0 &&
           defId < presetGlobalSlots.length &&
-          presetGlobalSlots[defId] != null &&
-          presetGlobalSlots[defId]!.viewModelIndex == vmIdx) {
+          presetGlobalSlots[defId]?.viewModelIndex == vmIdx) {
         _activeInstanceByVm[vmIdx] = presetGlobalSlots[defId]!;
       } else {
         _activeInstanceByVm[vmIdx] = list.first;
       }
     }
+  }
 
+  void _linkNestedProperty(LiveViewModelInstance inst, int pi, int refVmIdx) {
+    final List<LiveViewModelInstance>? candidates = _instancesByVm[refVmIdx];
+    if (candidates == null || candidates.isEmpty) return;
+    final int localIdx = inst.nestedRefLocalIndices[pi];
+    inst.nestedInstances[pi] = (localIdx >= 0 && localIdx < candidates.length)
+        ? candidates[localIdx]
+        : (_activeInstanceByVm[refVmIdx] ?? candidates.first);
+  }
+
+  void _populateInitialList(
+    LiveViewModelInstance inst,
+    int pi,
+    List<LiveViewModelInstance?> presetGlobalSlots,
+    Set<int> claimedSlots,
+  ) {
+    for (final int globalIdx in inst.initialListGlobalIndices[pi]) {
+      if (globalIdx < 0 || globalIdx >= presetGlobalSlots.length) continue;
+      final LiveViewModelInstance? slot = presetGlobalSlots[globalIdx];
+      if (slot == null) continue;
+      // Duplicate reference to the same preset gets an independent clone
+      // so mutating one list item never mutates its sibling.
+      inst.lists[pi].add(
+        claimedSlots.add(globalIdx) ? slot : cloneInstance(slot),
+      );
+    }
+  }
+
+  void _linkNestedAndListProperties(
+    List<LiveViewModelInstance?> presetGlobalSlots,
+  ) {
     // Link nested ViewModel instance references (`ViewModelInstanceViewModel`)
     // and populate initial list items (`ViewModelInstanceListItem 427`).
     final Set<int> claimedListGlobalSlots = <int>{};
@@ -291,30 +336,14 @@ final class ViewModelRuntime {
         final ViewModelPropertyData prop = def.properties[pi];
         if (prop.kind == ViewModelPropertyKind.viewModel &&
             prop.refIndex < data.viewModels.length) {
-          final List<LiveViewModelInstance>? candidates =
-              _instancesByVm[prop.refIndex];
-          if (candidates != null && candidates.isNotEmpty) {
-            final int localIdx = inst.nestedRefLocalIndices[pi];
-            inst.nestedInstances[pi] =
-                (localIdx >= 0 && localIdx < candidates.length)
-                    ? candidates[localIdx]
-                    : (_activeInstanceByVm[prop.refIndex] ?? candidates.first);
-          }
+          _linkNestedProperty(inst, pi, prop.refIndex);
         } else if (prop.kind == ViewModelPropertyKind.list) {
-          for (final int globalIdx in inst.initialListGlobalIndices[pi]) {
-            if (globalIdx < 0 || globalIdx >= presetGlobalSlots.length) {
-              continue;
-            }
-            final LiveViewModelInstance? slot = presetGlobalSlots[globalIdx];
-            if (slot == null) continue;
-            if (claimedListGlobalSlots.add(globalIdx)) {
-              inst.lists[pi].add(slot);
-            } else {
-              // Duplicate reference to the same preset gets an independent clone
-              // so mutating one list item never mutates its sibling.
-              inst.lists[pi].add(cloneInstance(slot));
-            }
-          }
+          _populateInitialList(
+            inst,
+            pi,
+            presetGlobalSlots,
+            claimedListGlobalSlots,
+          );
         }
       }
     }
@@ -494,16 +523,71 @@ final class ViewModelRuntime {
     return (cur, leafProp);
   }
 
-  /// Returns the [ViewModelPropertyKind] at [path], or `null` if invalid.
-  ViewModelPropertyKind? propertyKindAt(
+  _ResolvedProp? _resolveProperty(
     List<int> path, {
     LiveViewModelInstance? context,
   }) {
     final (LiveViewModelInstance inst, int pi)? r =
         _resolvePath(path, context: context);
     if (r == null) return null;
-    return data.viewModels[r.$1.viewModelIndex].properties[r.$2].kind;
+    return (
+      r.$1,
+      r.$2,
+      data.viewModels[r.$1.viewModelIndex].properties[r.$2],
+    );
   }
+
+  _ResolvedProp? _resolvePropertyOfKind(
+    List<int> path,
+    ViewModelPropertyKind kind, {
+    LiveViewModelInstance? context,
+  }) {
+    final _ResolvedProp? r = _resolveProperty(path, context: context);
+    if (r == null || r.$3.kind != kind) return null;
+    return r;
+  }
+
+  _ResolvedProp? _resolveList(
+    List<int> path, {
+    LiveViewModelInstance? context,
+  }) =>
+      _resolvePropertyOfKind(path, ViewModelPropertyKind.list,
+          context: context);
+
+  T _getValue<T>(
+    List<int> path,
+    T fallback,
+    List<T> Function(LiveViewModelInstance) storage, {
+    LiveViewModelInstance? context,
+  }) {
+    final (LiveViewModelInstance inst, int pi)? r =
+        _resolvePath(path, context: context);
+    return r == null ? fallback : storage(r.$1)[r.$2];
+  }
+
+  void _setValue<T>(
+    List<int> path,
+    T value,
+    List<T> Function(LiveViewModelInstance) storage, {
+    LiveViewModelInstance? context,
+  }) {
+    final (LiveViewModelInstance inst, int pi)? r =
+        _resolvePath(path, context: context);
+    if (r == null) return;
+    final List<T> list = storage(r.$1);
+    if (list[r.$2] != value) {
+      list[r.$2] = value;
+      version++;
+      _notifyPropertyChanged(r.$1, r.$2);
+    }
+  }
+
+  /// Returns the [ViewModelPropertyKind] at [path], or `null` if invalid.
+  ViewModelPropertyKind? propertyKindAt(
+    List<int> path, {
+    LiveViewModelInstance? context,
+  }) =>
+      _resolveProperty(path, context: context)?.$3.kind;
 
   /// Resolves a nested artboard `boundVmPath` (`prop 582`) to a child
   /// [LiveViewModelInstance].
@@ -511,13 +595,12 @@ final class ViewModelRuntime {
     List<int> path, {
     LiveViewModelInstance? context,
   }) {
-    final (LiveViewModelInstance inst, int propIdx)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return null;
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
-    if (prop.kind != ViewModelPropertyKind.viewModel) return null;
-    return r.$1.nestedInstances[r.$2];
+    final _ResolvedProp? r = _resolvePropertyOfKind(
+      path,
+      ViewModelPropertyKind.viewModel,
+      context: context,
+    );
+    return r?.$1.nestedInstances[r.$2];
   }
 
   /// Returns an unmodifiable view of the list elements at [path].
@@ -525,26 +608,15 @@ final class ViewModelRuntime {
     List<int> path, {
     LiveViewModelInstance? context,
   }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
+    final _ResolvedProp? r = _resolveList(path, context: context);
     if (r == null) return const <LiveViewModelInstance>[];
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
-    if (prop.kind != ViewModelPropertyKind.list) {
-      return const <LiveViewModelInstance>[];
-    }
     return List<LiveViewModelInstance>.unmodifiable(r.$1.lists[r.$2]);
   }
 
   /// Returns the number of items in the list property at [path].
   int listLength(List<int> path, {LiveViewModelInstance? context}) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return 0;
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
-    if (prop.kind != ViewModelPropertyKind.list) return 0;
-    return r.$1.lists[r.$2].length;
+    final _ResolvedProp? r = _resolveList(path, context: context);
+    return r == null ? 0 : r.$1.lists[r.$2].length;
   }
 
   /// Appends (or inserts at [index]) [item] into the list property at [path].
@@ -554,14 +626,10 @@ final class ViewModelRuntime {
     LiveViewModelInstance? context,
     int? index,
   }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
+    final _ResolvedProp? r = _resolveList(path, context: context);
     if (r == null) return false;
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
-    if (prop.kind != ViewModelPropertyKind.list) return false;
-    if (prop.refIndex < data.viewModels.length &&
-        item.viewModelIndex != prop.refIndex) {
+    if (r.$3.refIndex < data.viewModels.length &&
+        item.viewModelIndex != r.$3.refIndex) {
       return false;
     }
     if (!_instances.contains(item)) {
@@ -587,12 +655,8 @@ final class ViewModelRuntime {
     int index, {
     LiveViewModelInstance? context,
   }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
+    final _ResolvedProp? r = _resolveList(path, context: context);
     if (r == null) return null;
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
-    if (prop.kind != ViewModelPropertyKind.list) return null;
     final List<LiveViewModelInstance> target = r.$1.lists[r.$2];
     if (index < 0 || index >= target.length) return null;
     final LiveViewModelInstance removed = target.removeAt(index);
@@ -608,12 +672,8 @@ final class ViewModelRuntime {
     int indexB, {
     LiveViewModelInstance? context,
   }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
+    final _ResolvedProp? r = _resolveList(path, context: context);
     if (r == null) return false;
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
-    if (prop.kind != ViewModelPropertyKind.list) return false;
     final List<LiveViewModelInstance> target = r.$1.lists[r.$2];
     if (indexA < 0 ||
         indexA >= target.length ||
@@ -632,12 +692,13 @@ final class ViewModelRuntime {
   }
 
   /// Gets the numeric value at [path].
-  double getNumber(List<int> path, {LiveViewModelInstance? context}) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return 0.0;
-    return r.$1.numbers[r.$2];
-  }
+  double getNumber(List<int> path, {LiveViewModelInstance? context}) =>
+      _getValue(
+        path,
+        0.0,
+        (LiveViewModelInstance i) => i.numbers,
+        context: context,
+      );
 
   /// Sets the numeric value at [path].
   void setNumber(
@@ -656,100 +717,89 @@ final class ViewModelRuntime {
   }
 
   /// Gets the string value at [path].
-  String getString(List<int> path, {LiveViewModelInstance? context}) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return '';
-    return r.$1.strings[r.$2];
-  }
+  String getString(List<int> path, {LiveViewModelInstance? context}) =>
+      _getValue(
+        path,
+        '',
+        (LiveViewModelInstance i) => i.strings,
+        context: context,
+      );
 
   /// Sets the string value at [path].
   void setString(
     List<int> path,
     String value, {
     LiveViewModelInstance? context,
-  }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return;
-    if (r.$1.strings[r.$2] != value) {
-      r.$1.strings[r.$2] = value;
-      version++;
-      _notifyPropertyChanged(r.$1, r.$2);
-    }
-  }
+  }) =>
+      _setValue(
+        path,
+        value,
+        (LiveViewModelInstance i) => i.strings,
+        context: context,
+      );
 
   /// Gets the enum option index at [path].
-  int getEnum(List<int> path, {LiveViewModelInstance? context}) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return 0;
-    return r.$1.enums[r.$2];
-  }
+  int getEnum(List<int> path, {LiveViewModelInstance? context}) => _getValue(
+        path,
+        0,
+        (LiveViewModelInstance i) => i.enums,
+        context: context,
+      );
 
   /// Sets the enum option index at [path].
   void setEnum(
     List<int> path,
     int enumIndex, {
     LiveViewModelInstance? context,
-  }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return;
-    if (r.$1.enums[r.$2] != enumIndex) {
-      r.$1.enums[r.$2] = enumIndex;
-      version++;
-      _notifyPropertyChanged(r.$1, r.$2);
-    }
-  }
+  }) =>
+      _setValue(
+        path,
+        enumIndex,
+        (LiveViewModelInstance i) => i.enums,
+        context: context,
+      );
 
   /// Gets the boolean value at [path].
-  bool getBool(List<int> path, {LiveViewModelInstance? context}) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return false;
-    return r.$1.bools[r.$2];
-  }
+  bool getBool(List<int> path, {LiveViewModelInstance? context}) => _getValue(
+        path,
+        false,
+        (LiveViewModelInstance i) => i.bools,
+        context: context,
+      );
 
   /// Sets the boolean value at [path].
   void setBool(
     List<int> path,
     bool value, {
     LiveViewModelInstance? context,
-  }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return;
-    if (r.$1.bools[r.$2] != value) {
-      r.$1.bools[r.$2] = value;
-      version++;
-      _notifyPropertyChanged(r.$1, r.$2);
-    }
-  }
+  }) =>
+      _setValue(
+        path,
+        value,
+        (LiveViewModelInstance i) => i.bools,
+        context: context,
+      );
 
   /// Gets the 32-bit ARGB color value at [path].
-  int getColor(List<int> path, {LiveViewModelInstance? context}) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return 0;
-    return r.$1.colors[r.$2];
-  }
+  int getColor(List<int> path, {LiveViewModelInstance? context}) => _getValue(
+        path,
+        0,
+        (LiveViewModelInstance i) => i.colors,
+        context: context,
+      );
 
   /// Sets the 32-bit ARGB color value at [path].
   void setColor(
     List<int> path,
     int argb, {
     LiveViewModelInstance? context,
-  }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return;
-    if (r.$1.colors[r.$2] != argb) {
-      r.$1.colors[r.$2] = argb;
-      version++;
-      _notifyPropertyChanged(r.$1, r.$2);
-    }
-  }
+  }) =>
+      _setValue(
+        path,
+        argb,
+        (LiveViewModelInstance i) => i.colors,
+        context: context,
+      );
 
   /// Fires the one-shot trigger at [path].
   void fireTrigger(List<int> path, {LiveViewModelInstance? context}) {
@@ -762,12 +812,13 @@ final class ViewModelRuntime {
   }
 
   /// Checks whether the trigger at [path] is currently pulsed.
-  bool isTriggerFired(List<int> path, {LiveViewModelInstance? context}) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(path, context: context);
-    if (r == null) return false;
-    return r.$1.triggers[r.$2];
-  }
+  bool isTriggerFired(List<int> path, {LiveViewModelInstance? context}) =>
+      _getValue(
+        path,
+        false,
+        (LiveViewModelInstance i) => i.triggers,
+        context: context,
+      );
 
   /// Clears all pending trigger pulses across all live instances after a full
   /// tick (root + all nested state machines) has observed them.
@@ -820,6 +871,29 @@ final class ViewModelRuntime {
     };
   }
 
+  static String _formatHexValue(
+    double v,
+    int decimals,
+    DataConverterRounding rounding,
+    int? colorArgb,
+  ) {
+    if (colorArgb != null) {
+      if (decimals == 6) {
+        return '#${(colorArgb & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6, '0')}';
+      }
+      return '#${(colorArgb & 0xFFFFFFFF).toRadixString(16).toUpperCase().padLeft(8, '0')}';
+    }
+    final int iv = switch (rounding) {
+      DataConverterRounding.round => v.round(),
+      DataConverterRounding.floor => v.floor(),
+      DataConverterRounding.ceil => v.ceil(),
+      DataConverterRounding.trunc => v.truncate(),
+    };
+    return iv < 0
+        ? '-${(-iv).toRadixString(16).toUpperCase()}'
+        : iv.toRadixString(16).toUpperCase();
+  }
+
   /// Formats a numeric or color value using a [DataConverterStepKind.toStringFmt] step.
   static String applyToStringStep(
     double v,
@@ -831,23 +905,8 @@ final class ViewModelRuntime {
     final DataConverterRounding rounding = DataConverterRounding
         .values[roundIdx.clamp(0, DataConverterRounding.values.length - 1)];
     final bool stripTrailingZeros = (step.flags & 0x40) != 0;
-    final bool hexFormat = (step.flags & 0x80) != 0;
-    if (hexFormat) {
-      if (colorArgb != null) {
-        if (decimals == 6) {
-          return '#${(colorArgb & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6, '0')}';
-        }
-        return '#${(colorArgb & 0xFFFFFFFF).toRadixString(16).toUpperCase().padLeft(8, '0')}';
-      }
-      final int iv = switch (rounding) {
-        DataConverterRounding.round => v.round(),
-        DataConverterRounding.floor => v.floor(),
-        DataConverterRounding.ceil => v.ceil(),
-        DataConverterRounding.trunc => v.truncate(),
-      };
-      return iv < 0
-          ? '-${(-iv).toRadixString(16).toUpperCase()}'
-          : iv.toRadixString(16).toUpperCase();
+    if ((step.flags & 0x80) != 0) {
+      return _formatHexValue(v, decimals, rounding, colorArgb);
     }
     final double factor = math.pow(10, decimals).toDouble();
     final double scaled = v * factor;
@@ -977,74 +1036,79 @@ final class ViewModelRuntime {
     }
   }
 
-  /// Evaluates a formatted string from [db] for a text-run data binding.
-  String evalStringBinding(
-    DataBindData db, {
-    LiveViewModelInstance? context,
+  static ({double numVal, bool boolVal, int? colorVal}) _initialConverterInput(
+    LiveViewModelInstance inst,
+    int pi,
+    ViewModelPropertyKind kind, {
+    bool includeColor = false,
+  }) {
+    final double numVal = switch (kind) {
+      ViewModelPropertyKind.number => inst.numbers[pi],
+      ViewModelPropertyKind.boolean => inst.bools[pi] ? 1.0 : 0.0,
+      ViewModelPropertyKind.enumVal => inst.enums[pi].toDouble(),
+      ViewModelPropertyKind.color when includeColor =>
+        inst.colors[pi].toDouble(),
+      _ => includeColor ? 0.0 : inst.numbers[pi],
+    };
+    final bool boolVal =
+        kind == ViewModelPropertyKind.boolean ? inst.bools[pi] : numVal != 0.0;
+    final int? colorVal = includeColor && kind == ViewModelPropertyKind.color
+        ? inst.colors[pi]
+        : null;
+    return (numVal: numVal, boolVal: boolVal, colorVal: colorVal);
+  }
+
+  static ({double numVal, String? formatted}) _evalConverterChain(
+    DataBindData db,
+    ({double numVal, bool boolVal, int? colorVal}) initial, {
     DataBindInterpolatorState Function(int stepIndex, double initialValue)?
         interpolatorForStep,
     double dtSeconds = 0.0,
   }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(db.sourcePath, context: context);
-    if (r == null) return '';
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
-
-    if (db.converterChain.isNotEmpty) {
-      double numVal = switch (prop.kind) {
-        ViewModelPropertyKind.number => r.$1.numbers[r.$2],
-        ViewModelPropertyKind.boolean => r.$1.bools[r.$2] ? 1.0 : 0.0,
-        ViewModelPropertyKind.enumVal => r.$1.enums[r.$2].toDouble(),
-        ViewModelPropertyKind.color => r.$1.colors[r.$2].toDouble(),
-        _ => 0.0,
-      };
-      bool boolVal = prop.kind == ViewModelPropertyKind.boolean
-          ? r.$1.bools[r.$2]
-          : numVal != 0.0;
-      int? colorVal =
-          prop.kind == ViewModelPropertyKind.color ? r.$1.colors[r.$2] : null;
-      String? formatted;
-      for (int si = 0; si < db.converterChain.length; si++) {
-        final DataConverterStepData step = db.converterChain[si];
-        switch (step.kind) {
-          case DataConverterStepKind.rangeMapper:
-            numVal = applyRangeMapperStep(numVal, step);
-            colorVal = null;
-          case DataConverterStepKind.operation:
-            numVal = applyOperationStep(numVal, step);
-            colorVal = null;
-          case DataConverterStepKind.boolNegate:
-            boolVal = !boolVal;
-            numVal = boolVal ? 1.0 : 0.0;
-          case DataConverterStepKind.boolToNumber:
-            numVal = boolVal ? (step.p0 != 0.0 ? step.p0 : 1.0) : step.p1;
-            colorVal = null;
-          case DataConverterStepKind.interpolate:
-            if (interpolatorForStep != null) {
-              final DataBindInterpolatorState st =
-                  interpolatorForStep(si, numVal);
-              numVal = st.step(numVal, step.p0, dtSeconds, easingStep: step);
-            }
-          case DataConverterStepKind.toStringFmt:
-            formatted = applyToStringStep(numVal, step, colorArgb: colorVal);
-        }
+    double numVal = initial.numVal;
+    bool boolVal = initial.boolVal;
+    int? colorVal = initial.colorVal;
+    String? formatted;
+    for (int si = 0; si < db.converterChain.length; si++) {
+      final DataConverterStepData step = db.converterChain[si];
+      switch (step.kind) {
+        case DataConverterStepKind.rangeMapper:
+          numVal = applyRangeMapperStep(numVal, step);
+          colorVal = null;
+        case DataConverterStepKind.operation:
+          numVal = applyOperationStep(numVal, step);
+          colorVal = null;
+        case DataConverterStepKind.boolNegate:
+          boolVal = !boolVal;
+          numVal = boolVal ? 1.0 : 0.0;
+        case DataConverterStepKind.boolToNumber:
+          final double trueVal = step.p0 != 0.0 ? step.p0 : 1.0;
+          numVal = boolVal ? trueVal : step.p1;
+          colorVal = null;
+        case DataConverterStepKind.interpolate:
+          if (interpolatorForStep != null) {
+            final DataBindInterpolatorState st =
+                interpolatorForStep(si, numVal);
+            numVal = st.step(numVal, step.p0, dtSeconds, easingStep: step);
+          }
+        case DataConverterStepKind.toStringFmt:
+          formatted = applyToStringStep(numVal, step, colorArgb: colorVal);
       }
-      if (formatted != null) return formatted;
-      if (prop.kind == ViewModelPropertyKind.string) {
-        return r.$1.strings[r.$2];
-      }
-      if ((numVal - numVal.roundToDouble()).abs() < 1e-4) {
-        return numVal.round().toString();
-      }
-      return numVal.toStringAsFixed(1);
     }
+    return (numVal: numVal, formatted: formatted);
+  }
 
+  String _formatDirectStringBinding(
+    LiveViewModelInstance inst,
+    int pi,
+    ViewModelPropertyData prop,
+    DataBindData db,
+  ) {
     switch (prop.kind) {
       case ViewModelPropertyKind.string:
-        return r.$1.strings[r.$2];
+        return inst.strings[pi];
       case ViewModelPropertyKind.number:
-        double v = r.$1.numbers[r.$2];
+        double v = inst.numbers[pi];
         if (db.converterKind == DataBindConverterKind.scale) {
           v *= db.converterParam;
         } else if (db.converterKind == DataBindConverterKind.offset) {
@@ -1057,9 +1121,9 @@ final class ViewModelRuntime {
         }
         return v.toStringAsFixed(1);
       case ViewModelPropertyKind.boolean:
-        return r.$1.bools[r.$2] ? 'true' : 'false';
+        return inst.bools[pi] ? 'true' : 'false';
       case ViewModelPropertyKind.enumVal:
-        final int ei = r.$1.enums[r.$2];
+        final int ei = inst.enums[pi];
         if (prop.refIndex < data.viewModelEnums.length) {
           final ViewModelEnumData en = data.viewModelEnums[prop.refIndex];
           if (ei >= 0 && ei < en.valueNameIds.length) {
@@ -1068,10 +1132,42 @@ final class ViewModelRuntime {
         }
         return ei.toString();
       case ViewModelPropertyKind.color:
-        return '#${(r.$1.colors[r.$2] & 0xFFFFFFFF).toRadixString(16).toUpperCase().padLeft(8, '0')}';
+        return '#${(inst.colors[pi] & 0xFFFFFFFF).toRadixString(16).toUpperCase().padLeft(8, '0')}';
       default:
         return '';
     }
+  }
+
+  /// Evaluates a formatted string from [db] for a text-run data binding.
+  String evalStringBinding(
+    DataBindData db, {
+    LiveViewModelInstance? context,
+    DataBindInterpolatorState Function(int stepIndex, double initialValue)?
+        interpolatorForStep,
+    double dtSeconds = 0.0,
+  }) {
+    final (LiveViewModelInstance inst, int pi, ViewModelPropertyData prop)? r =
+        _resolveProperty(db.sourcePath, context: context);
+    if (r == null) return '';
+    if (db.converterChain.isEmpty) {
+      return _formatDirectStringBinding(r.$1, r.$2, r.$3, db);
+    }
+    final ({double numVal, bool boolVal, int? colorVal}) initial =
+        _initialConverterInput(r.$1, r.$2, r.$3.kind, includeColor: true);
+    final ({double numVal, String? formatted}) res = _evalConverterChain(
+      db,
+      initial,
+      interpolatorForStep: interpolatorForStep,
+      dtSeconds: dtSeconds,
+    );
+    if (res.formatted != null) return res.formatted!;
+    if (r.$3.kind == ViewModelPropertyKind.string) {
+      return r.$1.strings[r.$2];
+    }
+    if ((res.numVal - res.numVal.roundToDouble()).abs() < 1e-4) {
+      return res.numVal.round().toString();
+    }
+    return res.numVal.toStringAsFixed(1);
   }
 
   /// Evaluates a numeric value from [db], applying any converter or converter chain.
@@ -1083,41 +1179,20 @@ final class ViewModelRuntime {
     double dtSeconds = 0.0,
   }) {
     if (db.converterChain.isNotEmpty) {
-      final (LiveViewModelInstance inst, int pi)? r =
-          _resolvePath(db.sourcePath, context: context);
-      final ViewModelPropertyKind? pKind = r != null
-          ? data.viewModels[r.$1.viewModelIndex].properties[r.$2].kind
-          : null;
-      double v = switch (pKind) {
-        ViewModelPropertyKind.number => r!.$1.numbers[r.$2],
-        ViewModelPropertyKind.boolean => r!.$1.bools[r.$2] ? 1.0 : 0.0,
-        ViewModelPropertyKind.enumVal => r!.$1.enums[r.$2].toDouble(),
-        _ => getNumber(db.sourcePath, context: context),
-      };
-      bool boolVal =
-          pKind == ViewModelPropertyKind.boolean ? r!.$1.bools[r.$2] : v != 0.0;
-      for (int si = 0; si < db.converterChain.length; si++) {
-        final DataConverterStepData step = db.converterChain[si];
-        switch (step.kind) {
-          case DataConverterStepKind.rangeMapper:
-            v = applyRangeMapperStep(v, step);
-          case DataConverterStepKind.operation:
-            v = applyOperationStep(v, step);
-          case DataConverterStepKind.boolNegate:
-            boolVal = !boolVal;
-            v = boolVal ? 1.0 : 0.0;
-          case DataConverterStepKind.boolToNumber:
-            v = boolVal ? (step.p0 != 0.0 ? step.p0 : 1.0) : step.p1;
-          case DataConverterStepKind.interpolate:
-            if (interpolatorForStep != null) {
-              final DataBindInterpolatorState st = interpolatorForStep(si, v);
-              v = st.step(v, step.p0, dtSeconds, easingStep: step);
-            }
-          case DataConverterStepKind.toStringFmt:
-            break;
-        }
-      }
-      return v;
+      final (
+        LiveViewModelInstance inst,
+        int pi,
+        ViewModelPropertyData prop
+      )? r = _resolveProperty(db.sourcePath, context: context);
+      final ({double numVal, bool boolVal, int? colorVal}) initial = r != null
+          ? _initialConverterInput(r.$1, r.$2, r.$3.kind)
+          : (numVal: 0.0, boolVal: false, colorVal: null);
+      return _evalConverterChain(
+        db,
+        initial,
+        interpolatorForStep: interpolatorForStep,
+        dtSeconds: dtSeconds,
+      ).numVal;
     }
 
     double v = getNumber(db.sourcePath, context: context);
@@ -1155,12 +1230,9 @@ final class ViewModelRuntime {
     DataBindData db, {
     LiveViewModelInstance? context,
   }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(db.sourcePath, context: context);
+    final _ResolvedProp? r = _resolveProperty(db.sourcePath, context: context);
     if (r == null) return false;
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
-    bool val = switch (prop.kind) {
+    bool val = switch (r.$3.kind) {
       ViewModelPropertyKind.boolean => r.$1.bools[r.$2],
       ViewModelPropertyKind.number => r.$1.numbers[r.$2] != 0.0,
       ViewModelPropertyKind.enumVal => r.$1.enums[r.$2] != 0,
@@ -1179,20 +1251,55 @@ final class ViewModelRuntime {
     DataBindData db, {
     LiveViewModelInstance? context,
   }) {
-    final (LiveViewModelInstance inst, int pi)? r =
-        _resolvePath(db.sourcePath, context: context);
+    final _ResolvedProp? r = _resolveProperty(db.sourcePath, context: context);
     if (r == null) return 0;
-    final ViewModelPropertyData prop =
-        data.viewModels[r.$1.viewModelIndex].properties[r.$2];
     if (db.converterChain.isNotEmpty ||
         db.converterKind != DataBindConverterKind.none) {
       return evalNumberBinding(db, context: context).round();
     }
-    return switch (prop.kind) {
+    return switch (r.$3.kind) {
       ViewModelPropertyKind.enumVal => r.$1.enums[r.$2],
       ViewModelPropertyKind.number => r.$1.numbers[r.$2].round(),
       ViewModelPropertyKind.boolean => r.$1.bools[r.$2] ? 1 : 0,
       _ => 0,
+    };
+  }
+
+  static bool _compareEquality<T>(T cur, T rhs, ConditionOp op) =>
+      op == ConditionOp.notEqual ? cur != rhs : cur == rhs;
+
+  bool _evaluateNumberChanged(
+    VmTransitionConditionData cond,
+    LiveViewModelInstance? context,
+    Map<int, double>? prevNumberCache,
+    int conditionKey,
+  ) {
+    final double cur = getNumber(cond.sourcePath, context: context);
+    if (prevNumberCache == null) return false;
+    final double? prev = prevNumberCache[conditionKey];
+    prevNumberCache[conditionKey] = cur;
+    if (prev == null) return false;
+    return (cur - prev).abs() > 1e-4;
+  }
+
+  bool _evaluateNumberCompare(
+    VmTransitionConditionData cond,
+    LiveViewModelInstance? context,
+    int listIndex,
+  ) {
+    final double cur = getNumber(cond.sourcePath, context: context);
+    final bool hasRhsPath =
+        cond.rhsSourcePath != null && cond.rhsSourcePath!.length >= 2;
+    final double rhs = hasRhsPath
+        ? getNumber(cond.rhsSourcePath!, context: context)
+        : (cond.compareToListIndex ? listIndex.toDouble() : cond.compareValue);
+    return switch (cond.op) {
+      ConditionOp.equal => (cur - rhs).abs() < 1e-4,
+      ConditionOp.notEqual => (cur - rhs).abs() >= 1e-4,
+      ConditionOp.lessThan => cur < rhs,
+      ConditionOp.lessThanOrEqual => cur <= rhs,
+      ConditionOp.greaterThan => cur > rhs,
+      ConditionOp.greaterThanOrEqual => cur >= rhs,
     };
   }
 
@@ -1222,49 +1329,53 @@ final class ViewModelRuntime {
           ConditionOp.greaterThanOrEqual => cur >= rhs,
         };
       case VmConditionKind.triggerFired:
-        if (ignoreTriggers) return false;
-        return isTriggerFired(cond.sourcePath, context: context);
+        return !ignoreTriggers &&
+            isTriggerFired(cond.sourcePath, context: context);
       case VmConditionKind.numberChanged:
-        final double cur = getNumber(cond.sourcePath, context: context);
-        if (prevNumberCache == null) return false;
-        final double? prev = prevNumberCache[conditionKey];
-        prevNumberCache[conditionKey] = cur;
-        if (prev == null) return false;
-        return (cur - prev).abs() > 1e-4;
+        return _evaluateNumberChanged(
+          cond,
+          context,
+          prevNumberCache,
+          conditionKey,
+        );
       case VmConditionKind.numberCompare:
-        final double cur = getNumber(cond.sourcePath, context: context);
-        final double rhs = hasRhsPath
-            ? getNumber(cond.rhsSourcePath!, context: context)
-            : (cond.compareToListIndex
-                ? listIndex.toDouble()
-                : cond.compareValue);
-        return switch (cond.op) {
-          ConditionOp.equal => (cur - rhs).abs() < 1e-4,
-          ConditionOp.notEqual => (cur - rhs).abs() >= 1e-4,
-          ConditionOp.lessThan => cur < rhs,
-          ConditionOp.lessThanOrEqual => cur <= rhs,
-          ConditionOp.greaterThan => cur > rhs,
-          ConditionOp.greaterThanOrEqual => cur >= rhs,
-        };
+        return _evaluateNumberCompare(cond, context, listIndex);
       case VmConditionKind.boolCompare:
         final bool cur = getBool(cond.sourcePath, context: context);
         final bool rhs = hasRhsPath
             ? getBool(cond.rhsSourcePath!, context: context)
             : (cond.compareInt != 0);
-        return cond.op == ConditionOp.notEqual ? cur != rhs : cur == rhs;
+        return _compareEquality(cur, rhs, cond.op);
       case VmConditionKind.stringCompare:
         final String cur = getString(cond.sourcePath, context: context);
         final String rhs = hasRhsPath
             ? getString(cond.rhsSourcePath!, context: context)
             : (data.stringAt(cond.compareStringId) ?? '');
-        return cond.op == ConditionOp.notEqual ? cur != rhs : cur == rhs;
+        return _compareEquality(cur, rhs, cond.op);
       case VmConditionKind.colorCompare:
         final int cur = getColor(cond.sourcePath, context: context);
         final int rhs = hasRhsPath
             ? getColor(cond.rhsSourcePath!, context: context)
             : cond.compareInt;
-        return cond.op == ConditionOp.notEqual ? cur != rhs : cur == rhs;
+        return _compareEquality(cur, rhs, cond.op);
     }
+  }
+
+  void _applyNumericAction(
+    VmListenerActionData action,
+    LiveViewModelInstance? context,
+  ) {
+    final double cur = getNumber(action.targetPath, context: context);
+    final double rhs = action.valuePath != null
+        ? getNumber(action.valuePath!, context: context)
+        : action.numberValue;
+    final double next = switch (action.op) {
+      VmActionOp.addNumberFromPath => cur + rhs,
+      VmActionOp.subNumberFromPath => cur - rhs,
+      VmActionOp.mulNumberFromPath => cur * rhs,
+      _ => cur,
+    };
+    setNumber(action.targetPath, next, context: context);
   }
 
   /// Executes a [VmListenerActionData] mutation against the live ViewModel.
@@ -1284,23 +1395,9 @@ final class ViewModelRuntime {
       case VmActionOp.setNumber:
         setNumber(action.targetPath, action.numberValue, context: context);
       case VmActionOp.addNumberFromPath:
-        final double cur = getNumber(action.targetPath, context: context);
-        final double delta = action.valuePath != null
-            ? getNumber(action.valuePath!, context: context)
-            : action.numberValue;
-        setNumber(action.targetPath, cur + delta, context: context);
       case VmActionOp.subNumberFromPath:
-        final double cur = getNumber(action.targetPath, context: context);
-        final double delta = action.valuePath != null
-            ? getNumber(action.valuePath!, context: context)
-            : action.numberValue;
-        setNumber(action.targetPath, cur - delta, context: context);
       case VmActionOp.mulNumberFromPath:
-        final double cur = getNumber(action.targetPath, context: context);
-        final double factor = action.valuePath != null
-            ? getNumber(action.valuePath!, context: context)
-            : action.numberValue;
-        setNumber(action.targetPath, cur * factor, context: context);
+        _applyNumericAction(action, context);
       case VmActionOp.setEnum:
         setEnum(action.targetPath, action.intValue, context: context);
       case VmActionOp.setBool:
@@ -1316,11 +1413,9 @@ final class ViewModelRuntime {
       case VmActionOp.copyProperty:
         final List<int>? srcPath = action.valuePath;
         if (srcPath == null || srcPath.length < 2) return;
-        final (LiveViewModelInstance dstInst, int dstPi)? dst =
-            _resolvePath(action.targetPath, context: context);
-        if (dst == null) return;
-        final ViewModelPropertyKind dstKind =
-            data.viewModels[dst.$1.viewModelIndex].properties[dst.$2].kind;
+        final ViewModelPropertyKind? dstKind =
+            propertyKindAt(action.targetPath, context: context);
+        if (dstKind == null) return;
         switch (dstKind) {
           case ViewModelPropertyKind.number:
             setNumber(
@@ -1366,10 +1461,9 @@ final class ViewModelRuntime {
   (LiveViewModelInstance inst, int propIdx, ViewModelPropertyData prop)?
       _resolveSegsFrom(LiveViewModelInstance? start, List<String> segs) {
     LiveViewModelInstance? cur = start;
-    if (cur == null || segs.isEmpty) return null;
-    for (int si = 0; si < segs.length; si++) {
+    for (int si = 0; cur != null && si < segs.length; si++) {
       final String seg = segs[si];
-      final ViewModelDefData def = data.viewModels[cur!.viewModelIndex];
+      final ViewModelDefData def = data.viewModels[cur.viewModelIndex];
       int found = -1;
       for (int pi = 0; pi < def.properties.length; pi++) {
         if (data.stringAt(def.properties[pi].nameId) == seg) {
@@ -1379,12 +1473,9 @@ final class ViewModelRuntime {
       }
       if (found < 0) return null;
       final ViewModelPropertyData prop = def.properties[found];
-      if (si == segs.length - 1) {
-        return (cur, found, prop);
-      }
+      if (si == segs.length - 1) return (cur, found, prop);
       if (prop.kind != ViewModelPropertyKind.viewModel) return null;
       cur = cur.nestedInstances[found];
-      if (cur == null) return null;
     }
     return null;
   }
@@ -1431,63 +1522,37 @@ final class ViewModelRuntime {
     final LiveViewModelInstance inst = r.$1;
     final int pi = r.$2;
     final ViewModelPropertyData prop = r.$3;
-    switch (prop.kind) {
-      case ViewModelPropertyKind.number:
-        if (value is num) {
-          inst.numbers[pi] = value.toDouble();
-          version++;
-          _notifyPropertyChanged(inst, pi);
-          return true;
-        }
-      case ViewModelPropertyKind.string:
-        if (value is String) {
-          inst.strings[pi] = value;
-          version++;
-          _notifyPropertyChanged(inst, pi);
-          return true;
-        }
-      case ViewModelPropertyKind.boolean:
-        if (value is bool) {
-          inst.bools[pi] = value;
-          version++;
-          _notifyPropertyChanged(inst, pi);
-          return true;
-        }
-      case ViewModelPropertyKind.color:
-        if (value is int) {
-          inst.colors[pi] = value;
-          version++;
-          _notifyPropertyChanged(inst, pi);
-          return true;
-        }
-      case ViewModelPropertyKind.enumVal:
-        if (value is int) {
-          inst.enums[pi] = value;
-          version++;
-          _notifyPropertyChanged(inst, pi);
-          return true;
-        }
-        if (value is String && prop.refIndex < data.viewModelEnums.length) {
-          final ViewModelEnumData en = data.viewModelEnums[prop.refIndex];
-          for (int ei = 0; ei < en.valueNameIds.length; ei++) {
-            if (data.stringAt(en.valueNameIds[ei]) == value) {
-              inst.enums[pi] = ei;
-              version++;
-              _notifyPropertyChanged(inst, pi);
-              return true;
-            }
+    switch ((prop.kind, value)) {
+      case (ViewModelPropertyKind.number, final num v):
+        inst.numbers[pi] = v.toDouble();
+      case (ViewModelPropertyKind.string, final String v):
+        inst.strings[pi] = v;
+      case (ViewModelPropertyKind.boolean, final bool v):
+        inst.bools[pi] = v;
+      case (ViewModelPropertyKind.color, final int v):
+        inst.colors[pi] = v;
+      case (ViewModelPropertyKind.enumVal, final int v):
+        inst.enums[pi] = v;
+      case (ViewModelPropertyKind.enumVal, final String name):
+        if (prop.refIndex >= data.viewModelEnums.length) return false;
+        final ViewModelEnumData en = data.viewModelEnums[prop.refIndex];
+        int found = -1;
+        for (int ei = 0; ei < en.valueNameIds.length; ei++) {
+          if (data.stringAt(en.valueNameIds[ei]) == name) {
+            found = ei;
+            break;
           }
         }
-      case ViewModelPropertyKind.trigger:
+        if (found < 0) return false;
+        inst.enums[pi] = found;
+      case (ViewModelPropertyKind.trigger, _):
         inst.triggers[pi] = true;
-        version++;
-        _notifyPropertyChanged(inst, pi);
-        return true;
-      case ViewModelPropertyKind.viewModel:
-      case ViewModelPropertyKind.list:
+      default:
         return false;
     }
-    return false;
+    version++;
+    _notifyPropertyChanged(inst, pi);
+    return true;
   }
 
   /// Fires a ViewModel trigger by dot-delimited name relative to

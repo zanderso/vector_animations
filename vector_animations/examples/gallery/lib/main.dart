@@ -85,78 +85,12 @@ typedef _DotdartWidgetBuilder = Widget Function({
 
 final Map<String, _DotdartWidgetBuilder> _dotdartBuilders =
     <String, _DotdartWidgetBuilder>{
-      'lottie_job_cards':
-          ({
-            double? width,
-            double? height,
-            double? progress,
-            LottiePlayback playback = LottiePlayback.loop,
-          }) => $DotdartLotties.lottieJobCards(
-            width: width,
-            height: height,
-            progress: progress,
-            playback: playback,
-          ),
-      'complex_lottie':
-          ({
-            double? width,
-            double? height,
-            double? progress,
-            LottiePlayback playback = LottiePlayback.loop,
-          }) => $DotdartLotties.complexLottie(
-            width: width,
-            height: height,
-            progress: progress,
-            playback: playback,
-          ),
-      'lottie_nested_paints':
-          ({
-            double? width,
-            double? height,
-            double? progress,
-            LottiePlayback playback = LottiePlayback.loop,
-          }) => $DotdartLotties.lottieNestedPaints(
-            width: width,
-            height: height,
-            progress: progress,
-            playback: playback,
-          ),
-      'lottie_2parents_matte':
-          ({
-            double? width,
-            double? height,
-            double? progress,
-            LottiePlayback playback = LottiePlayback.loop,
-          }) => $DotdartLotties.lottie2parentsMatte(
-            width: width,
-            height: height,
-            progress: progress,
-            playback: playback,
-          ),
-      'lottie_animated_trim':
-          ({
-            double? width,
-            double? height,
-            double? progress,
-            LottiePlayback playback = LottiePlayback.loop,
-          }) => $DotdartLotties.lottieAnimatedTrim(
-            width: width,
-            height: height,
-            progress: progress,
-            playback: playback,
-          ),
-      'lottie_tent':
-          ({
-            double? width,
-            double? height,
-            double? progress,
-            LottiePlayback playback = LottiePlayback.loop,
-          }) => $DotdartLotties.lottieTent(
-            width: width,
-            height: height,
-            progress: progress,
-            playback: playback,
-          ),
+      'lottie_job_cards': $DotdartLotties.lottieJobCards,
+      'complex_lottie': $DotdartLotties.complexLottie,
+      'lottie_nested_paints': $DotdartLotties.lottieNestedPaints,
+      'lottie_2parents_matte': $DotdartLotties.lottie2parentsMatte,
+      'lottie_animated_trim': $DotdartLotties.lottieAnimatedTrim,
+      'lottie_tent': $DotdartLotties.lottieTent,
     };
 
 Widget _buildDotdartPreview(
@@ -1275,13 +1209,13 @@ List<String> get exampleCatalogDotdartKeys => _allTestInputs
     .map((_CatalogItem item) => item.key)
     .toList(growable: false);
 
-Future<void> main(List<String> args) async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await initCanonicalRive();
-  // Disable flutter_svga's 7-day disk cache for bundled assets so regenerated
-  // .svga fixtures are always decoded fresh instead of serving stale bytes.
-  SVGACache.shared.setEnabled(false);
+const MethodChannel _kBenchChannel = MethodChannel(
+  'vector_animations_example/bench',
+);
 
+Future<({String? singleTarget, String? benchOut})> _resolveBenchLaunchConfig(
+  List<String> args,
+) async {
   String? singleTarget = Platform.environment['VANIM_BENCH_SINGLE'];
   String? benchOut = Platform.environment['VANIM_BENCHMARK_OUT'];
   for (final String arg in args) {
@@ -1291,73 +1225,84 @@ Future<void> main(List<String> args) async {
       benchOut = arg.substring('--benchmark-out='.length);
     }
   }
-
-  const MethodChannel benchChannel = MethodChannel(
-    'vector_animations_example/bench',
-  );
   if ((singleTarget == null || singleTarget.isEmpty) && Platform.isAndroid) {
     try {
-      singleTarget = await benchChannel.invokeMethod<String>('getBenchSingle');
+      singleTarget = await _kBenchChannel.invokeMethod<String>(
+        'getBenchSingle',
+      );
     } catch (_) {
       // Running in unit/widget test or platform without channel.
     }
   }
+  return (singleTarget: singleTarget, benchOut: benchOut);
+}
 
-  if (singleTarget != null && singleTarget.isNotEmpty) {
-    try {
-      final BenchmarkRow row = await DesktopBenchmarkSuite.runSingle(
-        singleTarget,
-      );
-      final String payload = jsonEncode(row.toJson());
-      // ignore: avoid_print
-      print('<<<BENCH_ROW_START>>>');
-      // ignore: avoid_print
-      print(payload);
-      // ignore: avoid_print
-      print('<<<BENCH_ROW_END>>>');
-      if (Platform.isAndroid) {
-        try {
-          await benchChannel.invokeMethod<void>('finish');
-        } catch (_) {}
-      }
-      exit(0);
-    } catch (e, st) {
-      // ignore: avoid_print
-      print('BENCHMARK_ERROR($singleTarget): $e\n$st');
-      stderr.writeln('BENCHMARK_ERROR($singleTarget): $e\n$st');
-      if (Platform.isAndroid) {
-        try {
-          await benchChannel.invokeMethod<void>('finish');
-        } catch (_) {}
-      }
-      exit(1);
-    }
+Future<Never> _runSingleBenchAndExit(String singleTarget) async {
+  int code = 0;
+  try {
+    final BenchmarkRow row = await DesktopBenchmarkSuite.runSingle(
+      singleTarget,
+    );
+    final String payload = jsonEncode(row.toJson());
+    // ignore: avoid_print
+    print('<<<BENCH_ROW_START>>>');
+    // ignore: avoid_print
+    print(payload);
+    // ignore: avoid_print
+    print('<<<BENCH_ROW_END>>>');
+  } catch (e, st) {
+    // ignore: avoid_print
+    print('BENCHMARK_ERROR($singleTarget): $e\n$st');
+    stderr.writeln('BENCHMARK_ERROR($singleTarget): $e\n$st');
+    code = 1;
   }
-
-  if (benchOut != null && benchOut.isNotEmpty) {
+  if (Platform.isAndroid) {
     try {
-      final List<BenchmarkRow> rows = await DesktopBenchmarkSuite.runAll(
-        onProgress: (String s) => stdout.writeln('[BENCH] $s'),
-      );
-      final String jsonText = const JsonEncoder.withIndent('  ')
-          .convert(rows.map((BenchmarkRow r) => r.toJson()).toList());
-      stdout.writeln('<<<BENCH_JSON_START>>>');
-      stdout.writeln(jsonText);
-      stdout.writeln('<<<BENCH_JSON_END>>>');
-      if (benchOut != '-') {
-        try {
-          File(benchOut)
-            ..parent.createSync(recursive: true)
-            ..writeAsStringSync(jsonText);
-        } catch (e) {
-          stderr.writeln('Warning: could not write file $benchOut: $e');
-        }
+      await _kBenchChannel.invokeMethod<void>('finish');
+    } catch (_) {}
+  }
+  exit(code);
+}
+
+Future<Never> _runAllBenchAndExit(String benchOut) async {
+  try {
+    final List<BenchmarkRow> rows = await DesktopBenchmarkSuite.runAll(
+      onProgress: (String s) => stdout.writeln('[BENCH] $s'),
+    );
+    final String jsonText = const JsonEncoder.withIndent('  ')
+        .convert(rows.map((BenchmarkRow r) => r.toJson()).toList());
+    stdout.writeln('<<<BENCH_JSON_START>>>');
+    stdout.writeln(jsonText);
+    stdout.writeln('<<<BENCH_JSON_END>>>');
+    if (benchOut != '-') {
+      try {
+        File(benchOut)
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(jsonText);
+      } catch (e) {
+        stderr.writeln('Warning: could not write file $benchOut: $e');
       }
-      exit(0);
-    } catch (e, st) {
-      stderr.writeln('BENCHMARK_ERROR: $e\n$st');
-      exit(1);
     }
+    exit(0);
+  } catch (e, st) {
+    stderr.writeln('BENCHMARK_ERROR: $e\n$st');
+    exit(1);
+  }
+}
+
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initCanonicalRive();
+  // Disable flutter_svga's 7-day disk cache for bundled assets so regenerated
+  // .svga fixtures are always decoded fresh instead of serving stale bytes.
+  SVGACache.shared.setEnabled(false);
+
+  final (:singleTarget, :benchOut) = await _resolveBenchLaunchConfig(args);
+  if (singleTarget != null && singleTarget.isNotEmpty) {
+    await _runSingleBenchAndExit(singleTarget);
+  }
+  if (benchOut != null && benchOut.isNotEmpty) {
+    await _runAllBenchAndExit(benchOut);
   }
 
   runApp(const VectorAnimationsExampleApp());
@@ -1562,23 +1507,8 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   ) async {
     final ProceduralOverrideSwatch? cached = _outOfBandSwatches[itemKey];
     if (cached != null) return cached;
-    final ByteData bd = await rootBundle.load(assetPath);
-    final Uint8List pngBytes = bd.buffer.asUint8List(
-      bd.offsetInBytes,
-      bd.lengthInBytes,
-    );
-    final ui.Codec codec = await ui.instantiateImageCodec(pngBytes);
-    final ui.FrameInfo fi = await codec.getNextFrame();
-    final ui.Image img = fi.image;
-    codec.dispose();
-    final ByteData? rgbaBd = await img.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    );
-    final ProceduralOverrideSwatch swatch = ProceduralOverrideSwatch(
-      image: img,
-      rgba: rgbaBd!.buffer.asUint8List(),
-      width: img.width,
-      height: img.height,
+    final ProceduralOverrideSwatch swatch = await _decodeOutOfBandSwatch(
+      assetPath,
     );
     if (mounted) {
       setState(() => _outOfBandSwatches[itemKey] = swatch);
@@ -2078,75 +2008,109 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                     showStateMachineInputs: true,
                     verticalStateMachineLayout: true,
                   ),
-                  ListenableBuilder(
-                    listenable: _controller,
-                    builder: (BuildContext context, _) {
-                      final VectorAnimationData? data =
-                          _controller.animation?.data;
-                      if (data == null || !_controller.isStateMachineActive) {
-                        return const SizedBox.shrink();
-                      }
-                      final List<String> joysticks = _extractJoystickNames(
-                        data,
-                      );
-                      if (joysticks.isEmpty) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            const Divider(height: 12),
-                            for (final String jName in joysticks) ...<Widget>[
-                              JoystickControlPad(
-                                name: jName,
-                                x:
-                                    _controller.getNumberInput('${jName}_x') ??
-                                    0.0,
-                                y:
-                                    _controller.getNumberInput('${jName}_y') ??
-                                    0.0,
-                                onChanged: (double x, double y) =>
-                                    _controller.setJoystickInput(jName, x, y),
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                  ListenableBuilder(
-                    listenable: Listenable.merge(<Listenable>[
-                      _controller,
-                      _canonicalVmNotifier,
-                    ]),
-                    builder: (BuildContext context, _) {
-                      final _CanonicalVmBinding? vmBinding =
-                          _canonicalVmNotifier.value;
-                      if (vmBinding == null ||
-                          vmBinding.props.isEmpty ||
-                          !_controller.isStateMachineActive) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        key: const ValueKey<String>('vm_controls_card'),
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            const Divider(height: 12),
-                            _buildViewModelControls(vmBinding, vertical: true),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                  _buildJoystickPadsSection(vertical: true),
+                  _buildViewModelSection(vertical: true),
                 ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildJoystickPadsSection({required bool vertical}) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (BuildContext context, _) {
+        final VectorAnimationData? data = _controller.animation?.data;
+        if (data == null || !_controller.isStateMachineActive) {
+          return const SizedBox.shrink();
+        }
+        final List<String> joysticks = _extractJoystickNames(data);
+        if (joysticks.isEmpty) return const SizedBox.shrink();
+        final List<Widget> pads = <Widget>[
+          for (final String jName in joysticks) ...<Widget>[
+            JoystickControlPad(
+              name: jName,
+              x: _controller.getNumberInput('${jName}_x') ?? 0.0,
+              y: _controller.getNumberInput('${jName}_y') ?? 0.0,
+              onChanged: (double x, double y) =>
+                  _controller.setJoystickInput(jName, x, y),
+            ),
+            SizedBox(width: vertical ? 0 : 12, height: vertical ? 10 : 0),
+          ],
+        ];
+        if (vertical) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[const Divider(height: 12), ...pads],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: pads),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildViewModelSection({
+    required bool vertical,
+    bool compact = false,
+  }) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[
+        _controller,
+        _canonicalVmNotifier,
+      ]),
+      builder: (BuildContext context, _) {
+        final _CanonicalVmBinding? vmBinding = _canonicalVmNotifier.value;
+        if (vmBinding == null ||
+            vmBinding.props.isEmpty ||
+            !_controller.isStateMachineActive) {
+          return const SizedBox.shrink();
+        }
+        if (vertical) {
+          return Padding(
+            key: const ValueKey<String>('vm_controls_card'),
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const Divider(height: 12),
+                _buildViewModelControls(vmBinding, vertical: true),
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Card(
+            key: const ValueKey<String>('vm_controls_card'),
+            margin: EdgeInsets.zero,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: compact ? 84 : 112),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(compact ? 6 : 8),
+                child: _buildViewModelControls(vmBinding),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -2177,6 +2141,45 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildCatalogItemCard(
+    BuildContext ctx,
+    _CatalogItem item, {
+    required bool showTooltips,
+    required VoidCallback onTap,
+  }) {
+    Widget icon(IconData data, String tip) {
+      final Widget w = Icon(data, size: 16);
+      return showTooltips ? Tooltip(message: tip, child: w) : w;
+    }
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      color: _selectedItem.key == item.key
+          ? Theme.of(ctx).colorScheme.primaryContainer
+          : null,
+      child: ListTile(
+        dense: true,
+        title: Text(item.title),
+        subtitle: Text(
+          item.features,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            icon(Icons.memory, 'Has compiled Flutter GPU .vgpu asset'),
+            if (item.glslShader != null) ...<Widget>[
+              const SizedBox(width: 4),
+              icon(Icons.auto_awesome, 'Has compiled GLSL .frag shader'),
+            ],
+          ],
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+
   Widget _buildCatalogList({void Function(_CatalogItem)? onPick}) {
     return ListView(
       children: <Widget>[
@@ -2192,40 +2195,14 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
           for (final _CatalogItem item in _allTestInputs.where(
             (_CatalogItem c) => c.format == fmt,
           ))
-            Card(
-              margin: const EdgeInsets.symmetric(vertical: 3),
-              color: _selectedItem.key == item.key
-                  ? Theme.of(context).colorScheme.primaryContainer
-                  : null,
-              child: ListTile(
-                dense: true,
-                title: Text(item.title),
-                subtitle: Text(
-                  item.features,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    const Tooltip(
-                      message: 'Has compiled Flutter GPU .vgpu asset',
-                      child: Icon(Icons.memory, size: 16),
-                    ),
-                    if (item.glslShader != null) ...<Widget>[
-                      const SizedBox(width: 4),
-                      const Tooltip(
-                        message: 'Has compiled GLSL .frag shader',
-                        child: Icon(Icons.auto_awesome, size: 16),
-                      ),
-                    ],
-                  ],
-                ),
-                onTap: () {
-                  _selectItem(item);
-                  onPick?.call(item);
-                },
-              ),
+            _buildCatalogItemCard(
+              context,
+              item,
+              showTooltips: true,
+              onTap: () {
+                _selectItem(item);
+                onPick?.call(item);
+              },
             ),
         ],
       ],
@@ -2309,97 +2286,87 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
       builder: (BuildContext ctx) {
         return StatefulBuilder(
           builder: (BuildContext ctx, StateSetter setSheetState) {
-            final List<_CatalogItem> items = sheetFilter == null
-                ? _allTestInputs
-                : _allTestInputs
-                      .where((_CatalogItem c) => c.format == sheetFilter)
-                      .toList();
             return DraggableScrollableSheet(
               initialChildSize: 0.75,
               minChildSize: 0.45,
               maxChildSize: 0.95,
               expand: false,
-              builder: (BuildContext ctx, ScrollController scrollCtrl) {
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Text(
-                        'All ${_allTestInputs.length} Test Inputs',
-                        style: Theme.of(ctx).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: <Widget>[
-                            FilterChip(
-                              label: Text('All (${_allTestInputs.length})'),
-                              selected: sheetFilter == null,
-                              onSelected: (_) =>
-                                  setSheetState(() => sheetFilter = null),
-                            ),
-                            for (final _AssetFormat fmt
-                                in _AssetFormat.values) ...<Widget>[
-                              const SizedBox(width: 6),
-                              FilterChip(
-                                label: Text(fmt.label),
-                                selected: sheetFilter == fmt,
-                                onSelected: (_) =>
-                                    setSheetState(() => sheetFilter = fmt),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: ListView.builder(
-                          controller: scrollCtrl,
-                          itemCount: items.length,
-                          itemBuilder: (BuildContext ctx, int i) {
-                            final _CatalogItem item = items[i];
-                            return Card(
-                              margin: const EdgeInsets.symmetric(vertical: 3),
-                              color: _selectedItem.key == item.key
-                                  ? Theme.of(ctx).colorScheme.primaryContainer
-                                  : null,
-                              child: ListTile(
-                                dense: true,
-                                title: Text(item.title),
-                                subtitle: Text(
-                                  item.features,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    const Icon(Icons.memory, size: 16),
-                                    if (item.glslShader != null) ...<Widget>[
-                                      const SizedBox(width: 4),
-                                      const Icon(Icons.auto_awesome, size: 16),
-                                    ],
-                                  ],
-                                ),
-                                onTap: () {
-                                  _selectItem(item);
-                                  Navigator.of(ctx).pop();
-                                },
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
+              builder: (BuildContext ctx, ScrollController scrollCtrl) =>
+                  _buildCatalogSheetBody(
+                    ctx,
+                    scrollCtrl,
+                    sheetFilter,
+                    (_AssetFormat? f) => setSheetState(() => sheetFilter = f),
                   ),
-                );
-              },
             );
           },
         );
       },
+    );
+  }
+
+  Widget _buildCatalogSheetBody(
+    BuildContext ctx,
+    ScrollController scrollCtrl,
+    _AssetFormat? sheetFilter,
+    ValueChanged<_AssetFormat?> onFilterChanged,
+  ) {
+    final List<_CatalogItem> items = sheetFilter == null
+        ? _allTestInputs
+        : _allTestInputs
+              .where((_CatalogItem c) => c.format == sheetFilter)
+              .toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            'All ${_allTestInputs.length} Test Inputs',
+            style: Theme.of(ctx).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: <Widget>[
+                FilterChip(
+                  label: Text('All (${_allTestInputs.length})'),
+                  selected: sheetFilter == null,
+                  onSelected: (_) => onFilterChanged(null),
+                ),
+                for (final _AssetFormat fmt in _AssetFormat.values) ...<Widget>[
+                  const SizedBox(width: 6),
+                  FilterChip(
+                    label: Text(fmt.label),
+                    selected: sheetFilter == fmt,
+                    onSelected: (_) => onFilterChanged(fmt),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView.builder(
+              controller: scrollCtrl,
+              itemCount: items.length,
+              itemBuilder: (BuildContext ctx, int i) {
+                final _CatalogItem item = items[i];
+                return _buildCatalogItemCard(
+                  ctx,
+                  item,
+                  showTooltips: false,
+                  onTap: () {
+                    _selectItem(item);
+                    Navigator.of(ctx).pop();
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2442,246 +2409,286 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     return xBases.intersection(yBases).toList()..sort();
   }
 
+  List<(int idx, String name)> _collectActiveClips(
+    VectorAnimationData data,
+    int activeComp,
+    int compCount,
+  ) {
+    final List<(int, String)> clips = <(int, String)>[];
+    for (int i = 0; i < data.animations.length; i++) {
+      final AnimationClipData clip = data.animations[i];
+      if (compCount > 1 && clip.compositionIndex != activeComp) continue;
+      clips.add((i, data.stringAt(clip.nameId) ?? 'Clip $i'));
+    }
+    if (clips.isNotEmpty) return clips;
+    return <(int, String)>[
+      for (int i = 0; i < data.animations.length; i++)
+        (i, data.stringAt(data.animations[i].nameId) ?? 'Clip $i'),
+    ];
+  }
+
+  List<Widget> _buildLabeledDropdown<T>({
+    String? label,
+    required Key dropdownKey,
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return <Widget>[
+      if (label != null) Text(label),
+      DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          key: dropdownKey,
+          isDense: true,
+          value: value,
+          items: items,
+          onChanged: onChanged,
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildStateMachineDropdown(
+    VectorAnimationData data,
+    List<String> compNames,
+    List<String> smNames,
+    List<int> authoredIndices,
+  ) {
+    final int curSm = _controller.activeStateMachineIndex;
+    final int dropdownSmVal = authoredIndices.contains(curSm)
+        ? curSm
+        : authoredIndices.first;
+    return <Widget>[
+      const SizedBox(width: 6),
+      ..._buildLabeledDropdown<int>(
+        dropdownKey: const ValueKey<String>('sm_dropdown'),
+        value: dropdownSmVal,
+        items: <DropdownMenuItem<int>>[
+          for (final int i in authoredIndices)
+            DropdownMenuItem<int>(
+              value: i,
+              child: Text(
+                compNames.length > 1 &&
+                        data.stateMachines[i].compositionIndex >= 0 &&
+                        data.stateMachines[i].compositionIndex <
+                            compNames.length
+                    ? '${compNames[data.stateMachines[i].compositionIndex]}: ${smNames[i]}'
+                    : smNames[i],
+              ),
+            ),
+        ],
+        onChanged: (int? idx) {
+          if (idx != null) _controller.activateStateMachineByIndex(idx);
+        },
+      ),
+    ];
+  }
+
+  List<Widget> _buildStateMachineModeControls(
+    VectorAnimationData data,
+    List<String> compNames,
+    List<String> smNames, {
+    required bool compact,
+  }) {
+    final int activeComp = _controller.activeCompositionIndex;
+    final List<int> authoredIndices = <int>[
+      for (int i = 0; i < smNames.length; i++)
+        if (!smNames[i].startsWith('__nested_simple_')) i,
+    ];
+
+    return <Widget>[
+      ChoiceChip(
+        key: const ValueKey<String>('mode_timeline_chip'),
+        label: const Text('Timeline'),
+        visualDensity: VisualDensity.compact,
+        selected: !_controller.isStateMachineActive,
+        onSelected: (_) {
+          if (_controller.isStateMachineActive) {
+            _controller.deactivateStateMachine();
+          }
+        },
+      ),
+      const SizedBox(width: 4),
+      ChoiceChip(
+        key: const ValueKey<String>('mode_sm_chip'),
+        label: Text(compact ? 'SM' : 'State Machine'),
+        visualDensity: VisualDensity.compact,
+        selected: _controller.isStateMachineActive,
+        onSelected: (_) {
+          if (_controller.isStateMachineActive) return;
+          final int smIdx = authoredIndices.firstWhere(
+            (int i) => data.stateMachines[i].compositionIndex == activeComp,
+            orElse: () => 0,
+          );
+          _controller.activateStateMachineByIndex(smIdx);
+        },
+      ),
+      if (_controller.isStateMachineActive && authoredIndices.length > 1)
+        ..._buildStateMachineDropdown(
+          data,
+          compNames,
+          smNames,
+          authoredIndices,
+        ),
+      const SizedBox(width: 10),
+    ];
+  }
+
+  List<Widget> _buildArtboardControls(List<String> compNames, int activeComp) {
+    return <Widget>[
+      ..._buildLabeledDropdown<int>(
+        label: 'Artboard: ',
+        dropdownKey: const ValueKey<String>('artboard_dropdown'),
+        value: activeComp.clamp(0, compNames.length - 1),
+        items: <DropdownMenuItem<int>>[
+          for (int i = 0; i < compNames.length; i++)
+            if (!compNames[i].startsWith('__fit_'))
+              DropdownMenuItem<int>(value: i, child: Text(compNames[i])),
+        ],
+        onChanged: (int? idx) {
+          if (idx != null) _controller.selectComposition(idx);
+        },
+      ),
+      const SizedBox(width: 10),
+    ];
+  }
+
+  List<Widget> _buildClipControls(List<(int idx, String name)> clips) {
+    final int activeClipVal =
+        clips.any(((int, String) e) => e.$1 == _controller.activeAnimationIndex)
+        ? _controller.activeAnimationIndex
+        : clips.first.$1;
+    return <Widget>[
+      ..._buildLabeledDropdown<int>(
+        label: 'Clip: ',
+        dropdownKey: const ValueKey<String>('clip_dropdown'),
+        value: activeClipVal,
+        items: <DropdownMenuItem<int>>[
+          for (final (int idx, String name) in clips)
+            DropdownMenuItem<int>(value: idx, child: Text(name)),
+        ],
+        onChanged: (int? idx) {
+          if (idx != null) _controller.selectAnimation(idx);
+        },
+      ),
+      const SizedBox(width: 10),
+    ];
+  }
+
   Widget _buildInteractiveToolbar({required bool compact}) {
     return ListenableBuilder(
       listenable: _controller,
       builder: (BuildContext context, _) {
         final VectorAnimationData? data = _controller.animation?.data;
         if (data == null) return const SizedBox.shrink();
-
-        final List<String> compNames = _controller.compositionNames;
-        final List<String> smNames = _controller.stateMachineNames;
-        final int activeComp = _controller.activeCompositionIndex;
-        final List<(int idx, String name)> clips = <(int, String)>[];
-        for (int i = 0; i < data.animations.length; i++) {
-          final AnimationClipData clip = data.animations[i];
-          if (compNames.length > 1 && clip.compositionIndex != activeComp) {
-            continue;
-          }
-          clips.add((i, data.stringAt(clip.nameId) ?? 'Clip $i'));
-        }
-        if (clips.isEmpty && data.animations.isNotEmpty) {
-          for (int i = 0; i < data.animations.length; i++) {
-            clips.add((
-              i,
-              data.stringAt(data.animations[i].nameId) ?? 'Clip $i',
-            ));
-          }
-        }
-        final List<(String, int)> imageEntries = _extractImageOverrideEntries(
-          data,
-        );
-
-        final List<String> dotThemes = _selectedItem.dotLottieThemes;
-        final bool hasAnyControl =
-            compNames.length > 1 ||
-            smNames.isNotEmpty ||
-            clips.length > 1 ||
-            imageEntries.isNotEmpty ||
-            dotThemes.isNotEmpty;
-        if (!hasAnyControl) return const SizedBox.shrink();
-
-        final int activeOverrideCount =
-            _controller.hiddenNodeNames.length +
-            _controller.imageOverrides.length;
-        final int activeClipVal =
-            clips.any(
-              ((int, String) e) => e.$1 == _controller.activeAnimationIndex,
-            )
-            ? _controller.activeAnimationIndex
-            : clips.first.$1;
-
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: <Widget>[
-                  if (compNames.length > 1) ...<Widget>[
-                    const Text('Artboard: '),
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        key: const ValueKey<String>('artboard_dropdown'),
-                        isDense: true,
-                        value: activeComp.clamp(0, compNames.length - 1),
-                        items: <DropdownMenuItem<int>>[
-                          for (int i = 0; i < compNames.length; i++)
-                            if (!compNames[i].startsWith('__fit_'))
-                              DropdownMenuItem<int>(
-                                value: i,
-                                child: Text(compNames[i]),
-                              ),
-                        ],
-                        onChanged: (int? idx) {
-                          if (idx != null) {
-                            _controller.selectComposition(idx);
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  if (smNames.isNotEmpty) ...<Widget>[
-                    ChoiceChip(
-                      key: const ValueKey<String>('mode_timeline_chip'),
-                      label: const Text('Timeline'),
-                      visualDensity: VisualDensity.compact,
-                      selected: !_controller.isStateMachineActive,
-                      onSelected: (_) {
-                        if (_controller.isStateMachineActive) {
-                          _controller.deactivateStateMachine();
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 4),
-                    ChoiceChip(
-                      key: const ValueKey<String>('mode_sm_chip'),
-                      label: Text(compact ? 'SM' : 'State Machine'),
-                      visualDensity: VisualDensity.compact,
-                      selected: _controller.isStateMachineActive,
-                      onSelected: (_) {
-                        if (!_controller.isStateMachineActive) {
-                          // Prefer an authored state machine belonging to active composition
-                          int smIdx = 0;
-                          for (int i = 0; i < data.stateMachines.length; i++) {
-                            if (!smNames[i].startsWith('__nested_simple_') &&
-                                data.stateMachines[i].compositionIndex ==
-                                    activeComp) {
-                              smIdx = i;
-                              break;
-                            }
-                          }
-                          _controller.activateStateMachineByIndex(smIdx);
-                        }
-                      },
-                    ),
-                    if (_controller.isStateMachineActive &&
-                        smNames
-                                .where(
-                                  (String n) =>
-                                      !n.startsWith('__nested_simple_'),
-                                )
-                                .length >
-                            1) ...<Widget>[
-                      const SizedBox(width: 6),
-                      DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          key: const ValueKey<String>('sm_dropdown'),
-                          isDense: true,
-                          value: () {
-                            final int cur = _controller.activeStateMachineIndex;
-                            if (cur >= 0 &&
-                                cur < smNames.length &&
-                                !smNames[cur].startsWith('__nested_simple_')) {
-                              return cur;
-                            }
-                            final int firstAuthored = smNames.indexWhere(
-                              (String n) => !n.startsWith('__nested_simple_'),
-                            );
-                            return firstAuthored >= 0 ? firstAuthored : 0;
-                          }(),
-                          items: <DropdownMenuItem<int>>[
-                            for (int i = 0; i < smNames.length; i++)
-                              if (!smNames[i].startsWith('__nested_simple_'))
-                                DropdownMenuItem<int>(
-                                  value: i,
-                                  child: Text(() {
-                                    final int smComp =
-                                        data.stateMachines[i].compositionIndex;
-                                    if (compNames.length > 1 &&
-                                        smComp >= 0 &&
-                                        smComp < compNames.length) {
-                                      return '${compNames[smComp]}: ${smNames[i]}';
-                                    }
-                                    return smNames[i];
-                                  }()),
-                                ),
-                          ],
-                          onChanged: (int? idx) {
-                            if (idx != null) {
-                              _controller.activateStateMachineByIndex(idx);
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 10),
-                  ],
-                  if (!_controller.isStateMachineActive &&
-                      clips.length > 1) ...<Widget>[
-                    const Text('Clip: '),
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        key: const ValueKey<String>('clip_dropdown'),
-                        isDense: true,
-                        value: activeClipVal,
-                        items: <DropdownMenuItem<int>>[
-                          for (final (int idx, String name) in clips)
-                            DropdownMenuItem<int>(
-                              value: idx,
-                              child: Text(name),
-                            ),
-                        ],
-                        onChanged: (int? idx) {
-                          if (idx != null) {
-                            _controller.selectAnimation(idx);
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  if (imageEntries.isNotEmpty) ...<Widget>[
-                    FilterChip(
-                      key: const ValueKey<String>('overrides_toggle_chip'),
-                      avatar: const Icon(Icons.layers_clear, size: 16),
-                      label: Text(
-                        activeOverrideCount > 0
-                            ? 'Overrides ($activeOverrideCount)'
-                            : 'Overrides (${imageEntries.length})',
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      selected: _showOverridesPanel,
-                      onSelected: (bool v) =>
-                          setState(() => _showOverridesPanel = v),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  if (dotThemes.isNotEmpty) ...<Widget>[
-                    const Text('Theme: '),
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<String?>(
-                        key: const ValueKey<String>('dotlottie_theme_dropdown'),
-                        isDense: true,
-                        value: _selectedDotLottieTheme,
-                        items: <DropdownMenuItem<String?>>[
-                          const DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('Default'),
-                          ),
-                          for (final String th in dotThemes)
-                            DropdownMenuItem<String?>(
-                              value: th,
-                              child: Text(th),
-                            ),
-                        ],
-                        onChanged: (String? th) => _selectDotLottieTheme(th),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (_showOverridesPanel && imageEntries.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: _buildOverridesBar(imageEntries),
-              ),
-          ],
-        );
+        return _buildToolbarContent(data, compact: compact);
       },
+    );
+  }
+
+  Widget _buildToolbarContent(
+    VectorAnimationData data, {
+    required bool compact,
+  }) {
+    final List<String> compNames = _controller.compositionNames;
+    final List<String> smNames = _controller.stateMachineNames;
+    final int activeComp = _controller.activeCompositionIndex;
+    final List<(int idx, String name)> clips = _collectActiveClips(
+      data,
+      activeComp,
+      compNames.length,
+    );
+    final List<(String, int)> imageEntries = _extractImageOverrideEntries(data);
+    final List<String> dotThemes = _selectedItem.dotLottieThemes;
+    final bool hasAnyControl =
+        compNames.length > 1 ||
+        smNames.isNotEmpty ||
+        clips.length > 1 ||
+        imageEntries.isNotEmpty ||
+        dotThemes.isNotEmpty;
+    if (!hasAnyControl) return const SizedBox.shrink();
+
+    final int activeOverrideCount =
+        _controller.hiddenNodeNames.length + _controller.imageOverrides.length;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: <Widget>[
+              if (compNames.length > 1)
+                ..._buildArtboardControls(compNames, activeComp),
+              if (smNames.isNotEmpty)
+                ..._buildStateMachineModeControls(
+                  data,
+                  compNames,
+                  smNames,
+                  compact: compact,
+                ),
+              if (!_controller.isStateMachineActive && clips.length > 1)
+                ..._buildClipControls(clips),
+              if (imageEntries.isNotEmpty) ...<Widget>[
+                FilterChip(
+                  key: const ValueKey<String>('overrides_toggle_chip'),
+                  avatar: const Icon(Icons.layers_clear, size: 16),
+                  label: Text(
+                    'Overrides (${activeOverrideCount > 0 ? activeOverrideCount : imageEntries.length})',
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  selected: _showOverridesPanel,
+                  onSelected: (bool v) =>
+                      setState(() => _showOverridesPanel = v),
+                ),
+                const SizedBox(width: 10),
+              ],
+              if (dotThemes.isNotEmpty)
+                ..._buildLabeledDropdown<String?>(
+                  label: 'Theme: ',
+                  dropdownKey: const ValueKey<String>(
+                    'dotlottie_theme_dropdown',
+                  ),
+                  value: _selectedDotLottieTheme,
+                  items: <DropdownMenuItem<String?>>[
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Default'),
+                    ),
+                    for (final String th in dotThemes)
+                      DropdownMenuItem<String?>(value: th, child: Text(th)),
+                  ],
+                  onChanged: _selectDotLottieTheme,
+                ),
+            ],
+          ),
+        ),
+        if (_showOverridesPanel && imageEntries.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: _buildOverridesBar(imageEntries),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildOverrideIconButton({
+    required Key buttonKey,
+    required String tooltip,
+    required IconData icon,
+    required Color? color,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      key: buttonKey,
+      tooltip: tooltip,
+      iconSize: 16,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.all(2),
+      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+      icon: Icon(icon, color: color),
+      onPressed: onPressed,
     );
   }
 
@@ -2737,49 +2744,31 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      IconButton(
-                        key: ValueKey<String>('hide_$key'),
+                      _buildOverrideIconButton(
+                        buttonKey: ValueKey<String>('hide_$key'),
                         tooltip: _controller.hiddenNodeNames.contains(key)
                             ? 'Show $key'
                             : 'Hide $key',
-                        iconSize: 16,
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.all(2),
-                        constraints: const BoxConstraints(
-                          minWidth: 26,
-                          minHeight: 26,
-                        ),
-                        icon: Icon(
-                          _controller.hiddenNodeNames.contains(key)
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                          color: _controller.hiddenNodeNames.contains(key)
-                              ? Theme.of(context).colorScheme.error
-                              : null,
-                        ),
+                        icon: _controller.hiddenNodeNames.contains(key)
+                            ? Icons.visibility_off
+                            : Icons.visibility,
+                        color: _controller.hiddenNodeNames.contains(key)
+                            ? Theme.of(context).colorScheme.error
+                            : null,
                         onPressed: () => _controller.setHidden(
                           key,
                           !_controller.hiddenNodeNames.contains(key),
                         ),
                       ),
-                      IconButton(
-                        key: ValueKey<String>('swap_$key'),
+                      _buildOverrideIconButton(
+                        buttonKey: ValueKey<String>('swap_$key'),
                         tooltip: _controller.imageOverrides.containsKey(key)
                             ? 'Restore image for $key'
                             : 'Swap image for $key',
-                        iconSize: 16,
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.all(2),
-                        constraints: const BoxConstraints(
-                          minWidth: 26,
-                          minHeight: 26,
-                        ),
-                        icon: Icon(
-                          Icons.swap_horiz,
-                          color: _controller.imageOverrides.containsKey(key)
-                              ? Theme.of(context).colorScheme.primary
-                              : null,
-                        ),
+                        icon: Icons.swap_horiz,
+                        color: _controller.imageOverrides.containsKey(key)
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
                         onPressed: () => _toggleImageSwap(key),
                       ),
                     ],
@@ -2872,22 +2861,181 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildStageModeRow(
+    List<_ShowcaseViewMode> availableModes,
+    bool singleMode, {
+    required bool compact,
+  }) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          for (final _ShowcaseViewMode mode in availableModes) ...<Widget>[
+            ChoiceChip(
+              label: Text(mode.shortLabel),
+              visualDensity: VisualDensity.compact,
+              selected: _viewMode == mode,
+              onSelected: (_) => setState(() {
+                _viewMode = mode;
+                if (mode == _ShowcaseViewMode.all) _stressGridCount = 1;
+              }),
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (singleMode)
+            for (final int mult in const <int>[1, 4, 16]) ...<Widget>[
+              ChoiceChip(
+                key: ValueKey<String>('stress_${mult}x_chip'),
+                label: Text('${mult}x'),
+                visualDensity: VisualDensity.compact,
+                selected: _stressGridCount == mult,
+                onSelected: (_) => setState(() => _stressGridCount = mult),
+              ),
+              const SizedBox(width: 4),
+            ],
+          FilterChip(
+            key: const ValueKey<String>('static_cache_chip'),
+            label: Text(compact ? 'Cache' : 'Static Cache'),
+            visualDensity: VisualDensity.compact,
+            selected: _enableStaticCache,
+            onSelected: (bool v) => setState(() => _enableStaticCache = v),
+          ),
+          const SizedBox(width: 6),
+          ActionChip(
+            key: const ValueKey<String>('inspect_asset_chip'),
+            avatar: const Icon(Icons.analytics_outlined, size: 16),
+            label: const Text('Inspect'),
+            visualDensity: VisualDensity.compact,
+            onPressed: _openInspectorSheet,
+          ),
+          if (compact) ...<Widget>[
+            const SizedBox(width: 6),
+            _buildGoalSegmented(compact: true),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGridImplSelectorRow(List<_ShowcaseViewMode> availableGridModes) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          Text('Grid:', style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(width: 6),
+          for (final _ShowcaseViewMode mode in availableGridModes) ...<Widget>[
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => _toggleGridImplementation(_selectedItem, mode),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Checkbox(
+                      key: ValueKey<String>('grid_impl_${mode.name}'),
+                      value: _isGridImplSelected(_selectedItem, mode),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      onChanged: (_) =>
+                          _toggleGridImplementation(_selectedItem, mode),
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      mode.shortLabel,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStageViewport(
+    BoxConstraints stageConstraints,
+    List<_ShowcaseViewMode> availableGridModes,
+    bool singleMode,
+  ) {
+    if (singleMode && _stressGridCount > 1) {
+      final int cols = _stressGridCount >= 16 ? 4 : 2;
+      final double minDim = math.min(
+        stageConstraints.maxWidth,
+        stageConstraints.maxHeight - 36.0,
+      );
+      final double cellSide = ((minDim - (cols + 1) * 6.0) / cols).clamp(
+        40.0,
+        220.0,
+      );
+      return _buildStressGridStage(_selectedItem, cellSide: cellSide);
+    }
+
+    final int visibleCount = singleMode
+        ? 1
+        : availableGridModes
+              .where(
+                (_ShowcaseViewMode m) => _isGridImplSelected(_selectedItem, m),
+              )
+              .length
+              .clamp(1, availableGridModes.length);
+    final int cols = visibleCount == 1 ? 1 : 2;
+    final int rows = (visibleCount + cols - 1) ~/ cols;
+    const double gap = 10.0;
+    final double cellW = (stageConstraints.maxWidth - gap * (cols - 1)) / cols;
+    final double maxCellH = rows == 1
+        ? math.max(120.0, stageConstraints.maxHeight)
+        : 500.0;
+    final double cellH =
+        ((stageConstraints.maxHeight - gap * (rows - 1)) / rows).clamp(
+          120.0,
+          maxCellH,
+        );
+    final double panelSide = visibleCount == 1
+        ? math
+                  .min(stageConstraints.maxWidth, stageConstraints.maxHeight)
+                  .clamp(120.0, 480.0) -
+              44.0
+        : math.min(cellW - 24.0, cellH - 44.0).clamp(96.0, 460.0);
+
+    final List<(String, Widget)> panels = _buildRendererPanels(
+      _selectedItem,
+      previewSize: panelSide,
+    );
+    if (panels.length == 1) {
+      final String timingSuffix = _avgBuildMs != null && _avgRasterMs != null
+          ? ' • B ${_avgBuildMs!.toStringAsFixed(1)}ms / R ${_avgRasterMs!.toStringAsFixed(1)}ms'
+          : '';
+      return _compareCard('${panels.first.$1}$timingSuffix', panels.first.$2);
+    }
+
+    return GridView.builder(
+      itemCount: panels.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: cols,
+        mainAxisSpacing: gap,
+        crossAxisSpacing: gap,
+        childAspectRatio: (cellW / cellH).clamp(0.4, 2.5),
+      ),
+      itemBuilder: (BuildContext context, int idx) =>
+          _compareCard(panels[idx].$1, panels[idx].$2),
+    );
+  }
+
   Widget _buildShowcaseStage({
     required bool compact,
     required bool showSmControlsInline,
   }) {
-    final bool hasGlsl = _selectedItem.glslShader != null;
-    final bool hasDotdart = _selectedItem.hasDotdart;
-    final List<_ShowcaseViewMode> availableModes = <_ShowcaseViewMode>[
-      _ShowcaseViewMode.all,
-      _ShowcaseViewMode.vanim,
-      _ShowcaseViewMode.canonical,
-      _ShowcaseViewMode.flutterGpu,
-      if (hasGlsl) _ShowcaseViewMode.glsl,
-      if (hasDotdart) _ShowcaseViewMode.dotdart,
-    ];
     final List<_ShowcaseViewMode> availableGridModes =
         _availableGridImplementations(_selectedItem);
+    final List<_ShowcaseViewMode> availableModes = <_ShowcaseViewMode>[
+      _ShowcaseViewMode.all,
+      ...availableGridModes,
+    ];
     final bool singleMode = _viewMode != _ShowcaseViewMode.all;
     final bool isVanimVisible =
         _viewMode == _ShowcaseViewMode.vanim ||
@@ -2898,103 +3046,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Mode chips, stress grid, static cache, inspector (+ VANIM goal on compact)
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: <Widget>[
-              for (final _ShowcaseViewMode mode in availableModes) ...<Widget>[
-                ChoiceChip(
-                  label: Text(mode.shortLabel),
-                  visualDensity: VisualDensity.compact,
-                  selected: _viewMode == mode,
-                  onSelected: (_) => setState(() {
-                    _viewMode = mode;
-                    if (mode == _ShowcaseViewMode.all) {
-                      _stressGridCount = 1;
-                    }
-                  }),
-                ),
-                const SizedBox(width: 6),
-              ],
-              if (singleMode) ...<Widget>[
-                for (final int mult in const <int>[1, 4, 16]) ...<Widget>[
-                  ChoiceChip(
-                    key: ValueKey<String>('stress_${mult}x_chip'),
-                    label: Text('${mult}x'),
-                    visualDensity: VisualDensity.compact,
-                    selected: _stressGridCount == mult,
-                    onSelected: (_) => setState(() => _stressGridCount = mult),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-              ],
-              FilterChip(
-                key: const ValueKey<String>('static_cache_chip'),
-                label: Text(compact ? 'Cache' : 'Static Cache'),
-                visualDensity: VisualDensity.compact,
-                selected: _enableStaticCache,
-                onSelected: (bool v) => setState(() => _enableStaticCache = v),
-              ),
-              const SizedBox(width: 6),
-              ActionChip(
-                key: const ValueKey<String>('inspect_asset_chip'),
-                avatar: const Icon(Icons.analytics_outlined, size: 16),
-                label: const Text('Inspect'),
-                visualDensity: VisualDensity.compact,
-                onPressed: _openInspectorSheet,
-              ),
-              if (compact) ...<Widget>[
-                const SizedBox(width: 6),
-                _buildGoalSegmented(compact: true),
-              ],
-            ],
-          ),
-        ),
+        _buildStageModeRow(availableModes, singleMode, compact: compact),
         if (!singleMode) ...<Widget>[
           const SizedBox(height: 4),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: <Widget>[
-                Text('Grid:', style: Theme.of(context).textTheme.labelMedium),
-                const SizedBox(width: 6),
-                for (final _ShowcaseViewMode mode
-                    in availableGridModes) ...<Widget>[
-                  InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: () => _toggleGridImplementation(_selectedItem, mode),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Checkbox(
-                            key: ValueKey<String>('grid_impl_${mode.name}'),
-                            value: _isGridImplSelected(_selectedItem, mode),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            onChanged: (_) =>
-                                _toggleGridImplementation(_selectedItem, mode),
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            mode.shortLabel,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ],
-            ),
-          ),
+          _buildGridImplSelectorRow(availableGridModes),
         ],
         const SizedBox(height: 6),
         _buildInteractiveToolbar(compact: compact),
@@ -3014,123 +3069,15 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
           ),
         Expanded(
           child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints stageConstraints) {
-              if (singleMode && _stressGridCount > 1) {
-                final int cols = _stressGridCount >= 16 ? 4 : 2;
-                final double minDim = math.min(
-                  stageConstraints.maxWidth,
-                  stageConstraints.maxHeight - 36.0,
-                );
-                final double cellSide = ((minDim - (cols + 1) * 6.0) / cols)
-                    .clamp(40.0, 220.0);
-                return _buildStressGridStage(_selectedItem, cellSide: cellSide);
-              }
-
-              final int visibleCount = singleMode
-                  ? 1
-                  : availableGridModes
-                        .where(
-                          (_ShowcaseViewMode m) =>
-                              _isGridImplSelected(_selectedItem, m),
-                        )
-                        .length
-                        .clamp(1, availableGridModes.length);
-              final int cols = visibleCount == 1 ? 1 : 2;
-              final int rows = (visibleCount + cols - 1) ~/ cols;
-              const double gap = 10.0;
-              final double cellW =
-                  (stageConstraints.maxWidth - gap * (cols - 1)) / cols;
-              final double maxCellH = rows == 1
-                  ? math.max(120.0, stageConstraints.maxHeight)
-                  : 500.0;
-              final double cellH =
-                  ((stageConstraints.maxHeight - gap * (rows - 1)) / rows)
-                      .clamp(120.0, maxCellH);
-
-              final double panelSide = visibleCount == 1
-                  ? math
-                            .min(
-                              stageConstraints.maxWidth,
-                              stageConstraints.maxHeight,
-                            )
-                            .clamp(120.0, 480.0) -
-                        44.0
-                  : math.min(cellW - 24.0, cellH - 44.0).clamp(96.0, 460.0);
-
-              final List<(String, Widget)> panels = _buildRendererPanels(
-                _selectedItem,
-                previewSize: panelSide,
-              );
-
-              if (panels.length == 1) {
-                final String timingSuffix =
-                    _avgBuildMs != null && _avgRasterMs != null
-                    ? ' • B ${_avgBuildMs!.toStringAsFixed(1)}ms / R ${_avgRasterMs!.toStringAsFixed(1)}ms'
-                    : '';
-                return _compareCard(
-                  '${panels.first.$1}$timingSuffix',
-                  panels.first.$2,
-                );
-              }
-
-              final double aspectRatio = (cellW / cellH).clamp(0.4, 2.5);
-
-              return GridView.builder(
-                itemCount: panels.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  mainAxisSpacing: gap,
-                  crossAxisSpacing: gap,
-                  childAspectRatio: aspectRatio,
+            builder: (BuildContext context, BoxConstraints stageConstraints) =>
+                _buildStageViewport(
+                  stageConstraints,
+                  availableGridModes,
+                  singleMode,
                 ),
-                itemBuilder: (BuildContext context, int idx) =>
-                    _compareCard(panels[idx].$1, panels[idx].$2),
-              );
-            },
           ),
         ),
-        if (showSmControlsInline)
-          ListenableBuilder(
-            listenable: _controller,
-            builder: (BuildContext context, _) {
-              final VectorAnimationData? data = _controller.animation?.data;
-              if (data == null || !_controller.isStateMachineActive) {
-                return const SizedBox.shrink();
-              }
-              final List<String> joysticks = _extractJoystickNames(data);
-              if (joysticks.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: <Widget>[
-                          for (final String jName in joysticks) ...<Widget>[
-                            JoystickControlPad(
-                              name: jName,
-                              x:
-                                  _controller.getNumberInput('${jName}_x') ??
-                                  0.0,
-                              y:
-                                  _controller.getNumberInput('${jName}_y') ??
-                                  0.0,
-                              onChanged: (double x, double y) =>
-                                  _controller.setJoystickInput(jName, x, y),
-                            ),
-                            const SizedBox(width: 12),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+        if (showSmControlsInline) _buildJoystickPadsSection(vertical: false),
         const SizedBox(height: 6),
         Card(
           margin: EdgeInsets.zero,
@@ -3144,34 +3091,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
           ),
         ),
         if (showSmControlsInline)
-          ListenableBuilder(
-            listenable: Listenable.merge(<Listenable>[
-              _controller,
-              _canonicalVmNotifier,
-            ]),
-            builder: (BuildContext context, _) {
-              final _CanonicalVmBinding? vmBinding = _canonicalVmNotifier.value;
-              if (vmBinding == null ||
-                  vmBinding.props.isEmpty ||
-                  !_controller.isStateMachineActive) {
-                return const SizedBox.shrink();
-              }
-              return Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Card(
-                  key: const ValueKey<String>('vm_controls_card'),
-                  margin: EdgeInsets.zero,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: compact ? 84 : 112),
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.all(compact ? 6 : 8),
-                      child: _buildViewModelControls(vmBinding),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+          _buildViewModelSection(vertical: false, compact: compact),
       ],
     );
   }
@@ -3206,183 +3126,213 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     );
   }
 
+  void _applyVmPropValue(
+    _CanonicalVmBinding binding,
+    String path,
+    Object value,
+  ) {
+    _controller.viewModelRuntime?.setPropertyByName(
+      _controller.activeCompositionIndex,
+      path,
+      value,
+    );
+    _controller.notifyViewModelChanged();
+    binding.onMutated();
+  }
+
   Widget _buildSingleVmPropControl(
     _CanonicalVmBinding binding,
     CanonicalViewModelProp prop, {
     bool vertical = false,
   }) {
-    switch (prop.type) {
-      case rive.DataType.trigger:
-        final ActionChip chip = ActionChip(
-          key: ValueKey<String>('vm_trigger_${prop.path}'),
-          avatar: const Icon(Icons.bolt, size: 15),
-          visualDensity: VisualDensity.compact,
-          label: Text(prop.path, overflow: TextOverflow.ellipsis),
-          onPressed: () {
-            prop.instance.trigger(prop.name)?.trigger();
-            _controller.viewModelRuntime?.fireTriggerByName(
-              _controller.activeCompositionIndex,
-              prop.path,
-            );
-            _controller.notifyViewModelChanged();
-            binding.onMutated();
-          },
+    return switch (prop.type) {
+      rive.DataType.trigger => _buildVmTriggerControl(
+        binding,
+        prop,
+        vertical: vertical,
+      ),
+      rive.DataType.boolean => _buildVmBoolControl(
+        binding,
+        prop,
+        vertical: vertical,
+      ),
+      rive.DataType.enumType => _buildVmEnumControl(
+        binding,
+        prop,
+        vertical: vertical,
+      ),
+      rive.DataType.number => _buildVmNumberControl(
+        binding,
+        prop,
+        vertical: vertical,
+      ),
+      _ => const SizedBox.shrink(),
+    };
+  }
+
+  Widget _buildVmTriggerControl(
+    _CanonicalVmBinding binding,
+    CanonicalViewModelProp prop, {
+    required bool vertical,
+  }) {
+    final ActionChip chip = ActionChip(
+      key: ValueKey<String>('vm_trigger_${prop.path}'),
+      avatar: const Icon(Icons.bolt, size: 15),
+      visualDensity: VisualDensity.compact,
+      label: Text(prop.path, overflow: TextOverflow.ellipsis),
+      onPressed: () {
+        prop.instance.trigger(prop.name)?.trigger();
+        _controller.viewModelRuntime?.fireTriggerByName(
+          _controller.activeCompositionIndex,
+          prop.path,
         );
-        return vertical
-            ? Align(alignment: Alignment.centerLeft, child: chip)
-            : chip;
-      case rive.DataType.boolean:
-        final rive.ViewModelInstanceBoolean? bProp = prop.instance.boolean(
-          prop.name,
-        );
-        final bool cur = bProp?.value ?? false;
-        void toggle(bool next) {
-          if (bProp != null) bProp.value = next;
-          _controller.viewModelRuntime?.setPropertyByName(
-            _controller.activeCompositionIndex,
-            prop.path,
-            next,
-          );
-          _controller.notifyViewModelChanged();
-          binding.onMutated();
-        }
-        return InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => toggle(!cur),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: Row(
-              mainAxisSize: vertical ? MainAxisSize.max : MainAxisSize.min,
-              children: <Widget>[
-                Checkbox(
-                  key: ValueKey<String>('vm_bool_${prop.path}'),
-                  value: cur,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  onChanged: (bool? next) {
-                    if (next != null) toggle(next);
-                  },
-                ),
-                const SizedBox(width: 4),
-                if (vertical)
-                  Expanded(
-                    child: Text(
-                      prop.path,
-                      style: Theme.of(context).textTheme.bodySmall,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  )
-                else
-                  Text(prop.path, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
-        );
-      case rive.DataType.enumType:
-        final rive.ViewModelInstanceEnum? eProp = prop.instance.enumerator(
-          prop.name,
-        );
-        final String cur = eProp?.value ?? '';
-        if (prop.enumValues.isEmpty) return const SizedBox.shrink();
-        final List<Widget> chips = <Widget>[
-          for (final String opt in prop.enumValues)
-            ChoiceChip(
-              key: ValueKey<String>('vm_enum_${prop.path}_$opt'),
+        _controller.notifyViewModelChanged();
+        binding.onMutated();
+      },
+    );
+    return vertical
+        ? Align(alignment: Alignment.centerLeft, child: chip)
+        : chip;
+  }
+
+  Widget _buildVmBoolControl(
+    _CanonicalVmBinding binding,
+    CanonicalViewModelProp prop, {
+    required bool vertical,
+  }) {
+    final rive.ViewModelInstanceBoolean? bProp = prop.instance.boolean(
+      prop.name,
+    );
+    final bool cur = bProp?.value ?? false;
+    void toggle(bool next) {
+      if (bProp != null) bProp.value = next;
+      _applyVmPropValue(binding, prop.path, next);
+    }
+
+    final Text label = Text(
+      prop.path,
+      style: Theme.of(context).textTheme.bodySmall,
+      overflow: vertical ? TextOverflow.ellipsis : null,
+    );
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: () => toggle(!cur),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(
+          mainAxisSize: vertical ? MainAxisSize.max : MainAxisSize.min,
+          children: <Widget>[
+            Checkbox(
+              key: ValueKey<String>('vm_bool_${prop.path}'),
+              value: cur,
               visualDensity: VisualDensity.compact,
-              label: Text(opt),
-              selected: cur == opt,
-              onSelected: (_) {
-                if (eProp != null) eProp.value = opt;
-                _controller.viewModelRuntime?.setPropertyByName(
-                  _controller.activeCompositionIndex,
-                  prop.path,
-                  opt,
-                );
-                _controller.notifyViewModelChanged();
-                binding.onMutated();
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onChanged: (bool? next) {
+                if (next != null) toggle(next);
               },
             ),
-        ];
-        if (vertical) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                prop.path,
-                style: Theme.of(context).textTheme.bodySmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Wrap(spacing: 4, runSpacing: 4, children: chips),
-            ],
-          );
-        }
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              '${prop.path}: ',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            for (final Widget ch in chips) ...<Widget>[
-              ch,
-              const SizedBox(width: 4),
-            ],
+            const SizedBox(width: 4),
+            if (vertical) Expanded(child: label) else label,
           ],
-        );
-      case rive.DataType.number:
-        final rive.ViewModelInstanceNumber? nProp = prop.instance.number(
-          prop.name,
-        );
-        final double cur = nProp?.value ?? 0.0;
-        final double maxV = cur > 100.0
-            ? (cur * 2.0).ceilToDouble()
-            : (prop.name.toLowerCase().contains('lives') ? 10.0 : 100.0);
-        final double minV = cur < 0.0 ? cur * 2.0 : 0.0;
-        final Slider slider = Slider(
-          key: ValueKey<String>('vm_number_${prop.path}'),
-          value: cur.clamp(minV, maxV),
-          min: minV,
-          max: maxV,
-          onChanged: (double v) {
-            if (nProp != null) nProp.value = v;
-            _controller.viewModelRuntime?.setPropertyByName(
-              _controller.activeCompositionIndex,
-              prop.path,
-              v,
-            );
-            _controller.notifyViewModelChanged();
-            binding.onMutated();
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVmEnumControl(
+    _CanonicalVmBinding binding,
+    CanonicalViewModelProp prop, {
+    required bool vertical,
+  }) {
+    final rive.ViewModelInstanceEnum? eProp = prop.instance.enumerator(
+      prop.name,
+    );
+    final String cur = eProp?.value ?? '';
+    if (prop.enumValues.isEmpty) return const SizedBox.shrink();
+    final List<Widget> chips = <Widget>[
+      for (final String opt in prop.enumValues)
+        ChoiceChip(
+          key: ValueKey<String>('vm_enum_${prop.path}_$opt'),
+          visualDensity: VisualDensity.compact,
+          label: Text(opt),
+          selected: cur == opt,
+          onSelected: (_) {
+            if (eProp != null) eProp.value = opt;
+            _applyVmPropValue(binding, prop.path, opt);
           },
-        );
-        if (vertical) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                '${prop.path}: ${cur.toStringAsFixed(cur == cur.roundToDouble() ? 0 : 1)}',
-                style: Theme.of(context).textTheme.bodySmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-              slider,
-            ],
-          );
-        }
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              '${prop.path}: ${cur.toStringAsFixed(cur == cur.roundToDouble() ? 0 : 1)}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            SizedBox(width: 100, child: slider),
-          ],
-        );
-      default:
-        return const SizedBox.shrink();
+        ),
+    ];
+    if (vertical) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            prop.path,
+            style: Theme.of(context).textTheme.bodySmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          Wrap(spacing: 4, runSpacing: 4, children: chips),
+        ],
+      );
     }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text('${prop.path}: ', style: Theme.of(context).textTheme.bodySmall),
+        for (final Widget ch in chips) ...<Widget>[
+          ch,
+          const SizedBox(width: 4),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildVmNumberControl(
+    _CanonicalVmBinding binding,
+    CanonicalViewModelProp prop, {
+    required bool vertical,
+  }) {
+    final rive.ViewModelInstanceNumber? nProp = prop.instance.number(prop.name);
+    final double cur = nProp?.value ?? 0.0;
+    final double maxV = cur > 100.0
+        ? (cur * 2.0).ceilToDouble()
+        : (prop.name.toLowerCase().contains('lives') ? 10.0 : 100.0);
+    final double minV = cur < 0.0 ? cur * 2.0 : 0.0;
+    final String labelText =
+        '${prop.path}: ${cur.toStringAsFixed(cur == cur.roundToDouble() ? 0 : 1)}';
+    final Slider slider = Slider(
+      key: ValueKey<String>('vm_number_${prop.path}'),
+      value: cur.clamp(minV, maxV),
+      min: minV,
+      max: maxV,
+      onChanged: (double v) {
+        if (nProp != null) nProp.value = v;
+        _applyVmPropValue(binding, prop.path, v);
+      },
+    );
+    if (vertical) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            labelText,
+            style: Theme.of(context).textTheme.bodySmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+          slider,
+        ],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(labelText, style: Theme.of(context).textTheme.bodySmall),
+        SizedBox(width: 100, child: slider),
+      ],
+    );
   }
 
   Widget _buildComparison() {
@@ -3450,24 +3400,12 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   Widget _compareCard(String title, Widget child) {
     return Card(
       margin: EdgeInsets.zero,
-      child: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.labelLarge,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: FittedBox(fit: BoxFit.contain, child: child),
-            ),
-          ),
-        ],
+      child: _buildLabeledPreviewColumn(
+        title: title,
+        titleStyle: Theme.of(context).textTheme.labelLarge,
+        titlePadding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        bodyPadding: const EdgeInsets.all(6),
+        child: child,
       ),
     );
   }
@@ -3510,86 +3448,60 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                       )
                     : compact
                     ? _buildCompactBenchmarkCards()
-                    : SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: SingleChildScrollView(
-                          child: DataTable(
-                            columns: const <DataColumn>[
-                              DataColumn(label: Text('Format')),
-                              DataColumn(label: Text('Implementation')),
-                              DataColumn(
-                                label: Text('Asset Size'),
-                                numeric: true,
-                              ),
-                              DataColumn(
-                                label: Text('Load Median'),
-                                numeric: true,
-                              ),
-                              DataColumn(
-                                label: Text('Frame CPU'),
-                                numeric: true,
-                              ),
-                              DataColumn(
-                                label: Text('GPU Raster'),
-                                numeric: true,
-                              ),
-                              DataColumn(
-                                label: Text('Max FPS (1x)'),
-                                numeric: true,
-                              ),
-                              DataColumn(
-                                label: Text('RSS Δ (100x)'),
-                                numeric: true,
-                              ),
-                            ],
-                            rows: _benchRows
-                                .map(
-                                  (BenchmarkRow r) => DataRow(
-                                    cells: <DataCell>[
-                                      DataCell(Text(r.format)),
-                                      DataCell(Text(r.implementation)),
-                                      DataCell(
-                                        Text(
-                                          '${(r.assetBytes / 1024).toStringAsFixed(1)} KB',
-                                        ),
-                                      ),
-                                      DataCell(
-                                        Text(
-                                          '${r.loadMedianUs.toStringAsFixed(0)} µs',
-                                        ),
-                                      ),
-                                      DataCell(
-                                        Text(
-                                          '${r.frameCpuUs.toStringAsFixed(1)} µs',
-                                        ),
-                                      ),
-                                      DataCell(
-                                        Text(
-                                          r.gpuRasterUs < 0
-                                              ? 'N/A (IPC)'
-                                              : '${r.gpuRasterUs.toStringAsFixed(0)} µs',
-                                        ),
-                                      ),
-                                      DataCell(
-                                        Text(r.maxFpsSingle.toStringAsFixed(0)),
-                                      ),
-                                      DataCell(
-                                        Text(
-                                          '${r.rssDeltaMb.toStringAsFixed(2)} MB',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ),
-                      ),
+                    : _buildBenchmarkDataTable(),
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildBenchmarkDataTable() {
+    const List<(String, bool)> cols = <(String, bool)>[
+      ('Format', false),
+      ('Implementation', false),
+      ('Asset Size', true),
+      ('Load Median', true),
+      ('Frame CPU', true),
+      ('GPU Raster', true),
+      ('Max FPS (1x)', true),
+      ('RSS Δ (100x)', true),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SingleChildScrollView(
+        child: DataTable(
+          columns: <DataColumn>[
+            for (final (String label, bool numeric) in cols)
+              DataColumn(label: Text(label), numeric: numeric),
+          ],
+          rows: _benchRows
+              .map(
+                (BenchmarkRow r) => DataRow(
+                  cells: <DataCell>[
+                    DataCell(Text(r.format)),
+                    DataCell(Text(r.implementation)),
+                    DataCell(
+                      Text('${(r.assetBytes / 1024).toStringAsFixed(1)} KB'),
+                    ),
+                    DataCell(Text('${r.loadMedianUs.toStringAsFixed(0)} µs')),
+                    DataCell(Text('${r.frameCpuUs.toStringAsFixed(1)} µs')),
+                    DataCell(
+                      Text(
+                        r.gpuRasterUs < 0
+                            ? 'N/A (IPC)'
+                            : '${r.gpuRasterUs.toStringAsFixed(0)} µs',
+                      ),
+                    ),
+                    DataCell(Text(r.maxFpsSingle.toStringAsFixed(0))),
+                    DataCell(Text('${r.rssDeltaMb.toStringAsFixed(2)} MB')),
+                  ],
+                ),
+              )
+              .toList(),
+        ),
+      ),
     );
   }
 
@@ -3635,6 +3547,92 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
       },
     );
   }
+}
+
+Future<ProceduralOverrideSwatch> _decodeOutOfBandSwatch(
+  String assetPath,
+) async {
+  final ByteData bd = await rootBundle.load(assetPath);
+  final Uint8List pngBytes = bd.buffer.asUint8List(
+    bd.offsetInBytes,
+    bd.lengthInBytes,
+  );
+  final ui.Codec codec = await ui.instantiateImageCodec(pngBytes);
+  final ui.FrameInfo fi = await codec.getNextFrame();
+  final ui.Image img = fi.image;
+  codec.dispose();
+  final ByteData? rgbaBd = await img.toByteData(
+    format: ui.ImageByteFormat.rawRgba,
+  );
+  final Uint8List rgba = rgbaBd == null
+      ? Uint8List(img.width * img.height * 4)
+      : rgbaBd.buffer.asUint8List(rgbaBd.offsetInBytes, rgbaBd.lengthInBytes);
+  return ProceduralOverrideSwatch(
+    image: img,
+    rgba: rgba,
+    width: img.width,
+    height: img.height,
+  );
+}
+
+bool _sameStringSet(Set<String> a, Set<String> b) =>
+    a.length == b.length && a.every(b.contains);
+
+Widget _buildLabeledPreviewColumn({
+  required String title,
+  required TextStyle? titleStyle,
+  required EdgeInsets titlePadding,
+  required EdgeInsets bodyPadding,
+  required Widget child,
+}) {
+  return Column(
+    children: <Widget>[
+      Padding(
+        padding: titlePadding,
+        child: Text(
+          title,
+          style: titleStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      Expanded(
+        child: Padding(
+          padding: bodyPadding,
+          child: FittedBox(fit: BoxFit.contain, child: child),
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _buildPreviewErrorBox(
+  BuildContext context,
+  double size,
+  String message,
+) {
+  return SizedBox(
+    width: size,
+    height: size,
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _buildPreviewLoadingBox(double size) {
+  return SizedBox(
+    width: size,
+    height: size,
+    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+  );
 }
 
 /// Builds a canonical reference widget for [item], synchronized frame-for-frame
@@ -3707,26 +3705,13 @@ class _CompareRowCardState extends State<_CompareRowCard> {
   }
 
   Future<void> _loadOutOfBandSwatch(String assetPath, String nodeKey) async {
-    final ByteData bd = await rootBundle.load(assetPath);
-    final ui.Codec codec = await ui.instantiateImageCodec(
-      bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes),
+    final ProceduralOverrideSwatch swatch = await _decodeOutOfBandSwatch(
+      assetPath,
     );
-    final ui.FrameInfo fi = await codec.getNextFrame();
-    final ui.Image img = fi.image;
-    codec.dispose();
-    final ByteData? raw = await img.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    );
-    if (!mounted || raw == null) {
-      img.dispose();
+    if (!mounted) {
+      swatch.image.dispose();
       return;
     }
-    final ProceduralOverrideSwatch swatch = ProceduralOverrideSwatch(
-      image: img,
-      rgba: raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes),
-      width: img.width,
-      height: img.height,
-    );
     _rowController.setImage(nodeKey, swatch.image);
     setState(() => _outOfBandSwatch = swatch);
   }
@@ -3744,24 +3729,12 @@ class _CompareRowCardState extends State<_CompareRowCard> {
         color: Theme.of(context).colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelMedium,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: FittedBox(fit: BoxFit.contain, child: child),
-            ),
-          ),
-        ],
+      child: _buildLabeledPreviewColumn(
+        title: label,
+        titleStyle: Theme.of(context).textTheme.labelMedium,
+        titlePadding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+        bodyPadding: const EdgeInsets.all(4),
+        child: child,
       ),
     );
   }
@@ -3993,10 +3966,8 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
       final VectorAnimationData? meta = renderer.stateMachine?.data;
       if (meta != null) {
         for (int ci = 0; ci < meta.animations.length; ci++) {
-          final String? cn = meta.stringAt(meta.animations[ci].nameId);
-          if (cn != null && cn.isNotEmpty) {
-            clipMap.putIfAbsent(cn, () => ci);
-          }
+          final String cn = meta.stringAt(meta.animations[ci].nameId) ?? '';
+          if (cn.isNotEmpty) clipMap.putIfAbsent(cn, () => ci);
         }
       }
       setState(() {
@@ -4015,6 +3986,35 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
     }
   }
 
+  void _applyCompositionOverrides(
+    FlutterGpuAnimation anim,
+    FlutterGpuRenderer renderer,
+    VectorAnimationData data,
+    CompositionData comp,
+  ) {
+    final ProceduralOverrideSwatch? swatch = widget.overrideSwatch;
+    for (final NodeData node in comp.nodes) {
+      if (node.kind != NodeKind.image ||
+          node.imageId == kNoResourceId ||
+          node.imageId >= anim.imageTextures.length) {
+        continue;
+      }
+      final String? name = data.stringAt(node.nameId);
+      if (name == null) continue;
+      if (_appliedHidden.contains(name)) {
+        renderer.setHidden(node.imageId, true);
+      }
+      if (swatch != null && _appliedSwapped.contains(name)) {
+        renderer.setImageRgba(
+          node.imageId,
+          swatch.rgba,
+          swatch.width,
+          swatch.height,
+        );
+      }
+    }
+  }
+
   void _syncOverrides(
     FlutterGpuAnimation anim,
     FlutterGpuRenderer renderer,
@@ -4022,14 +4022,11 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
   ) {
     final Set<String> hidden = sync.hiddenNodeNames;
     final Set<String> swapped = sync.imageOverrides.keys.toSet();
-    final bool sameHidden =
-        hidden.length == _appliedHidden.length &&
-        hidden.every(_appliedHidden.contains);
-    final bool sameSwapped =
-        swapped.length == _appliedSwapped.length &&
-        swapped.every(_appliedSwapped.contains);
-    final bool sameSwatch = identical(widget.overrideSwatch, _appliedSwatch);
-    if (sameHidden && sameSwapped && sameSwatch) return;
+    if (_sameStringSet(hidden, _appliedHidden) &&
+        _sameStringSet(swapped, _appliedSwapped) &&
+        identical(widget.overrideSwatch, _appliedSwatch)) {
+      return;
+    }
 
     renderer.clearOverrides();
     _appliedHidden = Set<String>.from(hidden);
@@ -4038,57 +4035,88 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
 
     final VectorAnimationData? data = sync.animation?.data;
     if (data == null || (hidden.isEmpty && swapped.isEmpty)) return;
-    final ProceduralOverrideSwatch? swatch = widget.overrideSwatch;
     for (final CompositionData comp in data.compositions) {
-      for (final NodeData node in comp.nodes) {
-        if (node.kind != NodeKind.image ||
-            node.imageId == kNoResourceId ||
-            node.imageId >= anim.imageTextures.length) {
-          continue;
-        }
-        final String? name = data.stringAt(node.nameId);
-        if (name == null) continue;
-        if (hidden.contains(name)) {
-          renderer.setHidden(node.imageId, true);
-        }
-        if (swatch != null && swapped.contains(name)) {
-          renderer.setImageRgba(
-            node.imageId,
-            swatch.rgba,
-            swatch.width,
-            swatch.height,
-          );
-        }
-      }
+      _applyCompositionOverrides(anim, renderer, data, comp);
     }
+  }
+
+  List<(int, double, double)> _mapPerArtboardClips(
+    List<(int, double, double)> rawSamples,
+    VectorAnimationData syncData,
+  ) {
+    final List<(int, double, double)> mapped = <(int, double, double)>[];
+    for (final (int cIdx, double cFrame, double cW) in rawSamples) {
+      if (cIdx < 0 || cIdx >= syncData.animations.length) continue;
+      final String? clipName = syncData.stringAt(
+        syncData.animations[cIdx].nameId,
+      );
+      final int? localIdx = _localClipIdxByName[clipName];
+      if (localIdx != null) mapped.add((localIdx, cFrame, cW));
+    }
+    return mapped;
+  }
+
+  double _resolveGpuFrameAndClips(
+    FlutterGpuAnimation anim,
+    FlutterGpuRenderer renderer,
+    VectorAnimationController sync,
+    bool isPerArtboardVgpu,
+  ) {
+    final double span = (anim.outPoint - anim.inPoint).clamp(0.0, 1e6);
+    final double defaultFrame =
+        anim.inPoint + span * sync.progress.clamp(0.0, 1.0);
+    final bool hasMultiClip =
+        anim.data.clipCount > 1 &&
+        (anim.data.clipTrackStride > 0 || anim.data.morphVertCount > 0);
+    if (!hasMultiClip) {
+      renderer.setActiveClips(const <(int, double, double)>[]);
+      return defaultFrame;
+    }
+
+    final VectorAnimationData? syncData = sync.animation?.data;
+    if (sync.isStateMachineActive) {
+      final List<(int, double, double)> rawSamples =
+          sync.activeStateMachineSamples;
+      final List<(int, double, double)> mapped =
+          isPerArtboardVgpu &&
+              syncData != null &&
+              _localClipIdxByName.isNotEmpty
+          ? _mapPerArtboardClips(rawSamples, syncData)
+          : rawSamples;
+      renderer.setActiveClips(mapped);
+      return mapped.isNotEmpty ? mapped.last.$2 : defaultFrame;
+    }
+
+    if (sync.activeAnimationIndex > 0) {
+      int mappedIdx = sync.activeAnimationIndex;
+      if (isPerArtboardVgpu &&
+          syncData != null &&
+          mappedIdx < syncData.animations.length) {
+        mappedIdx =
+            _localClipIdxByName[syncData.stringAt(
+              syncData.animations[mappedIdx].nameId,
+            )] ??
+            0;
+      }
+      renderer.setActiveClips(<(int, double, double)>[
+        (mappedIdx, sync.currentFrame, 1.0),
+      ]);
+      return sync.currentFrame;
+    }
+
+    renderer.setActiveClips(const <(int, double, double)>[]);
+    return defaultFrame;
   }
 
   @override
   Widget build(BuildContext context) {
     if (_error != null) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ),
-      );
+      return _buildPreviewErrorBox(context, widget.size, _error!);
     }
     final FlutterGpuAnimation? anim = _anim;
     final FlutterGpuRenderer? renderer = _renderer;
     if (anim == null || renderer == null) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return _buildPreviewLoadingBox(widget.size);
     }
 
     final double dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
@@ -4101,72 +4129,19 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
       );
     }
 
-    final double span = (anim.outPoint - anim.inPoint).clamp(0.0, 1e6);
     return ListenableBuilder(
       listenable: sync,
       builder: (BuildContext context, _) {
         _syncOverrides(anim, renderer, sync);
-
         final int defaultComp =
             sync.animation?.data.defaultCompositionIndex ?? 0;
-        final bool isPerArtboardVgpu =
-            sync.activeCompositionIndex != defaultComp &&
-            !_loadedFallbackPrimary;
-        final bool nonDefaultFallback =
-            sync.activeCompositionIndex != defaultComp &&
-            _loadedFallbackPrimary;
-
-        double frame = anim.inPoint + span * sync.progress.clamp(0.0, 1.0);
-        final bool hasMultiClip =
-            anim.data.clipCount > 1 &&
-            (anim.data.clipTrackStride > 0 || anim.data.morphVertCount > 0);
-        if (sync.isStateMachineActive && hasMultiClip) {
-          final List<(int, double, double)> rawSamples =
-              sync.activeStateMachineSamples;
-          final VectorAnimationData? syncData = sync.animation?.data;
-          final List<(int, double, double)> mapped =
-              isPerArtboardVgpu &&
-                  syncData != null &&
-                  _localClipIdxByName.isNotEmpty
-              ? <(int, double, double)>[
-                  for (final (int cIdx, double cFrame, double cW) in rawSamples)
-                    if (cIdx >= 0 && cIdx < syncData.animations.length)
-                      if (_localClipIdxByName[syncData.stringAt(
-                            syncData.animations[cIdx].nameId,
-                          )] !=
-                          null)
-                        (
-                          _localClipIdxByName[syncData.stringAt(
-                            syncData.animations[cIdx].nameId,
-                          )]!,
-                          cFrame,
-                          cW,
-                        ),
-                ]
-              : rawSamples;
-          renderer.setActiveClips(mapped);
-          if (mapped.isNotEmpty) {
-            frame = mapped.last.$2;
-          }
-        } else if (sync.activeAnimationIndex > 0 && hasMultiClip) {
-          frame = sync.currentFrame;
-          int mappedIdx = sync.activeAnimationIndex;
-          final VectorAnimationData? syncData = sync.animation?.data;
-          if (isPerArtboardVgpu &&
-              syncData != null &&
-              mappedIdx < syncData.animations.length) {
-            mappedIdx =
-                _localClipIdxByName[syncData.stringAt(
-                  syncData.animations[mappedIdx].nameId,
-                )] ??
-                0;
-          }
-          renderer.setActiveClips(<(int, double, double)>[
-            (mappedIdx, sync.currentFrame, 1.0),
-          ]);
-        } else {
-          renderer.setActiveClips(const <(int, double, double)>[]);
-        }
+        final bool isNonDefault = sync.activeCompositionIndex != defaultComp;
+        final double frame = _resolveGpuFrameAndClips(
+          anim,
+          renderer,
+          sync,
+          isNonDefault && !_loadedFallbackPrimary,
+        );
 
         return SizedBox(
           width: widget.size,
@@ -4183,7 +4158,7 @@ class _FlutterGpuPreviewState extends State<_FlutterGpuPreview> {
                 ),
                 size: Size(widget.size, widget.size),
               ),
-              if (nonDefaultFallback)
+              if (isNonDefault && _loadedFallbackPrimary)
                 Positioned(
                   left: 4,
                   right: 4,
@@ -4324,19 +4299,10 @@ class _CanonicalDotLottiePreviewState
   @override
   Widget build(BuildContext context) {
     if (_loadError) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              'Canonical package:dotlottie_flutter error\n(${widget.assetPath})',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ),
+      return _buildPreviewErrorBox(
+        context,
+        widget.size,
+        'Canonical package:dotlottie_flutter error\n(${widget.assetPath})',
       );
     }
 
@@ -4344,11 +4310,7 @@ class _CanonicalDotLottiePreviewState
     final String source;
     if (widget.format == _AssetFormat.tgs) {
       if (_tgsJson == null) {
-        return SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-        );
+        return _buildPreviewLoadingBox(widget.size);
       }
       sourceType = 'json';
       source = _tgsJson!;
@@ -4670,16 +4632,174 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
     return sm.number('Horizontal') != null || sm.number('Vertical') != null;
   }
 
+  static String? _nameAt(List<String> names, int index) =>
+      index >= 0 && index < names.length ? names[index] : null;
+
+  void _rebuildStateMachineScene(
+    rive.File file,
+    VectorAnimationController sync,
+    bool wantJoyFile,
+  ) {
+    final bool resetRequested = sync.resetSequence != _lastResetSeq;
+    final String? compName = _nameAt(
+      sync.compositionNames,
+      sync.activeCompositionIndex,
+    );
+    final String? smName = _nameAt(
+      sync.stateMachineNames,
+      sync.activeStateMachineIndex,
+    );
+
+    _enqueueSceneDispose();
+    final rive.File activeFile = wantJoyFile ? _joyFile! : file;
+    final rive.Artboard ab = _instantiateArtboard(activeFile, compName);
+    rive.StateMachine? sm;
+    if (smName != null && smName.isNotEmpty) {
+      sm = ab.stateMachine(smName);
+    }
+    sm ??= ab.defaultStateMachine();
+    if (sm == null && ab.stateMachineCount() > 0) {
+      sm = ab.stateMachineAt(0);
+    }
+    final rive.ViewModelInstance? vmi = bindDefaultViewModel(
+      activeFile,
+      ab,
+      sm: sm,
+    );
+    _artboard = ab;
+    _sm = sm;
+    _vmi = vmi;
+    _painter.stateMachine = sm;
+    _painter.viewModelInstance = vmi;
+    _activeCompName = compName;
+    _activeSmIndex = sync.activeStateMachineIndex;
+    _inStateMachine = true;
+    _usingJoyFile = wantJoyFile;
+    _lastResetSeq = sync.resetSequence;
+    _lastAdvanceSeq = sync.advanceSequence;
+    if (resetRequested) _lastTriggerSeq = sync.triggerSequence;
+    _vmRevision++;
+    _schedulePublishVm();
+  }
+
+  void _syncSmBooleanInput(
+    rive.StateMachine sm,
+    rive.ViewModelInstance? vmi,
+    String name,
+    bool? value,
+  ) {
+    if (value == null) return;
+    // ignore: deprecated_member_use
+    final rive.BooleanInput? smi = sm.boolean(name);
+    if (smi != null) {
+      if (smi.value != value) smi.value = value;
+      return;
+    }
+    final rive.ViewModelInstanceBoolean? vmProp = findViewModelBoolean(
+      vmi,
+      name,
+    );
+    if (vmProp != null && vmProp.value != value) vmProp.value = value;
+  }
+
+  void _syncSmNumberInput(
+    rive.StateMachine sm,
+    String name,
+    double? value,
+    Map<String, ({double x, double y})> activeJoysticks,
+  ) {
+    if (value == null) return;
+    // ignore: deprecated_member_use
+    final rive.NumberInput? smi = sm.number(name);
+    if (smi != null) {
+      if ((smi.value - value).abs() > 1e-5) smi.value = value;
+      return;
+    }
+    final rive.ViewModelInstanceNumber? vmProp = findViewModelNumber(
+      _vmi,
+      name,
+    );
+    if (vmProp != null) {
+      if ((vmProp.value - value).abs() > 1e-5) vmProp.value = value;
+      return;
+    }
+    if (!name.endsWith('_x') && !name.endsWith('_y')) return;
+    final String base = name.substring(0, name.length - 2);
+    final ({double x, double y}) cur =
+        activeJoysticks[base] ?? (x: 0.0, y: 0.0);
+    activeJoysticks[base] = name.endsWith('_x')
+        ? (x: value, y: cur.y)
+        : (x: cur.x, y: value);
+  }
+
+  Map<String, ({double x, double y})> _syncStateMachineInputs(
+    rive.StateMachine sm,
+    VectorAnimationController sync,
+  ) {
+    final Map<String, ({double x, double y})> activeJoysticks =
+        <String, ({double x, double y})>{};
+    final StateMachineData? smData = sync.evaluator?.stateMachine?.machine;
+    final VectorAnimationData? vanimData = sync.animation?.data;
+    if (smData == null || vanimData == null) return activeJoysticks;
+
+    for (final StateMachineInputData inp in smData.inputs) {
+      final String? name = vanimData.stringAt(inp.nameId);
+      if (name == null) continue;
+      switch (inp.kind) {
+        case StateMachineInputKind.boolean:
+          _syncSmBooleanInput(sm, _vmi, name, sync.getBoolInput(name));
+        case StateMachineInputKind.number:
+          _syncSmNumberInput(
+            sm,
+            name,
+            sync.getNumberInput(name),
+            activeJoysticks,
+          );
+        case StateMachineInputKind.trigger:
+          break;
+      }
+    }
+    if (sync.triggerSequence == _lastTriggerSeq) return activeJoysticks;
+    _lastTriggerSeq = sync.triggerSequence;
+    final String? fired = sync.lastFiredTrigger;
+    if (fired == null) return activeJoysticks;
+    // ignore: deprecated_member_use
+    final rive.TriggerInput? trig = sm.trigger(fired);
+    if (trig != null) {
+      trig.fire();
+      return activeJoysticks;
+    }
+    findViewModelTrigger(_vmi, fired)?.trigger();
+    return activeJoysticks;
+  }
+
+  void _applyNativeAxisJoysticks(
+    rive.StateMachine sm,
+    Map<String, ({double x, double y})> activeJoysticks,
+  ) {
+    final ({double x, double y}) firstXy = activeJoysticks.values.first;
+    // ignore: deprecated_member_use
+    final rive.NumberInput? hInp = sm.number('Horizontal');
+    // ignore: deprecated_member_use
+    final rive.NumberInput? vInp = sm.number('Vertical');
+    if (hInp != null) {
+      hInp.value = ((firstXy.x + 1.0) * 50.0).clamp(0.0, 100.0);
+    }
+    if (vInp != null) {
+      vInp.value = ((firstXy.y + 1.0) * 50.0).clamp(0.0, 100.0);
+    }
+  }
+
   void _syncStateMachine(
     rive.File file,
     VectorAnimationController sync,
     String? compName,
-    String? smName,
   ) {
     final bool resetRequested = sync.resetSequence != _lastResetSeq;
-    final bool hasNativeAxis = _smHasNativeAxisSliders(_sm);
     final bool wantJoyFile =
-        sync.isJoystickUserControlled && _joyFile != null && !hasNativeAxis;
+        sync.isJoystickUserControlled &&
+        _joyFile != null &&
+        !_smHasNativeAxisSliders(_sm);
     final bool needsRebuild =
         !_inStateMachine ||
         resetRequested ||
@@ -4690,137 +4810,30 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
         _activeSmIndex != sync.activeStateMachineIndex;
 
     if (needsRebuild) {
-      _enqueueSceneDispose();
-      final rive.File activeFile = wantJoyFile ? _joyFile! : file;
-      final rive.Artboard ab = _instantiateArtboard(activeFile, compName);
-      rive.StateMachine? sm;
-      if (smName != null && smName.isNotEmpty) {
-        sm = ab.stateMachine(smName);
-      }
-      sm ??= ab.defaultStateMachine();
-      if (sm == null && ab.stateMachineCount() > 0) {
-        sm = ab.stateMachineAt(0);
-      }
-      final rive.ViewModelInstance? vmi = bindDefaultViewModel(
-        activeFile,
-        ab,
-        sm: sm,
-      );
-      _artboard = ab;
-      _sm = sm;
-      _vmi = vmi;
-      _painter.stateMachine = sm;
-      _painter.viewModelInstance = vmi;
-      _activeCompName = compName;
-      _activeSmIndex = sync.activeStateMachineIndex;
-      _inStateMachine = true;
-      _usingJoyFile = wantJoyFile;
-      _lastResetSeq = sync.resetSequence;
-      _lastAdvanceSeq = sync.advanceSequence;
-      if (resetRequested) {
-        _lastTriggerSeq = sync.triggerSequence;
-      }
-      _vmRevision++;
-      _schedulePublishVm();
+      _rebuildStateMachineScene(file, sync, wantJoyFile);
     }
 
     final rive.StateMachine? sm = _sm;
     final rive.Artboard? ab = _artboard;
-    final rive.ViewModelInstance? vmi = _vmi;
-    final StateMachineData? smData = sync.evaluator?.stateMachine?.machine;
-    final VectorAnimationData? vanimData = sync.animation?.data;
-    final Map<String, ({double x, double y})> activeJoysticks =
-        <String, ({double x, double y})>{};
-
-    if (sm != null && smData != null && vanimData != null) {
-      for (int inpIdx = 0; inpIdx < smData.inputs.length; inpIdx++) {
-        final StateMachineInputData inp = smData.inputs[inpIdx];
-        final String? name = vanimData.stringAt(inp.nameId);
-        if (name == null) continue;
-        switch (inp.kind) {
-          case StateMachineInputKind.boolean:
-            final bool? v = sync.getBoolInput(name);
-            if (v != null) {
-              // ignore: deprecated_member_use
-              final rive.BooleanInput? smi = sm.boolean(name);
-              if (smi != null) {
-                if (smi.value != v) smi.value = v;
-              } else {
-                final rive.ViewModelInstanceBoolean? vmProp =
-                    findViewModelBoolean(vmi, name);
-                if (vmProp != null && vmProp.value != v) {
-                  vmProp.value = v;
-                }
-              }
-            }
-          case StateMachineInputKind.number:
-            final double? v = sync.getNumberInput(name);
-            if (v != null) {
-              // ignore: deprecated_member_use
-              final rive.NumberInput? smi = sm.number(name);
-              if (smi != null) {
-                if ((smi.value - v).abs() > 1e-5) smi.value = v;
-              } else {
-                final rive.ViewModelInstanceNumber? vmProp =
-                    findViewModelNumber(vmi, name);
-                if (vmProp != null) {
-                  if ((vmProp.value - v).abs() > 1e-5) vmProp.value = v;
-                } else if (name.endsWith('_x') || name.endsWith('_y')) {
-                  final String base = name.substring(0, name.length - 2);
-                  final ({double x, double y}) cur =
-                      activeJoysticks[base] ?? (x: 0.0, y: 0.0);
-                  activeJoysticks[base] = name.endsWith('_x')
-                      ? (x: v, y: cur.y)
-                      : (x: cur.x, y: v);
-                }
-              }
-            }
-          case StateMachineInputKind.trigger:
-            break;
-        }
-      }
-      if (sync.triggerSequence != _lastTriggerSeq) {
-        _lastTriggerSeq = sync.triggerSequence;
-        final String? fired = sync.lastFiredTrigger;
-        if (fired != null) {
-          // ignore: deprecated_member_use
-          final rive.TriggerInput? trig = sm.trigger(fired);
-          if (trig != null) {
-            trig.fire();
-          } else {
-            findViewModelTrigger(vmi, fired)?.trigger();
-          }
-        }
-      }
-    }
+    final Map<String, ({double x, double y})> activeJoysticks = sm != null
+        ? _syncStateMachineInputs(sm, sync)
+        : const <String, ({double x, double y})>{};
 
     if (sm != null &&
         sync.isJoystickUserControlled &&
         activeJoysticks.isNotEmpty &&
         _smHasNativeAxisSliders(sm)) {
-      final ({double x, double y}) firstXy = activeJoysticks.values.first;
-      // ignore: deprecated_member_use
-      final rive.NumberInput? hInp = sm.number('Horizontal');
-      // ignore: deprecated_member_use
-      final rive.NumberInput? vInp = sm.number('Vertical');
-      if (hInp != null) {
-        hInp.value = ((firstXy.x + 1.0) * 50.0).clamp(0.0, 100.0);
-      }
-      if (vInp != null) {
-        vInp.value = ((firstXy.y + 1.0) * 50.0).clamp(0.0, 100.0);
-      }
+      _applyNativeAxisJoysticks(sm, activeJoysticks);
     }
 
     double dt = 0.0;
     if (sync.advanceSequence != _lastAdvanceSeq) {
       _lastAdvanceSeq = sync.advanceSequence;
-      if (sync.isPlaying) {
-        dt = sync.lastAdvanceDt.clamp(0.0, 0.1);
-      }
+      if (sync.isPlaying) dt = sync.lastAdvanceDt.clamp(0.0, 0.1);
     }
     if (sm != null) {
       sm.advanceAndApply(dt);
-      vmi?.handleCallbacks();
+      _vmi?.handleCallbacks();
     } else if (ab != null) {
       advanceCanonicalArtboard(ab, dt);
     }
@@ -4831,39 +4844,103 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
         activeJoysticks.isNotEmpty) {
       int jIdx = 0;
       for (final ({double x, double y}) xy in activeJoysticks.values) {
-        setCanonicalJoystickPosition(ab, jIdx, xy.x, xy.y);
-        jIdx++;
+        setCanonicalJoystickPosition(ab, jIdx++, xy.x, xy.y);
       }
     }
     _painter.markDirty();
   }
 
+  rive.Artboard _syncTimelineMode(
+    rive.File file,
+    VectorAnimationController sync,
+    String? compName,
+  ) {
+    final String? clipName = _nameAt(
+      sync.animationNames,
+      sync.activeAnimationIndex,
+    );
+    final double progress = sync.progress.clamp(0.0, 1.0);
+    final bool switchedOutOfSm = _inStateMachine;
+    if (switchedOutOfSm) {
+      _inStateMachine = false;
+      _usingJoyFile = false;
+      _painter.stateMachine = null;
+      _painter.viewModelInstance = null;
+      _schedulePublishVm();
+    }
+    // Re-instantiate cleanly when switching artboard/clip, leaving SM, or
+    // scrubbing backwards/looping so non-keyed Rive properties stay exact.
+    final bool rebuiltTimeline =
+        _artboard == null ||
+        switchedOutOfSm ||
+        _activeCompName != compName ||
+        _activeClipName != clipName ||
+        progress < _lastProgress - 1e-4;
+    if (rebuiltTimeline) {
+      _enqueueSceneDispose();
+      final rive.Artboard ab = _instantiateArtboard(file, compName);
+      _artboard = ab;
+      _vmi = bindDefaultViewModel(file, ab);
+      _linearAnim = _findLinearAnim(ab, clipName, sync.activeAnimationIndex);
+      _activeCompName = compName;
+      _activeClipName = clipName;
+      _lastTimelineTime = 0.0;
+    }
+    _lastProgress = progress;
+    final rive.Artboard ab = _artboard!;
+    final rive.Animation? anim = _linearAnim;
+    final double targetTime = anim != null ? anim.duration * progress : 0.0;
+    final double advanceDt = _computeTimelineAdvanceDt(
+      sync,
+      rebuiltTimeline,
+      targetTime,
+    );
+    _lastAdvanceSeq = sync.advanceSequence;
+    _lastTimelineTime = targetTime;
+    if (anim != null) {
+      anim.time = targetTime;
+      anim.apply(mix: 1.0);
+    }
+    // Advance nested state machines/artboards smoothly even when the
+    // linear timeline itself has 0 tracks (e.g. `Rewards: Main`).
+    if (advanceDt > 0.05) {
+      final int steps = (advanceDt / (1.0 / 60.0)).ceil().clamp(1, 30);
+      final double stepDt = advanceDt / steps;
+      for (int s = 0; s < steps; s++) {
+        advanceCanonicalArtboard(ab, stepDt);
+      }
+    } else {
+      advanceCanonicalArtboard(ab, advanceDt);
+    }
+    _vmi?.handleCallbacks();
+    _painter.markDirty();
+    return ab;
+  }
+
+  double _computeTimelineAdvanceDt(
+    VectorAnimationController sync,
+    bool rebuiltTimeline,
+    double targetTime,
+  ) {
+    if (rebuiltTimeline && targetTime > 1e-4) return targetTime;
+    if (targetTime >= _lastTimelineTime) {
+      return (targetTime - _lastTimelineTime).clamp(0.0, 0.25);
+    }
+    if (sync.advanceSequence != _lastAdvanceSeq && sync.isPlaying) {
+      return sync.lastAdvanceDt.clamp(0.0, 0.1);
+    }
+    return 0.0;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_error != null) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ),
-      );
+      return _buildPreviewErrorBox(context, widget.size, _error!);
     }
     final VectorAnimationController? sync = widget.syncController;
     final rive.File? file = _file;
     if (file == null || _artboard == null) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return _buildPreviewLoadingBox(widget.size);
     }
     if (sync == null) {
       return SizedBox(
@@ -4875,101 +4952,18 @@ class _CanonicalRivePreviewState extends State<_CanonicalRivePreview> {
     return ListenableBuilder(
       listenable: sync,
       builder: (BuildContext context, _) {
-        final List<String> compNames = sync.compositionNames;
-        final String? compName =
-            sync.activeCompositionIndex >= 0 &&
-                sync.activeCompositionIndex < compNames.length
-            ? compNames[sync.activeCompositionIndex]
-            : null;
+        final String? compName = _nameAt(
+          sync.compositionNames,
+          sync.activeCompositionIndex,
+        );
 
+        final rive.Artboard ab;
         if (sync.isStateMachineActive) {
-          final List<String> smNames = sync.stateMachineNames;
-          final String? smName =
-              sync.activeStateMachineIndex >= 0 &&
-                  sync.activeStateMachineIndex < smNames.length
-              ? smNames[sync.activeStateMachineIndex]
-              : null;
-          _syncStateMachine(file, sync, compName, smName);
-          return SizedBox(
-            width: widget.size,
-            height: widget.size,
-            child: rive.RiveArtboardWidget(
-              artboard: _artboard!,
-              painter: _painter,
-            ),
-          );
-        }
-
-        // Timeline mode
-        final List<String> clipNames = sync.animationNames;
-        final String? clipName =
-            sync.activeAnimationIndex >= 0 &&
-                sync.activeAnimationIndex < clipNames.length
-            ? clipNames[sync.activeAnimationIndex]
-            : null;
-        final double progress = sync.progress.clamp(0.0, 1.0);
-        final bool switchedOutOfSm = _inStateMachine;
-        final bool changedTarget =
-            _activeCompName != compName || _activeClipName != clipName;
-        if (switchedOutOfSm) {
-          _inStateMachine = false;
-          _usingJoyFile = false;
-          _painter.stateMachine = null;
-          _painter.viewModelInstance = null;
-          _schedulePublishVm();
-        }
-        // Re-instantiate cleanly when switching artboard/clip, leaving SM, or
-        // scrubbing backwards/looping so non-keyed Rive properties stay exact.
-        final bool rebuiltTimeline =
-            _artboard == null ||
-            switchedOutOfSm ||
-            changedTarget ||
-            progress < _lastProgress - 1e-4;
-        if (rebuiltTimeline) {
-          _enqueueSceneDispose();
-          final rive.Artboard ab = _instantiateArtboard(file, compName);
-          _artboard = ab;
-          _vmi = bindDefaultViewModel(file, ab);
-          _linearAnim = _findLinearAnim(
-            ab,
-            clipName,
-            sync.activeAnimationIndex,
-          );
-          _activeCompName = compName;
-          _activeClipName = clipName;
-          _lastTimelineTime = 0.0;
-        }
-        _lastProgress = progress;
-        final rive.Artboard ab = _artboard!;
-        final rive.Animation? anim = _linearAnim;
-        final double targetTime = anim != null ? anim.duration * progress : 0.0;
-        double advanceDt = 0.0;
-        if (rebuiltTimeline && targetTime > 1e-4) {
-          advanceDt = targetTime;
-        } else if (targetTime >= _lastTimelineTime) {
-          advanceDt = (targetTime - _lastTimelineTime).clamp(0.0, 0.25);
-        } else if (sync.advanceSequence != _lastAdvanceSeq && sync.isPlaying) {
-          advanceDt = sync.lastAdvanceDt.clamp(0.0, 0.1);
-        }
-        _lastAdvanceSeq = sync.advanceSequence;
-        _lastTimelineTime = targetTime;
-        if (anim != null) {
-          anim.time = targetTime;
-          anim.apply(mix: 1.0);
-        }
-        // Advance nested state machines/artboards smoothly even when the
-        // linear timeline itself has 0 tracks (e.g. `Rewards: Main`).
-        if (advanceDt > 0.05) {
-          int steps = (advanceDt / (1.0 / 60.0)).ceil().clamp(1, 30);
-          final double stepDt = advanceDt / steps;
-          for (int s = 0; s < steps; s++) {
-            advanceCanonicalArtboard(ab, stepDt);
-          }
+          _syncStateMachine(file, sync, compName);
+          ab = _artboard!;
         } else {
-          advanceCanonicalArtboard(ab, advanceDt);
+          ab = _syncTimelineMode(file, sync, compName);
         }
-        _vmi?.handleCallbacks();
-        _painter.markDirty();
         return SizedBox(
           width: widget.size,
           height: widget.size,
@@ -5048,15 +5042,12 @@ class _CanonicalSvgaPreviewState extends State<_CanonicalSvgaPreview>
   ) {
     final Set<String> hidden = sync.hiddenNodeNames;
     final Map<String, ui.Image> images = sync.imageOverrides;
-    final bool sameHidden =
-        hidden.length == _appliedHidden.length &&
-        hidden.every(_appliedHidden.contains);
     final bool sameImages =
         images.length == _appliedImages.length &&
         images.entries.every(
           (MapEntry<String, ui.Image> e) => _appliedImages[e.key] == e.value,
         );
-    if (sameHidden && sameImages) return;
+    if (_sameStringSet(hidden, _appliedHidden) && sameImages) return;
 
     movie.dynamicItem.reset();
     for (final String k in hidden) {
@@ -5098,20 +5089,7 @@ class _CanonicalSvgaPreviewState extends State<_CanonicalSvgaPreview>
   @override
   Widget build(BuildContext context) {
     if (_error != null) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ),
-      );
+      return _buildPreviewErrorBox(context, widget.size, _error!);
     }
     if (widget.syncController == null) {
       return SizedBox(
@@ -5122,11 +5100,7 @@ class _CanonicalSvgaPreviewState extends State<_CanonicalSvgaPreview>
     }
     final SVGAAnimationController? svga = _svgaController;
     if (svga == null || svga.videoItem == null) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return _buildPreviewLoadingBox(widget.size);
     }
     return SizedBox(
       width: widget.size,
@@ -5238,11 +5212,7 @@ class _CanonicalVgSvgPreviewState extends State<_CanonicalVgSvgPreview>
   Widget build(BuildContext context) {
     final List<PictureInfo>? frames = _frames;
     if (frames == null || frames.isEmpty) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return _buildPreviewLoadingBox(widget.size);
     }
     final VectorAnimationController? sync = widget.syncController;
     if (sync != null) {

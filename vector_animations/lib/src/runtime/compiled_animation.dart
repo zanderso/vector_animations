@@ -201,57 +201,22 @@ final class CompiledAnimation {
     // fonts pay zero zlib inflation cost).
     if (data.fonts.isNotEmpty) {
       await Future.wait<void>(
-        List<Future<void>>.generate(data.fonts.length, (int i) async {
-          final FontAssetData font = data.fonts[i];
-          final String? family = data.stringAt(font.nameId);
-          final Uint8List sigBytes = font.signatureBytes;
-          if (family == null || family.isEmpty || sigBytes.isEmpty) return;
-          final int sig = _computeFontSignature(
-            family,
-            font.isCompressed,
-            sigBytes,
-          );
-          if (!_loadedFontSignatures.add(sig)) return;
-          try {
-            await ui.loadFontFromList(font.bytes, fontFamily: family);
-          } catch (_) {
-            _loadedFontSignatures.remove(sig);
-          }
-        }),
+        List<Future<void>>.generate(
+          data.fonts.length,
+          (int i) => _registerEmbeddedFont(data, data.fonts[i]),
+        ),
       );
     }
 
     // Decode embedded images concurrently
-    final List<ui.Image?> decodedImages =
-        List<ui.Image?>.filled(data.images.length, null);
-    if (data.images.isNotEmpty) {
-      await Future.wait<void>(
-        List<Future<void>>.generate(data.images.length, (int i) async {
-          final ImageAssetData img = data.images[i];
-          try {
-            if (img.format == CodecImageFormat.rgba8888) {
-              final Completer<ui.Image> c = Completer<ui.Image>();
-              ui.decodeImageFromPixels(
-                img.bytes,
-                img.width,
-                img.height,
-                ui.PixelFormat.rgba8888,
-                c.complete,
-              );
-              decodedImages[i] = await c.future;
-            } else {
-              final ui.Codec imgCodec =
-                  await ui.instantiateImageCodec(img.bytes);
-              final ui.FrameInfo fi = await imgCodec.getNextFrame();
-              decodedImages[i] = fi.image;
-              imgCodec.dispose();
-            }
-          } catch (_) {
-            // Keep null on invalid embedded image bytes
-          }
-        }),
-      );
-    }
+    final List<ui.Image?> decodedImages = data.images.isEmpty
+        ? <ui.Image?>[]
+        : await Future.wait<ui.Image?>(
+            List<Future<ui.Image?>>.generate(
+              data.images.length,
+              (int i) => _decodeEmbeddedImage(data.images[i]),
+            ),
+          );
 
     // Load custom GLSL fragment shaders only when the asset uses them
     ui.FragmentProgram? lumaProg;
@@ -286,6 +251,49 @@ final class CompiledAnimation {
     );
   }
 
+  static Future<void> _registerEmbeddedFont(
+    VectorAnimationData data,
+    FontAssetData font,
+  ) async {
+    final String? family = data.stringAt(font.nameId);
+    final Uint8List sigBytes = font.signatureBytes;
+    if (family == null || family.isEmpty || sigBytes.isEmpty) return;
+    final int sig = _computeFontSignature(
+      family,
+      font.isCompressed,
+      sigBytes,
+    );
+    if (!_loadedFontSignatures.add(sig)) return;
+    try {
+      await ui.loadFontFromList(font.bytes, fontFamily: family);
+    } catch (_) {
+      _loadedFontSignatures.remove(sig);
+    }
+  }
+
+  static Future<ui.Image?> _decodeEmbeddedImage(ImageAssetData img) async {
+    try {
+      if (img.format == CodecImageFormat.rgba8888) {
+        final Completer<ui.Image> c = Completer<ui.Image>();
+        ui.decodeImageFromPixels(
+          img.bytes,
+          img.width,
+          img.height,
+          ui.PixelFormat.rgba8888,
+          c.complete,
+        );
+        return await c.future;
+      }
+      final ui.Codec imgCodec = await ui.instantiateImageCodec(img.bytes);
+      final ui.FrameInfo fi = await imgCodec.getNextFrame();
+      imgCodec.dispose();
+      return fi.image;
+    } catch (_) {
+      // Keep null on invalid embedded image bytes
+      return null;
+    }
+  }
+
   static Future<ui.FragmentProgram?> _tryLoadProgram(String assetKey) async {
     try {
       return await ui.FragmentProgram.fromAsset(assetKey);
@@ -294,14 +302,7 @@ final class CompiledAnimation {
     }
   }
 
-  static CompiledAnimation _buildSync(
-    VectorAnimationData data, {
-    List<ui.Image?>? decodedImages,
-    ui.FragmentProgram? luminanceMatteProgram,
-    ui.FragmentProgram? tintEffectProgram,
-    CustomShaderResolver? customShaderResolver,
-  }) {
-    // Identify animated geometries so static geometries are cached once
+  static Set<int> _collectAnimatedGeometries(VectorAnimationData data) {
     final Set<int> animatedGeoms = <int>{};
     for (final AnimationClipData clip in data.animations) {
       for (final TrackData t in clip.tracks) {
@@ -323,7 +324,80 @@ final class CompiledAnimation {
         animatedGeoms.add(lf.rectGeometryIndex);
       }
     }
+    return animatedGeoms;
+  }
 
+  static ({
+    List<List<List<int>>> childrenByComp,
+    List<List<int>> rootNodesByComp,
+  }) _buildCompositionTrees(VectorAnimationData data) {
+    final List<List<List<int>>> childrenByComp = <List<List<int>>>[];
+    final List<List<int>> rootNodesByComp = <List<int>>[];
+    for (final CompositionData comp in data.compositions) {
+      final List<List<int>> children =
+          List<List<int>>.generate(comp.nodes.length, (_) => <int>[]);
+      final List<int> roots = <int>[];
+      for (int i = 0; i < comp.nodes.length; i++) {
+        final int p = comp.nodes[i].parentIndex;
+        if (p >= 0 && p < comp.nodes.length) {
+          children[p].add(i);
+        } else {
+          roots.add(i);
+        }
+      }
+      childrenByComp.add(children);
+      rootNodesByComp.add(roots);
+    }
+    return (childrenByComp: childrenByComp, rootNodesByComp: rootNodesByComp);
+  }
+
+  static _EmbeddedFontMetadata _collectEmbeddedFontMetadata(
+    VectorAnimationData data,
+  ) {
+    final Map<String, double> ascentByFamily = <String, double>{};
+    final Map<String, double> descentByFamily = <String, double>{};
+    final Set<String> families = <String>{};
+    final Set<String> variableWght = <String>{};
+    final Map<String, int> signatures = <String, int>{};
+    for (final FontAssetData fa in data.fonts) {
+      final String? fam = data.stringAt(fa.nameId);
+      if (fam == null || fam.isEmpty) continue;
+      families.add(fam);
+      final Uint8List sigBytes = fa.signatureBytes;
+      if (sigBytes.isNotEmpty) {
+        signatures[fam] = _computeFontSignature(fam, fa.isCompressed, sigBytes);
+      }
+      final ({double? ascent, double? descent}) metrics =
+          _parseTtfVerticalMetrics(fa.bytes);
+      final double? ascRatio = fa.ascentRatio ?? metrics.ascent;
+      if (ascRatio != null && ascRatio > 0.0 && ascRatio < 2.5) {
+        ascentByFamily[fam] = ascRatio;
+      }
+      final double? descRatio = metrics.descent;
+      if (descRatio != null && descRatio > 0.0 && descRatio < 2.5) {
+        descentByFamily[fam] = descRatio;
+      }
+      if (fa.isVariableWght ?? _hasTtfVariableWght(fa.bytes)) {
+        variableWght.add(fam);
+      }
+    }
+    return _EmbeddedFontMetadata(
+      ascentRatioByFamily: ascentByFamily,
+      descentRatioByFamily: descentByFamily,
+      embeddedFamilies: families,
+      variableWghtFamilies: variableWght,
+      signatureByFamily: signatures,
+    );
+  }
+
+  static CompiledAnimation _buildSync(
+    VectorAnimationData data, {
+    List<ui.Image?>? decodedImages,
+    ui.FragmentProgram? luminanceMatteProgram,
+    ui.FragmentProgram? tintEffectProgram,
+    CustomShaderResolver? customShaderResolver,
+  }) {
+    final Set<int> animatedGeoms = _collectAnimatedGeometries(data);
     final List<ui.Path?> staticPaths = List<ui.Path?>.generate(
       data.geometries.length,
       (int i) {
@@ -348,56 +422,11 @@ final class CompiledAnimation {
 
     final List<ui.Image?> resolvedImages =
         decodedImages ?? List<ui.Image?>.filled(data.images.length, null);
-
-    // Precompute tree adjacency lists for O(N) zero-allocation traversal
-    final List<List<List<int>>> childrenByComp = <List<List<int>>>[];
-    final List<List<int>> rootNodesByComp = <List<int>>[];
-    for (final CompositionData comp in data.compositions) {
-      final List<List<int>> children =
-          List<List<int>>.generate(comp.nodes.length, (_) => <int>[]);
-      final List<int> roots = <int>[];
-      for (int i = 0; i < comp.nodes.length; i++) {
-        final int p = comp.nodes[i].parentIndex;
-        if (p >= 0 && p < comp.nodes.length) {
-          children[p].add(i);
-        } else {
-          roots.add(i);
-        }
-      }
-      childrenByComp.add(children);
-      rootNodesByComp.add(roots);
-    }
-
-    final Map<String, double> fontAscentRatioByFamily = <String, double>{};
-    final Map<String, double> fontDescentRatioByFamily = <String, double>{};
-    final Set<String> embeddedFontFamilies = <String>{};
-    final Set<String> variableWghtFontFamilies = <String>{};
-    final Map<String, int> embeddedFontSignatureByFamily = <String, int>{};
-    for (final FontAssetData fa in data.fonts) {
-      final String? fam = data.stringAt(fa.nameId);
-      if (fam == null || fam.isEmpty) continue;
-      embeddedFontFamilies.add(fam);
-      final Uint8List sigBytes = fa.signatureBytes;
-      if (sigBytes.isNotEmpty) {
-        embeddedFontSignatureByFamily[fam] = _computeFontSignature(
-          fam,
-          fa.isCompressed,
-          sigBytes,
-        );
-      }
-      final double? ratio = fa.ascentRatio ?? _parseTtfAscentRatio(fa.bytes);
-      if (ratio != null && ratio > 0.0 && ratio < 2.5) {
-        fontAscentRatioByFamily[fam] = ratio;
-      }
-      final double? descRatio = _parseTtfDescentRatio(fa.bytes);
-      if (descRatio != null && descRatio > 0.0 && descRatio < 2.5) {
-        fontDescentRatioByFamily[fam] = descRatio;
-      }
-      final bool isVar = fa.isVariableWght ?? _hasTtfVariableWght(fa.bytes);
-      if (isVar) {
-        variableWghtFontFamilies.add(fam);
-      }
-    }
+    final (
+      :List<List<List<int>>> childrenByComp,
+      :List<List<int>> rootNodesByComp,
+    ) = _buildCompositionTrees(data);
+    final _EmbeddedFontMetadata fontMeta = _collectEmbeddedFontMetadata(data);
 
     return CompiledAnimation._(
       data: data,
@@ -406,36 +435,54 @@ final class CompiledAnimation {
       decodedImages: resolvedImages,
       childrenByComp: childrenByComp,
       rootNodesByComp: rootNodesByComp,
-      fontAscentRatioByFamily: fontAscentRatioByFamily,
-      fontDescentRatioByFamily: fontDescentRatioByFamily,
-      embeddedFontFamilies: embeddedFontFamilies,
-      variableWghtFontFamilies: variableWghtFontFamilies,
-      embeddedFontSignatureByFamily: embeddedFontSignatureByFamily,
+      fontAscentRatioByFamily: fontMeta.ascentRatioByFamily,
+      fontDescentRatioByFamily: fontMeta.descentRatioByFamily,
+      embeddedFontFamilies: fontMeta.embeddedFamilies,
+      variableWghtFontFamilies: fontMeta.variableWghtFamilies,
+      embeddedFontSignatureByFamily: fontMeta.signatureByFamily,
       luminanceMatteProgram: luminanceMatteProgram,
       tintEffectProgram: tintEffectProgram,
       customShaderResolver: customShaderResolver,
     );
   }
 
-  static bool _hasTtfVariableWght(Uint8List bytes) {
-    if (bytes.length < 12) return false;
+  static _TtfTables? _parseTtfTables(Uint8List bytes) {
+    if (bytes.length < 12) return null;
     final ByteData bd = ByteData.sublistView(bytes);
     final int numTables = bd.getUint16(4);
-    if (12 + numTables * 16 > bytes.length) return false;
-    int fvarOff = -1;
+    if (12 + numTables * 16 > bytes.length) return null;
+    int head = -1;
+    int hhea = -1;
+    int os2 = -1;
+    int fvar = -1;
     for (int i = 0; i < numTables; i++) {
       final int rec = 12 + i * 16;
-      if (bd.getUint32(rec) == 0x66766172) {
-        fvarOff = bd.getUint32(rec + 8);
-        break;
+      final int off = bd.getUint32(rec + 8);
+      switch (bd.getUint32(rec)) {
+        case 0x68656164:
+          head = off; // 'head'
+        case 0x68686561:
+          hhea = off; // 'hhea'
+        case 0x4F532F32:
+          os2 = off; // 'OS/2'
+        case 0x66766172:
+          fvar = off; // 'fvar'
       }
     }
-    if (fvarOff < 0 || fvarOff + 16 > bytes.length) return false;
-    final int axesOffset = bd.getUint16(fvarOff + 4);
-    final int axisCount = bd.getUint16(fvarOff + 8);
-    final int axisSize = bd.getUint16(fvarOff + 10);
+    return _TtfTables(bd: bd, head: head, hhea: hhea, os2: os2, fvar: fvar);
+  }
+
+  static bool _hasTtfVariableWght(Uint8List bytes) {
+    final _TtfTables? tables = _parseTtfTables(bytes);
+    if (tables == null || tables.fvar < 0 || tables.fvar + 16 > bytes.length) {
+      return false;
+    }
+    final ByteData bd = tables.bd;
+    final int axesOffset = bd.getUint16(tables.fvar + 4);
+    final int axisCount = bd.getUint16(tables.fvar + 8);
+    final int axisSize = bd.getUint16(tables.fvar + 10);
     if (axisSize < 20) return false;
-    final int start = fvarOff + axesOffset;
+    final int start = tables.fvar + axesOffset;
     for (int i = 0; i < axisCount; i++) {
       final int pos = start + i * axisSize;
       if (pos + 4 > bytes.length) break;
@@ -444,78 +491,34 @@ final class CompiledAnimation {
     return false;
   }
 
-  static double? _parseTtfAscentRatio(Uint8List bytes) {
-    if (bytes.length < 12) return null;
-    final ByteData bd = ByteData.sublistView(bytes);
-    final int numTables = bd.getUint16(4);
-    if (12 + numTables * 16 > bytes.length) return null;
-    int headOff = -1;
-    int hheaOff = -1;
-    int os2Off = -1;
-    for (int i = 0; i < numTables; i++) {
-      final int rec = 12 + i * 16;
-      final int tag = bd.getUint32(rec);
-      final int off = bd.getUint32(rec + 8);
-      if (tag == 0x68656164) {
-        headOff = off; // 'head'
-      } else if (tag == 0x68686561) {
-        hheaOff = off; // 'hhea'
-      } else if (tag == 0x4F532F32) {
-        os2Off = off; // 'OS/2'
-      }
+  static ({double? ascent, double? descent}) _parseTtfVerticalMetrics(
+    Uint8List bytes,
+  ) {
+    final _TtfTables? tables = _parseTtfTables(bytes);
+    if (tables == null || tables.head < 0 || tables.head + 20 > bytes.length) {
+      return (ascent: null, descent: null);
     }
-    if (headOff < 0 || headOff + 20 > bytes.length) return null;
-    final int upem = bd.getUint16(headOff + 18);
-    if (upem <= 0) return null;
-    if (os2Off >= 0 && os2Off + 72 <= bytes.length) {
-      final int fsSelection = bd.getUint16(os2Off + 62);
-      if ((fsSelection & 0x80) != 0) {
-        final int typoAsc = bd.getInt16(os2Off + 68);
-        if (typoAsc > 0) return typoAsc / upem;
-      }
-    }
-    if (hheaOff >= 0 && hheaOff + 6 <= bytes.length) {
-      final int hheaAsc = bd.getInt16(hheaOff + 4);
-      if (hheaAsc > 0) return hheaAsc / upem;
-    }
-    return null;
-  }
-
-  static double? _parseTtfDescentRatio(Uint8List bytes) {
-    if (bytes.length < 12) return null;
-    final ByteData bd = ByteData.sublistView(bytes);
-    final int numTables = bd.getUint16(4);
-    if (12 + numTables * 16 > bytes.length) return null;
-    int headOff = -1;
-    int hheaOff = -1;
-    int os2Off = -1;
-    for (int i = 0; i < numTables; i++) {
-      final int rec = 12 + i * 16;
-      final int tag = bd.getUint32(rec);
-      final int off = bd.getUint32(rec + 8);
-      if (tag == 0x68656164) {
-        headOff = off;
-      } else if (tag == 0x68686561) {
-        hheaOff = off;
-      } else if (tag == 0x4F532F32) {
-        os2Off = off;
-      }
-    }
-    if (headOff < 0 || headOff + 20 > bytes.length) return null;
-    final int upem = bd.getUint16(headOff + 18);
-    if (upem <= 0) return null;
-    if (os2Off >= 0 && os2Off + 72 <= bytes.length) {
-      final int fsSelection = bd.getUint16(os2Off + 62);
-      if ((fsSelection & 0x80) != 0) {
-        final int typoDesc = bd.getInt16(os2Off + 70);
-        if (typoDesc < 0) return (-typoDesc) / upem;
-      }
-    }
-    if (hheaOff >= 0 && hheaOff + 8 <= bytes.length) {
-      final int hheaDesc = bd.getInt16(hheaOff + 6);
-      if (hheaDesc < 0) return (-hheaDesc) / upem;
-    }
-    return null;
+    final ByteData bd = tables.bd;
+    final int upem = bd.getUint16(tables.head + 18);
+    if (upem <= 0) return (ascent: null, descent: null);
+    final bool useOs2 = tables.os2 >= 0 &&
+        tables.os2 + 72 <= bytes.length &&
+        (bd.getUint16(tables.os2 + 62) & 0x80) != 0;
+    final int os2Asc = useOs2 ? bd.getInt16(tables.os2 + 68) : 0;
+    final int os2Desc = useOs2 ? bd.getInt16(tables.os2 + 70) : 0;
+    double? ascent = os2Asc > 0 ? os2Asc / upem : null;
+    double? descent = os2Desc < 0 ? (-os2Desc) / upem : null;
+    final int hheaAsc =
+        ascent == null && tables.hhea >= 0 && tables.hhea + 6 <= bytes.length
+            ? bd.getInt16(tables.hhea + 4)
+            : 0;
+    if (hheaAsc > 0) ascent = hheaAsc / upem;
+    final int hheaDesc =
+        descent == null && tables.hhea >= 0 && tables.hhea + 8 <= bytes.length
+            ? bd.getInt16(tables.hhea + 6)
+            : 0;
+    if (hheaDesc < 0) descent = (-hheaDesc) / upem;
+    return (ascent: ascent, descent: descent);
   }
 
   /// Resolves [ui.FontWeight] and variable `wght` [ui.FontVariation] matching
@@ -566,6 +569,157 @@ final class CompiledAnimation {
     return out;
   }
 
+  ui.ParagraphBuilder _createParagraphBuilder(TextConfigData tc, bool hasBox) {
+    final ui.TextAlign align = switch (tc.textAlign) {
+      1 => ui.TextAlign.center,
+      2 => ui.TextAlign.right,
+      _ => ui.TextAlign.left,
+    };
+    return ui.ParagraphBuilder(
+      ui.ParagraphStyle(
+        textAlign: hasBox ? align : ui.TextAlign.left,
+        fontSize: tc.fontSize,
+      ),
+    );
+  }
+
+  ui.Paragraph? _buildRunsParagraph(
+    TextConfigData tc,
+    Map<(int, int), String> textRunOverrides,
+    int textConfigId,
+    double? wrapWidth,
+  ) {
+    final bool hasBox = wrapWidth != null && wrapWidth > 0.0;
+    final ui.ParagraphBuilder pb = _createParagraphBuilder(tc, hasBox);
+    final double? runLineHeight =
+        tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
+            ? tc.lineHeight
+            : null;
+    final bool isRive = tc.baselineMode == 1;
+    bool hasAnyText = false;
+    for (int ri = 0; ri < tc.runs.length; ri++) {
+      final TextRunData r = tc.runs[ri];
+      final String runText =
+          textRunOverrides[(textConfigId, ri)] ?? data.stringAt(r.textId) ?? '';
+      if (runText.isEmpty) continue;
+      hasAnyText = true;
+      final String? rFamily = data.stringAt(
+        r.fontFamilyId != kNoResourceId ? r.fontFamilyId : tc.fontFamilyId,
+      );
+      final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
+          resolveFontWeight(rFamily, r.fontWeight);
+      pb
+        ..pushStyle(
+          ui.TextStyle(
+            fontSize: r.fontSize,
+            fontFamily: rFamily,
+            fontWeight: rWeight,
+            fontVariations: rVars,
+            fontStyle: r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+            letterSpacing: r.letterSpacing,
+            height: runLineHeight,
+          ),
+        )
+        ..addText(
+          prepareRiveText(
+            runText,
+            isRive: isRive,
+            hasBox: hasBox,
+            textAlign: tc.textAlign,
+            isLastRun: ri == tc.runs.length - 1,
+          ),
+        )
+        ..pop();
+    }
+    if (!hasAnyText) return null;
+    final double layoutWidth = hasBox ? wrapWidth : double.infinity;
+    return pb.build()..layout(ui.ParagraphConstraints(width: layoutWidth));
+  }
+
+  ui.Paragraph? _buildSingleTextParagraph(
+    TextConfigData tc,
+    String? overrideText,
+    double? wrapWidth,
+  ) {
+    final String text = overrideText ?? data.stringAt(tc.textId) ?? '';
+    if (text.isEmpty) return null;
+    final bool hasBox = wrapWidth != null && wrapWidth > 0.0;
+    final ui.ParagraphBuilder pb = _createParagraphBuilder(tc, hasBox);
+    final String? baseFamily = data.stringAt(tc.fontFamilyId);
+    final (ui.FontWeight? w, List<ui.FontVariation>? vars) =
+        resolveFontWeight(baseFamily, tc.fontWeight);
+    pb
+      ..pushStyle(
+        ui.TextStyle(
+          fontSize: tc.fontSize,
+          fontFamily: baseFamily,
+          fontWeight: w,
+          fontVariations: vars,
+          fontStyle: tc.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
+          letterSpacing: tc.letterSpacing,
+          height: hasBox && tc.lineHeight > 0.0 ? tc.lineHeight : null,
+        ),
+      )
+      ..addText(
+        prepareRiveText(
+          text,
+          isRive: tc.baselineMode == 1,
+          hasBox: hasBox,
+          textAlign: tc.textAlign,
+        ),
+      )
+      ..pop();
+    final double layoutWidth = hasBox ? wrapWidth : double.infinity;
+    return pb.build()..layout(ui.ParagraphConstraints(width: layoutWidth));
+  }
+
+  double _measureRiveLineHeight(
+    TextConfigData tc,
+    String? baseFamily,
+    List<ui.LineMetrics> metrics,
+  ) {
+    final int lineCount = math.max(1, metrics.length);
+    final double lhPx = tc.lineHeight * tc.fontSize;
+    final double? ascR =
+        baseFamily != null ? fontAscentRatioByFamily[baseFamily] : null;
+    final double? descR =
+        baseFamily != null ? fontDescentRatioByFamily[baseFamily] : null;
+    if (ascR != null && descR != null && ascR + descR > 1e-6) {
+      final double rawAsc = ascR * tc.fontSize;
+      final double baseline0 = rawAsc > lhPx ? lhPx : rawAsc;
+      return baseline0 +
+          (lineCount - 1) * lhPx +
+          lhPx * (descR / (ascR + descR));
+    }
+    if (metrics.isEmpty) return lineCount * lhPx;
+    final ui.LineMetrics first = metrics.first;
+    final ui.LineMetrics last = metrics.last;
+    final double rawSpan = last.unscaledAscent + last.descent;
+    final double effDesc =
+        rawSpan > 1e-3 ? lhPx * (last.descent / rawSpan) : last.descent;
+    final double baseline0 =
+        first.unscaledAscent > lhPx ? lhPx : first.unscaledAscent;
+    return baseline0 + (lineCount - 1) * lhPx + effDesc;
+  }
+
+  double _measureStandardHeight(
+    TextConfigData tc,
+    List<ui.LineMetrics> metrics,
+    double fallbackHeight,
+  ) {
+    if (metrics.isEmpty) return fallbackHeight;
+    final String? baseFamily = data.stringAt(tc.fontFamilyId);
+    final ui.LineMetrics first = metrics.first;
+    final ui.LineMetrics last = metrics.last;
+    final double? ascR =
+        baseFamily != null ? fontAscentRatioByFamily[baseFamily] : null;
+    final double targetAsc =
+        ascR != null ? ascR * tc.fontSize : first.unscaledAscent;
+    final double leadOffset =
+        tc.baselineMode == 1 ? (first.baseline - targetAsc) : 0.0;
+    return math.max(0.0, last.baseline + last.descent - leadOffset);
+  }
+
   /// Measures the live runtime `(width, height, lineCount)` of [tc] with any
   /// active [textRunOverrides] at [wrapWidth] (or unbounded when `null`),
   /// using the same `ui.Paragraph` styling and Rive line-height math as
@@ -577,135 +731,24 @@ final class CompiledAnimation {
     double? wrapWidth,
   }) {
     final bool hasBox = wrapWidth != null && wrapWidth > 0.0;
-    final double layoutWidth = hasBox ? wrapWidth : double.infinity;
-    final ui.TextAlign align = switch (tc.textAlign) {
-      1 => ui.TextAlign.center,
-      2 => ui.TextAlign.right,
-      _ => ui.TextAlign.left,
-    };
-    final ui.ParagraphBuilder pb = ui.ParagraphBuilder(
-      ui.ParagraphStyle(
-        textAlign: hasBox ? align : ui.TextAlign.left,
-        fontSize: tc.fontSize,
-      ),
-    );
-    final String? baseFamily = data.stringAt(tc.fontFamilyId);
-    bool hasAnyText = false;
-    if (tc.runs.isNotEmpty) {
-      for (int ri = 0; ri < tc.runs.length; ri++) {
-        final TextRunData r = tc.runs[ri];
-        final String runText = textRunOverrides[(textConfigId, ri)] ??
-            data.stringAt(r.textId) ??
-            '';
-        if (runText.isEmpty) continue;
-        hasAnyText = true;
-        final String? rFamily = data.stringAt(
-          r.fontFamilyId != kNoResourceId ? r.fontFamilyId : tc.fontFamilyId,
-        );
-        final (ui.FontWeight? rWeight, List<ui.FontVariation>? rVars) =
-            resolveFontWeight(rFamily, r.fontWeight);
-        pb
-          ..pushStyle(
-            ui.TextStyle(
-              fontSize: r.fontSize,
-              fontFamily: rFamily,
-              fontWeight: rWeight,
-              fontVariations: rVars,
-              fontStyle: r.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-              letterSpacing: r.letterSpacing,
-              height: tc.lineHeight > 0.0 && (hasBox || tc.baselineMode == 0)
-                  ? tc.lineHeight
-                  : null,
-            ),
-          )
-          ..addText(
-            prepareRiveText(
-              runText,
-              isRive: tc.baselineMode == 1,
-              hasBox: hasBox,
-              textAlign: tc.textAlign,
-              isLastRun: ri == tc.runs.length - 1,
-            ),
-          )
-          ..pop();
-      }
-    } else {
-      final String text =
-          textRunOverrides[(textConfigId, 0)] ?? data.stringAt(tc.textId) ?? '';
-      if (text.isNotEmpty) {
-        hasAnyText = true;
-        final (ui.FontWeight? w, List<ui.FontVariation>? vars) =
-            resolveFontWeight(baseFamily, tc.fontWeight);
-        pb
-          ..pushStyle(
-            ui.TextStyle(
-              fontSize: tc.fontSize,
-              fontFamily: baseFamily,
-              fontWeight: w,
-              fontVariations: vars,
-              fontStyle: tc.italic ? ui.FontStyle.italic : ui.FontStyle.normal,
-              letterSpacing: tc.letterSpacing,
-              height: hasBox && tc.lineHeight > 0.0 ? tc.lineHeight : null,
-            ),
-          )
-          ..addText(
-            prepareRiveText(
-              text,
-              isRive: tc.baselineMode == 1,
-              hasBox: hasBox,
-              textAlign: tc.textAlign,
-            ),
-          )
-          ..pop();
-      }
-    }
-    if (!hasAnyText) {
+    final ui.Paragraph? p = tc.runs.isNotEmpty
+        ? _buildRunsParagraph(tc, textRunOverrides, textConfigId, wrapWidth)
+        : _buildSingleTextParagraph(
+            tc,
+            textRunOverrides[(textConfigId, 0)],
+            wrapWidth,
+          );
+    if (p == null) {
       return (width: 0.0, height: 0.0, lineCount: 0);
     }
-    final ui.Paragraph p = pb.build()
-      ..layout(ui.ParagraphConstraints(width: layoutWidth));
     try {
       final List<ui.LineMetrics> metrics = p.computeLineMetrics();
       final int lineCount = math.max(1, metrics.length);
       final double measuredW = hasBox ? wrapWidth : p.maxIntrinsicWidth;
-      double measuredH;
-      if (tc.baselineMode == 1 && tc.lineHeight > 0.0) {
-        final double lhPx = tc.lineHeight * tc.fontSize;
-        final double? ascR =
-            baseFamily != null ? fontAscentRatioByFamily[baseFamily] : null;
-        final double? descR =
-            baseFamily != null ? fontDescentRatioByFamily[baseFamily] : null;
-        if (ascR != null && descR != null && ascR + descR > 1e-6) {
-          final double rawAsc = ascR * tc.fontSize;
-          final double baseline0 = rawAsc > lhPx ? lhPx : rawAsc;
-          measuredH = baseline0 +
-              (lineCount - 1) * lhPx +
-              lhPx * (descR / (ascR + descR));
-        } else if (metrics.isNotEmpty) {
-          final ui.LineMetrics first = metrics.first;
-          final ui.LineMetrics last = metrics.last;
-          final double rawSpan = last.unscaledAscent + last.descent;
-          final double effDesc =
-              rawSpan > 1e-3 ? lhPx * (last.descent / rawSpan) : last.descent;
-          final double baseline0 =
-              first.unscaledAscent > lhPx ? lhPx : first.unscaledAscent;
-          measuredH = baseline0 + (lineCount - 1) * lhPx + effDesc;
-        } else {
-          measuredH = lineCount * lhPx;
-        }
-      } else if (metrics.isNotEmpty) {
-        final ui.LineMetrics first = metrics.first;
-        final ui.LineMetrics last = metrics.last;
-        final double? ascR =
-            baseFamily != null ? fontAscentRatioByFamily[baseFamily] : null;
-        final double targetAsc =
-            ascR != null ? ascR * tc.fontSize : first.unscaledAscent;
-        final double leadOffset =
-            tc.baselineMode == 1 ? (first.baseline - targetAsc) : 0.0;
-        measuredH = math.max(0.0, last.baseline + last.descent - leadOffset);
-      } else {
-        measuredH = p.height;
-      }
+      final String? baseFamily = data.stringAt(tc.fontFamilyId);
+      final double measuredH = tc.baselineMode == 1 && tc.lineHeight > 0.0
+          ? _measureRiveLineHeight(tc, baseFamily, metrics)
+          : _measureStandardHeight(tc, metrics, p.height);
       return (width: measuredW, height: measuredH, lineCount: lineCount);
     } finally {
       p.dispose();
@@ -735,6 +778,66 @@ final class CompiledAnimation {
   }
 }
 
+final class _TtfTables {
+  const _TtfTables({
+    required this.bd,
+    required this.head,
+    required this.hhea,
+    required this.os2,
+    required this.fvar,
+  });
+
+  final ByteData bd;
+  final int head;
+  final int hhea;
+  final int os2;
+  final int fvar;
+}
+
+final class _EmbeddedFontMetadata {
+  const _EmbeddedFontMetadata({
+    required this.ascentRatioByFamily,
+    required this.descentRatioByFamily,
+    required this.embeddedFamilies,
+    required this.variableWghtFamilies,
+    required this.signatureByFamily,
+  });
+
+  final Map<String, double> ascentRatioByFamily;
+  final Map<String, double> descentRatioByFamily;
+  final Set<String> embeddedFamilies;
+  final Set<String> variableWghtFamilies;
+  final Map<String, int> signatureByFamily;
+}
+
+final class _PolystarSpec {
+  const _PolystarSpec({
+    required this.isStar,
+    required this.pts,
+    required this.cx,
+    required this.cy,
+    required this.outerR,
+    required this.innerR,
+    required this.outerRound,
+    required this.innerRound,
+    required this.rot,
+    required this.total,
+    required this.step,
+  });
+
+  final bool isStar;
+  final int pts;
+  final double cx;
+  final double cy;
+  final double outerR;
+  final double innerR;
+  final double outerRound;
+  final double innerRound;
+  final double rot;
+  final int total;
+  final double step;
+}
+
 /// Builds a `dart:ui` [ui.Path] from a [GeometryData] entry, optionally using
 /// dynamic [overrideCoords] (morph path) or [overrideParams] (animated
 /// parametric shape).
@@ -754,59 +857,11 @@ ui.Path buildPathFromGeometry(
     case GeometryKind.morphPath:
       final Uint8List? verbs = geom.verbs;
       final Float32List? coords = overrideCoords ?? geom.coordinates;
-      if (verbs == null || coords == null) return path;
-      int ci = 0;
-      for (int i = 0; i < verbs.length; i++) {
-        switch (verbs[i]) {
-          case PathVerb.moveTo:
-            if (ci + 2 <= coords.length) {
-              path.moveTo(coords[ci], coords[ci + 1]);
-            }
-            ci += 2;
-          case PathVerb.lineTo:
-            if (ci + 2 <= coords.length) {
-              path.lineTo(coords[ci], coords[ci + 1]);
-            }
-            ci += 2;
-          case PathVerb.quadTo:
-            if (ci + 4 <= coords.length) {
-              path.quadraticBezierTo(
-                coords[ci],
-                coords[ci + 1],
-                coords[ci + 2],
-                coords[ci + 3],
-              );
-            }
-            ci += 4;
-          case PathVerb.cubicTo:
-            if (ci + 6 <= coords.length) {
-              path.cubicTo(
-                coords[ci],
-                coords[ci + 1],
-                coords[ci + 2],
-                coords[ci + 3],
-                coords[ci + 4],
-                coords[ci + 5],
-              );
-            }
-            ci += 6;
-          case PathVerb.close:
-            path.close();
-        }
+      if (verbs != null && coords != null) {
+        _addVerbsToPath(path, verbs, coords);
       }
     case GeometryKind.rect:
-      final Float32List? p = overrideParams ?? geom.params;
-      if (p == null || p.length < 4) return path;
-      final double x = p[0], y = p[1], w = p[2], h = p[3];
-      final double rx = p.length > 4 ? p[4] : 0.0;
-      final double ry = p.length > 5 ? p[5] : rx;
-      if (rx > 0.0 || ry > 0.0) {
-        path.addRRect(
-          ui.RRect.fromRectXY(ui.Rect.fromLTWH(x, y, w, h), rx, ry),
-        );
-      } else {
-        path.addRect(ui.Rect.fromLTWH(x, y, w, h));
-      }
+      _addRectToPath(path, overrideParams ?? geom.params);
     case GeometryKind.ellipse:
       final Float32List? p = overrideParams ?? geom.params;
       if (p == null || p.length < 4) return path;
@@ -824,65 +879,135 @@ ui.Path buildPathFromGeometry(
         ..cubicTo(cx - rx, cy - my, cx - mx, cy - ry, cx, cy - ry)
         ..close();
     case GeometryKind.polystar:
-      final Float32List? p = overrideParams ?? geom.params;
-      if (p == null || p.length < 6) return path;
-      final bool isStar = p[0] >= 0.5;
-      final int pts = math.max(3, p[1].round());
-      final double cx = p[2], cy = p[3];
-      final double outerR = p[4], innerR = p[5];
-      final double outerRound = p.length > 6 ? p[6] : 0.0;
-      final double innerRound = p.length > 7 ? p[7] : 0.0;
-      final double rot = p.length > 8 ? p[8] : 0.0;
-      final bool hasRound =
-          outerRound.abs() > 1e-4 || (isStar && innerRound.abs() > 1e-4);
-      final int total = isStar ? pts * 2 : pts;
-      final double step = (2 * math.pi) / total;
-      if (!hasRound) {
-        for (int i = 0; i < total; i++) {
-          final double a = rot - math.pi / 2 + i * step;
-          final double r = (isStar && i.isOdd) ? innerR : outerR;
-          final double vx = cx + math.cos(a) * r;
-          final double vy = cy + math.sin(a) * r;
-          if (i == 0) {
-            path.moveTo(vx, vy);
-          } else {
-            path.lineTo(vx, vy);
-          }
-        }
-      } else {
-        final List<(double x, double y, double tx, double ty)> verts =
-            <(double, double, double, double)>[];
-        for (int i = 0; i < total; i++) {
-          final double a = rot - math.pi / 2 + i * step;
-          final bool isInner = isStar && i.isOdd;
-          final double r = isInner ? innerR : outerR;
-          final double round = isInner ? innerRound : outerRound;
-          final double vx = cx + math.cos(a) * r;
-          final double vy = cy + math.sin(a) * r;
-          final double tLen = (math.pi * r / pts) * (round / 100.0) * 0.5;
-          verts.add((vx, vy, -math.sin(a) * tLen, math.cos(a) * tLen));
-        }
-        path.moveTo(verts.first.$1, verts.first.$2);
-        for (int i = 0; i < total; i++) {
-          final (double x0, double y0, double tx0, double ty0) = verts[i];
-          final (double x1, double y1, double tx1, double ty1) =
-              verts[(i + 1) % total];
-          path.cubicTo(
-            x0 + tx0,
-            y0 + ty0,
-            x1 - tx1,
-            y1 - ty1,
-            x1,
-            y1,
-          );
-        }
-      }
-      path.close();
+      _addPolystarToPath(path, overrideParams ?? geom.params);
     case GeometryKind.uvMesh:
       // UV triangle meshes are rendered via `Canvas.drawVertices`, not `ui.Path`.
       break;
   }
   return path;
+}
+
+void _addVerbsToPath(ui.Path path, Uint8List verbs, Float32List coords) {
+  int ci = 0;
+  for (int i = 0; i < verbs.length; i++) {
+    switch (verbs[i]) {
+      case PathVerb.moveTo:
+        if (ci + 2 <= coords.length) {
+          path.moveTo(coords[ci], coords[ci + 1]);
+        }
+        ci += 2;
+      case PathVerb.lineTo:
+        if (ci + 2 <= coords.length) {
+          path.lineTo(coords[ci], coords[ci + 1]);
+        }
+        ci += 2;
+      case PathVerb.quadTo:
+        if (ci + 4 <= coords.length) {
+          path.quadraticBezierTo(
+            coords[ci],
+            coords[ci + 1],
+            coords[ci + 2],
+            coords[ci + 3],
+          );
+        }
+        ci += 4;
+      case PathVerb.cubicTo:
+        if (ci + 6 <= coords.length) {
+          path.cubicTo(
+            coords[ci],
+            coords[ci + 1],
+            coords[ci + 2],
+            coords[ci + 3],
+            coords[ci + 4],
+            coords[ci + 5],
+          );
+        }
+        ci += 6;
+      case PathVerb.close:
+        path.close();
+    }
+  }
+}
+
+void _addRectToPath(ui.Path path, Float32List? p) {
+  if (p == null || p.length < 4) return;
+  final double x = p[0], y = p[1], w = p[2], h = p[3];
+  final double rx = p.length > 4 ? p[4] : 0.0;
+  final double ry = p.length > 5 ? p[5] : rx;
+  if (rx > 0.0 || ry > 0.0) {
+    path.addRRect(
+      ui.RRect.fromRectXY(ui.Rect.fromLTWH(x, y, w, h), rx, ry),
+    );
+  } else {
+    path.addRect(ui.Rect.fromLTWH(x, y, w, h));
+  }
+}
+
+void _addPolystarToPath(ui.Path path, Float32List? p) {
+  if (p == null || p.length < 6) return;
+  final bool isStar = p[0] >= 0.5;
+  final int pts = math.max(3, p[1].round());
+  final double outerRound = p.length > 6 ? p[6] : 0.0;
+  final double innerRound = p.length > 7 ? p[7] : 0.0;
+  final double rot = p.length > 8 ? p[8] : 0.0;
+  final int total = isStar ? pts * 2 : pts;
+  final _PolystarSpec spec = _PolystarSpec(
+    isStar: isStar,
+    pts: pts,
+    cx: p[2],
+    cy: p[3],
+    outerR: p[4],
+    innerR: p[5],
+    outerRound: outerRound,
+    innerRound: innerRound,
+    rot: rot,
+    total: total,
+    step: (2 * math.pi) / total,
+  );
+  final bool hasRound =
+      outerRound.abs() > 1e-4 || (isStar && innerRound.abs() > 1e-4);
+  if (hasRound) {
+    _addRoundedPolystar(path, spec);
+  } else {
+    _addSharpPolystar(path, spec);
+  }
+  path.close();
+}
+
+void _addSharpPolystar(ui.Path path, _PolystarSpec s) {
+  for (int i = 0; i < s.total; i++) {
+    final double a = s.rot - math.pi / 2 + i * s.step;
+    final double r = (s.isStar && i.isOdd) ? s.innerR : s.outerR;
+    final double vx = s.cx + math.cos(a) * r;
+    final double vy = s.cy + math.sin(a) * r;
+    if (i == 0) {
+      path.moveTo(vx, vy);
+    } else {
+      path.lineTo(vx, vy);
+    }
+  }
+}
+
+void _addRoundedPolystar(ui.Path path, _PolystarSpec s) {
+  final List<(double x, double y, double tx, double ty)> verts =
+      <(double, double, double, double)>[];
+  for (int i = 0; i < s.total; i++) {
+    final double a = s.rot - math.pi / 2 + i * s.step;
+    final bool isInner = s.isStar && i.isOdd;
+    final double r = isInner ? s.innerR : s.outerR;
+    final double round = isInner ? s.innerRound : s.outerRound;
+    final double vx = s.cx + math.cos(a) * r;
+    final double vy = s.cy + math.sin(a) * r;
+    final double tLen = (math.pi * r / s.pts) * (round / 100.0) * 0.5;
+    verts.add((vx, vy, -math.sin(a) * tLen, math.cos(a) * tLen));
+  }
+  path.moveTo(verts.first.$1, verts.first.$2);
+  for (int i = 0; i < s.total; i++) {
+    final (double x0, double y0, double tx0, double ty0) = verts[i];
+    final (double x1, double y1, double tx1, double ty1) =
+        verts[(i + 1) % s.total];
+    path.cubicTo(x0 + tx0, y0 + ty0, x1 - tx1, y1 - ty1, x1, y1);
+  }
 }
 
 /// Builds a `dart:ui` [ui.Shader] from a [ShaderData] entry.

@@ -97,39 +97,17 @@ List<BenchmarkTarget> filterTargets(
   String? modeFilter,
   String? nameFilter,
 }) {
-  final BenchmarkMode? specificMode;
-  final bool includeAllModes;
-  if (modeFilter == null || modeFilter.isEmpty) {
-    specificMode = null;
-    includeAllModes = false;
-  } else if (modeFilter == 'all') {
-    specificMode = null;
-    includeAllModes = true;
-  } else {
-    final BenchmarkMode? parsed = BenchmarkMode.tryParse(modeFilter);
-    if (parsed == null) {
-      final String allowed = <String>[
-        'all',
-        for (final BenchmarkMode m in BenchmarkMode.values) m.cliName,
-      ].join(', ');
-      throw FormatException(
-        'Unknown mode "$modeFilter". Expected one of: $allowed.',
-      );
-    }
-    specificMode = parsed;
-    includeAllModes = false;
-  }
-
-  final List<BenchmarkTarget> modeMatched = targets.where((BenchmarkTarget t) {
-    if (specificMode != null) {
-      return t.mode == specificMode;
-    }
-    if (!includeAllModes) {
-      return t.mode == BenchmarkMode.canonical ||
-          t.mode == BenchmarkMode.vanimSize;
-    }
-    return true;
-  }).toList();
+  final List<BenchmarkTarget> modeMatched = switch (modeFilter) {
+    null || '' => targets
+        .where(
+          (BenchmarkTarget t) =>
+              t.mode == BenchmarkMode.canonical ||
+              t.mode == BenchmarkMode.vanimSize,
+        )
+        .toList(),
+    'all' => List<BenchmarkTarget>.of(targets),
+    final String raw => _filterBySpecificMode(targets, raw),
+  };
 
   if (nameFilter == null || nameFilter.isEmpty) {
     return modeMatched;
@@ -137,13 +115,29 @@ List<BenchmarkTarget> filterTargets(
 
   // Prefer an exact appDir match (e.g. `lottie_vanim_size` does not also run
   // `dotlottie_vanim_size`), falling back to substring matching.
-  final List<BenchmarkTarget> exact = modeMatched
-      .where((BenchmarkTarget t) => t.appDir == nameFilter)
-      .toList();
+  final List<BenchmarkTarget> exact =
+      modeMatched.where((BenchmarkTarget t) => t.appDir == nameFilter).toList();
   if (exact.isNotEmpty) {
     return exact;
   }
   return modeMatched
       .where((BenchmarkTarget t) => t.appDir.contains(nameFilter))
       .toList();
+}
+
+List<BenchmarkTarget> _filterBySpecificMode(
+  List<BenchmarkTarget> targets,
+  String modeFilter,
+) {
+  final BenchmarkMode? parsed = BenchmarkMode.tryParse(modeFilter);
+  if (parsed == null) {
+    final String allowed = <String>[
+      'all',
+      for (final BenchmarkMode m in BenchmarkMode.values) m.cliName,
+    ].join(', ');
+    throw FormatException(
+      'Unknown mode "$modeFilter". Expected one of: $allowed.',
+    );
+  }
+  return targets.where((BenchmarkTarget t) => t.mode == parsed).toList();
 }

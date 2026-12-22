@@ -114,144 +114,11 @@ final class MacosBenchmarkRunner {
     )..createSync(recursive: true);
 
     await _keepDisplayAwake();
-
-    // Capture idle M1 GPU baseline before running targets (only when GPU sampling is enabled).
-    if (options.pfRuns > 0 && options.idleSampleDuration > Duration.zero) {
-      final File idleFile = File(p.join(resultsDir.path, 'idle_gpu.txt'));
-      final _GpuSampler idleSampler = _GpuSampler(
-        outputFile: idleFile,
-        processRunner: processRunner,
-        interval: options.gpuSampleInterval,
-      )..start();
-      await Future<void>.delayed(options.idleSampleDuration);
-      await idleSampler.stop();
-    }
+    await _sampleIdleGpu(resultsDir, options);
 
     for (final BenchmarkTarget target in targets) {
-      final String appDir = p.join(benchmarksDir, target.appDir);
-      final String prod = target.macosProductName;
-
-      outSink
-        ..writeln()
-        ..writeln(
-          '==================================================================',
-        )
-        ..writeln(
-          'MACOS M1 BENCHMARKING: ${target.appDir} '
-          '(${target.mode.cliName} / $prod / PF_RUNS=${options.pfRuns})',
-        )
-        ..writeln(
-          '==================================================================',
-        );
-
-      final Directory appBundle = Directory(
-        p.join(
-          appDir,
-          'build',
-          'macos',
-          'Build',
-          'Products',
-          'Release',
-          '$prod.app',
-        ),
-      );
-      if (appBundle.existsSync()) {
-        appBundle.deleteSync(recursive: true);
-      }
-
-      final ProcessRunResult buildRes = await processRunner.run(
-        'flutter',
-        <String>['build', 'macos', '--release'],
-        workingDirectory: appDir,
-        stdoutSink: outSink,
-        stderrSink: errSink,
-      );
-      if (buildRes.exitCode != 0) {
-        errSink.writeln('flutter build macos --release failed for ${target.appDir}');
-        return buildRes.exitCode;
-      }
-
-      final MacosBundleReport bundleReport = await analyzeMacosBundle(
-        appBundle,
-        processRunner: processRunner,
-        tag: target.appDir,
-      );
-      File(p.join(resultsDir.path, '${target.appDir}_bundle.txt'))
-          .writeAsStringSync(bundleReport.formatReport());
-      outSink
-        ..writeln('APP_RAW_BYTES=${bundleReport.rawBytes}')
-        ..writeln('APP_ZIP_BYTES=${bundleReport.zipBytes}');
-
-      final String binPath = p.join(appBundle.path, 'Contents', 'MacOS', prod);
-      final StringBuffer runLog = StringBuffer();
-      final int gpuStart = options.totalRuns - options.pfRuns + 1;
-
-      for (int runIdx = 1; runIdx <= options.totalRuns; runIdx++) {
-        final String header =
-            '--- ${target.appDir} macOS cold run $runIdx/${options.totalRuns} ---';
-        outSink.writeln(header);
-        runLog.writeln(header);
-
-        await _keepDisplayAwake();
-        if (options.betweenRunsDelay > Duration.zero) {
-          await Future<void>.delayed(options.betweenRunsDelay);
-        }
-
-        _GpuSampler? gpuSampler;
-        final File runGpuFile = File(
-          p.join(resultsDir.path, '${target.appDir}_run${runIdx}_gpu.txt'),
-        );
-        if (runIdx >= gpuStart) {
-          gpuSampler = _GpuSampler(
-            outputFile: runGpuFile,
-            processRunner: processRunner,
-            interval: options.gpuSampleInterval,
-          )..start();
-        }
-
-        final ProcessRunResult launchRes = await processRunner.run(
-          binPath,
-          const <String>[],
-          environment: <String, String>{
-            ...Platform.environment,
-            'A2A_AUTO_EXIT': '1',
-          },
-        );
-        final List<String> metricLines =
-            extractMacosMetricLines(launchRes.stdout);
-        for (final String line in metricLines) {
-          outSink.writeln(line);
-          runLog.writeln(line);
-        }
-
-        if (gpuSampler != null) {
-          await gpuSampler.stop();
-          if (runIdx == options.totalRuns && runGpuFile.existsSync()) {
-            runGpuFile.copySync(
-              p.join(resultsDir.path, '${target.appDir}_gpu.txt'),
-            );
-          }
-        }
-
-        final String? validationError = _validateMacosRun(
-          target: target,
-          runIdx: runIdx,
-          launchRes: launchRes,
-          metricLines: metricLines,
-        );
-        if (validationError != null) {
-          File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
-              .writeAsStringSync(runLog.toString());
-          errSink.writeln(validationError);
-          if (launchRes.stderr.trim().isNotEmpty) {
-            errSink.writeln(launchRes.stderr.trim());
-          }
-          return launchRes.exitCode != 0 ? launchRes.exitCode : 1;
-        }
-      }
-
-      File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
-          .writeAsStringSync(runLog.toString());
+      final int exitCode = await _runTarget(target, resultsDir, options);
+      if (exitCode != 0) return exitCode;
     }
 
     outSink
@@ -259,6 +126,173 @@ final class MacosBenchmarkRunner {
       ..writeln(
         'All requested macOS M1 benchmarks completed! Results in ${resultsDir.path}',
       );
+    return 0;
+  }
+
+  Future<void> _sampleIdleGpu(
+    Directory resultsDir,
+    MacosBenchmarkOptions options,
+  ) async {
+    if (options.pfRuns <= 0 || options.idleSampleDuration <= Duration.zero) {
+      return;
+    }
+    final File idleFile = File(p.join(resultsDir.path, 'idle_gpu.txt'));
+    final _GpuSampler idleSampler = _GpuSampler(
+      outputFile: idleFile,
+      processRunner: processRunner,
+      interval: options.gpuSampleInterval,
+    )..start();
+    await Future<void>.delayed(options.idleSampleDuration);
+    await idleSampler.stop();
+  }
+
+  Future<int> _runTarget(
+    BenchmarkTarget target,
+    Directory resultsDir,
+    MacosBenchmarkOptions options,
+  ) async {
+    final String appDir = p.join(benchmarksDir, target.appDir);
+    final String prod = target.macosProductName;
+
+    outSink
+      ..writeln()
+      ..writeln(
+        '==================================================================',
+      )
+      ..writeln(
+        'MACOS M1 BENCHMARKING: ${target.appDir} '
+        '(${target.mode.cliName} / $prod / PF_RUNS=${options.pfRuns})',
+      )
+      ..writeln(
+        '==================================================================',
+      );
+
+    final Directory appBundle = Directory(
+      p.join(
+        appDir,
+        'build',
+        'macos',
+        'Build',
+        'Products',
+        'Release',
+        '$prod.app',
+      ),
+    );
+    if (appBundle.existsSync()) {
+      appBundle.deleteSync(recursive: true);
+    }
+
+    final ProcessRunResult buildRes = await processRunner.run(
+      'flutter',
+      <String>['build', 'macos', '--release'],
+      workingDirectory: appDir,
+      stdoutSink: outSink,
+      stderrSink: errSink,
+    );
+    if (buildRes.exitCode != 0) {
+      errSink
+          .writeln('flutter build macos --release failed for ${target.appDir}');
+      return buildRes.exitCode;
+    }
+
+    final MacosBundleReport bundleReport = await analyzeMacosBundle(
+      appBundle,
+      processRunner: processRunner,
+      tag: target.appDir,
+    );
+    File(p.join(resultsDir.path, '${target.appDir}_bundle.txt'))
+        .writeAsStringSync(bundleReport.formatReport());
+    outSink
+      ..writeln('APP_RAW_BYTES=${bundleReport.rawBytes}')
+      ..writeln('APP_ZIP_BYTES=${bundleReport.zipBytes}');
+
+    final String binPath = p.join(appBundle.path, 'Contents', 'MacOS', prod);
+    final StringBuffer runLog = StringBuffer();
+    for (int runIdx = 1; runIdx <= options.totalRuns; runIdx++) {
+      final int exitCode = await _executeColdRun(
+        target: target,
+        binPath: binPath,
+        resultsDir: resultsDir,
+        runIdx: runIdx,
+        runLog: runLog,
+        options: options,
+      );
+      if (exitCode != 0) return exitCode;
+    }
+
+    File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
+        .writeAsStringSync(runLog.toString());
+    return 0;
+  }
+
+  Future<int> _executeColdRun({
+    required BenchmarkTarget target,
+    required String binPath,
+    required Directory resultsDir,
+    required int runIdx,
+    required StringBuffer runLog,
+    required MacosBenchmarkOptions options,
+  }) async {
+    final String header =
+        '--- ${target.appDir} macOS cold run $runIdx/${options.totalRuns} ---';
+    outSink.writeln(header);
+    runLog.writeln(header);
+
+    await _keepDisplayAwake();
+    if (options.betweenRunsDelay > Duration.zero) {
+      await Future<void>.delayed(options.betweenRunsDelay);
+    }
+
+    final int gpuStart = options.totalRuns - options.pfRuns + 1;
+    final File runGpuFile = File(
+      p.join(resultsDir.path, '${target.appDir}_run${runIdx}_gpu.txt'),
+    );
+    final _GpuSampler? gpuSampler = runIdx >= gpuStart
+        ? (_GpuSampler(
+            outputFile: runGpuFile,
+            processRunner: processRunner,
+            interval: options.gpuSampleInterval,
+          )..start())
+        : null;
+
+    final ProcessRunResult launchRes = await processRunner.run(
+      binPath,
+      const <String>[],
+      environment: <String, String>{
+        ...Platform.environment,
+        'A2A_AUTO_EXIT': '1',
+      },
+    );
+    final List<String> metricLines = extractMacosMetricLines(launchRes.stdout);
+    for (final String line in metricLines) {
+      outSink.writeln(line);
+      runLog.writeln(line);
+    }
+
+    if (gpuSampler != null) {
+      await gpuSampler.stop();
+      if (runIdx == options.totalRuns && runGpuFile.existsSync()) {
+        runGpuFile.copySync(
+          p.join(resultsDir.path, '${target.appDir}_gpu.txt'),
+        );
+      }
+    }
+
+    final String? validationError = _validateMacosRun(
+      target: target,
+      runIdx: runIdx,
+      launchRes: launchRes,
+      metricLines: metricLines,
+    );
+    if (validationError != null) {
+      File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
+          .writeAsStringSync(runLog.toString());
+      errSink.writeln(validationError);
+      if (launchRes.stderr.trim().isNotEmpty) {
+        errSink.writeln(launchRes.stderr.trim());
+      }
+      return launchRes.exitCode != 0 ? launchRes.exitCode : 1;
+    }
     return 0;
   }
 
@@ -272,14 +306,14 @@ final class MacosBenchmarkRunner {
       return 'Benchmark ${target.appDir} (run $runIdx) exited with code '
           '${launchRes.exitCode}.';
     }
-    final List<String> errors = metricLines
-        .where((String l) => l.startsWith('A2A_ERROR '))
-        .toList();
+    final List<String> errors =
+        metricLines.where((String l) => l.startsWith('A2A_ERROR ')).toList();
     if (errors.isNotEmpty) {
       return 'Benchmark ${target.appDir} (run $runIdx) reported errors:\n'
           '${errors.join('\n')}';
     }
-    final bool hasLoad = metricLines.any((String l) => l.startsWith('A2A_LOAD '));
+    final bool hasLoad =
+        metricLines.any((String l) => l.startsWith('A2A_LOAD '));
     final bool hasFrames =
         metricLines.any((String l) => l.startsWith('A2A_FRAMES '));
     if (!hasLoad || !hasFrames) {
