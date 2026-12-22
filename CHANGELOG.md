@@ -3,6 +3,44 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-22
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - [`vector_animations` - `v0.1.1`](#vector_animations---v011)
+ - [`vector_animations_codec` - `v0.1.1`](#vector_animations_codec---v011)
+ - [`vector_animations_compiler` - `v0.1.1`](#vector_animations_compiler---v011)
+ - [`vector_animations_gpu` - `v0.1.1+1`](#vector_animations_gpu---v0111)
+
+Packages with other changes:
+
+ - [`vector_animations_glsl` - `v0.1.0+1`](#vector_animations_glsl---v0101)
+
+Packages graduated to a stable release (see pre-releases prior to the stable version for changelog entries):
+
+ - `vector_animations` - `v0.1.1`
+ - `vector_animations_codec` - `v0.1.1`
+ - `vector_animations_compiler` - `v0.1.1`
+ - `vector_animations_glsl` - `v0.1.0+1`
+ - `vector_animations_gpu` - `v0.1.1+1`
+
+---
+
+#### `vector_animations` - `v0.1.1`
+
+#### `vector_animations_codec` - `v0.1.1`
+
+#### `vector_animations_compiler` - `v0.1.1`
+
+#### `vector_animations_gpu` - `v0.1.1+1`
+
+#### `vector_animations_glsl` - `v0.1.0+1`
+
+
 ## 2026-12-14
 
 ### Changes

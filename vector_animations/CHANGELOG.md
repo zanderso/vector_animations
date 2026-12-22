@@ -1,3 +1,7 @@
+## 0.1.1
+
+ - Graduate package to a stable release. See pre-releases prior to this version for changelog entries.
+
 ## 0.1.1-dev.0
 
  - **FEAT**(svg): emit shared precompositions for repeated <use> elements and add Qwen-SVG Lilac example ([#12](https://github.com/zanderso/vector_animations/issues/12)). ([32d1e6ed](https://github.com/zanderso/vector_animations/commit/32d1e6edb6bd8747091fcb90fe95ef1845451d31))
