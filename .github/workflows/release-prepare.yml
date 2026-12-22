@@ -31,6 +31,13 @@ jobs:
           channel: beta
           cache: true
 
+      # Work around bluefireteam/melos-action@v3 omitting
+      # inputs.run-versioning-graduate from its git config step.
+      - name: Configure git identity
+        run: |
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+
       - uses: bluefireteam/melos-action@v3
         with:
           melos-version: '^7.0.0'
