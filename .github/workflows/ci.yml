@@ -29,7 +29,7 @@ jobs:
         run: dart run melos run dart-coverage
 
       - name: Pure-Dart Coverage Summary
-        run: bash tool/coverage_summary.sh vector_animations_codec vector_animations_compiler vector_animations/benchmarks | tee -a "$GITHUB_STEP_SUMMARY"
+        run: dart run tool/coverage_summary.dart vector_animations_codec vector_animations_compiler vector_animations/benchmarks | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Pure-Dart LCOV Coverage
         uses: actions/upload-artifact@v4
@@ -111,7 +111,7 @@ jobs:
           flutter test --coverage --enable-impeller --enable-flutter-gpu
 
       - name: Flutter Packages Coverage Summary
-        run: bash tool/coverage_summary.sh vector_animations vector_animations_gpu vector_animations_glsl vector_animations/examples/basic | tee -a "$GITHUB_STEP_SUMMARY"
+        run: dart run tool/coverage_summary.dart vector_animations vector_animations_gpu vector_animations_glsl vector_animations/examples/basic | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Flutter Packages LCOV Coverage
         uses: actions/upload-artifact@v4
@@ -129,6 +129,8 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: dart-lang/setup-dart@v1
+
       - name: Download Pure-Dart LCOV Coverage
         uses: actions/download-artifact@v4
         with:
@@ -145,7 +147,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash tool/diff_coverage.sh \
+          dart run tool/diff_coverage.dart \
             --base "${{ github.event.pull_request.base.sha }}" \
             --head HEAD \
             --threshold 75 \

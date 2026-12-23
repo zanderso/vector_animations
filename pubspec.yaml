@@ -165,7 +165,7 @@ melos:
 
     coverage-summary:
       description: Merge per-package LCOV files into coverage/lcov.info and print a coverage table.
-      run: bash tool/coverage_summary.sh
+      run: dart run tool/coverage_summary.dart
 
     coverage:
       description: Collect unit test coverage across all packages and print a merged summary.
@@ -173,7 +173,7 @@ melos:
 
     diff-coverage:
       description: Verify that added or modified Dart lines against main have at least 75% unit test coverage.
-      run: bash tool/diff_coverage.sh --base main --threshold 75 coverage/lcov.info
+      run: dart run tool/diff_coverage.dart --base main --threshold 75 coverage/lcov.info
 
     audit-sizes:
       description: Audit compiled VANIM/VGPU/GLSL asset sizes in the gallery corpus.
