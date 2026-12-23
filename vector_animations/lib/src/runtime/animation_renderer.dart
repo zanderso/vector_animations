@@ -261,6 +261,10 @@ final class AnimationRenderer {
       <StateMachineRunner, Set<int>>{};
   final Map<StateMachineRunner, Set<int>> _pressedNodesByRunner =
       <StateMachineRunner, Set<int>>{};
+  final Map<StateMachineRunner, Set<int>> _draggedNodesByRunner =
+      <StateMachineRunner, Set<int>>{};
+  final Map<StateMachineRunner, Set<(int, int)>> _dragAlignedNodesByRunner =
+      <StateMachineRunner, Set<(int, int)>>{};
 
   Map<String, ui.Image>? _activeImageOverrides;
   Set<String>? _activeHiddenNodeNames;
@@ -329,6 +333,8 @@ final class AnimationRenderer {
     _nestedRenderers.clear();
     _hoveredNodesByRunner.clear();
     _pressedNodesByRunner.clear();
+    _draggedNodesByRunner.clear();
+    _dragAlignedNodesByRunner.clear();
     _combinedStaticNodePaths.clear();
     _trimmedPathCache.clear();
     _motionPathCache.clear();
@@ -405,6 +411,12 @@ final class AnimationRenderer {
       (StateMachineRunner r, _) => !liveRunners.contains(r),
     );
     _pressedNodesByRunner.removeWhere(
+      (StateMachineRunner r, _) => !liveRunners.contains(r),
+    );
+    _draggedNodesByRunner.removeWhere(
+      (StateMachineRunner r, _) => !liveRunners.contains(r),
+    );
+    _dragAlignedNodesByRunner.removeWhere(
       (StateMachineRunner r, _) => !liveRunners.contains(r),
     );
   }

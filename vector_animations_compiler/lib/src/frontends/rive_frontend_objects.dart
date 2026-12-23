@@ -45,6 +45,7 @@ typedef _ParsedRiveStream = ({
   Map<int, _TtfMetrics> fontMetricsByRiveAssetId,
   Map<int, int> audioIdByRiveAssetId,
   Map<int, double> audioVolumeByDocIdx,
+  Map<int, Uint8List> scriptBytesByRiveAssetId,
 });
 
 int _findArtboardSceneEnd(List<_RivObject> abObjs) {
@@ -623,6 +624,7 @@ void _finishPendingGroupConverter(
   int fileAssetListIndex,
   int? pendingImageDocIdx,
   int? pendingAudioDocIdx,
+  int? pendingScriptListIdx,
   ({int listIdx, int riveId, String name})? pendingFont,
 }) _tryHandleBackboardAsset(
   _RivObject obj,
@@ -631,6 +633,7 @@ void _finishPendingGroupConverter(
     int fileAssetListIndex,
     int? pendingImageDocIdx,
     int? pendingAudioDocIdx,
+    int? pendingScriptListIdx,
     ({int listIdx, int riveId, String name})? pendingFont,
   }) state,
   ({
@@ -641,6 +644,7 @@ void _finishPendingGroupConverter(
     Set<String> usedFontFamilyNames,
     Map<int, int> audioIdByRiveAssetId,
     Map<int, double> audioVolumeByDocIdx,
+    Map<int, Uint8List> scriptBytesByRiveAssetId,
     bool includeAudio,
   }) assets,
 ) {
@@ -655,6 +659,7 @@ void _finishPendingGroupConverter(
       fileAssetListIndex: state.fileAssetListIndex + 1,
       pendingImageDocIdx: null,
       pendingAudioDocIdx: null,
+      pendingScriptListIdx: null,
       pendingFont: pendingFont,
     );
   }
@@ -675,6 +680,17 @@ void _finishPendingGroupConverter(
       fileAssetListIndex: state.fileAssetListIndex + 1,
       pendingImageDocIdx: null,
       pendingAudioDocIdx: audioIdx,
+      pendingScriptListIdx: null,
+      pendingFont: null,
+    );
+  }
+  if (obj.typeKey == RiveTypeKey.scriptAsset) {
+    return (
+      handled: true,
+      fileAssetListIndex: state.fileAssetListIndex + 1,
+      pendingImageDocIdx: null,
+      pendingAudioDocIdx: null,
+      pendingScriptListIdx: state.fileAssetListIndex,
       pendingFont: null,
     );
   }
@@ -684,6 +700,7 @@ void _finishPendingGroupConverter(
       fileAssetListIndex: state.fileAssetListIndex + 1,
       pendingImageDocIdx: null,
       pendingAudioDocIdx: null,
+      pendingScriptListIdx: null,
       pendingFont: null,
     );
   }
@@ -702,6 +719,7 @@ void _finishPendingGroupConverter(
       fileAssetListIndex: state.fileAssetListIndex + 1,
       pendingImageDocIdx: imgIdx,
       pendingAudioDocIdx: null,
+      pendingScriptListIdx: null,
       pendingFont: null,
     );
   }
@@ -713,6 +731,7 @@ void _finishPendingGroupConverter(
     fileAssetListIndex: state.fileAssetListIndex,
     pendingImageDocIdx: state.pendingImageDocIdx,
     pendingAudioDocIdx: state.pendingAudioDocIdx,
+    pendingScriptListIdx: state.pendingScriptListIdx,
     pendingFont: state.pendingFont,
   );
 }
@@ -722,6 +741,7 @@ void _finishPendingGroupConverter(
   int fileAssetListIndex,
   int? pendingImageDocIdx,
   int? pendingAudioDocIdx,
+  int? pendingScriptListIdx,
   ({int listIdx, int riveId, String name})? pendingFont,
 }) _handleFileAssetContents(
   _RivObject obj,
@@ -730,6 +750,7 @@ void _finishPendingGroupConverter(
     int fileAssetListIndex,
     int? pendingImageDocIdx,
     int? pendingAudioDocIdx,
+    int? pendingScriptListIdx,
     ({int listIdx, int riveId, String name})? pendingFont,
   }) state,
   ({
@@ -740,6 +761,7 @@ void _finishPendingGroupConverter(
     Set<String> usedFontFamilyNames,
     Map<int, int> audioIdByRiveAssetId,
     Map<int, double> audioVolumeByDocIdx,
+    Map<int, Uint8List> scriptBytesByRiveAssetId,
     bool includeAudio,
   }) assets,
 ) {
@@ -758,6 +780,7 @@ void _finishPendingGroupConverter(
       fileAssetListIndex: state.fileAssetListIndex,
       pendingImageDocIdx: state.pendingImageDocIdx,
       pendingAudioDocIdx: state.pendingAudioDocIdx,
+      pendingScriptListIdx: state.pendingScriptListIdx,
       pendingFont: null,
     );
   }
@@ -766,6 +789,8 @@ void _finishPendingGroupConverter(
       _replacePendingAudioAsset(doc, state.pendingAudioDocIdx!, payload);
     } else if (state.pendingImageDocIdx != null) {
       _replacePendingImageAsset(doc, state.pendingImageDocIdx!, payload);
+    } else if (state.pendingScriptListIdx != null) {
+      assets.scriptBytesByRiveAssetId[state.pendingScriptListIdx!] = payload;
     }
   }
   return (
@@ -773,6 +798,7 @@ void _finishPendingGroupConverter(
     fileAssetListIndex: state.fileAssetListIndex,
     pendingImageDocIdx: null,
     pendingAudioDocIdx: null,
+    pendingScriptListIdx: null,
     pendingFont: null,
   );
 }
@@ -790,6 +816,7 @@ _ParsedRiveStream _parseGlobalObjectsAndArtboards(
   final Set<String> usedFontFamilyNames = <String>{};
   final Map<int, int> audioIdByRiveAssetId = <int, int>{};
   final Map<int, double> audioVolumeByDocIdx = <int, double>{};
+  final Map<int, Uint8List> scriptBytesByRiveAssetId = <int, Uint8List>{};
   final assets = (
     imageIdByRiveAssetId: imageIdByRiveAssetId,
     imageDeclaredSizeByDocIdx: imageDeclaredSizeByDocIdx,
@@ -798,6 +825,7 @@ _ParsedRiveStream _parseGlobalObjectsAndArtboards(
     usedFontFamilyNames: usedFontFamilyNames,
     audioIdByRiveAssetId: audioIdByRiveAssetId,
     audioVolumeByDocIdx: audioVolumeByDocIdx,
+    scriptBytesByRiveAssetId: scriptBytesByRiveAssetId,
     includeAudio: includeAudio,
   );
   final List<_RiveConverterInfo> converters = <_RiveConverterInfo>[];
@@ -817,6 +845,7 @@ _ParsedRiveStream _parseGlobalObjectsAndArtboards(
     fileAssetListIndex: 0,
     pendingImageDocIdx: null as int?,
     pendingAudioDocIdx: null as int?,
+    pendingScriptListIdx: null as int?,
     pendingFont: null as ({int listIdx, int riveId, String name})?,
   );
   var dbState = (
@@ -861,6 +890,7 @@ _ParsedRiveStream _parseGlobalObjectsAndArtboards(
       fileAssetListIndex: res.fileAssetListIndex,
       pendingImageDocIdx: res.pendingImageDocIdx,
       pendingAudioDocIdx: res.pendingAudioDocIdx,
+      pendingScriptListIdx: res.pendingScriptListIdx,
       pendingFont: res.pendingFont,
     );
     if (!res.handled) {
@@ -879,6 +909,7 @@ _ParsedRiveStream _parseGlobalObjectsAndArtboards(
     fontMetricsByRiveAssetId: fontMetricsByRiveAssetId,
     audioIdByRiveAssetId: audioIdByRiveAssetId,
     audioVolumeByDocIdx: audioVolumeByDocIdx,
+    scriptBytesByRiveAssetId: scriptBytesByRiveAssetId,
   );
 }
 
@@ -1598,6 +1629,15 @@ extension _RiveFrontendObjects on RiveFrontend {
         parsed.audioIdByRiveAssetId,
         parsed.audioVolumeByDocIdx,
       );
+      if (parsed.scriptBytesByRiveAssetId.isNotEmpty) {
+        _lowerRiveScriptedAudioToggles(
+          doc,
+          effectiveArtboards,
+          parsed.audioIdByRiveAssetId,
+          parsed.audioVolumeByDocIdx,
+          parsed.scriptBytesByRiveAssetId,
+        );
+      }
     }
 
     if (doc.compositions.isNotEmpty) {
@@ -1639,6 +1679,325 @@ void _emitRiveAudioCues(
           eventName: eventName,
           volume: (assetVol * eventVol).clamp(0.0, 1.0),
         ),
+      );
+    }
+  }
+}
+
+bool _bytesContainsUtf8(Uint8List haystack, String needle) {
+  if (needle.isEmpty) return false;
+  final List<int> pat = utf8.encode(needle);
+  final int limit = haystack.length - pat.length;
+  if (limit < 0) return false;
+  final int first = pat[0];
+  for (int i = 0; i <= limit; i++) {
+    if (haystack[i] != first) continue;
+    bool matched = true;
+    for (int j = 1; j < pat.length; j++) {
+      if (haystack[i + j] != pat[j]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return true;
+  }
+  return false;
+}
+
+typedef _ScriptAudioTarget = ({
+  int docAudioId,
+  String playEventName,
+  bool hasExistingCue,
+  double volume,
+});
+
+_ScriptAudioTarget? _findScriptAudioEventTarget(
+  Uint8List bytecode,
+  List<_RivObject> abObjs,
+  int sceneEnd,
+  Map<int, int> audioIdByRiveAssetId,
+  Map<int, double> audioVolumeByDocIdx,
+) {
+  for (int oi = 0; oi < sceneEnd; oi++) {
+    final _RivObject o = abObjs[oi];
+    if (o.typeKey != RiveTypeKey.audioEvent) continue;
+    final String? evName = o.str(RivePropKey.name);
+    if (evName == null ||
+        evName.isEmpty ||
+        !_bytesContainsUtf8(bytecode, evName)) {
+      continue;
+    }
+    final int? docAudioId =
+        audioIdByRiveAssetId[o.u32(RivePropKey.audioEventAssetId, -1)];
+    if (docAudioId == null) continue;
+    return (
+      docAudioId: docAudioId,
+      playEventName: evName,
+      hasExistingCue: true,
+      volume: audioVolumeByDocIdx[docAudioId] ?? 1.0,
+    );
+  }
+  return null;
+}
+
+_ScriptAudioTarget? _findScriptAudioAssetTarget(
+  Uint8List bytecode,
+  IrDocument doc,
+  Map<int, double> audioVolumeByDocIdx,
+) {
+  for (int ai = 0; ai < doc.audioAssets.length; ai++) {
+    final String? name = doc.audioAssets[ai].name;
+    if (name != null && name.isNotEmpty && _bytesContainsUtf8(bytecode, name)) {
+      return (
+        docAudioId: ai,
+        playEventName: name,
+        hasExistingCue: false,
+        volume: audioVolumeByDocIdx[ai] ?? 1.0,
+      );
+    }
+  }
+  return null;
+}
+
+_ScriptAudioTarget? _findScriptAudioTarget(
+  Uint8List bytecode,
+  List<_RivObject> abObjs,
+  int sceneEnd,
+  IrDocument doc,
+  Map<int, int> audioIdByRiveAssetId,
+  Map<int, double> audioVolumeByDocIdx,
+) {
+  if (!_bytesContainsUtf8(bytecode, 'Audio') ||
+      !_bytesContainsUtf8(bytecode, 'play')) {
+    return null;
+  }
+  return _findScriptAudioEventTarget(
+        bytecode,
+        abObjs,
+        sceneEnd,
+        audioIdByRiveAssetId,
+        audioVolumeByDocIdx,
+      ) ??
+      _findScriptAudioAssetTarget(bytecode, doc, audioVolumeByDocIdx);
+}
+
+bool _isValidVmBoolPath(IrDocument doc, List<int> path) {
+  if (path.length < 2) return false;
+  int vmIdx = path[0];
+  if (vmIdx < 0 || vmIdx >= doc.viewModels.length) return false;
+  for (int i = 1; i < path.length; i++) {
+    final IrViewModelDef vm = doc.viewModels[vmIdx];
+    final int pi = path[i];
+    if (pi < 0 || pi >= vm.properties.length) return false;
+    final IrViewModelProperty prop = vm.properties[pi];
+    if (i == path.length - 1) return prop.kind == ViewModelPropertyKind.boolean;
+    if (prop.kind != ViewModelPropertyKind.viewModel) return false;
+    vmIdx = prop.refIndex;
+    if (vmIdx < 0 || vmIdx >= doc.viewModels.length) return false;
+  }
+  return false;
+}
+
+bool _defaultVmBoolAtPath(IrDocument doc, List<int> path) {
+  if (path.length != 2) return false;
+  final int vmIdx = path[0];
+  final int propIdx = path[1];
+  if (vmIdx < 0 || vmIdx >= doc.viewModels.length) return false;
+  final int defLocal = doc.viewModels[vmIdx].defaultInstanceId;
+  int seen = 0;
+  IrViewModelInstance? target;
+  for (final IrViewModelInstance inst in doc.viewModelInstances) {
+    if (inst.viewModelIndex != vmIdx) continue;
+    target ??= inst;
+    if (seen == defLocal) {
+      target = inst;
+      break;
+    }
+    seen++;
+  }
+  if (target == null) return false;
+  for (final IrViewModelInstanceValue val in target.values) {
+    if (val.propertyIndex == propIdx) return val.intValue != 0;
+  }
+  return false;
+}
+
+List<int>? _findScriptBoundBoolVmPath(
+  List<_RivObject> abObjs,
+  int sceneEnd,
+  int scriptedObjIdx,
+  Uint8List bytecode,
+  IrDocument doc,
+) {
+  for (int oi = 0; oi < sceneEnd; oi++) {
+    final _RivObject o = abObjs[oi];
+    if (o.typeKey != RiveTypeKey.scriptInputBoolean) continue;
+    if (o.u32(RivePropKey.parentId, -1) != scriptedObjIdx) continue;
+    final String? propName = o.str(RivePropKey.name);
+    if (propName == null ||
+        propName.isEmpty ||
+        !_bytesContainsUtf8(bytecode, propName)) {
+      continue;
+    }
+    for (final _RivObject db in o.dataBinds) {
+      final List<int> path = db.pathIds(588);
+      if (_isValidVmBoolPath(doc, path)) return path;
+    }
+  }
+  return null;
+}
+
+void _appendScriptAudioToggleLayer(
+  IrDocument doc, {
+  required int smIdx,
+  required int scriptedObjIdx,
+  required List<int> vmPath,
+  required bool defaultBool,
+  required String playEventName,
+  required String? stopEventName,
+}) {
+  final IrStateMachine sm = doc.stateMachines[smIdx];
+  final int layerIdx = sm.layers.length;
+  final IrStateMachineLayer layer = IrStateMachineLayer(
+    name: '__script_audio_$scriptedObjIdx',
+    states: <IrState>[
+      IrState(kind: StateKind.entry),
+      IrState(kind: StateKind.animation),
+      IrState(kind: StateKind.animation),
+    ],
+    transitions: <IrStateTransition>[
+      IrStateTransition(fromStateIndex: 0, toStateIndex: defaultBool ? 2 : 1),
+      IrStateTransition(
+        fromStateIndex: 1,
+        toStateIndex: 2,
+        startEvents: <String>[playEventName],
+      ),
+      IrStateTransition(
+        fromStateIndex: 2,
+        toStateIndex: 1,
+        startEvents:
+            stopEventName != null ? <String>[stopEventName] : const <String>[],
+      ),
+    ],
+  );
+  sm.layers.add(layer);
+  doc.vmTransitionConditions.add(
+    IrVmTransitionCondition(
+      stateMachineIndex: smIdx,
+      layerIndex: layerIdx,
+      transitionIndex: 1,
+      sourcePath: vmPath,
+      kind: VmConditionKind.boolCompare,
+      op: ConditionOp.equal,
+      compareInt: 1,
+    ),
+  );
+  doc.vmTransitionConditions.add(
+    IrVmTransitionCondition(
+      stateMachineIndex: smIdx,
+      layerIndex: layerIdx,
+      transitionIndex: 2,
+      sourcePath: vmPath,
+      kind: VmConditionKind.boolCompare,
+      op: ConditionOp.equal,
+      compareInt: 0,
+    ),
+  );
+}
+
+void _lowerSingleScriptedAudioNode(
+  IrDocument doc, {
+  required int abIdx,
+  required int smIdx,
+  required List<_RivObject> abObjs,
+  required int sceneEnd,
+  required int scriptedObjIdx,
+  required Uint8List bytecode,
+  required Map<int, int> audioIdByRiveAssetId,
+  required Map<int, double> audioVolumeByDocIdx,
+}) {
+  final _ScriptAudioTarget? target = _findScriptAudioTarget(
+    bytecode,
+    abObjs,
+    sceneEnd,
+    doc,
+    audioIdByRiveAssetId,
+    audioVolumeByDocIdx,
+  );
+  if (target == null) return;
+  final List<int>? vmPath = _findScriptBoundBoolVmPath(
+    abObjs,
+    sceneEnd,
+    scriptedObjIdx,
+    bytecode,
+    doc,
+  );
+  if (vmPath == null) return;
+  if (!target.hasExistingCue) {
+    doc.audioCues.add(
+      IrAudioCue(
+        assetId: target.docAudioId,
+        kind: AudioCueKind.oneShot,
+        compositionIndex: abIdx,
+        eventName: target.playEventName,
+        volume: target.volume,
+      ),
+    );
+  }
+  final String? stopEventName = _bytesContainsUtf8(bytecode, 'stop')
+      ? '__script_audio_stop_${abIdx}_$scriptedObjIdx'
+      : null;
+  if (stopEventName != null) {
+    doc.audioCues.add(
+      IrAudioCue(
+        assetId: target.docAudioId,
+        kind: AudioCueKind.stop,
+        compositionIndex: abIdx,
+        eventName: stopEventName,
+      ),
+    );
+  }
+  _appendScriptAudioToggleLayer(
+    doc,
+    smIdx: smIdx,
+    scriptedObjIdx: scriptedObjIdx,
+    vmPath: vmPath,
+    defaultBool: _defaultVmBoolAtPath(doc, vmPath),
+    playEventName: target.playEventName,
+    stopEventName: stopEventName,
+  );
+}
+
+void _lowerRiveScriptedAudioToggles(
+  IrDocument doc,
+  List<List<_RivObject>> effectiveArtboards,
+  Map<int, int> audioIdByRiveAssetId,
+  Map<int, double> audioVolumeByDocIdx,
+  Map<int, Uint8List> scriptBytesByRiveAssetId,
+) {
+  for (int abIdx = 0; abIdx < effectiveArtboards.length; abIdx++) {
+    final int smIdx = doc.stateMachines.indexWhere(
+      (IrStateMachine sm) => sm.compositionIndex == abIdx,
+    );
+    if (smIdx < 0) continue;
+    final List<_RivObject> abObjs = effectiveArtboards[abIdx];
+    final int sceneEnd = _findArtboardSceneEnd(abObjs);
+    for (int oi = 0; oi < sceneEnd; oi++) {
+      final _RivObject o = abObjs[oi];
+      if (o.typeKey != RiveTypeKey.scriptedNode) continue;
+      final Uint8List? bytecode =
+          scriptBytesByRiveAssetId[o.u32(RivePropKey.scriptAssetId, -1)];
+      if (bytecode == null) continue;
+      _lowerSingleScriptedAudioNode(
+        doc,
+        abIdx: abIdx,
+        smIdx: smIdx,
+        abObjs: abObjs,
+        sceneEnd: sceneEnd,
+        scriptedObjIdx: oi,
+        bytecode: bytecode,
+        audioIdByRiveAssetId: audioIdByRiveAssetId,
+        audioVolumeByDocIdx: audioVolumeByDocIdx,
       );
     }
   }

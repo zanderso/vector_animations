@@ -272,6 +272,10 @@ enum AudioCueKind {
   /// Synchronized over a `[startFrame, endFrame)` timeline span (e.g. SVGA
   /// `AudioEntity` or Lottie `ty: 6` audio layer).
   ranged,
+
+  /// Stops active voices playing `AudioCueData.assetId` (or all active voices
+  /// when `assetId == kNoResourceId`) when its event or frame triggers.
+  stop,
 }
 
 /// Types of shaders in the shader table.
@@ -815,4 +819,13 @@ enum PointerListenerEvent {
 
   /// Pointer pressed down and released on the same hit target (`Rive ListenerType.click = 6`).
   click,
+
+  /// Pointer dragged while pressed on hit target (`Rive ListenerType.drag = 12`).
+  drag,
+
+  /// Drag gesture started on hit target (`Rive ListenerType.dragStart = 9`).
+  dragStart,
+
+  /// Drag gesture ended on hit target (`Rive ListenerType.dragEnd = 10`).
+  dragEnd,
 }

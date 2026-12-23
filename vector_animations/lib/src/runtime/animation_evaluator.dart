@@ -732,6 +732,12 @@ final class AnimationEvaluator {
     nodeStatesByComp[compIdx][nodeIdx].posY = y;
   }
 
+  /// Releases a pointer-aligned target node's persistent override while
+  /// preserving its current evaluated coordinates for subsequent crossfades.
+  void clearAlignedNodePosition(int compIdx, int nodeIdx) {
+    _alignedNodePositions.remove((compIdx, nodeIdx));
+  }
+
   void _applyAlignedNodePositions(int compIdx) {
     if (_alignedNodePositions.isEmpty) return;
     final List<EvaluatedNodeState> states = nodeStatesByComp[compIdx];

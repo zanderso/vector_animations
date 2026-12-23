@@ -37,7 +37,8 @@ final class AudioCueScheduler {
   int _loadGeneration = 0;
   bool _assetsReady = false;
   final Map<int, Object> _activeRangedHandles = <int, Object>{};
-  final List<Object> _oneShotHandles = <Object>[];
+  final List<({int assetId, Object handle})> _oneShotHandles =
+      <({int assetId, Object handle})>[];
   final Map<String, List<AudioCueData>> _eventCuesByName =
       <String, List<AudioCueData>>{};
 
@@ -96,7 +97,7 @@ final class AudioCueScheduler {
   void _rebuildEventIndex(VectorAnimationData data) {
     _eventCuesByName.clear();
     for (final AudioCueData cue in data.audioCues) {
-      if (cue.kind != AudioCueKind.oneShot ||
+      if ((cue.kind != AudioCueKind.oneShot && cue.kind != AudioCueKind.stop) ||
           cue.eventNameId == kNoResourceId) {
         continue;
       }
@@ -238,7 +239,7 @@ final class AudioCueScheduler {
     final double absSpeed = state.speed.abs();
     if (absSpeed < 1e-4) return;
     for (final AudioCueData cue in anim.audioCues) {
-      if (cue.kind != AudioCueKind.oneShot ||
+      if ((cue.kind != AudioCueKind.oneShot && cue.kind != AudioCueKind.stop) ||
           cue.eventNameId != kNoResourceId) {
         continue;
       }
@@ -254,13 +255,13 @@ final class AudioCueScheduler {
         inPoint: inPoint,
         outPoint: outPoint,
       )) {
-        _playOneShot(d, cue, absSpeed);
+        _dispatchEventCue(d, cue, absSpeed);
       }
     }
   }
 
-  /// Triggers any event-bound [AudioCueKind.oneShot] cues registered for
-  /// [eventName].
+  /// Triggers any event-bound [AudioCueKind.oneShot] or [AudioCueKind.stop]
+  /// cues registered for [eventName].
   void fireEvent(
     String eventName, {
     required int compositionIndex,
@@ -271,20 +272,32 @@ final class AudioCueScheduler {
     final List<AudioCueData>? cues = _eventCuesByName[eventName];
     if (cues == null || cues.isEmpty) return;
     final double absSpeed = speed.abs();
-    if (absSpeed < 1e-4) return;
     bool matchedComp = false;
     for (final AudioCueData cue in cues) {
       if (cue.compositionIndex == compositionIndex) {
         matchedComp = true;
-        _playOneShot(d, cue, absSpeed);
+        _dispatchEventCue(d, cue, absSpeed);
       }
     }
     if (!matchedComp) {
       // Fallback for nested artboard events bubbled up to the root controller.
       for (final AudioCueData cue in cues) {
-        _playOneShot(d, cue, absSpeed);
+        _dispatchEventCue(d, cue, absSpeed);
       }
     }
+  }
+
+  void _dispatchEventCue(
+    VectorAnimationAudioDelegate d,
+    AudioCueData cue,
+    double absSpeed,
+  ) {
+    if (cue.kind == AudioCueKind.stop) {
+      _stopAssetVoices(d, cue.assetId);
+      return;
+    }
+    if (absSpeed < 1e-4) return;
+    _playOneShot(d, cue, absSpeed);
   }
 
   void _playOneShot(
@@ -303,7 +316,33 @@ final class AudioCueScheduler {
     if (_oneShotHandles.length >= _kMaxTrackedOneShots) {
       _oneShotHandles.removeAt(0);
     }
-    _oneShotHandles.add(handle);
+    _oneShotHandles.add((assetId: cue.assetId, handle: handle));
+  }
+
+  void _stopAssetVoices(VectorAnimationAudioDelegate d, int assetId) {
+    if (assetId == kNoResourceId) {
+      _stopAllVoices();
+      return;
+    }
+    final CompiledAnimation? anim = _animation;
+    if (anim != null && _activeRangedHandles.isNotEmpty) {
+      final List<int> removeKeys = <int>[];
+      for (final MapEntry<int, Object> entry in _activeRangedHandles.entries) {
+        if (entry.key < anim.audioCues.length &&
+            anim.audioCues[entry.key].assetId == assetId) {
+          d.stop(entry.value);
+          removeKeys.add(entry.key);
+        }
+      }
+      for (final int k in removeKeys) {
+        _activeRangedHandles.remove(k);
+      }
+    }
+    _oneShotHandles.removeWhere((({int assetId, Object handle}) entry) {
+      if (entry.assetId != assetId) return false;
+      d.stop(entry.handle);
+      return true;
+    });
   }
 
   /// Pauses or resumes all currently active audio voices.
@@ -313,8 +352,8 @@ final class AudioCueScheduler {
     for (final Object handle in _activeRangedHandles.values) {
       d.setPaused(handle, paused: paused);
     }
-    for (final Object handle in _oneShotHandles) {
-      d.setPaused(handle, paused: paused);
+    for (final ({int assetId, Object handle}) entry in _oneShotHandles) {
+      d.setPaused(entry.handle, paused: paused);
     }
     if (!paused && !state.usingStateMachine) {
       syncRangedCues(state);
@@ -352,8 +391,8 @@ final class AudioCueScheduler {
     _stopAllRangedVoices();
     final VectorAnimationAudioDelegate? d = _delegate;
     if (d != null) {
-      for (final Object handle in _oneShotHandles) {
-        d.stop(handle);
+      for (final ({int assetId, Object handle}) entry in _oneShotHandles) {
+        d.stop(entry.handle);
       }
     }
     _oneShotHandles.clear();

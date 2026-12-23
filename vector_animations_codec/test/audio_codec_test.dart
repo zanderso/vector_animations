@@ -134,6 +134,12 @@ void main() {
             startFrame: 24.0,
             volume: 0.5,
           ),
+          AudioCueData(
+            assetId: 1,
+            kind: AudioCueKind.stop,
+            compositionIndex: 0,
+            eventNameId: 3,
+          ),
         ],
       );
 
@@ -175,7 +181,7 @@ void main() {
       expect(ext.isExternal, isTrue);
       expect(ext.bytes, isNull);
 
-      expect(decoded.audioCues, hasLength(3));
+      expect(decoded.audioCues, hasLength(4));
       expect(decoded.audioCues[0].kind, AudioCueKind.ranged);
       expect(decoded.audioCues[0].assetId, 0);
       expect(decoded.audioCues[0].animationIndex, 0);
@@ -199,6 +205,10 @@ void main() {
       expect(decoded.audioCues[2].eventNameId, kNoResourceId);
       expect(decoded.audioCues[2].startFrame, 24.0);
       expect(decoded.audioCues[2].volume, closeTo(0.5, 1e-5));
+
+      expect(decoded.audioCues[3].kind, AudioCueKind.stop);
+      expect(decoded.audioCues[3].assetId, 1);
+      expect(decoded.audioCues[3].eventNameId, 3);
     });
 
     test('round-trips inline audio when CodecFlags.compressed is not set', () {

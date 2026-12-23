@@ -284,6 +284,14 @@ extension _AnimationRendererPointer on AnimationRenderer {
     return hits;
   }
 
+  void _clearDragAlignedNodes(StateMachineRunner runner) {
+    final Set<(int, int)>? aligned = _dragAlignedNodesByRunner.remove(runner);
+    if (aligned == null) return;
+    for (final (int compIdx, int nid) in aligned) {
+      evaluator.clearAlignedNodePosition(compIdx, nid);
+    }
+  }
+
   bool _dispatchPointerExit(_PointerDispatchTarget target) {
     bool handled = false;
     final Set<int>? prevHovered = _hoveredNodesByRunner[target.runner];
@@ -295,6 +303,14 @@ extension _AnimationRendererPointer on AnimationRenderer {
       prevHovered.clear();
     }
     _pressedNodesByRunner[target.runner]?.clear();
+    final Set<int>? prevDragged = _draggedNodesByRunner.remove(target.runner);
+    if (prevDragged != null) {
+      for (final int nid in prevDragged) {
+        target.runner.handlePointerEvent(PointerListenerEvent.dragEnd, nid);
+        handled = true;
+      }
+    }
+    _clearDragAlignedNodes(target.runner);
     final List<NodeData> nodes =
         animation.data.compositions[target.compositionIndex].nodes;
     for (int nid = 0; nid < nodes.length; nid++) {
@@ -318,8 +334,9 @@ extension _AnimationRendererPointer on AnimationRenderer {
   bool _applyAlignListeners(
     _PointerDispatchTarget target,
     PointerListenerEvent ev,
-    int hitNid,
-  ) {
+    int hitNid, {
+    bool trackDragRelease = false,
+  }) {
     bool handled = false;
     final CompositionData comp =
         animation.data.compositions[target.compositionIndex];
@@ -343,6 +360,39 @@ extension _AnimationRendererPointer on AnimationRenderer {
           : (target.localPoint.dx, target.localPoint.dy);
       evaluator.setAlignedNodePosition(
           target.compositionIndex, alignNid, px, py);
+      if (trackDragRelease) {
+        _dragAlignedNodesByRunner
+            .putIfAbsent(target.runner, () => <(int, int)>{})
+            .add((target.compositionIndex, alignNid));
+      }
+      handled = true;
+    }
+    return handled;
+  }
+
+  bool _dispatchDragMove(_PointerDispatchTarget target) {
+    final Set<int>? pressed = _pressedNodesByRunner[target.runner];
+    if (pressed == null || pressed.isEmpty) return false;
+    bool handled = false;
+    final Set<int> dragged =
+        _draggedNodesByRunner.putIfAbsent(target.runner, () => <int>{});
+    for (final int nid in pressed) {
+      if (dragged.add(nid)) {
+        target.runner.handlePointerEvent(PointerListenerEvent.dragStart, nid);
+        _applyAlignListeners(
+          target,
+          PointerListenerEvent.dragStart,
+          nid,
+          trackDragRelease: true,
+        );
+      }
+      target.runner.handlePointerEvent(PointerListenerEvent.drag, nid);
+      _applyAlignListeners(
+        target,
+        PointerListenerEvent.drag,
+        nid,
+        trackDragRelease: true,
+      );
       handled = true;
     }
     return handled;
@@ -377,6 +427,10 @@ extension _AnimationRendererPointer on AnimationRenderer {
         handled = true;
       }
     }
+    if (event == PointerListenerEvent.pointerMove &&
+        _dispatchDragMove(target)) {
+      handled = true;
+    }
     return handled;
   }
 
@@ -387,6 +441,7 @@ extension _AnimationRendererPointer on AnimationRenderer {
   ) {
     if (event == PointerListenerEvent.pointerDown) {
       _pressedNodesByRunner[target.runner] = Set<int>.of(hitNodes);
+      _draggedNodesByRunner.remove(target.runner);
       if (hitNodes.isNotEmpty) {
         _hoveredNodesByRunner
             .putIfAbsent(target.runner, () => <int>{})
@@ -396,10 +451,21 @@ extension _AnimationRendererPointer on AnimationRenderer {
     final Set<int>? pressedOnUp = event == PointerListenerEvent.pointerUp
         ? Set<int>.of(_pressedNodesByRunner[target.runner] ?? const <int>{})
         : null;
+    final Set<int>? draggedOnUp = event == PointerListenerEvent.pointerUp
+        ? _draggedNodesByRunner.remove(target.runner)
+        : null;
     if (event == PointerListenerEvent.pointerUp) {
       _pressedNodesByRunner[target.runner]?.clear();
+      _clearDragAlignedNodes(target.runner);
     }
     bool handled = false;
+    if (draggedOnUp != null) {
+      for (final int nid in draggedOnUp) {
+        target.runner.handlePointerEvent(PointerListenerEvent.dragEnd, nid);
+        _applyAlignListeners(target, PointerListenerEvent.dragEnd, nid);
+        handled = true;
+      }
+    }
     for (final int nid in hitNodes) {
       target.runner.handlePointerEvent(event, nid);
       _applyAlignListeners(target, event, nid);

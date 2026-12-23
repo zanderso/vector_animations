@@ -811,6 +811,9 @@ void _handleStateMachineListener(
     4 => PointerListenerEvent.pointerMove,
     5 => PointerListenerEvent.pointerUp,
     6 => PointerListenerEvent.click,
+    9 => PointerListenerEvent.dragStart,
+    10 => PointerListenerEvent.dragEnd,
+    12 => PointerListenerEvent.drag,
     _ => null,
   };
 }

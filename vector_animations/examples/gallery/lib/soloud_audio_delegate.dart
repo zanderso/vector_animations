@@ -7,7 +7,6 @@
 library;
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
@@ -30,9 +29,9 @@ final class _SoLoudVoice {
 final class SoLoudAudioDelegate extends ChangeNotifier
     implements VectorAnimationAudioDelegate {
   /// Creates a [SoLoudAudioDelegate].
-  SoLoudAudioDelegate({bool muted = false}) : _muted = muted;
+  SoLoudAudioDelegate();
 
-  bool _muted;
+  bool _muted = false;
   bool _engineUnavailable = false;
   bool _disposed = false;
   Future<bool>? _initFuture;
