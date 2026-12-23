@@ -157,17 +157,22 @@ final class LottieFrontend {
   IrDocument compileJson(
     String jsonSource, {
     String sourceFormat = 'lottie',
+    bool includeAudio = true,
   }) {
     final Object? decoded = jsonDecode(jsonSource);
     if (decoded is! Map<String, Object?>) {
       throw const FormatException('Lottie JSON root must be a JSON object.');
     }
-    return compileMap(decoded, sourceFormat: sourceFormat);
+    return compileMap(
+      decoded,
+      sourceFormat: sourceFormat,
+      includeAudio: includeAudio,
+    );
   }
 
   /// Compiles a Telegram Animated Sticker (`.tgs` — gzip-compressed Lottie JSON
   /// per the official Telegram TGS specification) into an [IrDocument].
-  IrDocument compileTgs(Uint8List tgsBytes) {
+  IrDocument compileTgs(Uint8List tgsBytes, {bool includeAudio = true}) {
     if (tgsBytes.length < 2 || tgsBytes[0] != 0x1F || tgsBytes[1] != 0x8B) {
       throw const FormatException(
         'Invalid .tgs payload: missing gzip header.',
@@ -187,7 +192,7 @@ final class LottieFrontend {
       );
     }
     final String text = utf8.decode(inflated);
-    return compileJson(text, sourceFormat: 'tgs');
+    return compileJson(text, sourceFormat: 'tgs', includeAudio: includeAudio);
   }
 
   /// Inspects a `.lottie` ZIP archive's `manifest.json` (v1 or v2) without
@@ -219,12 +224,14 @@ final class LottieFrontend {
     String? animationId,
     String? themeId,
     bool? bundleAllAnimations,
+    bool includeAudio = true,
   }) {
     return _compileDotLottieArchive(
       zipBytes,
       animationId: animationId,
       themeId: themeId,
       bundleAllAnimations: bundleAllAnimations,
+      includeAudio: includeAudio,
     );
   }
 
@@ -233,7 +240,9 @@ final class LottieFrontend {
     Map<String, Object?> root, {
     Map<String, Uint8List>? archiveImages,
     Map<String, Uint8List>? archiveFonts,
+    Map<String, Uint8List>? archiveAudio,
     String sourceFormat = 'lottie',
+    bool includeAudio = true,
   }) {
     final Map<String, Object?> effectiveRoot = _applyLottieSlots(root);
     final double w = _num(effectiveRoot['w'], 512.0);
@@ -256,6 +265,8 @@ final class LottieFrontend {
       effectiveRoot,
       archiveImages: archiveImages,
       archiveFonts: archiveFonts,
+      archiveAudio: archiveAudio,
+      includeAudio: includeAudio,
     );
 
     return doc;
@@ -269,11 +280,36 @@ final class _LottieGlyph {
   final List<Object?> shapes;
 }
 
+final class _LottieAudioLayerSpec {
+  const _LottieAudioLayerSpec({
+    required this.assetId,
+    required this.inPoint,
+    required this.outPoint,
+    required this.startTime,
+    required this.volume,
+  });
+
+  final int assetId;
+  final double inPoint;
+  final double outPoint;
+  final double startTime;
+  final double volume;
+}
+
 final class _LottieContext {
-  _LottieContext({required this.doc, required this.anim});
+  _LottieContext({
+    required this.doc,
+    required this.anim,
+    required this.rootCompIdx,
+    required this.mainAnimIdx,
+    this.includeAudio = true,
+  });
 
   final IrDocument doc;
   final IrAnimation anim;
+  final int rootCompIdx;
+  final int mainAnimIdx;
+  final bool includeAudio;
   final Map<String, int> precompIndexById = <String, int>{};
   final Map<String, Map<String, Object?>> precompDefById =
       <String, Map<String, Object?>>{};
@@ -284,6 +320,9 @@ final class _LottieContext {
   final Set<String> activePrecompCloneIds = <String>{};
   final Map<int, PathFillRule> fillRuleByPaintId = <int, PathFillRule>{};
   final Map<String, int> imageIdByAssetId = <String, int>{};
+  final Map<String, int> audioIdByAssetId = <String, int>{};
+  final Map<int, List<_LottieAudioLayerSpec>> precompAudioByCompIdx =
+      <int, List<_LottieAudioLayerSpec>>{};
   final Map<String, (String family, String style)> fontInfoByName =
       <String, (String, String)>{};
   final Map<(String family, String style, String ch), _LottieGlyph> glyphs =

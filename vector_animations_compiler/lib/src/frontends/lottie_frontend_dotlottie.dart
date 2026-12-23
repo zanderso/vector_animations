@@ -7,6 +7,7 @@ part of 'lottie_frontend.dart';
 typedef _DotLottieArchiveAssets = ({
   Map<String, Uint8List> images,
   Map<String, Uint8List> fonts,
+  Map<String, Uint8List> audio,
 });
 
 typedef _DotLottieAnimIndexMaps = ({
@@ -207,6 +208,7 @@ IrDocument _compileDotLottieArchive(
   String? animationId,
   String? themeId,
   bool? bundleAllAnimations,
+  bool includeAudio = true,
 }) {
   final Archive archive = _decodeZipArchive(zipBytes);
   final DotLottieManifest? manifest = _tryParseArchiveManifest(archive);
@@ -260,6 +262,7 @@ IrDocument _compileDotLottieArchive(
     manifest: manifest,
     assets: assets,
     indexMaps: indexMaps,
+    includeAudio: includeAudio,
   );
 
   // Bundle additional manifest animations when compiling a multi-animation
@@ -280,6 +283,7 @@ IrDocument _compileDotLottieArchive(
         manifest: manifest,
         assets: assets,
         indexMaps: indexMaps,
+        includeAudio: includeAudio,
       );
     }
   }
@@ -315,6 +319,7 @@ ArchiveFile? _findFallbackAnimationJson(Archive archive) {
 _DotLottieArchiveAssets _indexDotLottieArchiveAssets(Archive archive) {
   final Map<String, Uint8List> archiveImages = <String, Uint8List>{};
   final Map<String, Uint8List> archiveFonts = <String, Uint8List>{};
+  final Map<String, Uint8List> archiveAudio = <String, Uint8List>{};
   for (final ArchiveFile file in archive.files) {
     if (!file.isFile) continue;
     final String norm = _normArchivePath(file.name);
@@ -323,27 +328,64 @@ _DotLottieArchiveAssets _indexDotLottieArchiveAssets(Archive archive) {
       archiveFonts[norm] = _readArchiveFileBytes(file);
       continue;
     }
-    final bool isImage = lower.startsWith('i/') ||
-        lower.startsWith('images/') ||
-        lower.endsWith('.png') ||
-        lower.endsWith('.jpg') ||
-        lower.endsWith('.jpeg') ||
-        lower.endsWith('.webp');
-    if (!isImage) continue;
-    final Uint8List bytes = _readArchiveFileBytes(file);
-    archiveImages[norm] = bytes;
-    final int slash = norm.lastIndexOf('/');
-    final String base = slash >= 0 ? norm.substring(slash + 1) : norm;
-    archiveImages.putIfAbsent(base, () => bytes);
-    final int dot = base.lastIndexOf('.');
-    if (dot > 0) {
-      final String stem = base.substring(0, dot);
-      archiveImages.putIfAbsent(stem, () => bytes);
-      archiveImages.putIfAbsent('i/$stem', () => bytes);
-      archiveImages.putIfAbsent('images/$stem', () => bytes);
+    if (_isArchiveAudioPath(lower)) {
+      _indexArchiveNamedBlob(
+        archiveAudio,
+        norm,
+        _readArchiveFileBytes(file),
+        const <String>['u/', 'audio/'],
+      );
+      continue;
+    }
+    if (!_isArchiveImagePath(lower)) continue;
+    _indexArchiveNamedBlob(
+      archiveImages,
+      norm,
+      _readArchiveFileBytes(file),
+      const <String>['i/', 'images/'],
+    );
+  }
+  return (images: archiveImages, fonts: archiveFonts, audio: archiveAudio);
+}
+
+bool _isArchiveImagePath(String lower) =>
+    lower.startsWith('i/') ||
+    lower.startsWith('images/') ||
+    lower.endsWith('.png') ||
+    lower.endsWith('.jpg') ||
+    lower.endsWith('.jpeg') ||
+    lower.endsWith('.webp');
+
+bool _isArchiveAudioPath(String lower) =>
+    lower.startsWith('u/') ||
+    lower.startsWith('audio/') ||
+    lower.endsWith('.mp3') ||
+    lower.endsWith('.wav') ||
+    lower.endsWith('.ogg') ||
+    lower.endsWith('.flac') ||
+    lower.endsWith('.m4a');
+
+void _indexArchiveNamedBlob(
+  Map<String, Uint8List> table,
+  String norm,
+  Uint8List bytes,
+  List<String> dirPrefixes,
+) {
+  table[norm] = bytes;
+  final int slash = norm.lastIndexOf('/');
+  final String base = slash >= 0 ? norm.substring(slash + 1) : norm;
+  table.putIfAbsent(base, () => bytes);
+  for (final String dir in dirPrefixes) {
+    table.putIfAbsent('$dir$base', () => bytes);
+  }
+  final int dot = base.lastIndexOf('.');
+  if (dot > 0) {
+    final String stem = base.substring(0, dot);
+    table.putIfAbsent(stem, () => bytes);
+    for (final String dir in dirPrefixes) {
+      table.putIfAbsent('$dir$stem', () => bytes);
     }
   }
-  return (images: archiveImages, fonts: archiveFonts);
 }
 
 Map<String, Object?> _loadPreparedDotLottieRoot(
@@ -393,6 +435,7 @@ void _compileAndRegisterDotLottieAnim(
   required DotLottieManifest? manifest,
   required _DotLottieArchiveAssets assets,
   required _DotLottieAnimIndexMaps indexMaps,
+  required bool includeAudio,
 }) {
   final DotLottieAnimationConfig? cfg =
       animId != null ? manifest?.animationConfigsById[animId] : null;
@@ -405,6 +448,8 @@ void _compileAndRegisterDotLottieAnim(
     loopMode: cfg?.effectiveLoopMode ?? AnimationLoopMode.loop,
     archiveImages: assets.images,
     archiveFonts: assets.fonts,
+    archiveAudio: assets.audio,
+    includeAudio: includeAudio,
   );
   if (animId != null && animId.isNotEmpty) {
     indexMaps.animIndexById[animId] = info.animIndex;

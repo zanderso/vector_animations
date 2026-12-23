@@ -48,6 +48,8 @@ final class VectorAnimationData {
     this.followPaths = const <FollowPathConstraintData>[],
     this.liveConstraints = const <LiveConstraintData>[],
     this.liveFlexNodes = const <LiveFlexNodeData>[],
+    this.audioAssets = const <AudioAssetData>[],
+    this.audioCues = const <AudioCueData>[],
     this.defaultCompositionIndex = 0,
     this.defaultAnimationIndex = 0,
   });
@@ -142,6 +144,12 @@ final class VectorAnimationData {
   /// Live runtime Flexbox layout tree nodes for multi-layer or dynamic wrapping
   /// `LayoutComponent` subtrees.
   final List<LiveFlexNodeData> liveFlexNodes;
+
+  /// Embedded or externally-referenced audio clip assets.
+  final List<AudioAssetData> audioAssets;
+
+  /// Timed and event-bound audio playback cues referencing [audioAssets].
+  final List<AudioCueData> audioCues;
 
   /// Index of the primary root composition in [compositions].
   final int defaultCompositionIndex;
@@ -266,6 +274,149 @@ final class FontAssetData {
     _decompressedCache[this] = inflated;
     return inflated;
   }
+}
+
+/// Embedded or externally-referenced audio asset stored in a VANIM file.
+///
+/// Pre-compressed formats (`mp3`, `ogg`, `flac`, `m4a`) are stored raw in the
+/// binary trailer when [CodecFlags.rawAudioTrailer] is enabled so cold decode
+/// performs zero decompression. Uncompressed `wav` assets may be stored
+/// zlib-compressed via [AudioAssetData.compressed] and lazily inflated on first
+/// access to [bytes]. Externally-referenced assets use
+/// [AudioAssetData.external] with `bytes == null`.
+@immutable
+final class AudioAssetData {
+  /// Creates an audio asset entry backed by raw encoded audio [bytes].
+  const AudioAssetData({
+    required this.format,
+    required Uint8List bytes,
+    this.nameId = kNoResourceId,
+    this.durationMs = 0,
+  })  : _rawBytes = bytes,
+        _compressedBytes = null;
+
+  /// Creates a lazily-decompressed audio asset entry backed by zlib-compressed
+  /// trailer bytes (typically used for uncompressed `wav` payloads).
+  const AudioAssetData.compressed({
+    required this.format,
+    required Uint8List compressedBytes,
+    this.nameId = kNoResourceId,
+    this.durationMs = 0,
+  })  : _rawBytes = null,
+        _compressedBytes = compressedBytes;
+
+  /// Creates an externally-referenced audio asset entry carrying metadata
+  /// without embedded bytes (`bytes == null`).
+  const AudioAssetData.external({
+    required this.format,
+    this.nameId = kNoResourceId,
+    this.durationMs = 0,
+  })  : _rawBytes = null,
+        _compressedBytes = null;
+
+  static final Expando<Uint8List> _decompressedCache = Expando<Uint8List>();
+
+  /// Encoded audio container/codec format.
+  final CodecAudioFormat format;
+
+  /// Optional string table index for the asset name or external key.
+  final int nameId;
+
+  /// Optional total clip duration hint in milliseconds (`0` if unknown).
+  final int durationMs;
+
+  final Uint8List? _rawBytes;
+  final Uint8List? _compressedBytes;
+
+  /// Whether this asset has no embedded bytes and must be resolved externally.
+  bool get isExternal => _rawBytes == null && _compressedBytes == null;
+
+  /// Whether this asset currently stores zlib-compressed bytes.
+  bool get isCompressed => _compressedBytes != null;
+
+  /// Zlib-compressed bytes when constructed via [AudioAssetData.compressed], or
+  /// `null` otherwise.
+  Uint8List? get compressedBytes => _compressedBytes;
+
+  /// Byte length stored on disk (compressed length when compressed, raw length
+  /// when raw, or `0` when external).
+  int get encodedByteLength => (_compressedBytes ?? _rawBytes)?.length ?? 0;
+
+  /// Decoded audio container bytes (`mp3`, `wav`, `flac`, `ogg`, `m4a`), or
+  /// `null` for externally-referenced assets.
+  ///
+  /// When [isCompressed] is `true`, bytes are lazily inflated and cached on
+  /// first access.
+  Uint8List? get bytes {
+    final Uint8List? raw = _rawBytes;
+    if (raw != null) return raw;
+    final Uint8List? compressed = _compressedBytes;
+    if (compressed == null) return null;
+    final Uint8List? cached = _decompressedCache[this];
+    if (cached != null) return cached;
+    final Uint8List inflated;
+    try {
+      inflated = zlibDecompress(compressed);
+    } on Object catch (e) {
+      throw FormatException('Corrupt compressed VANIM audio trailer: $e');
+    }
+    _decompressedCache[this] = inflated;
+    return inflated;
+  }
+}
+
+/// Timed or event-bound audio playback cue referencing [VectorAnimationData.audioAssets].
+@immutable
+final class AudioCueData {
+  /// Creates an audio playback cue.
+  const AudioCueData({
+    required this.assetId,
+    required this.kind,
+    this.compositionIndex = 0,
+    this.animationIndex = kNoResourceId,
+    this.eventNameId = kNoResourceId,
+    this.startFrame = 0.0,
+    this.endFrame = 0.0,
+    this.clipOffsetMs = 0,
+    this.volume = 1.0,
+    this.loop = false,
+  });
+
+  /// Index into [VectorAnimationData.audioAssets].
+  final int assetId;
+
+  /// Synchronization mode (`oneShot` or `ranged`).
+  final AudioCueKind kind;
+
+  /// Composition index owning this cue.
+  final int compositionIndex;
+
+  /// Animation clip index in [VectorAnimationData.animations], or
+  /// [kNoResourceId] when the cue applies to any clip/state machine in
+  /// [compositionIndex].
+  final int animationIndex;
+
+  /// Optional string table index of the animation/state-machine event name that
+  /// triggers this [AudioCueKind.oneShot] cue, or [kNoResourceId] for
+  /// frame-scheduled cues.
+  final int eventNameId;
+
+  /// Start frame on the animation timeline (trigger frame for frame-scheduled
+  /// [AudioCueKind.oneShot] cues; range start for [AudioCueKind.ranged] cues).
+  final double startFrame;
+
+  /// Exclusive end frame for [AudioCueKind.ranged] cues (`0.0` for one-shot).
+  final double endFrame;
+
+  /// Initial seek offset into the audio clip in milliseconds when playback
+  /// begins at [startFrame].
+  final int clipOffsetMs;
+
+  /// Linear playback gain multiplier in `[0.0, 1.0]` (default `1.0`).
+  final double volume;
+
+  /// Whether the audio clip should loop while active.
+  final bool loop;
 }
 
 /// Vector geometry resource (static path, parametric primitive, or morph path).

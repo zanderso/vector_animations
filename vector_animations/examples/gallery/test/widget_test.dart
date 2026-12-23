@@ -8,19 +8,21 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vector_animations_glsl/vector_animations_glsl.dart';
+import 'package:vector_animations/vector_animations.dart';
 import 'package:vector_animations_example/main.dart';
+import 'package:vector_animations_glsl/vector_animations_glsl.dart';
 
 void main() {
   setUp(() {
     // Mock platform_views channel so `DotLottieView` mounts cleanly inside
     // headless `flutter_tester` widget tests.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform_views,
-            (MethodCall call) async {
-      if (call.method == 'create') return 0;
-      return null;
-    });
+        .setMockMethodCallHandler(SystemChannels.platform_views, (
+          MethodCall call,
+        ) async {
+          if (call.method == 'create') return 0;
+          return null;
+        });
   });
 
   tearDown(() {
@@ -52,7 +54,8 @@ void main() {
     expect(
       catalogSources,
       equals(diskSources),
-      reason: 'Every source asset in assets/ must be viewable in the example app',
+      reason:
+          'Every source asset in assets/ must be viewable in the example app',
     );
 
     // Every dotdart copy under assets/dotdart_lotties/ must also be wired up.
@@ -65,7 +68,8 @@ void main() {
     expect(
       exampleCatalogDotdartKeys.toSet(),
       equals(dotdartDiskKeys),
-      reason: 'Every dotdart Lottie under assets/dotdart_lotties/ must be exposed',
+      reason:
+          'Every dotdart Lottie under assets/dotdart_lotties/ must be exposed',
     );
 
     // Every compiled GLSL shader under shaders/ must be wired into the catalog.
@@ -78,13 +82,18 @@ void main() {
     expect(
       exampleCatalogGlslShaders.toSet(),
       equals(diskShaders),
-      reason: 'Every .frag shader in shaders/ must be viewable in the example app',
+      reason:
+          'Every .frag shader in shaders/ must be viewable in the example app',
     );
 
     // Every catalog item must have its compiled .vanim and .vgpu assets on disk.
     for (final String src in catalogSources) {
       final String base = src.substring(0, src.lastIndexOf('.'));
-      expect(File('$base.vgpu').existsSync(), isTrue, reason: 'Missing $base.vgpu');
+      expect(
+        File('$base.vgpu').existsSync(),
+        isTrue,
+        reason: 'Missing $base.vgpu',
+      );
       for (final String goal in const <String>[
         'none',
         'size',
@@ -155,7 +164,9 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // Open the mobile catalog bottom sheet and pick an animation with GLSL.
-      await tester.tap(find.byKey(const ValueKey<String>('open_catalog_sheet')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('open_catalog_sheet')),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.textContaining('Test Inputs'), findsOneWidget);
@@ -188,7 +199,10 @@ void main() {
       await tester.pumpWidget(const VectorAnimationsExampleApp());
       await tester.pump();
       expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('open_catalog_sheet')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('open_catalog_sheet')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -210,9 +224,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       // 1. Artboard selector & Clip selector on Vehicles (multi-artboard, multi-clip)
-      expect(find.byKey(const ValueKey<String>('artboard_dropdown')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('clip_dropdown')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('mode_sm_chip')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('artboard_dropdown')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('clip_dropdown')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('mode_sm_chip')),
+        findsOneWidget,
+      );
 
       // Switch artboard from Truck -> Jeep
       await tester.tap(find.byKey(const ValueKey<String>('artboard_dropdown')));
@@ -230,9 +253,14 @@ void main() {
       expect(find.textContaining('State:'), findsOneWidget);
 
       // Return to Timeline mode
-      await tester.tap(find.byKey(const ValueKey<String>('mode_timeline_chip')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('mode_timeline_chip')),
+      );
       await tester.pump();
-      expect(find.byKey(const ValueKey<String>('clip_dropdown')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('clip_dropdown')),
+        findsOneWidget,
+      );
 
       // 3. Static Cache toggle (E-CTL-1)
       await tester.tap(find.byKey(const ValueKey<String>('static_cache_chip')));
@@ -242,7 +270,10 @@ void main() {
       // 4. Single-renderer mode + 4x Stress Grid toggle (E-CTL-3)
       await tester.tap(find.widgetWithText(ChoiceChip, 'VANIM'));
       await tester.pump();
-      expect(find.byKey(const ValueKey<String>('stress_4x_chip')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('stress_4x_chip')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey<String>('stress_4x_chip')));
       await tester.pump();
       expect(find.textContaining('4x Stress Grid'), findsOneWidget);
@@ -250,7 +281,9 @@ void main() {
       await tester.pump();
 
       // 5. Inspector / BackendSelector modal sheet (E-INS-1 & E-INS-2)
-      await tester.tap(find.byKey(const ValueKey<String>('inspect_asset_chip')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('inspect_asset_chip')),
+      );
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 250)),
       );
@@ -270,10 +303,12 @@ void main() {
       await tester.scrollUntilVisible(
         svgaItem,
         300.0,
-        scrollable: find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(Scrollable),
-        ).first,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       await tester.tap(svgaItem);
       await tester.pump();
@@ -286,13 +321,23 @@ void main() {
         find.byKey(const ValueKey<String>('overrides_toggle_chip')),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const ValueKey<String>('overrides_toggle_chip')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('overrides_toggle_chip')),
+      );
       await tester.pump();
-      expect(find.byKey(const ValueKey<String>('hide_checker_png')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('hide_checker_png')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey<String>('hide_checker_png')));
       await tester.pump();
-      expect(find.byKey(const ValueKey<String>('reset_overrides_btn')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey<String>('reset_overrides_btn')));
+      expect(
+        find.byKey(const ValueKey<String>('reset_overrides_btn')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey<String>('reset_overrides_btn')),
+      );
       await tester.pump();
       expect(tester.takeException(), isNull);
     },
@@ -337,14 +382,20 @@ void main() {
       await tester.pumpWidget(const VectorAnimationsExampleApp());
       await tester.pump();
 
-      final Finder catalogScroll = find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ).first;
+      final Finder catalogScroll = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
 
       // 1. dotLottie v2 multi-theme switcher (E-PROM-1)
       final Finder dotLottieItem = find.text('dotLottie v2: Multi-Themes');
-      await tester.scrollUntilVisible(dotLottieItem, 400.0, scrollable: catalogScroll);
+      await tester.scrollUntilVisible(
+        dotLottieItem,
+        400.0,
+        scrollable: catalogScroll,
+      );
       await tester.tap(dotLottieItem);
       await tester.pump();
       await tester.runAsync(
@@ -406,27 +457,49 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       // 1. Grid implementation selector: default shows VANIM, Canonical, and GPU.
-      expect(find.byKey(const ValueKey<String>('grid_impl_vanim')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('grid_impl_canonical')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('grid_impl_flutterGpu')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('grid_impl_vanim')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('grid_impl_canonical')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('grid_impl_flutterGpu')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey<String>('panel_vanim')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('panel_canonical')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('panel_canonical')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey<String>('panel_vgpu')), findsOneWidget);
 
       // Uncheck GPU -> Grid compares only VANIM and Canonical side-by-side!
-      await tester.tap(find.byKey(const ValueKey<String>('grid_impl_flutterGpu')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('grid_impl_flutterGpu')),
+      );
       await tester.pump();
       expect(find.byKey(const ValueKey<String>('panel_vanim')), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('panel_canonical')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('panel_canonical')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey<String>('panel_vgpu')), findsNothing);
 
       // Re-check GPU and uncheck VANIM -> Canonical + GPU stay live while offstage driver ticks.
-      await tester.tap(find.byKey(const ValueKey<String>('grid_impl_flutterGpu')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('grid_impl_flutterGpu')),
+      );
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey<String>('grid_impl_vanim')));
       await tester.pump();
       expect(find.byKey(const ValueKey<String>('panel_vanim')), findsNothing);
-      expect(find.byKey(const ValueKey<String>('panel_canonical')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('panel_canonical')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey<String>('panel_vgpu')), findsOneWidget);
 
       // Restore VANIM for subsequent checks.
@@ -434,7 +507,10 @@ void main() {
       await tester.pump();
 
       // 2. Desktop right-side resizable State Machine column with Checkboxes for toggles.
-      expect(find.byKey(const ValueKey<String>('sm_right_panel')), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('sm_right_panel')),
+        findsNothing,
+      );
       await tester.tap(find.byKey(const ValueKey<String>('artboard_dropdown')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
@@ -446,7 +522,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      final Finder rightPanel = find.byKey(const ValueKey<String>('sm_right_panel'));
+      final Finder rightPanel = find.byKey(
+        const ValueKey<String>('sm_right_panel'),
+      );
       expect(rightPanel, findsOneWidget);
       // Verify boolean toggle is rendered as a Checkbox inside the right-side column.
       final Finder rainingBox = find.descendant(
@@ -461,7 +539,9 @@ void main() {
 
       // Drag resize handle left by 80px -> right SM column widens by ~80px.
       final double widthBefore = tester.getSize(rightPanel).width;
-      final Finder handle = find.byKey(const ValueKey<String>('sm_panel_resize_handle'));
+      final Finder handle = find.byKey(
+        const ValueKey<String>('sm_panel_resize_handle'),
+      );
       expect(handle, findsOneWidget);
       await tester.drag(handle, const Offset(-80, 0));
       await tester.pump();
@@ -490,6 +570,141 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Rive Marketplace: Glass Battery'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'VANIM audio controls appear for audio-bearing gallery assets and hide when VANIM is unselected',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1440, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const VectorAnimationsExampleApp());
+      await tester.pump();
+
+      final Finder catalogScroll = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      // Select SVGA: Audio Biling which embeds an MP3 audio cue in VANIM.
+      final Finder audioBiling = find.text('SVGA: Audio Biling');
+      await tester.scrollUntilVisible(
+        audioBiling,
+        300.0,
+        scrollable: catalogScroll,
+      );
+      await tester.tap(audioBiling);
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.byKey(const ValueKey<String>('vanim_audio_mute_chip')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('vanim_audio_clips_chip')),
+        findsOneWidget,
+      );
+
+      // Expand clips bar and verify preview chip renders without overflow.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('vanim_audio_clips_chip')),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey<String>('vanim_audio_bar')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('preview_audio_0')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('preview_audio_0')));
+      await tester.pump();
+
+      // Toggle mute chip.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('vanim_audio_mute_chip')),
+      );
+      await tester.pump();
+      expect(find.text('Muted'), findsOneWidget);
+
+      // Uncheck VANIM in Grid -> VANIM audio controls hide (only VANIM plays audio).
+      await tester.tap(find.byKey(const ValueKey<String>('grid_impl_vanim')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey<String>('vanim_audio_mute_chip')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Jazz Manouche VANIM state transitions toggle playAudio and stopAudio cleanly',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1440, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const VectorAnimationsExampleApp());
+      await tester.pump();
+
+      final Finder catalogScroll = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      final Finder jazzItem = find.text(
+        'Rive Marketplace: Jazz Manouche Character',
+      );
+      await tester.scrollUntilVisible(
+        jazzItem,
+        300.0,
+        scrollable: catalogScroll,
+      );
+      await tester.tap(jazzItem);
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Switch to VANIM single-renderer view and activate State Machine mode.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'VANIM'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('mode_sm_chip')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.textContaining('stopAudio'), findsOneWidget);
+
+      // Tap musician -> enters playAudio state (triggers gallery SoLoud playback).
+      final Finder vanimWidget = find.byType(VectorAnimation).first;
+      await tester.tap(vanimWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining('playAudio'), findsOneWidget);
+
+      // Tap musician again -> returns to stopAudio state (stops playback).
+      await tester.tap(vanimWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining('stopAudio'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

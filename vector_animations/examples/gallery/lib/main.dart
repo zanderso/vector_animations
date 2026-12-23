@@ -26,6 +26,7 @@ import 'canonical_rive.dart';
 import 'gen/dotdart_lotties.g.dart';
 import 'showcase_tools.dart';
 import 'smil_svg_snapshot.dart';
+import 'soloud_audio_delegate.dart';
 
 /// Format category for every test asset in the example app.
 enum _AssetFormat {
@@ -52,6 +53,7 @@ final class _CatalogItem {
     this.svgCycleSeconds = 2.0,
     this.glslShader,
     this.dotLottieThemes = const <String>[],
+    this.hasEmbeddedAudio = false,
   });
 
   final String key;
@@ -66,6 +68,9 @@ final class _CatalogItem {
 
   /// Optional dotLottie v2 theme IDs exposed via a live theme switcher.
   final List<String> dotLottieThemes;
+
+  /// Whether the compiled VANIM binary packages embedded audio for playback.
+  final bool hasEmbeddedAudio;
 
   /// Whether a `package:dotdart` generated `CustomPainter` exists for this item.
   bool get hasDotdart => _dotdartBuilders.containsKey(key);
@@ -417,7 +422,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     ext: 'svga',
     title: 'SVGA: Audio Biling',
     features:
-        '16 KB real-world SVGA audio equalizer & sparkle sprite animation',
+        'Real-world SVGA with embedded MP3 audio cue (VANIM + flutter_soloud)',
+    hasEmbeddedAudio: true,
   ),
   _CatalogItem(
     key: 'svga_hamburger_arrow',
@@ -433,8 +439,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.svga,
     ext: 'svga',
     title: 'SVGA: Heartbeat [Stress]',
-    features:
-        '124 KB real-world SVGA with pulsing bitmap/vector sprites & fades',
+    features: 'Real-world SVGA with pulsing sprites & 2 ranged MP3 audio cues (VANIM + flutter_soloud)',
+    hasEmbeddedAudio: true,
   ),
   // Animated SVG (SMIL .svg) — 11 examples
   _CatalogItem(
@@ -995,7 +1001,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive Marketplace: Vintage Bike',
-    features: '9 artboards, 9 SMs, 11 ViewModels, 18 images, 3 fonts, interactive scene',
+    features: '9 artboards, 9 SMs, 11 ViewModels, 18 images, 3 fonts, 3 FLAC audio clips (VANIM + flutter_soloud)',
+    hasEmbeddedAudio: true,
   ),
   _CatalogItem(
     key: 'rive_mp_auto_wrapping_pill_menu',
@@ -1053,8 +1060,8 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     format: _AssetFormat.rive,
     ext: 'riv',
     title: 'Rive Marketplace: Jazz Manouche Character',
-    features:
-        '1 artboard, 1 SM, ViewModel, 2 fonts, expressive rigged musician',
+    features: '1 artboard, 1 SM, ViewModel, 2 fonts, embedded MP3 audio track (VANIM + flutter_soloud)',
+    hasEmbeddedAudio: true,
   ),
   // SVGA Grouped Multi-Sprite Matte & Dashed Morphed Strokes — E-PROM-15
   _CatalogItem(
@@ -1396,6 +1403,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   bool _enableStaticCache = true;
   int _stressGridCount = 1;
   bool _showOverridesPanel = false;
+  bool _showAudioPanel = false;
   String? _selectedDotLottieTheme;
   Uint8List? _themedVanimBytes;
   final Map<String, Uint8List> _themedVanimCache = <String, Uint8List>{};
@@ -1405,7 +1413,14 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   final Map<String, AssetSizeStats> _sizeCache = <String, AssetSizeStats>{};
   double? _avgBuildMs;
   double? _avgRasterMs;
+  static const String _kJazzManoucheKey = 'rive_mp_jazz_manouche_character';
+
+  late SoLoudAudioDelegate _audioDelegate;
   late VectorAnimationController _controller;
+  Object? _jazzAudioHandle;
+  bool _wantJazzAudio = false;
+  bool _jazzAudioPaused = false;
+  double _jazzAudioSpeed = 1.0;
   final ValueNotifier<_CanonicalVmBinding?> _canonicalVmNotifier =
       ValueNotifier<_CanonicalVmBinding?>(null);
 
@@ -1420,7 +1435,14 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _controller = VectorAnimationController(autoPlay: true);
+    _audioDelegate = SoLoudAudioDelegate();
+    _controller = VectorAnimationController(
+      autoPlay: true,
+      audioDelegate: _audioDelegate,
+      onStateChanged: _onStateMachineChanged,
+    );
+    _controller.addListener(_syncJazzAudio);
+    _audioDelegate.addListener(_syncJazzAudio);
     SchedulerBinding.instance.addTimingsCallback(_onFrameTimings);
     _loadAssetSizes(_selectedItem);
   }
@@ -1428,6 +1450,9 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   @override
   void dispose() {
     SchedulerBinding.instance.removeTimingsCallback(_onFrameTimings);
+    _controller.removeListener(_syncJazzAudio);
+    _audioDelegate.removeListener(_syncJazzAudio);
+    _stopJazzAudio();
     _overrideSwatch?.image.dispose();
     for (final ProceduralOverrideSwatch s in _outOfBandSwatches.values) {
       s.image.dispose();
@@ -1435,7 +1460,72 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     _outOfBandSwatches.clear();
     _canonicalVmNotifier.dispose();
     _controller.dispose();
+    _audioDelegate.dispose();
     super.dispose();
+  }
+
+  bool get _isVanimAudioActive =>
+      _tabIndex == 0 &&
+      (_viewMode == _ShowcaseViewMode.vanim ||
+          (_viewMode == _ShowcaseViewMode.all &&
+              _isGridImplSelected(_selectedItem, _ShowcaseViewMode.vanim)));
+
+  void _syncVanimAudioDelegate() {
+    _controller.audioDelegate = _isVanimAudioActive ? _audioDelegate : null;
+    _syncJazzAudio();
+  }
+
+  void _onStateMachineChanged(List<String> activeStates) {
+    if (_selectedItem.key != _kJazzManoucheKey) return;
+    if (activeStates.contains('playAudio')) {
+      _wantJazzAudio = true;
+      _syncJazzAudio();
+    } else if (activeStates.contains('stopAudio')) {
+      _wantJazzAudio = false;
+      _stopJazzAudio();
+    }
+  }
+
+  void _syncJazzAudio() {
+    final bool eligible =
+        _selectedItem.key == _kJazzManoucheKey &&
+        _isVanimAudioActive &&
+        _controller.isStateMachineActive &&
+        _wantJazzAudio;
+    if (!eligible) {
+      _stopJazzAudio();
+      return;
+    }
+    final double absSpeed = _controller.speed.abs();
+    final Object? existing = _jazzAudioHandle;
+    if (existing == null) {
+      if (!_controller.isPlaying || absSpeed < 1e-4) return;
+      _jazzAudioHandle = _audioDelegate.play(0, speed: absSpeed);
+      _jazzAudioPaused = false;
+      _jazzAudioSpeed = absSpeed;
+      return;
+    }
+    _syncActiveJazzHandle(existing, absSpeed);
+  }
+
+  void _syncActiveJazzHandle(Object handle, double absSpeed) {
+    final bool paused = !_controller.isPlaying || absSpeed < 1e-4;
+    if (paused != _jazzAudioPaused) {
+      _jazzAudioPaused = paused;
+      _audioDelegate.setPaused(handle, paused: paused);
+    }
+    if (!paused && (absSpeed - _jazzAudioSpeed).abs() > 1e-3) {
+      _jazzAudioSpeed = absSpeed;
+      _audioDelegate.setSpeed(handle, absSpeed);
+    }
+  }
+
+  void _stopJazzAudio() {
+    final Object? handle = _jazzAudioHandle;
+    if (handle == null) return;
+    _jazzAudioHandle = null;
+    _jazzAudioPaused = false;
+    _audioDelegate.stop(handle);
   }
 
   void _onFrameTimings(List<FrameTiming> timings) {
@@ -1541,6 +1631,8 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   }
 
   void _selectItem(_CatalogItem item) {
+    _wantJazzAudio = false;
+    _stopJazzAudio();
     _controller.deactivateStateMachine();
     _controller.clearImageOverrides();
     _controller.clearHiddenOverrides();
@@ -1548,6 +1640,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     setState(() {
       _selectedItem = item;
       _showOverridesPanel = false;
+      _showAudioPanel = false;
       _selectedDotLottieTheme = null;
       _themedVanimBytes = null;
       if (_viewMode == _ShowcaseViewMode.glsl && item.glslShader == null) {
@@ -1557,6 +1650,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
         _viewMode = _ShowcaseViewMode.all;
       }
     });
+    _syncVanimAudioDelegate();
     _loadAssetSizes(item);
     _applyOutOfBandTextureIfSelected(item);
   }
@@ -1663,8 +1757,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
                   children: <Widget>[
                     NavigationRail(
                       selectedIndex: _tabIndex,
-                      onDestinationSelected: (int i) =>
-                          setState(() => _tabIndex = i),
+                      onDestinationSelected: (int i) {
+                        setState(() => _tabIndex = i);
+                        _syncVanimAudioDelegate();
+                      },
                       labelType: NavigationRailLabelType.all,
                       destinations: const <NavigationRailDestination>[
                         NavigationRailDestination(
@@ -1690,8 +1786,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
               ? null
               : NavigationBar(
                   selectedIndex: _tabIndex,
-                  onDestinationSelected: (int i) =>
-                      setState(() => _tabIndex = i),
+                  onDestinationSelected: (int i) {
+                    setState(() => _tabIndex = i);
+                    _syncVanimAudioDelegate();
+                  },
                   destinations: const <NavigationDestination>[
                     NavigationDestination(
                       icon: Icon(Icons.animation),
@@ -1776,6 +1874,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
         _gridImplementations.add(mode);
       }
     });
+    _syncVanimAudioDelegate();
   }
 
   List<(String title, Widget preview)> _buildRendererPanels(
@@ -2168,6 +2267,13 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (item.hasEmbeddedAudio) ...<Widget>[
+              icon(
+                Icons.volume_up,
+                'Has embedded VANIM audio (flutter_soloud)',
+              ),
+              const SizedBox(width: 4),
+            ],
             icon(Icons.memory, 'Has compiled Flutter GPU .vgpu asset'),
             if (item.glslShader != null) ...<Widget>[
               const SizedBox(width: 4),
@@ -2577,7 +2683,7 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
 
   Widget _buildInteractiveToolbar({required bool compact}) {
     return ListenableBuilder(
-      listenable: _controller,
+      listenable: Listenable.merge(<Listenable>[_controller, _audioDelegate]),
       builder: (BuildContext context, _) {
         final VectorAnimationData? data = _controller.animation?.data;
         if (data == null) return const SizedBox.shrink();
@@ -2600,12 +2706,14 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     );
     final List<(String, int)> imageEntries = _extractImageOverrideEntries(data);
     final List<String> dotThemes = _selectedItem.dotLottieThemes;
+    final bool hasVanimAudio = _controller.hasAudio && _isVanimAudioActive;
     final bool hasAnyControl =
         compNames.length > 1 ||
         smNames.isNotEmpty ||
         clips.length > 1 ||
         imageEntries.isNotEmpty ||
-        dotThemes.isNotEmpty;
+        dotThemes.isNotEmpty ||
+        hasVanimAudio;
     if (!hasAnyControl) return const SizedBox.shrink();
 
     final int activeOverrideCount =
@@ -2618,58 +2726,165 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: <Widget>[
-              if (compNames.length > 1)
-                ..._buildArtboardControls(compNames, activeComp),
-              if (smNames.isNotEmpty)
-                ..._buildStateMachineModeControls(
-                  data,
-                  compNames,
-                  smNames,
-                  compact: compact,
-                ),
-              if (!_controller.isStateMachineActive && clips.length > 1)
-                ..._buildClipControls(clips),
-              if (imageEntries.isNotEmpty) ...<Widget>[
-                FilterChip(
-                  key: const ValueKey<String>('overrides_toggle_chip'),
-                  avatar: const Icon(Icons.layers_clear, size: 16),
-                  label: Text(
-                    'Overrides (${activeOverrideCount > 0 ? activeOverrideCount : imageEntries.length})',
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  selected: _showOverridesPanel,
-                  onSelected: (bool v) =>
-                      setState(() => _showOverridesPanel = v),
-                ),
-                const SizedBox(width: 10),
-              ],
-              if (dotThemes.isNotEmpty)
-                ..._buildLabeledDropdown<String?>(
-                  label: 'Theme: ',
-                  dropdownKey: const ValueKey<String>(
-                    'dotlottie_theme_dropdown',
-                  ),
-                  value: _selectedDotLottieTheme,
-                  items: <DropdownMenuItem<String?>>[
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Default'),
-                    ),
-                    for (final String th in dotThemes)
-                      DropdownMenuItem<String?>(value: th, child: Text(th)),
-                  ],
-                  onChanged: _selectDotLottieTheme,
-                ),
-            ],
+            children: _buildToolbarControlItems(
+              data,
+              compNames: compNames,
+              smNames: smNames,
+              activeComp: activeComp,
+              clips: clips,
+              imageEntries: imageEntries,
+              dotThemes: dotThemes,
+              hasVanimAudio: hasVanimAudio,
+              activeOverrideCount: activeOverrideCount,
+              compact: compact,
+            ),
           ),
         ),
+        if (_showAudioPanel && hasVanimAudio)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: _buildVanimAudioBar(data),
+          ),
         if (_showOverridesPanel && imageEntries.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: _buildOverridesBar(imageEntries),
           ),
       ],
+    );
+  }
+
+  List<Widget> _buildToolbarControlItems(
+    VectorAnimationData data, {
+    required List<String> compNames,
+    required List<String> smNames,
+    required int activeComp,
+    required List<(int idx, String name)> clips,
+    required List<(String, int)> imageEntries,
+    required List<String> dotThemes,
+    required bool hasVanimAudio,
+    required int activeOverrideCount,
+    required bool compact,
+  }) => <Widget>[
+    if (compNames.length > 1) ..._buildArtboardControls(compNames, activeComp),
+    if (smNames.isNotEmpty)
+      ..._buildStateMachineModeControls(
+        data,
+        compNames,
+        smNames,
+        compact: compact,
+      ),
+    if (!_controller.isStateMachineActive && clips.length > 1)
+      ..._buildClipControls(clips),
+    if (hasVanimAudio) ..._buildVanimAudioControls(data, compact: compact),
+    if (imageEntries.isNotEmpty) ...<Widget>[
+      FilterChip(
+        key: const ValueKey<String>('overrides_toggle_chip'),
+        avatar: const Icon(Icons.layers_clear, size: 16),
+        label: Text(
+          'Overrides (${activeOverrideCount > 0 ? activeOverrideCount : imageEntries.length})',
+        ),
+        visualDensity: VisualDensity.compact,
+        selected: _showOverridesPanel,
+        onSelected: (bool v) => setState(() => _showOverridesPanel = v),
+      ),
+      const SizedBox(width: 10),
+    ],
+    if (dotThemes.isNotEmpty)
+      ..._buildLabeledDropdown<String?>(
+        label: 'Theme: ',
+        dropdownKey: const ValueKey<String>('dotlottie_theme_dropdown'),
+        value: _selectedDotLottieTheme,
+        items: <DropdownMenuItem<String?>>[
+          const DropdownMenuItem<String?>(value: null, child: Text('Default')),
+          for (final String th in dotThemes)
+            DropdownMenuItem<String?>(value: th, child: Text(th)),
+        ],
+        onChanged: _selectDotLottieTheme,
+      ),
+  ];
+
+  List<Widget> _buildVanimAudioControls(
+    VectorAnimationData data, {
+    required bool compact,
+  }) {
+    final bool muted = _audioDelegate.isMuted;
+    final int clipCount = data.audioAssets.length;
+    return <Widget>[
+      FilterChip(
+        key: const ValueKey<String>('vanim_audio_mute_chip'),
+        avatar: Icon(muted ? Icons.volume_off : Icons.volume_up, size: 16),
+        label: Text(
+          muted ? 'Muted' : (compact ? 'Audio' : 'VANIM Audio (SoLoud)'),
+        ),
+        visualDensity: VisualDensity.compact,
+        selected: !muted,
+        onSelected: (bool unmuted) => _audioDelegate.muted = !unmuted,
+      ),
+      const SizedBox(width: 6),
+      FilterChip(
+        key: const ValueKey<String>('vanim_audio_clips_chip'),
+        avatar: const Icon(Icons.graphic_eq, size: 16),
+        label: Text('Clips ($clipCount)'),
+        visualDensity: VisualDensity.compact,
+        selected: _showAudioPanel,
+        onSelected: (bool v) => setState(() => _showAudioPanel = v),
+      ),
+      const SizedBox(width: 10),
+    ];
+  }
+
+  Widget _buildVanimAudioBar(VectorAnimationData data) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey<String>('vanim_audio_bar'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: <Widget>[
+            Text(
+              'VANIM Audio (${data.audioCues.length} cues):',
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+            const SizedBox(width: 8),
+            for (int i = 0; i < data.audioAssets.length; i++) ...<Widget>[
+              _buildAudioAssetChip(data, i, data.audioAssets[i]),
+              const SizedBox(width: 6),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAudioAssetChip(
+    VectorAnimationData data,
+    int index,
+    AudioAssetData asset,
+  ) {
+    final String name = data.stringAt(asset.nameId) ?? 'Clip $index';
+    final String fmt = asset.format.extension.toUpperCase();
+    final String kb =
+        '${(asset.encodedByteLength / 1024).toStringAsFixed(1)} KB';
+    return InputChip(
+      key: ValueKey<String>('preview_audio_$index'),
+      avatar: const Icon(Icons.play_arrow, size: 16),
+      label: Text('$name ($fmt, $kb)'),
+      visualDensity: VisualDensity.compact,
+      tooltip: 'Preview embedded VANIM audio via flutter_soloud',
+      onPressed: asset.isExternal
+          ? null
+          : () {
+              if (_audioDelegate.isMuted) {
+                _audioDelegate.muted = false;
+              }
+              _audioDelegate.previewAsset(index);
+            },
     );
   }
 
@@ -2875,10 +3090,13 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
               label: Text(mode.shortLabel),
               visualDensity: VisualDensity.compact,
               selected: _viewMode == mode,
-              onSelected: (_) => setState(() {
-                _viewMode = mode;
-                if (mode == _ShowcaseViewMode.all) _stressGridCount = 1;
-              }),
+              onSelected: (_) {
+                setState(() {
+                  _viewMode = mode;
+                  if (mode == _ShowcaseViewMode.all) _stressGridCount = 1;
+                });
+                _syncVanimAudioDelegate();
+              },
             ),
             const SizedBox(width: 6),
           ],
@@ -5025,6 +5243,11 @@ class _CanonicalSvgaPreviewState extends State<_CanonicalSvgaPreview>
         });
         return;
       }
+      // Suppress audio playback in Canonical flutter_svga previews: the gallery
+      // plays embedded audio exclusively for VANIM animations via
+      // `flutter_soloud`.
+      movie.audios.clear();
+      movie.audiosData.clear();
       _svgaController?.videoItem = movie;
       _onSyncChanged();
       setState(() {});

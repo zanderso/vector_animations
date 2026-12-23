@@ -457,23 +457,30 @@ final class VectorAnimationCompiler {
     String? artboardName,
     bool pruneUnusedArtboards = false,
     bool enableNativeSkins = true,
+    bool includeAudio = true,
   }) =>
       switch (fmt) {
         InputAnimationFormat.svg => svgFrontend.compile(_decodeUtf8(bytes)),
-        InputAnimationFormat.svga => svgaFrontend.compile(bytes),
-        InputAnimationFormat.lottieJson =>
-          lottieFrontend.compileJson(_decodeUtf8(bytes)),
+        InputAnimationFormat.svga =>
+          svgaFrontend.compile(bytes, includeAudio: includeAudio),
+        InputAnimationFormat.lottieJson => lottieFrontend.compileJson(
+            _decodeUtf8(bytes),
+            includeAudio: includeAudio,
+          ),
         InputAnimationFormat.dotLottie => lottieFrontend.compileDotLottie(
             bytes,
             animationId: dotLottieAnimationId,
             themeId: dotLottieThemeId,
+            includeAudio: includeAudio,
           ),
-        InputAnimationFormat.tgs => lottieFrontend.compileTgs(bytes),
+        InputAnimationFormat.tgs =>
+          lottieFrontend.compileTgs(bytes, includeAudio: includeAudio),
         InputAnimationFormat.rive => riveFrontend.compile(
             bytes,
             enableNativeSkins: enableNativeSkins,
             artboardName: artboardName,
             pruneUnusedArtboards: pruneUnusedArtboards,
+            includeAudio: includeAudio,
           ),
       };
 
@@ -486,6 +493,7 @@ final class VectorAnimationCompiler {
     Uint8List bytes, {
     required OptimizationConfig baseConfig,
     required bool enableNativeSkins,
+    bool includeAudio = true,
     InputAnimationFormat? format,
     String? filenameHint,
     String? dotLottieAnimationId,
@@ -506,6 +514,7 @@ final class VectorAnimationCompiler {
       artboardName: artboardName,
       pruneUnusedArtboards: cfg.pruneUnusedArtboards,
       enableNativeSkins: enableNativeSkins,
+      includeAudio: includeAudio,
     );
     final OptimizationReport report = IrOptimizer(cfg).optimize(ir);
     return (format: fmt, config: cfg, ir: ir, report: report);
@@ -542,6 +551,7 @@ final class VectorAnimationCompiler {
     String? dotLottieThemeId,
     String? artboardName,
     bool? pruneUnusedArtboards,
+    bool includeAudio = true,
     OptimizationConfig? optimization,
     OptimizationGoal goal = OptimizationGoal.balanced,
     OutputFormat outputFormat = OutputFormat.vanim,
@@ -557,6 +567,7 @@ final class VectorAnimationCompiler {
       bytes,
       baseConfig: optimization ?? resolveTargetConfig(goal, outputFormat),
       enableNativeSkins: outputFormat != OutputFormat.glslShader,
+      includeAudio: includeAudio && outputFormat == OutputFormat.vanim,
       format: format,
       filenameHint: filenameHint,
       dotLottieAnimationId: dotLottieAnimationId,
@@ -625,6 +636,7 @@ final class VectorAnimationCompiler {
       baseConfig:
           optimization ?? resolveTargetConfig(goal, OutputFormat.flutterGpu),
       enableNativeSkins: true,
+      includeAudio: false,
       format: format,
       filenameHint: filenameHint,
       dotLottieAnimationId: dotLottieAnimationId,
@@ -668,6 +680,7 @@ final class VectorAnimationCompiler {
       baseConfig:
           optimization ?? resolveTargetConfig(goal, OutputFormat.glslShader),
       enableNativeSkins: false,
+      includeAudio: false,
       format: format,
       filenameHint: filenameHint,
       dotLottieAnimationId: dotLottieAnimationId,
@@ -694,6 +707,7 @@ final class VectorAnimationCompiler {
     Uint8List lottieZipBytes, {
     String? animationId,
     String? themeId,
+    bool includeAudio = true,
     OptimizationGoal goal = OptimizationGoal.balanced,
     OptimizationConfig? optimization,
   }) =>
@@ -702,6 +716,7 @@ final class VectorAnimationCompiler {
         format: InputAnimationFormat.dotLottie,
         dotLottieAnimationId: animationId,
         dotLottieThemeId: themeId,
+        includeAudio: includeAudio,
         goal: goal,
         optimization: optimization,
       );
@@ -709,12 +724,14 @@ final class VectorAnimationCompiler {
   /// Compiles a Telegram Animated Sticker (`.tgs`) directly.
   CompilationResult compileTgs(
     Uint8List tgsBytes, {
+    bool includeAudio = true,
     OptimizationGoal goal = OptimizationGoal.balanced,
     OptimizationConfig? optimization,
   }) =>
       compileBytes(
         tgsBytes,
         format: InputAnimationFormat.tgs,
+        includeAudio: includeAudio,
         goal: goal,
         optimization: optimization,
       );
@@ -735,12 +752,14 @@ final class VectorAnimationCompiler {
   /// Compiles a Lottie JSON string directly.
   CompilationResult compileLottieJson(
     String jsonSource, {
+    bool includeAudio = true,
     OptimizationGoal goal = OptimizationGoal.balanced,
     OptimizationConfig? optimization,
   }) =>
       compileBytes(
         Uint8List.fromList(utf8.encode(jsonSource)),
         format: InputAnimationFormat.lottieJson,
+        includeAudio: includeAudio,
         goal: goal,
         optimization: optimization,
       );
@@ -748,12 +767,14 @@ final class VectorAnimationCompiler {
   /// Compiles an SVGA 2.0 binary payload directly.
   CompilationResult compileSvga(
     Uint8List svgaBytes, {
+    bool includeAudio = true,
     OptimizationGoal goal = OptimizationGoal.balanced,
     OptimizationConfig? optimization,
   }) =>
       compileBytes(
         svgaBytes,
         format: InputAnimationFormat.svga,
+        includeAudio: includeAudio,
         goal: goal,
         optimization: optimization,
       );
@@ -763,6 +784,7 @@ final class VectorAnimationCompiler {
     Uint8List rivBytes, {
     String? artboardName,
     bool? pruneUnusedArtboards,
+    bool includeAudio = true,
     OptimizationGoal goal = OptimizationGoal.balanced,
     OptimizationConfig? optimization,
   }) =>
@@ -771,6 +793,7 @@ final class VectorAnimationCompiler {
         format: InputAnimationFormat.rive,
         artboardName: artboardName,
         pruneUnusedArtboards: pruneUnusedArtboards,
+        includeAudio: includeAudio,
         goal: goal,
         optimization: optimization,
       );
@@ -808,6 +831,7 @@ final class VectorAnimationCompiler {
     String? dotLottieAnimationId,
     String? dotLottieThemeId,
     String? artboardName,
+    bool includeAudio = true,
   }) =>
       _prepareOptimizedIr(
         inputBytes,
@@ -817,6 +841,7 @@ final class VectorAnimationCompiler {
           pruneUnusedArtboards: pruneUnusedArtboards,
         ),
         enableNativeSkins: true,
+        includeAudio: includeAudio,
         format: format,
         filenameHint: filenameHint,
         dotLottieAnimationId: dotLottieAnimationId,
@@ -865,6 +890,7 @@ final class VectorAnimationCompiler {
     String? dotLottieThemeId,
     String? artboardName,
     bool? pruneUnusedArtboards,
+    bool includeAudio = true,
     OptimizationConfig? optimization,
     OptimizationGoal goal = OptimizationGoal.balanced,
     SelectionContext context = const SelectionContext(),
@@ -888,6 +914,7 @@ final class VectorAnimationCompiler {
       dotLottieAnimationId: dotLottieAnimationId,
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
+      includeAudio: includeAudio,
     );
     OptimizationReport report = initialReport;
 

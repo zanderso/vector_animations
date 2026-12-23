@@ -51,6 +51,7 @@ final class RiveFrontend {
     bool enableNativeSkins = true,
     String? artboardName,
     bool pruneUnusedArtboards = false,
+    bool includeAudio = true,
   }) {
     if (bytes.length < 8 ||
         bytes[0] != 0x52 ||
@@ -80,6 +81,7 @@ final class RiveFrontend {
       enableNativeSkins: enableNativeSkins,
       artboardName: artboardName,
       pruneUnusedArtboards: pruneUnusedArtboards,
+      includeAudio: includeAudio,
     );
   }
 

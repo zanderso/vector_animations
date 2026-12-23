@@ -29,6 +29,8 @@ _CompiledRootInfo _compileRootIntoDocument(
   AnimationLoopMode loopMode = AnimationLoopMode.loop,
   Map<String, Uint8List>? archiveImages,
   Map<String, Uint8List>? archiveFonts,
+  Map<String, Uint8List>? archiveAudio,
+  bool includeAudio = true,
 }) {
   final double w = _num(effectiveRoot['w'], 512.0);
   final double h = _num(effectiveRoot['h'], 512.0);
@@ -57,11 +59,22 @@ _CompiledRootInfo _compileRootIntoDocument(
   );
   doc.animations.add(mainAnim);
 
-  final _LottieContext ctx = _LottieContext(doc: doc, anim: mainAnim);
+  final _LottieContext ctx = _LottieContext(
+    doc: doc,
+    anim: mainAnim,
+    rootCompIdx: rootCompIdx,
+    mainAnimIdx: mainAnimIdx,
+    includeAudio: includeAudio,
+  );
   _indexRootFonts(doc, effectiveRoot, archiveFonts, ctx);
   _indexRootGlyphs(effectiveRoot, ctx);
-  final List<(int, Map<String, Object?>)> precompDefs =
-      _indexRootAssets(doc, effectiveRoot, archiveImages, ctx);
+  final List<(int, Map<String, Object?>)> precompDefs = _indexRootAssets(
+    doc,
+    effectiveRoot,
+    archiveImages,
+    archiveAudio,
+    ctx,
+  );
 
   for (final (int compIdx, Map<String, Object?> def) in precompDefs) {
     _compileLayers(_list(def['layers']), compIdx, ctx);
@@ -221,10 +234,12 @@ List<(int, Map<String, Object?>)> _indexRootAssets(
   IrDocument doc,
   Map<String, Object?> effectiveRoot,
   Map<String, Uint8List>? archiveImages,
+  Map<String, Uint8List>? archiveAudio,
   _LottieContext ctx,
 ) {
   final double w = _num(effectiveRoot['w'], 512.0);
   final double h = _num(effectiveRoot['h'], 512.0);
+  final Set<String> audioRefIds = _collectLottieAudioRefIds(effectiveRoot);
   final List<(int, Map<String, Object?>)> precompDefs =
       <(int, Map<String, Object?>)>[];
   for (final Object? raw in _list(effectiveRoot['assets'])) {
@@ -243,10 +258,88 @@ List<(int, Map<String, Object?>)> _indexRootAssets(
       ctx.precompDefById[id] = raw;
       precompDefs.add((compIdx, raw));
     } else if (raw['p'] is String) {
-      _registerImageAsset(doc, id, raw, archiveImages, ctx);
+      if (_isLottieAudioAsset(id, raw, audioRefIds)) {
+        if (ctx.includeAudio) {
+          _registerLottieAudioAsset(doc, id, raw, archiveAudio, ctx);
+        }
+      } else {
+        _registerImageAsset(doc, id, raw, archiveImages, ctx);
+      }
     }
   }
   return precompDefs;
+}
+
+Set<String> _collectLottieAudioRefIds(Map<String, Object?> root) {
+  final Set<String> refs = <String>{};
+  _collectAudioRefIdsFromLayers(_list(root['layers']), refs);
+  for (final Object? rawAsset in _list(root['assets'])) {
+    if (rawAsset is Map<String, Object?> &&
+        rawAsset['layers'] is List<Object?>) {
+      _collectAudioRefIdsFromLayers(_list(rawAsset['layers']), refs);
+    }
+  }
+  return refs;
+}
+
+void _collectAudioRefIdsFromLayers(
+  List<Object?> rawLayers,
+  Set<String> refs,
+) {
+  for (final Object? raw in rawLayers) {
+    if (raw is! Map<String, Object?> || _int(raw['ty'], -1) != 6) continue;
+    final String refId = (raw['refId'] ?? '').toString();
+    if (refId.isNotEmpty) refs.add(refId);
+  }
+}
+
+bool _isLottieAudioAsset(
+  String id,
+  Map<String, Object?> raw,
+  Set<String> audioRefIds,
+) {
+  if (audioRefIds.contains(id)) return true;
+  final String p = (raw['p'] as String? ?? '').toLowerCase();
+  if (p.startsWith('data:audio/')) return true;
+  final String u = _normArchivePath((raw['u'] as String?) ?? '').toLowerCase();
+  if (u == 'u/' || u == 'u' || u.startsWith('audio/')) return true;
+  return _isArchiveAudioPath(p);
+}
+
+void _registerLottieAudioAsset(
+  IrDocument doc,
+  String id,
+  Map<String, Object?> raw,
+  Map<String, Uint8List>? archiveAudio,
+  _LottieContext ctx,
+) {
+  final String p = raw['p']! as String;
+  final String u = (raw['u'] as String?) ?? '';
+  Uint8List? bytes = _decodeDataUri(p);
+  if (bytes == null && archiveAudio != null && archiveAudio.isNotEmpty) {
+    final String normP = _normArchivePath(p);
+    final String joined = _normArchivePath('$u$p');
+    final int slash = normP.lastIndexOf('/');
+    final String baseP = slash >= 0 ? normP.substring(slash + 1) : normP;
+    bytes = archiveAudio[joined] ??
+        archiveAudio[normP] ??
+        archiveAudio['u/$baseP'] ??
+        archiveAudio['audio/$baseP'] ??
+        archiveAudio[baseP];
+  }
+  final Uint8List? payload = (bytes != null && bytes.isNotEmpty) ? bytes : null;
+  final CodecAudioFormat fmt = probeAudioFormat(
+    payload ?? Uint8List(0),
+    nameHint: p,
+  );
+  ctx.audioIdByAssetId[id] = doc.audioAssets.length;
+  doc.audioAssets.add(
+    IrAudioAsset(
+      format: fmt,
+      bytes: payload,
+      name: id.isNotEmpty ? id : p,
+    ),
+  );
 }
 
 void _registerImageAsset(
@@ -519,6 +612,10 @@ void _compileSingleLayer(
 ) {
   final IrComposition comp = ctx.doc.compositions[compIdx];
   final int ty = _int(layer['ty'], -1);
+  if (ty == 6) {
+    _compileLottieAudioLayer(layer, compIdx, ctx);
+    return;
+  }
   final int ind = _int(layer['ind'], ri);
   final bool hidden = layer['hd'] == true;
   final double ip = _snapFrame(_num(layer['ip'], 0.0));
@@ -602,6 +699,139 @@ void _compileSingleLayer(
   _parseLayerEffects(_list(layer['ef']), node, ctx, compIdx: compIdx);
   _parseLayerStyles(_list(layer['sy']), node, ctx);
   _compileLayerPayload(ty, layer, node, compIdx, ctx);
+}
+
+void _compileLottieAudioLayer(
+  Map<String, Object?> layer,
+  int compIdx,
+  _LottieContext ctx,
+) {
+  if (!ctx.includeAudio || layer['hd'] == true) return;
+  final String refId = (layer['refId'] ?? '').toString();
+  final int? assetId = ctx.audioIdByAssetId[refId];
+  if (assetId == null) return;
+  final double ip = _snapFrame(_num(layer['ip'], ctx.anim.inPoint));
+  final double op = _snapFrame(_num(layer['op'], ctx.anim.outPoint));
+  final double st = _snapFrame(_num(layer['st'], 0.0));
+  final double volume = _extractLottieAudioVolume(layer['au']);
+  if (compIdx != ctx.rootCompIdx) {
+    ctx.precompAudioByCompIdx
+        .putIfAbsent(compIdx, () => <_LottieAudioLayerSpec>[])
+        .add(
+          _LottieAudioLayerSpec(
+            assetId: assetId,
+            inPoint: ip,
+            outPoint: op,
+            startTime: st,
+            volume: volume,
+          ),
+        );
+    return;
+  }
+  _emitLottieRangedAudioCue(
+    ctx,
+    assetId: assetId,
+    startFrame: ip,
+    endFrame: op,
+    clipStartFrame: st,
+    volume: volume,
+  );
+}
+
+void _liftPrecompAudioCues(
+  int precompIdx,
+  Map<String, Object?> precompLayer,
+  double precompSt,
+  double precompSr,
+  int parentCompIdx,
+  _LottieContext ctx,
+) {
+  if (!ctx.includeAudio || precompLayer['hd'] == true) return;
+  final List<_LottieAudioLayerSpec>? childCues =
+      ctx.precompAudioByCompIdx[precompIdx];
+  if (childCues == null || childCues.isEmpty) return;
+  final double layerIp = _snapFrame(_num(precompLayer['ip'], ctx.anim.inPoint));
+  final double layerOp =
+      _snapFrame(_num(precompLayer['op'], ctx.anim.outPoint));
+  for (final _LottieAudioLayerSpec c in childCues) {
+    final double mappedIn = precompSt + c.inPoint * precompSr;
+    final double mappedOut = precompSt + c.outPoint * precompSr;
+    final double mappedSt = precompSt + c.startTime * precompSr;
+    final double effIn = math.max(layerIp, mappedIn);
+    final double effOut = math.min(layerOp, mappedOut);
+    if (effOut <= effIn) continue;
+    if (parentCompIdx != ctx.rootCompIdx) {
+      ctx.precompAudioByCompIdx
+          .putIfAbsent(parentCompIdx, () => <_LottieAudioLayerSpec>[])
+          .add(
+            _LottieAudioLayerSpec(
+              assetId: c.assetId,
+              inPoint: effIn,
+              outPoint: effOut,
+              startTime: mappedSt,
+              volume: c.volume,
+            ),
+          );
+    } else {
+      _emitLottieRangedAudioCue(
+        ctx,
+        assetId: c.assetId,
+        startFrame: effIn,
+        endFrame: effOut,
+        clipStartFrame: mappedSt,
+        volume: c.volume,
+      );
+    }
+  }
+}
+
+void _emitLottieRangedAudioCue(
+  _LottieContext ctx, {
+  required int assetId,
+  required double startFrame,
+  required double endFrame,
+  required double clipStartFrame,
+  required double volume,
+}) {
+  final double fps = ctx.anim.fps > 0.0 ? ctx.anim.fps : 60.0;
+  final int offsetMs = startFrame > clipStartFrame
+      ? (((startFrame - clipStartFrame) / fps) * 1000.0).round()
+      : 0;
+  final double effEnd = endFrame > startFrame
+      ? endFrame
+      : math.max(startFrame, ctx.anim.outPoint);
+  ctx.doc.audioCues.add(
+    IrAudioCue(
+      assetId: assetId,
+      kind: AudioCueKind.ranged,
+      compositionIndex: ctx.rootCompIdx,
+      animationIndex: ctx.mainAnimIdx,
+      startFrame: startFrame,
+      endFrame: effEnd,
+      clipOffsetMs: offsetMs > 0 ? offsetMs : 0,
+      volume: volume,
+    ),
+  );
+}
+
+double _extractLottieAudioVolume(Object? rawAu) {
+  final Map<String, Object?>? lv = _asMapOrNull(_asMapOrNull(rawAu)?['lv']);
+  final double? level = _firstNumericAudioLevel(lv?['k']);
+  return level == null ? 1.0 : (level / 100.0).clamp(0.0, 1.0);
+}
+
+double? _firstNumericAudioLevel(Object? raw) {
+  if (raw is num) return raw.toDouble();
+  if (raw is! List<Object?> || raw.isEmpty) return null;
+  final Object? first = raw.first;
+  if (first is num) return first.toDouble();
+  if (first is! Map<String, Object?>) return null;
+  final Object? s = first['s'];
+  if (s is num) return s.toDouble();
+  if (s is List<Object?> && s.isNotEmpty && s.first is num) {
+    return (s.first! as num).toDouble();
+  }
+  return null;
 }
 
 bool _isTranslucentMask(Map<String, Object?> m) {
@@ -887,9 +1117,11 @@ void _compilePrecompLayer(
   node.precompStartTime = st;
 
   if (node.precompIndex != null) {
+    final int primaryIdx = node.precompIndex!;
+    _liftPrecompAudioCues(primaryIdx, layer, st, sr, compIdx, ctx);
     node.precompIndex = _resolveSizedPrecompIndex(
       refId,
-      node.precompIndex!,
+      primaryIdx,
       layer,
       ctx,
     );

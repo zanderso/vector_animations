@@ -64,19 +64,20 @@ Future<rive.File?> decodeCanonicalRiveFile(
   return rive.File.decode(
     effectiveBytes,
     riveFactory: factory,
-    assetLoader: (oobImage == null && oobFont == null)
-        ? null
-        : (rive.FileAsset asset, Uint8List? embeddedBytes) =>
-              _tryLoadOutOfBandAsset(asset, embeddedBytes, oobImage, oobFont),
+    assetLoader: (rive.FileAsset asset, Uint8List? embeddedBytes) =>
+        _tryLoadCanonicalAsset(asset, embeddedBytes, oobImage, oobFont),
   );
 }
 
-bool _tryLoadOutOfBandAsset(
+bool _tryLoadCanonicalAsset(
   rive.FileAsset asset,
   Uint8List? embeddedBytes,
   rive.RenderImage? oobImage,
   rive.Font? oobFont,
 ) {
+  // Suppress audio playback in Canonical Rive previews: the gallery plays
+  // embedded audio exclusively for VANIM animations via `flutter_soloud`.
+  if (asset is rive.AudioAsset) return true;
   if (embeddedBytes != null && embeddedBytes.isNotEmpty) return false;
   if (oobImage != null && asset is rive.ImageAsset) {
     return asset.renderImage(oobImage);

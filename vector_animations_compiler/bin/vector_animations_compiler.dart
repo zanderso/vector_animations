@@ -58,6 +58,7 @@ final class _CliRequest {
     required this.animationId,
     required this.themeId,
     required this.pruneUnusedArtboards,
+    required this.stripAudio,
     required this.imageFormat,
     required this.imageQuality,
     required this.renderedWidth,
@@ -74,6 +75,7 @@ final class _CliRequest {
   final String? animationId;
   final String? themeId;
   final bool? pruneUnusedArtboards;
+  final bool stripAudio;
   final EmbeddedImageFormat imageFormat;
   final int imageQuality;
   final double renderedWidth;
@@ -211,6 +213,13 @@ ArgParser _buildArgParser() => ArgParser()
     help:
         'Prune secondary artboards not reachable from the root artboard and their unreferenced images.',
   )
+  ..addFlag(
+    'strip-audio',
+    negatable: false,
+    defaultsTo: false,
+    help:
+        'Strip embedded audio assets and audio cues from the compiled output.',
+  )
   ..addOption(
     'image-format',
     defaultsTo: 'original',
@@ -327,6 +336,7 @@ _CliRequest? _resolveCliRequest(ArgParser parser, ArgResults args) {
     pruneUnusedArtboards: args.wasParsed('prune-unused-artboards')
         ? args.flag('prune-unused-artboards')
         : null,
+    stripAudio: args.flag('strip-audio'),
     imageFormat: args.option('image-format') == 'webp'
         ? EmbeddedImageFormat.webp
         : EmbeddedImageFormat.original,
@@ -376,6 +386,7 @@ void _compileAuto(
     dotLottieThemeId: req.themeId,
     artboardName: req.artboardName,
     pruneUnusedArtboards: req.pruneUnusedArtboards,
+    includeAudio: !req.stripAudio,
     optimization: autoOpt,
     goal: req.goal,
     context: SelectionContext(
@@ -526,6 +537,7 @@ void _compileVanim(
     dotLottieThemeId: req.themeId,
     artboardName: req.artboardName,
     pruneUnusedArtboards: req.pruneUnusedArtboards,
+    includeAudio: !req.stripAudio,
     optimization: customOpt,
     goal: req.goal,
   );

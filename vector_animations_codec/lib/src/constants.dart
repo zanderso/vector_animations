@@ -58,6 +58,11 @@ abstract final class CodecFlags {
   /// cold `decode()` / `fromBytesSync()` performs zero font decompression and
   /// `fromBytes()` inflates each unique font family at most once.
   static const int compressedFontTrailer = 1 << 9;
+
+  /// Embedded audio blobs (`mp3`, `ogg`, `flac`, `m4a`, or individually
+  /// zlib-compressed `wav`) are stored in the raw binary trailer following the
+  /// payload so they are neither double-compressed nor inflated on cold load.
+  static const int rawAudioTrailer = 1 << 10;
 }
 
 /// Top-level section tags within the VANIM payload stream.
@@ -131,6 +136,14 @@ abstract final class SectionTag {
   /// multi-layer or dynamic wrapping `LayoutComponent` subtrees. Omitted when
   /// unused.
   static const int liveFlexLayouts = 0x14;
+
+  /// Optional embedded or external audio assets table. Omitted when the asset
+  /// contains no audio.
+  static const int audioAssets = 0x15;
+
+  /// Optional timed and event-bound audio playback cues table. Omitted when
+  /// the asset contains no audio cues.
+  static const int audioCues = 0x16;
 
   /// End-of-stream marker.
   static const int endOfStream = 0xFF;
@@ -208,6 +221,57 @@ enum CodecImageFormat {
 
   /// Raw RGBA8888 pixel bytes (prefixed with width and height).
   rgba8888,
+}
+
+/// Encoded container/codec formats for embedded or external audio assets.
+enum CodecAudioFormat {
+  /// MPEG Layer III (`audio/mpeg`, `.mp3`).
+  mp3,
+
+  /// RIFF WAVE PCM (`audio/wav`, `.wav`).
+  wav,
+
+  /// Ogg Vorbis/Opus (`audio/ogg`, `.ogg`).
+  ogg,
+
+  /// Free Lossless Audio Codec (`audio/flac`, `.flac`).
+  flac,
+
+  /// MPEG-4 Audio / AAC (`audio/mp4`, `.m4a`).
+  m4a,
+
+  /// Unrecognized or container-agnostic binary audio payload.
+  unknown;
+
+  /// Canonical file extension (without a leading dot) for this audio format.
+  String get extension => switch (this) {
+        mp3 => 'mp3',
+        wav => 'wav',
+        ogg => 'ogg',
+        flac => 'flac',
+        m4a => 'm4a',
+        unknown => 'bin',
+      };
+
+  /// Canonical IANA MIME type for this audio format.
+  String get mimeType => switch (this) {
+        mp3 => 'audio/mpeg',
+        wav => 'audio/wav',
+        ogg => 'audio/ogg',
+        flac => 'audio/flac',
+        m4a => 'audio/mp4',
+        unknown => 'application/octet-stream',
+      };
+}
+
+/// Playback synchronization modes for `AudioCueData` entries.
+enum AudioCueKind {
+  /// Triggered once at a specific animation event or timeline frame crossing.
+  oneShot,
+
+  /// Synchronized over a `[startFrame, endFrame)` timeline span (e.g. SVGA
+  /// `AudioEntity` or Lottie `ty: 6` audio layer).
+  ranged,
 }
 
 /// Types of shaders in the shader table.
@@ -751,4 +815,13 @@ enum PointerListenerEvent {
 
   /// Pointer pressed down and released on the same hit target (`Rive ListenerType.click = 6`).
   click,
+
+  /// Pointer dragged while pressed on hit target (`Rive ListenerType.drag = 12`).
+  drag,
+
+  /// Drag gesture started on hit target (`Rive ListenerType.dragStart = 9`).
+  dragStart,
+
+  /// Drag gesture ended on hit target (`Rive ListenerType.dragEnd = 10`).
+  dragEnd,
 }

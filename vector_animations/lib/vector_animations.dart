@@ -10,6 +10,7 @@ export 'package:vector_animations_codec/vector_animations_codec.dart';
 
 export 'src/runtime/animation_evaluator.dart';
 export 'src/runtime/animation_renderer.dart';
+export 'src/runtime/audio_delegate.dart';
 export 'src/runtime/compiled_animation.dart';
 export 'src/runtime/view_model_runtime.dart';
 export 'src/widgets/animation_loader.dart';
