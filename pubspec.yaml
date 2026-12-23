@@ -43,6 +43,7 @@ workspace:
 dev_dependencies:
   analytica: ^0.1.5
   cognitive_complexity: ^2.1.0
+  coverage: ^1.15.0
   dedupe: ^0.1.1
   melos: ^7.0.0
   undead: ^0.1.3
@@ -149,6 +150,30 @@ melos:
     test:
       description: Run all Dart and Flutter test suites across the workspace.
       run: dart run melos run dart-test && dart run melos run flutter-test && dart run melos run flutter-test-gpu
+
+    dart-coverage:
+      description: Collect LCOV test coverage across all pure-Dart packages.
+      run: dart run melos exec --no-flutter --dir-exists=test --concurrency=1 --fail-fast -- dart run coverage:test_with_coverage
+
+    flutter-coverage:
+      description: Collect LCOV test coverage across standard Flutter packages and basic example.
+      run: dart run melos exec --flutter --dir-exists=test --ignore=vector_animations_gpu --ignore=vector_animations_example --concurrency=1 --fail-fast -- flutter test --coverage --enable-impeller
+
+    flutter-coverage-gpu:
+      description: Collect LCOV test coverage for vector_animations_gpu.
+      run: dart run melos exec --scope=vector_animations_gpu --concurrency=1 --fail-fast -- flutter test --coverage --enable-impeller --enable-flutter-gpu
+
+    coverage-summary:
+      description: Merge per-package LCOV files into coverage/lcov.info and print a coverage table.
+      run: dart run tool/coverage_summary.dart
+
+    coverage:
+      description: Collect unit test coverage across all packages and print a merged summary.
+      run: dart run melos run dart-coverage && dart run melos run flutter-coverage && dart run melos run flutter-coverage-gpu && dart run melos run coverage-summary
+
+    diff-coverage:
+      description: Verify that added or modified Dart lines against main have at least 75% unit test coverage.
+      run: dart run tool/diff_coverage.dart --base main --threshold 75 coverage/lcov.info
 
     audit-sizes:
       description: Audit compiled VANIM/VGPU/GLSL asset sizes in the gallery corpus.

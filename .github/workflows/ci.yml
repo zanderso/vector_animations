@@ -25,8 +25,17 @@ jobs:
       - name: Analyze Pure-Dart Packages
         run: dart run melos run dart-analyze
 
-      - name: Test Pure-Dart Packages
-        run: dart run melos run dart-test
+      - name: Test Pure-Dart Packages with Coverage
+        run: dart run melos run dart-coverage
+
+      - name: Pure-Dart Coverage Summary
+        run: dart run tool/coverage_summary.dart vector_animations_codec vector_animations_compiler vector_animations/benchmarks | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Pure-Dart LCOV Coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-dart-packages
+          path: coverage/lcov.info
 
       - name: Audit Compiled VANIM/VGPU/GLSL Asset Sizes
         run: dart run melos run audit-sizes
@@ -90,16 +99,60 @@ jobs:
       - name: Resolve Workspace Dependencies
         run: flutter pub get
 
-      - name: Test Standard Flutter Packages & Basic Example
+      - name: Test Standard Flutter Packages & Basic Example with Coverage
         run: |
           ulimit -s 65536
-          dart run melos run flutter-test
+          dart run melos run flutter-coverage
 
-      - name: Test Flutter GPU Package
+      - name: Test Flutter GPU Package with Coverage
         working-directory: vector_animations_gpu
         run: |
           ulimit -s 65536
-          flutter test --enable-impeller --enable-flutter-gpu
+          flutter test --coverage --enable-impeller --enable-flutter-gpu
+
+      - name: Flutter Packages Coverage Summary
+        run: dart run tool/coverage_summary.dart vector_animations vector_animations_gpu vector_animations_glsl vector_animations/examples/basic | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Flutter Packages LCOV Coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-flutter-packages
+          path: coverage/lcov.info
+
+  diff-coverage:
+    name: Diff Coverage (>= 75%)
+    if: github.event_name == 'pull_request'
+    needs: [dart-packages, flutter-packages-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dart-lang/setup-dart@v1
+
+      - name: Download Pure-Dart LCOV Coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: lcov-dart-packages
+          path: coverage/dart
+
+      - name: Download Flutter Packages LCOV Coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: lcov-flutter-packages
+          path: coverage/flutter
+
+      - name: Enforce >= 75% Test Coverage on New/Modified PR Code
+        shell: bash
+        run: |
+          set -euo pipefail
+          dart run tool/diff_coverage.dart \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head HEAD \
+            --threshold 75 \
+            coverage/dart/lcov.info \
+            coverage/flutter/lcov.info | tee -a "$GITHUB_STEP_SUMMARY"
 
   gallery-tests:
     name: Gallery Tests (${{ matrix.shard }})
