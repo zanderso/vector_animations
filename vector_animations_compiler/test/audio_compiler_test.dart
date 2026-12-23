@@ -120,56 +120,6 @@ void main() {
       expect(hasDragAlignListener, isTrue);
     });
 
-    test(
-        'Rive scripted audio toggle (Jazz Manouche) lowers play/stop cues and SM layer',
-        () {
-      final File jazzFile = File(
-        _repoPath(
-          'vector_animations/examples/gallery/assets/rive_mp_jazz_manouche_character.riv',
-        ),
-      );
-      if (!jazzFile.existsSync()) return;
-
-      final CompilationResult res =
-          compiler.compileRive(jazzFile.readAsBytesSync());
-      final VectorAnimationData data = codec.decode(res.bytes);
-
-      expect(data.audioAssets, hasLength(1));
-      expect(data.audioAssets.single.format, CodecAudioFormat.mp3);
-      final List<AudioCueData> playCues = data.audioCues
-          .where((AudioCueData c) => c.kind == AudioCueKind.oneShot)
-          .toList();
-      final List<AudioCueData> stopCues = data.audioCues
-          .where((AudioCueData c) => c.kind == AudioCueKind.stop)
-          .toList();
-      expect(playCues, hasLength(1));
-      expect(
-        data.stringAt(playCues.single.eventNameId),
-        'The BaldyBrothers - Gypsy Serenade',
-      );
-      expect(stopCues, hasLength(1));
-      expect(stopCues.single.assetId, 0);
-
-      final StateMachineData sm = data.stateMachines.first;
-      final bool hasPlayStartEvent = sm.layers.any(
-        (StateMachineLayerData l) => l.transitions.any(
-          (StateTransitionData t) => t.startEventNameIds.any(
-            (int id) =>
-                data.stringAt(id) == 'The BaldyBrothers - Gypsy Serenade',
-          ),
-        ),
-      );
-      final bool hasStopStartEvent = sm.layers.any(
-        (StateMachineLayerData l) => l.transitions.any(
-          (StateTransitionData t) => t.startEventNameIds.any(
-            (int id) => id == stopCues.single.eventNameId,
-          ),
-        ),
-      );
-      expect(hasPlayStartEvent, isTrue);
-      expect(hasStopStartEvent, isTrue);
-    });
-
     test('Rive mixed embedded WAV + external audio assets and volume compile',
         () {
       final File pingPongFile = File(

@@ -267,9 +267,6 @@ abstract final class RiveTypeKey {
   /// Scripted transform/drawable node container (`603`).
   static const int scriptedNode = 603;
 
-  /// Scripted boolean input property (`631`).
-  static const int scriptInputBoolean = 631;
-
   /// Data-Binding ViewModel transition condition (`482`).
   static const int viewModelTransitionCondition = 482;
 
@@ -809,9 +806,6 @@ abstract final class RivePropKey {
 
   /// AudioAsset volume (`float`, key `530`, default `1.0`).
   static const int audioAssetVolume = 530;
-
-  /// ScriptedDrawable scriptAssetId (`uint`, key `848`).
-  static const int scriptAssetId = 848;
 
   /// LayoutComponent clip flag (`bool/uint`, key `196`).
   static const int layoutClip = 196;
@@ -1597,8 +1591,7 @@ int? _knownBackingType(int propKey) => switch (propKey) {
       752 ||
       757 ||
       775 ||
-      816 ||
-      848 =>
+      816 =>
         RiveBackingType.uint,
       _ => null,
     };

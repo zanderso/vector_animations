@@ -272,10 +272,6 @@ enum AudioCueKind {
   /// Synchronized over a `[startFrame, endFrame)` timeline span (e.g. SVGA
   /// `AudioEntity` or Lottie `ty: 6` audio layer).
   ranged,
-
-  /// Stops active voices playing `AudioCueData.assetId` (or all active voices
-  /// when `assetId == kNoResourceId`) when its event or frame triggers.
-  stop,
 }
 
 /// Types of shaders in the shader table.

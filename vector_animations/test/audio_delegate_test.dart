@@ -350,46 +350,6 @@ void main() {
       expect(delegate.unloadCount, 1);
     });
 
-    test('AudioCueKind.stop stops active voices for its target asset', () {
-      final Uint8List bytes = _encodeTestAnimation(
-        strings: const <String>['bgm', 'sfx', 'anim', 'play_bgm', 'stop_bgm'],
-        clipEvents: const <AnimationEventData>[
-          AnimationEventData(frame: 5.0, nameId: 3),
-          AnimationEventData(frame: 15.0, nameId: 4),
-        ],
-        audioCues: const <AudioCueData>[
-          AudioCueData(
-            assetId: 0,
-            kind: AudioCueKind.oneShot,
-            eventNameId: 3,
-          ),
-          AudioCueData(
-            assetId: 0,
-            kind: AudioCueKind.stop,
-            eventNameId: 4,
-          ),
-        ],
-      );
-      final CompiledAnimation compiled = CompiledAnimation.fromBytesSync(bytes);
-      final _RecordingAudioDelegate delegate = _RecordingAudioDelegate();
-      final VectorAnimationController ctrl = VectorAnimationController(
-        audioDelegate: delegate,
-      )..attach(compiled);
-
-      ctrl.advance(10.0 / 30.0);
-      expect(
-        delegate.log,
-        contains(
-          'play(h1, asset=0, off=0ms, vol=1.00, spd=1.00, loop=false)',
-        ),
-      );
-      ctrl.advance(10.0 / 30.0);
-      expect(delegate.log, contains('stop(h1)'));
-
-      ctrl.dispose();
-      compiled.dispose();
-    });
-
     test('Vintage Bike light switch drag triggers Switchok audio event', () {
       final File? file =
           _findGalleryAsset('rive_mp_vintage_bike_balanced.vanim');
@@ -439,73 +399,6 @@ void main() {
         renderer,
       );
       ctrl.advance(0.6);
-
-      renderer.dispose();
-      ctrl.dispose();
-      compiled.dispose();
-    });
-
-    test('Jazz Manouche click starts and stops the embedded song', () {
-      final File? file = _findGalleryAsset(
-        'rive_mp_jazz_manouche_character_balanced.vanim',
-      );
-      if (file == null) return;
-      final CompiledAnimation compiled =
-          CompiledAnimation.fromBytesSync(file.readAsBytesSync());
-      final _RecordingAudioDelegate delegate = _RecordingAudioDelegate();
-      final List<String> firedEvents = <String>[];
-      final VectorAnimationController ctrl = VectorAnimationController(
-        initialStateMachineName: 'State Machine 1',
-        audioDelegate: delegate,
-        onEvent: firedEvents.add,
-      )..attach(compiled);
-      final AnimationRenderer renderer = AnimationRenderer(
-        animation: compiled,
-        evaluator: ctrl.evaluator!,
-      );
-
-      ctrl.advance(1.0 / 60.0);
-      expect(delegate.log.where((String s) => s.startsWith('play(')), isEmpty);
-
-      // First click on musician toggles soundOn=true -> starts song.
-      const Offset center = Offset(540.0, 720.0);
-      ctrl.dispatchPointerEvent(
-        PointerListenerEvent.pointerDown,
-        center,
-        renderer,
-      );
-      ctrl.dispatchPointerEvent(
-        PointerListenerEvent.pointerUp,
-        center,
-        renderer,
-      );
-      ctrl.advance(1.0 / 60.0);
-
-      expect(firedEvents, contains('The BaldyBrothers - Gypsy Serenade'));
-      expect(
-        delegate.log.any((String s) => s.startsWith('play(h1, asset=0,')),
-        isTrue,
-        reason: 'Clicking the musician must start the embedded song',
-      );
-
-      // Second click toggles soundOn=false -> stops song.
-      ctrl.dispatchPointerEvent(
-        PointerListenerEvent.pointerDown,
-        center,
-        renderer,
-      );
-      ctrl.dispatchPointerEvent(
-        PointerListenerEvent.pointerUp,
-        center,
-        renderer,
-      );
-      ctrl.advance(1.0 / 60.0);
-
-      expect(
-        delegate.log,
-        contains('stop(h1)'),
-        reason: 'Clicking the musician again must stop the embedded song',
-      );
 
       renderer.dispose();
       ctrl.dispose();
