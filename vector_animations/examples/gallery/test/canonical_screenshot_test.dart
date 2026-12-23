@@ -850,6 +850,7 @@ void main() {
 
     for (final (String name, double outPoint, double fps) in glslAssets) {
       final _AssetSpec spec = _specFor(name);
+      final int fragBytes = File('shaders/$name.frag').lengthSync();
       testWidgets(
         'GLSL shader $name matches Canonical',
         (WidgetTester tester) async {
@@ -904,6 +905,12 @@ void main() {
           }
         },
         tags: <String>['glsl-canonical'],
+        // Mesa Lavapipe (software Vulkan on Linux) overflows Flutter's fixed
+        // 2 MB raster/worker thread stack when LLVM-compiling monolithic
+        // >70 KB GLSL shaders with >1000-element const arrays. Those animations
+        // are still verified against Canonical via VANIM & Flutter GPU on Linux
+        // and via GLSL on macOS.
+        skip: Platform.isLinux && fragBytes > 70000,
       );
     }
   });
