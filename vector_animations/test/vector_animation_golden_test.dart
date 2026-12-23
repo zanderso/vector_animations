@@ -5,12 +5,87 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_animations/vector_animations.dart';
 import 'package:vector_animations_compiler/vector_animations_compiler.dart';
+
+/// Cross-platform golden comparator that tolerates minor rasterization and
+/// anti-aliasing deltas between Impeller Metal (macOS) and Impeller Vulkan
+/// SwiftShader (Linux) while still failing on dimension mismatches or real
+/// rendering regressions.
+final class _RmsToleranceGoldenComparator extends LocalFileComparator {
+  _RmsToleranceGoldenComparator(super.testFile, {required this.maxRms});
+
+  final double maxRms;
+
+  @override
+  Future<bool> compare(Uint8List imageBytes, Uri golden) async {
+    final List<int> goldenBytes = await getGoldenBytes(golden);
+    final ComparisonResult result = await GoldenFileComparator.compareLists(
+      imageBytes,
+      goldenBytes,
+    );
+    if (result.passed) {
+      result.dispose();
+      return true;
+    }
+
+    final ({int width, int height, Uint8List rgba}) actual =
+        await _decodePngRgba(imageBytes);
+    final ({int width, int height, Uint8List rgba}) expected =
+        await _decodePngRgba(
+      goldenBytes is Uint8List ? goldenBytes : Uint8List.fromList(goldenBytes),
+    );
+
+    if (actual.width == expected.width && actual.height == expected.height) {
+      final double rms = _rgbaRms(expected.rgba, actual.rgba);
+      if (rms <= maxRms) {
+        result.dispose();
+        return true;
+      }
+      final String error = await generateFailureOutput(result, golden, basedir);
+      result.dispose();
+      throw FlutterError(
+        '$error\nPer-channel RGBA RMS delta ${rms.toStringAsFixed(5)} '
+        'exceeds tolerance ${maxRms.toStringAsFixed(5)}.',
+      );
+    }
+
+    final String error = await generateFailureOutput(result, golden, basedir);
+    result.dispose();
+    throw FlutterError(error);
+  }
+
+  static Future<({int width, int height, Uint8List rgba})> _decodePngRgba(
+    Uint8List pngBytes,
+  ) async {
+    final ui.Codec codec = await ui.instantiateImageCodec(pngBytes);
+    final ui.FrameInfo frame = await codec.getNextFrame();
+    final ui.Image image = frame.image;
+    final ByteData? bd =
+        await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final int width = image.width;
+    final int height = image.height;
+    image.dispose();
+    codec.dispose();
+    return (width: width, height: height, rgba: bd!.buffer.asUint8List());
+  }
+
+  static double _rgbaRms(Uint8List expected, Uint8List actual) {
+    final int n = math.min(expected.length, actual.length);
+    if (n == 0) return 0.0;
+    double sumSq = 0.0;
+    for (int i = 0; i < n; i++) {
+      final double d = (expected[i] - actual[i]) / 255.0;
+      sumSq += d * d;
+    }
+    return math.sqrt(sumSq / n);
+  }
+}
 
 Uint8List _goldenSvgBytes() {
   const String svg = '''
@@ -408,6 +483,19 @@ Future<void> _pumpAndVerifyGolden(
 }
 
 void main() {
+  final GoldenFileComparator previousComparator = goldenFileComparator;
+  setUpAll(() {
+    if (previousComparator is LocalFileComparator) {
+      goldenFileComparator = _RmsToleranceGoldenComparator(
+        previousComparator.basedir.resolve('vector_animation_golden_test.dart'),
+        maxRms: 0.015,
+      );
+    }
+  });
+  tearDownAll(() {
+    goldenFileComparator = previousComparator;
+  });
+
   group('Screenshot-based golden tests across all 4 formats', () {
     testWidgets('Animated SVG SMIL renders accurately at t=0.0 and t=0.5',
         (WidgetTester tester) async {

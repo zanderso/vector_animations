@@ -56,11 +56,20 @@ melos:
   # root as a Flutter app root.
   scripts:
     setup-rive:
-      description: Ensure rive_native macOS binaries are installed for gallery tests.
+      description: Ensure rive_native host binaries are installed for gallery tests.
       run: |
-        if [ "$(uname -s)" = "Darwin" ] && [ ! -f vector_animations/examples/gallery/build/rive_native/native/build/macosx/bin/debug_shared/librive_native.dylib ]; then
-          (cd vector_animations/examples/gallery && dart run rive_native:setup --verbose --clean --platform macos)
-        fi
+        case "$(uname -s)" in
+          Darwin)
+            if [ ! -f vector_animations/examples/gallery/build/rive_native/native/build/macosx/bin/debug_shared/librive_native.dylib ]; then
+              (cd vector_animations/examples/gallery && dart run rive_native:setup --verbose --clean --platform macos)
+            fi
+            ;;
+          Linux)
+            if [ ! -f vector_animations/examples/gallery/build/rive_native/native/build/linux/bin/lib/debug_shared/librive_native.so ]; then
+              (cd vector_animations/examples/gallery && dart run rive_native:setup --verbose --clean --platform linux)
+            fi
+            ;;
+        esac
 
     dart-analyze:
       description: Run `dart analyze --fatal-infos` across all pure-Dart packages.
