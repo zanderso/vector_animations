@@ -903,6 +903,7 @@ void main() {
             );
           }
         },
+        tags: <String>['glsl-canonical'],
       );
     }
   });

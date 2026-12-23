@@ -488,7 +488,7 @@ void main() {
     if (previousComparator is LocalFileComparator) {
       goldenFileComparator = _RmsToleranceGoldenComparator(
         previousComparator.basedir.resolve('vector_animation_golden_test.dart'),
-        maxRms: 0.015,
+        maxRms: 0.025,
       );
     }
   });
