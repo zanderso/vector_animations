@@ -2,7 +2,7 @@ name: vector_animations_glsl
 description: >-
   Flutter GLSL fragment shader runtime widget and painter for rendering vector
   animations compiled to `.frag` shaders via `GlslShaderBackend`.
-version: 0.1.0-dev.0+1
+version: 0.1.0+1
 repository: https://github.com/zanderso/vector_animations/tree/main/vector_animations_glsl
 issue_tracker: https://github.com/zanderso/vector_animations/issues
 
@@ -36,7 +36,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  vector_animations: ^0.1.1-dev.0
+  vector_animations: ^0.1.1
 
 dev_dependencies:
   flutter_lints: ^5.0.0
