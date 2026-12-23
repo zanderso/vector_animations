@@ -19,10 +19,8 @@ jobs:
       - name: Install WebP Tools
         run: sudo apt-get update && sudo apt-get install -y webp
 
-      - name: Bootstrap Melos Workspace
-        run: |
-          flutter pub get
-          dart run melos bootstrap
+      - name: Resolve Workspace Dependencies
+        run: flutter pub get
 
       - name: Analyze Pure-Dart Packages
         run: dart run melos run dart-analyze
@@ -51,7 +49,7 @@ jobs:
 
   flutter-packages-test:
     name: Test Flutter Packages & Basic Example
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -59,43 +57,66 @@ jobs:
           channel: beta
           cache: true
 
+      - name: Install Linux Vulkan & Graphics Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libvulkan1 \
+            mesa-vulkan-drivers \
+            libglu1-mesa
+
       - name: Resolve Workspace Dependencies
         run: flutter pub get
 
       - name: Test Standard Flutter Packages & Basic Example
-        run: dart run melos run flutter-test
+        run: |
+          ulimit -s 65536
+          dart run melos run flutter-test
 
       - name: Test Flutter GPU Package
         working-directory: vector_animations_gpu
-        run: flutter test --enable-impeller --enable-flutter-gpu
+        run: |
+          ulimit -s 65536
+          flutter test --enable-impeller --enable-flutter-gpu
 
   gallery-tests:
     name: Gallery Tests (${{ matrix.shard }})
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - shard: canonical-screenshots
+          - shard: canonical-vanim-and-gpu
+            extra_args: --exclude-tags glsl-canonical
+            tests: >-
+              test/canonical_screenshot_test.dart
+          - shard: canonical-glsl
+            extra_args: --tags glsl-canonical
             tests: >-
               test/canonical_screenshot_test.dart
           - shard: rive-controls-and-sm
+            extra_args: ''
             tests: >-
               test/rive_controls_test.dart
               test/rive_state_machine_screenshot_test.dart
               test/rive_rewards_interaction_test.dart
               test/rive_pill_menu_interaction_test.dart
               test/rive_sobo_parity_test.dart
-          - shard: conformance-and-marketplace
+          - shard: rive-marketplace
+            extra_args: ''
             tests: >-
               test/rive_marketplace_parity_test.dart
+              test/live_flex_text_canonical_parity_test.dart
+              test/treasure_valley_icon_descriptions_test.dart
+          - shard: format-conformance
+            extra_args: ''
+            tests: >-
               test/lottie_conformance_test.dart
               test/svg_css_conformance_test.dart
               test/svg_smil_chrome_conformance_test.dart
               test/expanded_formats_pixel_test.dart
-              test/live_flex_text_canonical_parity_test.dart
-              test/treasure_valley_icon_descriptions_test.dart
           - shard: widget-freshness-and-other
+            extra_args: ''
             tests: __REMAINING__
     steps:
       - uses: actions/checkout@v4
@@ -103,6 +124,15 @@ jobs:
         with:
           channel: beta
           cache: true
+
+      - name: Install Linux Vulkan, Graphics & Font Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libvulkan1 \
+            mesa-vulkan-drivers \
+            libglu1-mesa \
+            fonts-dejavu-core
 
       - name: Resolve Workspace Dependencies & Setup Rive Native
         run: |
@@ -114,6 +144,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          ulimit -s 65536
           if [ "${{ matrix.tests }}" = "__REMAINING__" ]; then
             assigned=(
               test/canonical_screenshot_test.dart
@@ -123,12 +154,12 @@ jobs:
               test/rive_pill_menu_interaction_test.dart
               test/rive_sobo_parity_test.dart
               test/rive_marketplace_parity_test.dart
+              test/live_flex_text_canonical_parity_test.dart
+              test/treasure_valley_icon_descriptions_test.dart
               test/lottie_conformance_test.dart
               test/svg_css_conformance_test.dart
               test/svg_smil_chrome_conformance_test.dart
               test/expanded_formats_pixel_test.dart
-              test/live_flex_text_canonical_parity_test.dart
-              test/treasure_valley_icon_descriptions_test.dart
             )
             tests=()
             for f in test/*_test.dart; do
@@ -146,14 +177,24 @@ jobs:
           else
             read -r -a tests <<< "${{ matrix.tests }}"
           fi
-          echo "Running ${#tests[@]} test file(s): ${tests[*]}"
-          flutter test --enable-impeller --enable-flutter-gpu "${tests[@]}"
+          extra=()
+          if [ -n "${{ matrix.extra_args }}" ]; then
+            read -r -a extra <<< "${{ matrix.extra_args }}"
+          fi
+          if [ ${#extra[@]} -gt 0 ]; then
+            echo "Running ${#tests[@]} test file(s): ${tests[*]} (${extra[*]})"
+            flutter test --enable-impeller --enable-flutter-gpu "${extra[@]}" "${tests[@]}"
+          else
+            echo "Running ${#tests[@]} test file(s): ${tests[*]}"
+            flutter test --enable-impeller --enable-flutter-gpu "${tests[@]}"
+          fi
 
   benchmarks-macos:
     name: Run macOS Benchmarks (${{ matrix.mode }})
     runs-on: macos-latest
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         mode: [canonical, vanim_size, vanim_speed, vgpu, glsl]
     steps:
@@ -190,10 +231,8 @@ jobs:
           channel: beta
           cache: true
 
-      - name: Bootstrap Melos Workspace
-        run: |
-          flutter pub get
-          dart run melos bootstrap
+      - name: Resolve Workspace Dependencies
+        run: flutter pub get
 
       - name: Gradle Cache
         uses: gradle/actions/setup-gradle@v5
@@ -220,10 +259,8 @@ jobs:
           channel: beta
           cache: true
 
-      - name: Bootstrap Melos Workspace
-        run: |
-          flutter pub get
-          dart run melos bootstrap
+      - name: Resolve Workspace Dependencies
+        run: flutter pub get
 
       - name: Gradle Cache
         uses: gradle/actions/setup-gradle@v5
