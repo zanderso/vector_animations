@@ -7,8 +7,46 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 import 'package:vector_animations_benchmarks/vector_animations_benchmarks.dart';
+
+void _writeMinimalPerfettoDb(String dbPath) {
+  final Database db = sqlite3.open(dbPath);
+  try {
+    db.execute('''
+      CREATE TABLE __intrinsic_slice (
+        id INT, ts INT, dur INT, track_id INT, category TEXT,
+        name TEXT, depth INT, parent_id INT, arg_set_id INT
+      );
+      CREATE TABLE __intrinsic_track (
+        id INT, name TEXT, type TEXT, dimension_arg_set_id INT
+      );
+      CREATE TABLE __intrinsic_args (
+        id INT, arg_set_id INT, key TEXT,
+        int_value INT, string_value TEXT, real_value REAL
+      );
+      CREATE TABLE __intrinsic_sched_slice (
+        id INT, ts INT, dur INT, utid INT, ucpu INT
+      );
+      CREATE TABLE __intrinsic_thread (
+        id INT, tid INT, name TEXT, upid INT
+      );
+      CREATE TABLE __intrinsic_cpu (id INT, cpu INT);
+      CREATE TABLE __intrinsic_counter (
+        id INT, ts INT, track_id INT, value REAL
+      );
+      INSERT INTO __intrinsic_track (id, name, type, dimension_arg_set_id)
+        VALUES (1, 'a2a_cold_start', 'atrace_async_slice', 100);
+      INSERT INTO __intrinsic_args (id, arg_set_id, key, int_value)
+        VALUES (1, 100, 'upid', 42);
+      INSERT INTO __intrinsic_slice (id, ts, dur, track_id, name)
+        VALUES (1, 100000000, 15000000, 1, 'a2a_cold_start');
+    ''');
+  } finally {
+    db.dispose();
+  }
+}
 
 final class _RecordingProcessRunner implements ProcessRunner {
   _RecordingProcessRunner({
@@ -89,7 +127,8 @@ void main() {
       expect(lines[1], contains('dotlottie_vgpu'));
     });
 
-    test('invalid mode or invalid --runs writes diagnostic to stderr and exits 64',
+    test(
+        'invalid mode or invalid --runs writes diagnostic to stderr and exits 64',
         () async {
       for (final List<String> badArgs in <List<String>>[
         <String>['list', '--mode=invalid'],
@@ -110,7 +149,8 @@ void main() {
       }
     });
 
-    test('macos runner executes build, bundle analysis, and cold launch via fake ProcessRunner',
+    test(
+        'macos runner executes build, bundle analysis, and cold launch via fake ProcessRunner',
         () async {
       final Directory tmp =
           Directory.systemTemp.createTempSync('vanim_macos_cli_test_');
@@ -175,8 +215,7 @@ void main() {
             expect(env?['A2A_AUTO_EXIT'], equals('1'));
             return const ProcessRunResult(
               exitCode: 0,
-              stdout:
-                  'noise line\n'
+              stdout: 'noise line\n'
                   'A2A_LOAD {"app":"Lottie"}\n'
                   'A2A_FRAMES {"fps":144.0}\n',
               stderr: '',
@@ -228,7 +267,8 @@ void main() {
       );
     });
 
-    test('macos runner fails non-zero on A2A_ERROR, crash, or missing telemetry and skips ioreg when pfRuns=0',
+    test(
+        'macos runner fails non-zero on A2A_ERROR, crash, or missing telemetry and skips ioreg when pfRuns=0',
         () async {
       final Directory tmp =
           Directory.systemTemp.createTempSync('vanim_macos_err_test_');
@@ -246,7 +286,8 @@ void main() {
         required List<String> executablesSeen,
       }) async {
         final _RecordingProcessRunner runner = _RecordingProcessRunner(
-          onRun: (String exe, List<String> args, String? cwd, Map<String, String>? env) async {
+          onRun: (String exe, List<String> args, String? cwd,
+              Map<String, String>? env) async {
             executablesSeen.add(exe);
             if (exe == 'flutter') {
               final File f = File(
@@ -264,11 +305,13 @@ void main() {
                 ),
               )..parent.createSync(recursive: true);
               f.writeAsBytesSync(Uint8List(16));
-              return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+              return const ProcessRunResult(
+                  exitCode: 0, stdout: '', stderr: '');
             }
             if (exe == 'zip' && args.length >= 4) {
               File(args[3]).writeAsBytesSync(Uint8List(32));
-              return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+              return const ProcessRunResult(
+                  exitCode: 0, stdout: '', stderr: '');
             }
             if (exe.endsWith('bench_lottie_vanim_size')) {
               return ProcessRunResult(
@@ -379,14 +422,19 @@ void main() {
       expect(cfg, contains('android.surfaceflinger.frametimeline'));
     });
 
-    test('flutterTargetPlatformForAbi maps Android ABIs to Flutter target platforms', () {
-      expect(flutterTargetPlatformForAbi('arm64-v8a\n'), equals('android-arm64'));
+    test(
+        'flutterTargetPlatformForAbi maps Android ABIs to Flutter target platforms',
+        () {
+      expect(
+          flutterTargetPlatformForAbi('arm64-v8a\n'), equals('android-arm64'));
       expect(flutterTargetPlatformForAbi('x86_64\r\n'), equals('android-x64'));
       expect(flutterTargetPlatformForAbi('armeabi-v7a'), equals('android-arm'));
       expect(flutterTargetPlatformForAbi(''), equals('android-arm64'));
     });
 
-    test('android runner auto-detects x86_64 emulator ABI and builds android-x64 APK', () async {
+    test(
+        'android runner auto-detects x86_64 emulator ABI and builds android-x64 APK',
+        () async {
       final Directory tmp =
           Directory.systemTemp.createTempSync('vanim_android_abi_test_');
       addTearDown(() {
@@ -408,7 +456,8 @@ void main() {
               args[0] == 'shell' &&
               args[1] == 'getprop' &&
               args[2] == 'ro.product.cpu.abi') {
-            return const ProcessRunResult(exitCode: 0, stdout: 'x86_64\n', stderr: '');
+            return const ProcessRunResult(
+                exitCode: 0, stdout: 'x86_64\n', stderr: '');
           }
           if (exe == 'flutter' &&
               args.length >= 2 &&
@@ -428,8 +477,28 @@ void main() {
             // Minimal valid empty ZIP archive (End of Central Directory record).
             apk.writeAsBytesSync(
               Uint8List.fromList(const <int>[
-                0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0x50,
+                0x4b,
+                0x05,
+                0x06,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
               ]),
             );
             return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
@@ -467,12 +536,19 @@ void main() {
       expect(code, equals(0), reason: err.toString());
       expect(
         flutterBuildArgs,
-        equals(<String>['build', 'apk', '--release', '--target-platform', 'android-x64']),
+        equals(<String>[
+          'build',
+          'apk',
+          '--release',
+          '--target-platform',
+          'android-x64'
+        ]),
       );
       expect(out.toString(), contains('Android target platform: android-x64'));
     });
 
-    test('android runner supports --build-only and --skip-build cleanly', () async {
+    test('android runner supports --build-only and --skip-build cleanly',
+        () async {
       final Directory tmp =
           Directory.systemTemp.createTempSync('vanim_android_split_test_');
       addTearDown(() {
@@ -484,15 +560,37 @@ void main() {
 
       // 1. --build-only builds APK without ever invoking adb.
       final _RecordingProcessRunner buildRunner = _RecordingProcessRunner(
-        onRun: (String exe, List<String> args, String? cwd, Map<String, String>? env) async {
+        onRun: (String exe, List<String> args, String? cwd,
+            Map<String, String>? env) async {
           if (exe == 'flutter' && args.length >= 2 && args[0] == 'build') {
             final File apk = File(
-              p.join(appDir, 'build', 'app', 'outputs', 'flutter-apk', 'app-release.apk'),
+              p.join(appDir, 'build', 'app', 'outputs', 'flutter-apk',
+                  'app-release.apk'),
             )..parent.createSync(recursive: true);
             apk.writeAsBytesSync(
               Uint8List.fromList(const <int>[
-                0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0x50,
+                0x4b,
+                0x05,
+                0x06,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
               ]),
             );
           }
@@ -515,11 +613,15 @@ void main() {
       );
       expect(buildCode, equals(0));
       expect(buildRunner.calls.any((c) => c.executable == 'adb'), isFalse);
-      expect(File(p.join(tmp.path, 'results', 'lottie_vanim_size.apk')).existsSync(), isTrue);
+      expect(
+          File(p.join(tmp.path, 'results', 'lottie_vanim_size.apk'))
+              .existsSync(),
+          isTrue);
 
       // 2. --skip-build installs & runs pre-built APK without calling flutter build.
       final _RecordingProcessRunner runOnlyRunner = _RecordingProcessRunner(
-        onRun: (String exe, List<String> args, String? cwd, Map<String, String>? env) async {
+        onRun: (String exe, List<String> args, String? cwd,
+            Map<String, String>? env) async {
           if (args.length >= 2 && args[0] == 'logcat' && args[1] == '-d') {
             return const ProcessRunResult(
               exitCode: 0,
@@ -528,7 +630,8 @@ void main() {
               stderr: '',
             );
           }
-          return const ProcessRunResult(exitCode: 0, stdout: 'x86_64\n', stderr: '');
+          return const ProcessRunResult(
+              exitCode: 0, stdout: 'x86_64\n', stderr: '');
         },
       );
       final int runCode = await AndroidBenchmarkRunner(
@@ -549,7 +652,8 @@ void main() {
         ),
       );
       expect(runCode, equals(0));
-      expect(runOnlyRunner.calls.any((c) => c.executable == 'flutter'), isFalse);
+      expect(
+          runOnlyRunner.calls.any((c) => c.executable == 'flutter'), isFalse);
 
       // 3. Combining --build-only and --skip-build returns exit 64.
       final StringBuffer errBoth = StringBuffer();
@@ -565,11 +669,13 @@ void main() {
 
       // 4. Hung adb command throwing TimeoutException fails fast with exit 1.
       final _RecordingProcessRunner timeoutRunner = _RecordingProcessRunner(
-        onRun: (String exe, List<String> args, String? cwd, Map<String, String>? env) async {
+        onRun: (String exe, List<String> args, String? cwd,
+            Map<String, String>? env) async {
           if (args.isNotEmpty && args.first == 'install') {
             throw TimeoutException('adb install timed out');
           }
-          return const ProcessRunResult(exitCode: 0, stdout: 'x86_64\n', stderr: '');
+          return const ProcessRunResult(
+              exitCode: 0, stdout: 'x86_64\n', stderr: '');
         },
       );
       final StringBuffer errTimeout = StringBuffer();
@@ -591,6 +697,383 @@ void main() {
       );
       expect(timeoutCode, equals(1));
       expect(errTimeout.toString(), contains('timed out waiting for adb'));
+    });
+  });
+
+  group('resolveBenchmarksDir & CLI subcommands', () {
+    test(
+        'resolveBenchmarksDir detects direct, repo-root, package-root, and fallback layouts',
+        () {
+      final Directory tmp =
+          Directory.systemTemp.createTempSync('vanim_resolve_dir_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      // 1. Direct benchmarks directory containing lottie_vanim_size
+      final Directory direct = Directory(p.join(tmp.path, 'direct'));
+      Directory(p.join(direct.path, 'lottie_vanim_size'))
+          .createSync(recursive: true);
+      expect(
+        resolveBenchmarksDir(workingDir: direct.path),
+        equals(p.normalize(direct.path)),
+      );
+
+      // 2. Repo root containing vector_animations/benchmarks/lottie_vanim_size
+      final Directory repoRoot = Directory(p.join(tmp.path, 'repo_root'));
+      Directory(
+        p.join(repoRoot.path, 'vector_animations', 'benchmarks',
+            'lottie_vanim_size'),
+      ).createSync(recursive: true);
+      expect(
+        resolveBenchmarksDir(workingDir: repoRoot.path),
+        equals(p.join(repoRoot.path, 'vector_animations', 'benchmarks')),
+      );
+
+      // 3. Package root containing benchmarks/lottie_vanim_size
+      final Directory pkgRoot = Directory(p.join(tmp.path, 'pkg_root'));
+      Directory(p.join(pkgRoot.path, 'benchmarks', 'lottie_vanim_size'))
+          .createSync(recursive: true);
+      expect(
+        resolveBenchmarksDir(workingDir: pkgRoot.path),
+        equals(p.join(pkgRoot.path, 'benchmarks')),
+      );
+
+      // 4. Fallback returns normalized workingDir when no layout matches
+      final Directory empty = Directory(p.join(tmp.path, 'empty'))
+        ..createSync(recursive: true);
+      expect(
+        resolveBenchmarksDir(workingDir: empty.path),
+        equals(p.normalize(empty.path)),
+      );
+    });
+
+    test(
+        'empty args and -h print usage; subcommand --help returns 0; default sinks work',
+        () async {
+      for (final List<String> helpArgs in <List<String>>[
+        const <String>[],
+        const <String>['-h'],
+      ]) {
+        final StringBuffer out = StringBuffer();
+        final StringBuffer err = StringBuffer();
+        final int code = await runBenchCli(
+          helpArgs,
+          outSink: out,
+          errSink: err,
+        );
+        expect(code, equals(0));
+        expect(out.toString(), contains('Available commands:'));
+        expect(err.toString(), isEmpty);
+      }
+
+      // Default outSink/errSink omitted: filtering to zero matches produces no output.
+      final int quietCode = await runBenchCli(
+        const <String>['list', 'nonexistent_target_xyz'],
+      );
+      expect(quietCode, equals(0));
+
+      // Subcommand --help returns null from CommandRunner.run -> coalesced to 0.
+      final List<String> printed = <String>[];
+      final int subHelpCode = await runZoned(
+        () => runBenchCli(
+          const <String>['list', '--help'],
+          outSink: StringBuffer(),
+          errSink: StringBuffer(),
+        ),
+        zoneSpecification: ZoneSpecification(
+          print: (Zone self, ZoneDelegate parent, Zone zone, String line) {
+            printed.add(line);
+          },
+        ),
+      );
+      expect(subHelpCode, equals(0));
+      expect(printed.join('\n'), contains('bench list [options] [filter]'));
+    });
+
+    test(
+        'command-specific UsageException includes custom invocation for all subcommands',
+        () async {
+      final Map<List<String>, String> cases = <List<String>, String>{
+        const <String>['macos', '--bogus-flag']:
+            'bench macos [options] [filter]',
+        const <String>['android', '--bogus-flag']:
+            'bench android [options] [filter]',
+        const <String>['list', '--bogus-flag']: 'bench list [options] [filter]',
+        const <String>['analyze-trace', '--package=com.example.app']:
+            'bench analyze-trace --package=<pkg> <trace.pftrace>',
+      };
+
+      for (final MapEntry<List<String>, String> entry in cases.entries) {
+        final StringBuffer err = StringBuffer();
+        final int code = await runBenchCli(
+          entry.key,
+          outSink: StringBuffer(),
+          errSink: err,
+        );
+        expect(code, equals(64), reason: 'Expected exit 64 for ${entry.key}');
+        expect(err.toString(), contains(entry.value));
+      }
+    });
+
+    test('runBenchCli dispatches macos subcommand end-to-end', () async {
+      final Directory tmp =
+          Directory.systemTemp.createTempSync('vanim_cli_macos_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      final String appDir = p.join(tmp.path, 'lottie_vanim_size');
+      Directory(appDir).createSync(recursive: true);
+
+      // 1. Build failure via CLI returns flutter's exit code.
+      final StringBuffer errFail = StringBuffer();
+      final int failCode = await runBenchCli(
+        const <String>[
+          'macos',
+          '--mode=vanim_size',
+          '--runs=1',
+          '--pf-runs=0',
+          'lottie_vanim_size',
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: _RecordingProcessRunner(
+          onRun: (exe, args, cwd, env) async =>
+              const ProcessRunResult(exitCode: 3, stdout: '', stderr: 'fail'),
+        ),
+        outSink: StringBuffer(),
+        errSink: errFail,
+      );
+      expect(failCode, equals(3));
+      expect(
+          errFail.toString(), contains('flutter build macos --release failed'));
+
+      // 2. Full success path via CLI.
+      final _RecordingProcessRunner okRunner = _RecordingProcessRunner(
+        onRun: (exe, args, cwd, env) async {
+          if (exe == 'flutter') {
+            final File bin = File(
+              p.join(
+                appDir,
+                'build',
+                'macos',
+                'Build',
+                'Products',
+                'Release',
+                'bench_lottie_vanim_size.app',
+                'Contents',
+                'MacOS',
+                'bench_lottie_vanim_size',
+              ),
+            )..parent.createSync(recursive: true);
+            bin.writeAsBytesSync(Uint8List(32));
+            return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+          }
+          if (exe == 'zip' && args.length >= 4) {
+            File(args[3]).writeAsBytesSync(Uint8List(64));
+            return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+          }
+          if (exe.endsWith('bench_lottie_vanim_size')) {
+            return const ProcessRunResult(
+              exitCode: 0,
+              stdout: 'A2A_LOAD {}\nA2A_FRAMES {"fps":120.0}\n',
+              stderr: '',
+            );
+          }
+          return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+        },
+      );
+      final StringBuffer out = StringBuffer();
+      final StringBuffer err = StringBuffer();
+      final int okCode = await runBenchCli(
+        const <String>[
+          'macos',
+          '--mode=vanim_size',
+          '--runs=1',
+          '--pf-runs=0',
+          'lottie_vanim_size',
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: okRunner,
+        outSink: out,
+        errSink: err,
+      );
+      expect(okCode, equals(0), reason: err.toString());
+      expect(
+        out.toString(),
+        contains('All requested macOS M1 benchmarks completed!'),
+      );
+    });
+
+    test(
+        'runBenchCli dispatches android subcommand with explicit --target-platform',
+        () async {
+      final Directory tmp =
+          Directory.systemTemp.createTempSync('vanim_cli_android_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      final String appDir = p.join(tmp.path, 'lottie_vanim_size');
+      Directory(appDir).createSync(recursive: true);
+
+      List<String>? seenBuildArgs;
+      final _RecordingProcessRunner runner = _RecordingProcessRunner(
+        onRun: (exe, args, cwd, env) async {
+          if (exe == 'flutter') {
+            seenBuildArgs = List<String>.of(args);
+            final File apk = File(
+              p.join(
+                appDir,
+                'build',
+                'app',
+                'outputs',
+                'flutter-apk',
+                'app-release.apk',
+              ),
+            )..parent.createSync(recursive: true);
+            apk.writeAsBytesSync(
+              Uint8List.fromList(const <int>[
+                0x50,
+                0x4b,
+                0x05,
+                0x06,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+              ]),
+            );
+          }
+          return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+        },
+      );
+
+      final StringBuffer out = StringBuffer();
+      final StringBuffer err = StringBuffer();
+      final int code = await runBenchCli(
+        const <String>[
+          'android',
+          '--build-only',
+          '--target-platform=android-x64',
+          '--mode=vanim_size',
+          'lottie_vanim_size',
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: runner,
+        outSink: out,
+        errSink: err,
+      );
+      expect(code, equals(0), reason: err.toString());
+      expect(seenBuildArgs, contains('android-x64'));
+      expect(out.toString(), contains('Android target platform: android-x64'));
+    });
+
+    test(
+        'runBenchCli analyze-trace handles missing file, stdout output, and --output file',
+        () async {
+      final Directory tmp =
+          Directory.systemTemp.createTempSync('vanim_cli_trace_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      // Pre-populate cached trace_processor_shell so no download occurs.
+      final File cachedTp = File(
+        p.join(
+          tmp.path,
+          '.dart_tool',
+          'vector_animations_benchmarks',
+          'trace_processor_shell',
+        ),
+      )..createSync(recursive: true);
+
+      final _RecordingProcessRunner runner = _RecordingProcessRunner(
+        onRun: (exe, args, cwd, env) async {
+          if (exe == cachedTp.path && args.length >= 6 && args[0] == 'export') {
+            _writeMinimalPerfettoDb(args[4]);
+            return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+          }
+          return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+        },
+      );
+
+      // 1. Non-existent trace file returns ExitCode.noInput (66).
+      final StringBuffer errMissing = StringBuffer();
+      final int missingCode = await runBenchCli(
+        <String>[
+          'analyze-trace',
+          '--package=com.example.bench_lottie_vanim_size',
+          p.join(tmp.path, 'does_not_exist.pftrace'),
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: runner,
+        outSink: StringBuffer(),
+        errSink: errMissing,
+      );
+      expect(missingCode, equals(66));
+      expect(errMissing.toString(), contains('Trace file not found'));
+
+      // Create dummy trace file.
+      final File traceFile = File(p.join(tmp.path, 'sample.pftrace'))
+        ..writeAsBytesSync(Uint8List(16));
+
+      // 2. Output written to stdout when --output is omitted.
+      final StringBuffer outStdout = StringBuffer();
+      final StringBuffer errStdout = StringBuffer();
+      final int stdoutCode = await runBenchCli(
+        <String>[
+          'analyze-trace',
+          '--package=com.example.bench_lottie_vanim_size',
+          traceFile.path,
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: runner,
+        outSink: outStdout,
+        errSink: errStdout,
+      );
+      expect(stdoutCode, equals(0), reason: errStdout.toString());
+      expect(outStdout.toString(), contains('=== APP TRACE SLICES'));
+      expect(outStdout.toString(), contains('"a2a_cold_start"'));
+
+      // 3. Output written to file when --output is specified (creating parents).
+      final String reportPath =
+          p.join(tmp.path, 'nested', 'reports', 'perfetto_report.txt');
+      final StringBuffer outFile = StringBuffer();
+      final StringBuffer errFile = StringBuffer();
+      final int fileCode = await runBenchCli(
+        <String>[
+          'analyze-trace',
+          '--package=com.example.bench_lottie_vanim_size',
+          '--output=$reportPath',
+          traceFile.path,
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: runner,
+        outSink: outFile,
+        errSink: errFile,
+      );
+      expect(fileCode, equals(0), reason: errFile.toString());
+      expect(outFile.toString(), isEmpty);
+      expect(File(reportPath).existsSync(), isTrue);
+      expect(
+        File(reportPath).readAsStringSync(),
+        contains('=== APP TRACE SLICES'),
+      );
     });
   });
 }
