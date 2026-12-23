@@ -119,6 +119,39 @@ jobs:
           name: lcov-flutter-packages
           path: coverage/lcov.info
 
+  diff-coverage:
+    name: Diff Coverage (>= 75%)
+    if: github.event_name == 'pull_request'
+    needs: [dart-packages, flutter-packages-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download Pure-Dart LCOV Coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: lcov-dart-packages
+          path: coverage/dart
+
+      - name: Download Flutter Packages LCOV Coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: lcov-flutter-packages
+          path: coverage/flutter
+
+      - name: Enforce >= 75% Test Coverage on New/Modified PR Code
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tool/diff_coverage.sh \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head HEAD \
+            --threshold 75 \
+            coverage/dart/lcov.info \
+            coverage/flutter/lcov.info | tee -a "$GITHUB_STEP_SUMMARY"
+
   gallery-tests:
     name: Gallery Tests (${{ matrix.shard }})
     runs-on: ubuntu-latest

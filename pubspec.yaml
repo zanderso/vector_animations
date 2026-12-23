@@ -171,6 +171,10 @@ melos:
       description: Collect unit test coverage across all packages and print a merged summary.
       run: dart run melos run dart-coverage && dart run melos run flutter-coverage && dart run melos run flutter-coverage-gpu && dart run melos run coverage-summary
 
+    diff-coverage:
+      description: Verify that added or modified Dart lines against main have at least 75% unit test coverage.
+      run: bash tool/diff_coverage.sh --base main --threshold 75 coverage/lcov.info
+
     audit-sizes:
       description: Audit compiled VANIM/VGPU/GLSL asset sizes in the gallery corpus.
       run: dart run melos exec --scope=vector_animations_compiler -- dart run tool/audit_sizes.dart --assets-dir=../vector_animations/examples/gallery/assets
