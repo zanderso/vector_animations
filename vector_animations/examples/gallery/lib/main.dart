@@ -1413,8 +1413,14 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   final Map<String, AssetSizeStats> _sizeCache = <String, AssetSizeStats>{};
   double? _avgBuildMs;
   double? _avgRasterMs;
+  static const String _kJazzManoucheKey = 'rive_mp_jazz_manouche_character';
+
   late SoLoudAudioDelegate _audioDelegate;
   late VectorAnimationController _controller;
+  Object? _jazzAudioHandle;
+  bool _wantJazzAudio = false;
+  bool _jazzAudioPaused = false;
+  double _jazzAudioSpeed = 1.0;
   final ValueNotifier<_CanonicalVmBinding?> _canonicalVmNotifier =
       ValueNotifier<_CanonicalVmBinding?>(null);
 
@@ -1433,7 +1439,10 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
     _controller = VectorAnimationController(
       autoPlay: true,
       audioDelegate: _audioDelegate,
+      onStateChanged: _onStateMachineChanged,
     );
+    _controller.addListener(_syncJazzAudio);
+    _audioDelegate.addListener(_syncJazzAudio);
     SchedulerBinding.instance.addTimingsCallback(_onFrameTimings);
     _loadAssetSizes(_selectedItem);
   }
@@ -1441,6 +1450,9 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   @override
   void dispose() {
     SchedulerBinding.instance.removeTimingsCallback(_onFrameTimings);
+    _controller.removeListener(_syncJazzAudio);
+    _audioDelegate.removeListener(_syncJazzAudio);
+    _stopJazzAudio();
     _overrideSwatch?.image.dispose();
     for (final ProceduralOverrideSwatch s in _outOfBandSwatches.values) {
       s.image.dispose();
@@ -1460,6 +1472,60 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
 
   void _syncVanimAudioDelegate() {
     _controller.audioDelegate = _isVanimAudioActive ? _audioDelegate : null;
+    _syncJazzAudio();
+  }
+
+  void _onStateMachineChanged(List<String> activeStates) {
+    if (_selectedItem.key != _kJazzManoucheKey) return;
+    if (activeStates.contains('playAudio')) {
+      _wantJazzAudio = true;
+      _syncJazzAudio();
+    } else if (activeStates.contains('stopAudio')) {
+      _wantJazzAudio = false;
+      _stopJazzAudio();
+    }
+  }
+
+  void _syncJazzAudio() {
+    final bool eligible =
+        _selectedItem.key == _kJazzManoucheKey &&
+        _isVanimAudioActive &&
+        _controller.isStateMachineActive &&
+        _wantJazzAudio;
+    if (!eligible) {
+      _stopJazzAudio();
+      return;
+    }
+    final double absSpeed = _controller.speed.abs();
+    final Object? existing = _jazzAudioHandle;
+    if (existing == null) {
+      if (!_controller.isPlaying || absSpeed < 1e-4) return;
+      _jazzAudioHandle = _audioDelegate.play(0, speed: absSpeed);
+      _jazzAudioPaused = false;
+      _jazzAudioSpeed = absSpeed;
+      return;
+    }
+    _syncActiveJazzHandle(existing, absSpeed);
+  }
+
+  void _syncActiveJazzHandle(Object handle, double absSpeed) {
+    final bool paused = !_controller.isPlaying || absSpeed < 1e-4;
+    if (paused != _jazzAudioPaused) {
+      _jazzAudioPaused = paused;
+      _audioDelegate.setPaused(handle, paused: paused);
+    }
+    if (!paused && (absSpeed - _jazzAudioSpeed).abs() > 1e-3) {
+      _jazzAudioSpeed = absSpeed;
+      _audioDelegate.setSpeed(handle, absSpeed);
+    }
+  }
+
+  void _stopJazzAudio() {
+    final Object? handle = _jazzAudioHandle;
+    if (handle == null) return;
+    _jazzAudioHandle = null;
+    _jazzAudioPaused = false;
+    _audioDelegate.stop(handle);
   }
 
   void _onFrameTimings(List<FrameTiming> timings) {
@@ -1565,6 +1631,8 @@ class _HomeShellState extends State<_HomeShell> with TickerProviderStateMixin {
   }
 
   void _selectItem(_CatalogItem item) {
+    _wantJazzAudio = false;
+    _stopJazzAudio();
     _controller.deactivateStateMachine();
     _controller.clearImageOverrides();
     _controller.clearHiddenOverrides();

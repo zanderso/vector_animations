@@ -8,8 +8,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vector_animations_glsl/vector_animations_glsl.dart';
+import 'package:vector_animations/vector_animations.dart';
 import 'package:vector_animations_example/main.dart';
+import 'package:vector_animations_glsl/vector_animations_glsl.dart';
 
 void main() {
   setUp(() {
@@ -645,6 +646,65 @@ void main() {
         find.byKey(const ValueKey<String>('vanim_audio_mute_chip')),
         findsNothing,
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Jazz Manouche VANIM state transitions toggle playAudio and stopAudio cleanly',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1440, 960);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const VectorAnimationsExampleApp());
+      await tester.pump();
+
+      final Finder catalogScroll = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      final Finder jazzItem = find.text(
+        'Rive Marketplace: Jazz Manouche Character',
+      );
+      await tester.scrollUntilVisible(
+        jazzItem,
+        300.0,
+        scrollable: catalogScroll,
+      );
+      await tester.tap(jazzItem);
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Switch to VANIM single-renderer view and activate State Machine mode.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'VANIM'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('mode_sm_chip')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.textContaining('stopAudio'), findsOneWidget);
+
+      // Tap musician -> enters playAudio state (triggers gallery SoLoud playback).
+      final Finder vanimWidget = find.byType(VectorAnimation).first;
+      await tester.tap(vanimWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining('playAudio'), findsOneWidget);
+
+      // Tap musician again -> returns to stopAudio state (stops playback).
+      await tester.tap(vanimWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining('stopAudio'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
