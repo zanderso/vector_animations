@@ -19,16 +19,26 @@ bool _isPrecompressedImageFormat(CodecImageFormat format) =>
     format == CodecImageFormat.jpeg ||
     format == CodecImageFormat.webp;
 
-({bool useRawImage, bool useCompressedFont, bool useTrailer})
+({bool useRawImage, bool useCompressedFont, bool useRawAudio, bool useTrailer})
     _resolveTrailerFlags(int flags) {
   final bool useRawImage = (flags & CodecFlags.rawImageTrailer) != 0;
   final bool useCompressedFont =
       (flags & CodecFlags.compressedFontTrailer) != 0;
+  final bool useRawAudio = (flags & CodecFlags.rawAudioTrailer) != 0;
   return (
     useRawImage: useRawImage,
     useCompressedFont: useCompressedFont,
-    useTrailer: useRawImage || useCompressedFont,
+    useRawAudio: useRawAudio,
+    useTrailer: useRawImage || useCompressedFont || useRawAudio,
   );
+}
+
+void _validateZlibHeader(Uint8List slice, String label) {
+  if (slice.length < 2 ||
+      (slice[0] & 0x0F) != 8 ||
+      ((slice[0] * 256 + slice[1]) % 31) != 0) {
+    throw FormatException('VANIM $label contains invalid zlib header.');
+  }
 }
 
 void _writeUint16List(AnimationWriteBuffer out, Uint16List values) {

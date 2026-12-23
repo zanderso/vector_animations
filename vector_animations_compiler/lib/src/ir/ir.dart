@@ -52,6 +52,8 @@ final class IrDocument {
     List<IrFollowPath>? followPaths,
     List<IrLiveConstraint>? liveConstraints,
     List<IrLiveFlexNode>? liveFlexNodes,
+    List<IrAudioAsset>? audioAssets,
+    List<IrAudioCue>? audioCues,
   })  : images = images ?? <IrImageAsset>[],
         geometries = geometries ?? <IrGeometry>[],
         shaders = shaders ?? <IrShader>[],
@@ -75,7 +77,9 @@ final class IrDocument {
         nestedStateMachines = nestedStateMachines ?? <IrNestedStateMachine>[],
         followPaths = followPaths ?? <IrFollowPath>[],
         liveConstraints = liveConstraints ?? <IrLiveConstraint>[],
-        liveFlexNodes = liveFlexNodes ?? <IrLiveFlexNode>[];
+        liveFlexNodes = liveFlexNodes ?? <IrLiveFlexNode>[],
+        audioAssets = audioAssets ?? <IrAudioAsset>[],
+        audioCues = audioCues ?? <IrAudioCue>[];
 
   /// Logical canvas width.
   double width;
@@ -172,6 +176,12 @@ final class IrDocument {
   /// `LayoutComponent` subtrees.
   final List<IrLiveFlexNode> liveFlexNodes;
 
+  /// Embedded or externally-referenced audio clip assets.
+  final List<IrAudioAsset> audioAssets;
+
+  /// Timed and event-bound audio playback cues referencing [audioAssets].
+  final List<IrAudioCue> audioCues;
+
   /// Encoding flags requested by optimization passes.
   int codecFlags = CodecFlags.none;
 
@@ -184,6 +194,7 @@ final class IrDocument {
       )
       ..writeln(
         '  Resources: images=${images.length}, fonts=${fonts.length}, '
+        'audio=${audioAssets.length} (cues=${audioCues.length}), '
         'geometries=${geometries.length}, shaders=${shaders.length}, '
         'paints=${paints.length}, text=${textConfigs.length}, '
         'effects=${effects.length}, skins=${skins.length}',
@@ -261,6 +272,7 @@ final class IrDocument {
     _validateAnimationTracks(errors);
     _validateLiveFlexNodes(errors);
     _validateDataBindings(errors);
+    _validateAudioCues(errors);
     return errors;
   }
 
@@ -418,6 +430,26 @@ final class IrDocument {
       }
     }
   }
+
+  void _validateAudioCues(List<String> errors) {
+    for (int ci = 0; ci < audioCues.length; ci++) {
+      final IrAudioCue cue = audioCues[ci];
+      _checkIndex(
+          errors, cue.assetId, audioAssets.length, 'audioCue[$ci].assetId');
+      _checkIndex(
+        errors,
+        cue.compositionIndex,
+        compositions.length,
+        'audioCue[$ci].compositionIndex',
+      );
+      _checkIndex(
+        errors,
+        cue.animationIndex,
+        animations.length,
+        'audioCue[$ci].animationIndex',
+      );
+    }
+  }
 }
 
 void _checkIndex(List<String> errors, int? id, int length, String label) {
@@ -466,6 +498,155 @@ final class IrFontAsset {
 
   /// Raw TrueType/OpenType font binary bytes.
   Uint8List bytes;
+}
+
+/// Embedded or externally-referenced audio asset resource in IR.
+final class IrAudioAsset {
+  /// Creates an IR audio asset.
+  IrAudioAsset({
+    required this.format,
+    this.bytes,
+    this.name,
+    this.durationMs = 0,
+  });
+
+  /// Encoded audio container/codec format.
+  CodecAudioFormat format;
+
+  /// Raw encoded audio container bytes, or `null` for external references.
+  Uint8List? bytes;
+
+  /// Optional asset name or external key.
+  String? name;
+
+  /// Optional total duration hint in milliseconds (`0` if unknown).
+  int durationMs;
+}
+
+/// Timed or event-bound audio playback cue in IR.
+final class IrAudioCue {
+  /// Creates an IR audio cue.
+  IrAudioCue({
+    required this.assetId,
+    required this.kind,
+    this.compositionIndex = 0,
+    this.animationIndex,
+    this.eventName,
+    this.startFrame = 0.0,
+    this.endFrame = 0.0,
+    this.clipOffsetMs = 0,
+    this.volume = 1.0,
+    this.loop = false,
+  });
+
+  /// Index into [IrDocument.audioAssets].
+  int assetId;
+
+  /// Synchronization mode (`oneShot` or `ranged`).
+  AudioCueKind kind;
+
+  /// Composition index owning this cue.
+  int compositionIndex;
+
+  /// Optional animation clip index in [IrDocument.animations] (`null` = any
+  /// clip/state machine in [compositionIndex]).
+  int? animationIndex;
+
+  /// Optional event name triggering this [AudioCueKind.oneShot] cue.
+  String? eventName;
+
+  /// Timeline start frame (trigger frame for frame-bound one-shots, or span
+  /// start for ranged cues).
+  double startFrame;
+
+  /// Exclusive timeline end frame for [AudioCueKind.ranged] cues.
+  double endFrame;
+
+  /// Seek offset into the audio clip in milliseconds at [startFrame].
+  int clipOffsetMs;
+
+  /// Linear playback volume multiplier in `[0.0, 1.0]`.
+  double volume;
+
+  /// Whether the clip loops while active.
+  bool loop;
+}
+
+/// Detects [CodecAudioFormat] from magic header bytes with optional filename
+/// or MIME-type [nameHint] fallback.
+CodecAudioFormat probeAudioFormat(Uint8List bytes, {String? nameHint}) {
+  final CodecAudioFormat? fromMagic = _probeAudioMagic(bytes);
+  if (fromMagic != null) return fromMagic;
+  if (nameHint == null || nameHint.isEmpty) return CodecAudioFormat.unknown;
+  return _probeAudioNameHint(nameHint.toLowerCase());
+}
+
+CodecAudioFormat? _probeAudioMagic(Uint8List b) {
+  if (b.length >= 12 &&
+      b[0] == 0x52 &&
+      b[1] == 0x49 &&
+      b[2] == 0x46 &&
+      b[3] == 0x46 &&
+      b[8] == 0x57 &&
+      b[9] == 0x41 &&
+      b[10] == 0x56 &&
+      b[11] == 0x45) {
+    return CodecAudioFormat.wav;
+  }
+  if (b.length >= 4 &&
+      b[0] == 0x66 &&
+      b[1] == 0x4C &&
+      b[2] == 0x61 &&
+      b[3] == 0x43) {
+    return CodecAudioFormat.flac;
+  }
+  if (b.length >= 4 &&
+      b[0] == 0x4F &&
+      b[1] == 0x67 &&
+      b[2] == 0x67 &&
+      b[3] == 0x53) {
+    return CodecAudioFormat.ogg;
+  }
+  if (b.length >= 8 &&
+      b[4] == 0x66 &&
+      b[5] == 0x74 &&
+      b[6] == 0x79 &&
+      b[7] == 0x70) {
+    return CodecAudioFormat.m4a;
+  }
+  if ((b.length >= 3 && b[0] == 0x49 && b[1] == 0x44 && b[2] == 0x33) ||
+      (b.length >= 2 && b[0] == 0xFF && (b[1] & 0xE0) == 0xE0)) {
+    return CodecAudioFormat.mp3;
+  }
+  return null;
+}
+
+CodecAudioFormat _probeAudioNameHint(String lower) {
+  if (lower.contains('audio/mpeg') || lower.endsWith('.mp3')) {
+    return CodecAudioFormat.mp3;
+  }
+  if (lower.contains('audio/wav') ||
+      lower.contains('audio/x-wav') ||
+      lower.endsWith('.wav')) {
+    return CodecAudioFormat.wav;
+  }
+  if (lower.contains('audio/ogg') ||
+      lower.endsWith('.ogg') ||
+      lower.endsWith('.oga') ||
+      lower.endsWith('.opus')) {
+    return CodecAudioFormat.ogg;
+  }
+  if (lower.contains('audio/flac') || lower.endsWith('.flac')) {
+    return CodecAudioFormat.flac;
+  }
+  if (lower.contains('audio/mp4') ||
+      lower.contains('audio/aac') ||
+      lower.endsWith('.m4a') ||
+      lower.endsWith('.aac') ||
+      lower.endsWith('.mp4')) {
+    return CodecAudioFormat.m4a;
+  }
+  return CodecAudioFormat.unknown;
 }
 
 /// Vector geometry resource in IR.

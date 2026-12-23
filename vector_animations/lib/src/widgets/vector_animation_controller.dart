@@ -13,8 +13,10 @@ import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 import '../runtime/animation_evaluator.dart';
 import '../runtime/animation_renderer.dart';
+import '../runtime/audio_delegate.dart';
 import '../runtime/compiled_animation.dart';
 import '../runtime/view_model_runtime.dart';
+import 'audio_cue_scheduler.dart';
 
 /// Controls playback, scrubbing, timeline selection, and interactive state
 /// machine inputs for a [VectorAnimation] widget.
@@ -31,6 +33,7 @@ final class VectorAnimationController extends ChangeNotifier {
     AnimationLoopMode? loopMode,
     String? initialAnimationName,
     String? initialStateMachineName,
+    VectorAnimationAudioDelegate? audioDelegate,
     this.onComplete,
     this.onLoop,
     this.onStateChanged,
@@ -39,7 +42,8 @@ final class VectorAnimationController extends ChangeNotifier {
         _speed = speed,
         _loopModeOverride = loopMode,
         _requestedAnimationName = initialAnimationName,
-        _requestedStateMachineName = initialStateMachineName {
+        _requestedStateMachineName = initialStateMachineName,
+        _audioScheduler = AudioCueScheduler(delegate: audioDelegate) {
     if (kFlutterMemoryAllocationsEnabled) {
       ChangeNotifier.maybeDispatchObjectCreation(this);
     }
@@ -60,6 +64,7 @@ final class VectorAnimationController extends ChangeNotifier {
 
   CompiledAnimation? _animation;
   AnimationEvaluator? _evaluator;
+  final AudioCueScheduler _audioScheduler;
   bool _isPlaying;
   double _speed;
   AnimationLoopMode? _loopModeOverride;
@@ -135,11 +140,39 @@ final class VectorAnimationController extends ChangeNotifier {
   /// Whether playback is currently advancing.
   bool get isPlaying => _isPlaying;
 
+  /// Optional audio playback delegate synchronized with VANIM audio cues.
+  VectorAnimationAudioDelegate? get audioDelegate => _audioScheduler.delegate;
+  set audioDelegate(VectorAnimationAudioDelegate? value) {
+    _audioScheduler.setDelegate(value, _audioState);
+  }
+
+  /// Whether the attached animation declares any embedded or external audio.
+  bool get hasAudio => _animation?.hasAudio ?? false;
+
+  /// Audio assets declared by the attached animation.
+  List<AudioAssetData> get audioAssets =>
+      _animation?.audioAssets ?? const <AudioAssetData>[];
+
+  /// Timed and event-bound audio cues declared by the attached animation.
+  List<AudioCueData> get audioCues =>
+      _animation?.audioCues ?? const <AudioCueData>[];
+
+  AudioPlaybackState _audioState() => (
+        isPlaying: _isPlaying,
+        usingStateMachine: _usingStateMachine,
+        compositionIndex: _activeCompositionIndex,
+        animationIndex: _activeAnimationIndex,
+        currentFrame: _currentFrame,
+        fps: fps,
+        speed: _speed * (_activeClip?.speed ?? 1.0),
+      );
+
   /// Playback speed multiplier (`1.0` = normal speed, negative = reverse).
   double get speed => _speed;
   set speed(double value) {
     if (_speed == value) return;
     _speed = value;
+    _audioScheduler.setSpeed(value * (_activeClip?.speed ?? 1.0));
     notifyListeners();
   }
 
@@ -361,11 +394,13 @@ final class VectorAnimationController extends ChangeNotifier {
       _evaluator!.evaluateClip(_activeAnimationIndex, _currentFrame);
     }
 
+    _audioScheduler.attach(compiled, _audioState);
     notifyListeners();
   }
 
   /// Detaches the currently bound animation when the owning widget disposes.
   void detach() {
+    _audioScheduler.detach();
     _animation = null;
     _evaluator = null;
     _usingStateMachine = false;
@@ -388,6 +423,7 @@ final class VectorAnimationController extends ChangeNotifier {
   void play() {
     if (_isPlaying) return;
     _isPlaying = true;
+    _audioScheduler.setPaused(_audioState(), paused: false);
     notifyListeners();
   }
 
@@ -395,6 +431,7 @@ final class VectorAnimationController extends ChangeNotifier {
   void pause() {
     if (!_isPlaying) return;
     _isPlaying = false;
+    _audioScheduler.setPaused(_audioState(), paused: true);
     notifyListeners();
   }
 
@@ -403,6 +440,7 @@ final class VectorAnimationController extends ChangeNotifier {
   void stop() {
     _isPlaying = false;
     _pingPongReverse = false;
+    _audioScheduler.stopAll();
     if (_usingStateMachine) {
       reset();
       return;
@@ -417,6 +455,7 @@ final class VectorAnimationController extends ChangeNotifier {
   void reset() {
     _pingPongReverse = false;
     _resetSequence++;
+    _audioScheduler.stopAll();
     if (_usingStateMachine) {
       final CompiledAnimation? anim = _animation;
       if (anim != null &&
@@ -444,6 +483,7 @@ final class VectorAnimationController extends ChangeNotifier {
     _currentFrame = frame.clamp(inPoint, outPoint);
     if (!_usingStateMachine) {
       _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+      _audioScheduler.syncRangedCues(_audioState(), didSeekOrLoop: true);
     }
     notifyListeners();
   }
@@ -468,6 +508,7 @@ final class VectorAnimationController extends ChangeNotifier {
         }
       }
     }
+    _audioScheduler.stopAll();
     _usingStateMachine = false;
     _activeCompositionIndex = index;
     int firstClip = -1;
@@ -482,6 +523,7 @@ final class VectorAnimationController extends ChangeNotifier {
       _currentFrame = inPoint;
       _pingPongReverse = false;
       _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+      _audioScheduler.syncRangedCues(_audioState(), didSeekOrLoop: true);
     } else {
       _evaluator?.resetToStatic();
     }
@@ -494,6 +536,7 @@ final class VectorAnimationController extends ChangeNotifier {
     if (anim == null || index < 0 || index >= anim.data.animations.length) {
       return;
     }
+    _audioScheduler.stopAll();
     _usingStateMachine = false;
     _segmentStartFrame = null;
     _segmentEndFrame = null;
@@ -502,6 +545,7 @@ final class VectorAnimationController extends ChangeNotifier {
     _currentFrame = inPoint;
     _pingPongReverse = false;
     _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+    _audioScheduler.syncRangedCues(_audioState(), didSeekOrLoop: true);
     notifyListeners();
   }
 
@@ -560,6 +604,7 @@ final class VectorAnimationController extends ChangeNotifier {
     }
     final StateMachineData sm = anim.data.stateMachines[index];
     final int compIdx = _compositionIndexForStateMachine(anim.data, sm);
+    _audioScheduler.stopAll();
     _evaluator?.stateMachine = _evaluator?.createStateMachineRunner(index);
     _activeStateMachineIndex = index;
     _activeCompositionIndex = compIdx;
@@ -574,10 +619,12 @@ final class VectorAnimationController extends ChangeNotifier {
   /// Exits state-machine mode and returns to linear timeline clip playback.
   void deactivateStateMachine() {
     if (!_usingStateMachine) return;
+    _audioScheduler.stopAll();
     _usingStateMachine = false;
     _evaluator?.stateMachine = null;
     if (_animation != null && _animation!.data.animations.isNotEmpty) {
       _evaluator?.evaluateClip(_activeAnimationIndex, _currentFrame);
+      _audioScheduler.syncRangedCues(_audioState(), didSeekOrLoop: true);
     }
     notifyListeners();
   }
@@ -775,10 +822,13 @@ final class VectorAnimationController extends ChangeNotifier {
     if (sm.hasPendingFiredEvents) {
       final List<String> events = sm.drainFiredEvents();
       final void Function(String)? eventCb = onEvent;
-      if (eventCb != null) {
-        for (final String ev in events) {
-          eventCb(ev);
-        }
+      for (final String ev in events) {
+        _audioScheduler.fireEvent(
+          ev,
+          compositionIndex: _activeCompositionIndex,
+          speed: _speed,
+        );
+        eventCb?.call(ev);
       }
     }
     final List<String> curr = sm.activeStateNames;
@@ -879,6 +929,7 @@ final class VectorAnimationController extends ChangeNotifier {
 
     if (totalFrames <= 1e-6) return;
 
+    final double prevFrame = _currentFrame;
     final double effectiveSpeed = _speed * clipSpeed;
     final double deltaFrames =
         dtSeconds * effectiveSpeed * fps * (_pingPongReverse ? -1.0 : 1.0);
@@ -891,8 +942,76 @@ final class VectorAnimationController extends ChangeNotifier {
       _currentFrame,
       nestedDtSeconds: (dtSeconds * effectiveSpeed).abs(),
     );
+    _syncTimelineAudio(
+      prevFrame: prevFrame,
+      currFrame: _currentFrame,
+      didLoop: step.didLoop,
+      didComplete: step.didComplete,
+      effectiveSpeed: effectiveSpeed,
+    );
     notifyListeners();
     if (step.didLoop) onLoop?.call();
     if (step.didComplete) onComplete?.call();
+  }
+
+  void _syncTimelineAudio({
+    required double prevFrame,
+    required double currFrame,
+    required bool didLoop,
+    required bool didComplete,
+    required double effectiveSpeed,
+  }) {
+    final AudioPlaybackState audioState = _audioState();
+    _audioScheduler
+      ..syncRangedCues(audioState, didSeekOrLoop: didLoop)
+      ..fireFrameOneShots(
+        audioState,
+        prevFrame: prevFrame,
+        currFrame: currFrame,
+        didLoop: didLoop,
+        inPoint: inPoint,
+        outPoint: outPoint,
+      );
+    _dispatchLinearClipEvents(
+      prevFrame: prevFrame,
+      currFrame: currFrame,
+      didLoop: didLoop,
+      effectiveSpeed: effectiveSpeed,
+    );
+    if (didComplete) {
+      _audioScheduler.stopAll();
+    }
+  }
+
+  void _dispatchLinearClipEvents({
+    required double prevFrame,
+    required double currFrame,
+    required bool didLoop,
+    required double effectiveSpeed,
+  }) {
+    final AnimationClipData? clip = _activeClip;
+    final CompiledAnimation? anim = _animation;
+    if (clip == null || anim == null || clip.events.isEmpty) return;
+    final void Function(String)? eventCb = onEvent;
+    for (final AnimationEventData ev in clip.events) {
+      if (!AudioCueScheduler.didCrossFrame(
+        ev.frame,
+        prevFrame: prevFrame,
+        currFrame: currFrame,
+        didLoop: didLoop,
+        inPoint: inPoint,
+        outPoint: outPoint,
+      )) {
+        continue;
+      }
+      final String? name = anim.data.stringAt(ev.nameId);
+      if (name == null || name.isEmpty) continue;
+      _audioScheduler.fireEvent(
+        name,
+        compositionIndex: _activeCompositionIndex,
+        speed: effectiveSpeed,
+      );
+      eventCb?.call(name);
+    }
   }
 }

@@ -31,7 +31,7 @@ final class SvgaFrontend {
 
   /// Decodes an SVGA 2.0 (zlib/raw Protobuf) or SVGA 1.x (ZIP `movie.spec`)
   /// byte buffer into an [IrDocument].
-  IrDocument compile(Uint8List svgaBytes) {
+  IrDocument compile(Uint8List svgaBytes, {bool includeAudio = true}) {
     final bool isZip1x = svgaBytes.length >= 4 &&
         svgaBytes[0] == 0x50 &&
         svgaBytes[1] == 0x4B &&
@@ -72,6 +72,9 @@ final class SvgaFrontend {
 
     final Map<String, int> imageIds =
         _registerMovieImages(doc, movie, width, height);
+    if (includeAudio && movie.audios.isNotEmpty) {
+      _registerMovieAudio(doc, movie, totalFrames);
+    }
     final double teleportThreshX = width * 0.20;
     final double teleportThreshY = height * 0.20;
     final List<bool> globalCutFrame = _computeGlobalCutFrames(
@@ -147,7 +150,15 @@ final class SvgaFrontend {
       );
     }
 
-    // Wire SVGA matte links
+    _wirePendingSvgaMattes(comp, pendingMattes, spriteNodeByKey);
+    return doc;
+  }
+
+  static void _wirePendingSvgaMattes(
+    IrComposition comp,
+    List<(IrNode, String)> pendingMattes,
+    Map<String, int> spriteNodeByKey,
+  ) {
     for (final (IrNode target, String matteKey) in pendingMattes) {
       final int? matteIdx = spriteNodeByKey[matteKey];
       if (matteIdx != null) {
@@ -156,8 +167,6 @@ final class SvgaFrontend {
         comp.nodes[matteIdx].isMatteSource = true;
       }
     }
-
-    return doc;
   }
 
   void _compileSprite(
@@ -845,9 +854,12 @@ final class SvgaFrontend {
           if (key.isNotEmpty) movie.images[key] = val;
         case 4: // repeated SpriteEntity sprites
           movie.sprites.add(_parseSpriteEntity(r.readBytes()));
-        case 5: // repeated AudioEntity audios { string audioKey = 1; ... }
-          final String ak = _parseProtoStringField1(r.readBytes());
-          if (ak.isNotEmpty) movie.audioKeys.add(ak);
+        case 5: // repeated AudioEntity audios
+          final _SvgaAudio audio = _parseAudioEntity(r.readBytes());
+          if (audio.audioKey.isNotEmpty) {
+            movie.audioKeys.add(audio.audioKey);
+            movie.audios.add(audio);
+          }
         default:
           r.skip(wire);
       }
@@ -1287,12 +1299,21 @@ final class _SvgaMovie {
   int frames = 0;
   final Map<String, Uint8List> images = <String, Uint8List>{};
   final Set<String> audioKeys = <String>{};
+  final List<_SvgaAudio> audios = <_SvgaAudio>[];
   final List<_SvgaSprite> sprites = <_SvgaSprite>[];
 
   double get effectiveWidth => viewBoxWidth > 0 ? viewBoxWidth : 500.0;
   double get effectiveHeight => viewBoxHeight > 0 ? viewBoxHeight : 500.0;
   double get effectiveFps => fps > 0 ? fps.toDouble() : 20.0;
   int get effectiveFrames => frames > 0 ? frames : 1;
+}
+
+final class _SvgaAudio {
+  String audioKey = '';
+  int startFrame = 0;
+  int endFrame = 0;
+  int startTime = 0;
+  int totalTime = 0;
 }
 
 final class _SvgaSprite {
@@ -1608,6 +1629,72 @@ Map<String, int> _registerMovieImages(
     );
   }
   return imageIds;
+}
+
+_SvgaAudio _parseAudioEntity(Uint8List bytes) {
+  final _SvgaAudio audio = _SvgaAudio();
+  final _ProtoReader r = _ProtoReader(bytes);
+  while (r.hasMore) {
+    final (int field, int wire) = r.readTag();
+    switch (field) {
+      case 1:
+        audio.audioKey = r.readString();
+      case 2:
+        audio.startFrame = r.readVarInt();
+      case 3:
+        audio.endFrame = r.readVarInt();
+      case 4:
+        audio.startTime = r.readVarInt();
+      case 5:
+        audio.totalTime = r.readVarInt();
+      default:
+        r.skip(wire);
+    }
+  }
+  return audio;
+}
+
+void _registerMovieAudio(
+  IrDocument doc,
+  _SvgaMovie movie,
+  double totalFrames,
+) {
+  final Map<String, int> audioIdByKey = <String, int>{};
+  for (final _SvgaAudio audio in movie.audios) {
+    final int assetId = audioIdByKey.putIfAbsent(audio.audioKey, () {
+      final Uint8List? raw = movie.images[audio.audioKey];
+      final Uint8List? payload = (raw != null && raw.isNotEmpty) ? raw : null;
+      final CodecAudioFormat fmt = probeAudioFormat(
+        payload ?? Uint8List(0),
+        nameHint: audio.audioKey,
+      );
+      final int id = doc.audioAssets.length;
+      doc.audioAssets.add(
+        IrAudioAsset(
+          format: fmt,
+          bytes: payload,
+          name: audio.audioKey,
+          durationMs: audio.totalTime > 0 ? audio.totalTime : 0,
+        ),
+      );
+      return id;
+    });
+    final double startFrame = audio.startFrame.toDouble();
+    final double endFrame = audio.endFrame > audio.startFrame
+        ? audio.endFrame.toDouble()
+        : totalFrames;
+    doc.audioCues.add(
+      IrAudioCue(
+        assetId: assetId,
+        kind: AudioCueKind.ranged,
+        compositionIndex: 0,
+        animationIndex: 0,
+        startFrame: startFrame,
+        endFrame: endFrame,
+        clipOffsetMs: audio.startTime > 0 ? audio.startTime : 0,
+      ),
+    );
+  }
 }
 
 List<bool> _computeGlobalCutFrames(

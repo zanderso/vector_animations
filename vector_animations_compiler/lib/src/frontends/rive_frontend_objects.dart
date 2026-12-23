@@ -43,6 +43,8 @@ typedef _ParsedRiveStream = ({
   Map<int, (double w, double h)> imageDeclaredSizeByDocIdx,
   Map<int, String> fontNameByRiveAssetId,
   Map<int, _TtfMetrics> fontMetricsByRiveAssetId,
+  Map<int, int> audioIdByRiveAssetId,
+  Map<int, double> audioVolumeByDocIdx,
 });
 
 int _findArtboardSceneEnd(List<_RivObject> abObjs) {
@@ -208,11 +210,51 @@ IrViewModelInstanceValue? _buildVmInstanceValue(_RivObject obj) =>
     };
 
 bool _isOtherFileAsset(_RivObject obj) =>
-    obj.typeKey == RiveTypeKey.audioAsset ||
     obj.typeKey == RiveTypeKey.scriptAsset ||
     (obj.typeKey != RiveTypeKey.fontAsset &&
         obj.typeKey != RiveTypeKey.imageAsset &&
+        obj.typeKey != RiveTypeKey.audioAsset &&
         obj.props.containsKey(RivePropKey.fileAssetName));
+
+int _reserveAudioAssetSlot(
+  IrDocument doc,
+  _RivObject obj,
+  int listIdx,
+  ({
+    Map<int, int> audioIdByRiveAssetId,
+    Map<int, double> audioVolumeByDocIdx,
+  }) out,
+) {
+  final int rAssetId = obj.u32(RivePropKey.fileAssetId, listIdx);
+  final String name = obj.str(RivePropKey.fileAssetName) ??
+      obj.str(RivePropKey.name) ??
+      'RiveAudio_$listIdx';
+  final double vol = obj.flt(RivePropKey.audioAssetVolume, 1.0).clamp(0.0, 1.0);
+  final int audioIdx = doc.audioAssets.length;
+  doc.audioAssets.add(
+    IrAudioAsset(
+      format: probeAudioFormat(Uint8List(0), nameHint: name),
+      name: name,
+    ),
+  );
+  out.audioIdByRiveAssetId[listIdx] = audioIdx;
+  out.audioIdByRiveAssetId.putIfAbsent(rAssetId, () => audioIdx);
+  out.audioVolumeByDocIdx[audioIdx] = vol;
+  return audioIdx;
+}
+
+void _replacePendingAudioAsset(
+  IrDocument doc,
+  int pendingAudioDocIdx,
+  Uint8List rawBytes,
+) {
+  final String? existingName = doc.audioAssets[pendingAudioDocIdx].name;
+  doc.audioAssets[pendingAudioDocIdx] = IrAudioAsset(
+    format: probeAudioFormat(rawBytes, nameHint: existingName),
+    bytes: rawBytes,
+    name: existingName,
+  );
+}
 
 void _registerEmbeddedFontAsset(
   IrDocument doc,
@@ -580,6 +622,7 @@ void _finishPendingGroupConverter(
   bool handled,
   int fileAssetListIndex,
   int? pendingImageDocIdx,
+  int? pendingAudioDocIdx,
   ({int listIdx, int riveId, String name})? pendingFont,
 }) _tryHandleBackboardAsset(
   _RivObject obj,
@@ -587,6 +630,7 @@ void _finishPendingGroupConverter(
   ({
     int fileAssetListIndex,
     int? pendingImageDocIdx,
+    int? pendingAudioDocIdx,
     ({int listIdx, int riveId, String name})? pendingFont,
   }) state,
   ({
@@ -595,6 +639,9 @@ void _finishPendingGroupConverter(
     Map<int, String> fontNameByRiveAssetId,
     Map<int, _TtfMetrics> fontMetricsByRiveAssetId,
     Set<String> usedFontFamilyNames,
+    Map<int, int> audioIdByRiveAssetId,
+    Map<int, double> audioVolumeByDocIdx,
+    bool includeAudio,
   }) assets,
 ) {
   if (obj.typeKey == RiveTypeKey.fontAsset) {
@@ -607,7 +654,28 @@ void _finishPendingGroupConverter(
       handled: true,
       fileAssetListIndex: state.fileAssetListIndex + 1,
       pendingImageDocIdx: null,
+      pendingAudioDocIdx: null,
       pendingFont: pendingFont,
+    );
+  }
+  if (obj.typeKey == RiveTypeKey.audioAsset) {
+    final int? audioIdx = assets.includeAudio
+        ? _reserveAudioAssetSlot(
+            doc,
+            obj,
+            state.fileAssetListIndex,
+            (
+              audioIdByRiveAssetId: assets.audioIdByRiveAssetId,
+              audioVolumeByDocIdx: assets.audioVolumeByDocIdx,
+            ),
+          )
+        : null;
+    return (
+      handled: true,
+      fileAssetListIndex: state.fileAssetListIndex + 1,
+      pendingImageDocIdx: null,
+      pendingAudioDocIdx: audioIdx,
+      pendingFont: null,
     );
   }
   if (_isOtherFileAsset(obj)) {
@@ -615,6 +683,7 @@ void _finishPendingGroupConverter(
       handled: true,
       fileAssetListIndex: state.fileAssetListIndex + 1,
       pendingImageDocIdx: null,
+      pendingAudioDocIdx: null,
       pendingFont: null,
     );
   }
@@ -632,61 +701,104 @@ void _finishPendingGroupConverter(
       handled: true,
       fileAssetListIndex: state.fileAssetListIndex + 1,
       pendingImageDocIdx: imgIdx,
+      pendingAudioDocIdx: null,
       pendingFont: null,
     );
   }
   if (obj.typeKey == RiveTypeKey.fileAssetContents) {
-    final Object? rawBytes = obj.props[RivePropKey.fileAssetBytes];
-    if (state.pendingFont != null) {
-      if (rawBytes is Uint8List && rawBytes.isNotEmpty) {
-        _registerEmbeddedFontAsset(doc, rawBytes, state.pendingFont!, (
-          nameByAssetId: assets.fontNameByRiveAssetId,
-          metricsByAssetId: assets.fontMetricsByRiveAssetId,
-        ));
-      }
-      return (
-        handled: true,
-        fileAssetListIndex: state.fileAssetListIndex,
-        pendingImageDocIdx: state.pendingImageDocIdx,
-        pendingFont: null,
-      );
-    }
-    if (state.pendingImageDocIdx != null &&
-        rawBytes is Uint8List &&
-        rawBytes.isNotEmpty) {
-      _replacePendingImageAsset(doc, state.pendingImageDocIdx!, rawBytes);
-    }
-    return (
-      handled: true,
-      fileAssetListIndex: state.fileAssetListIndex,
-      pendingImageDocIdx: null,
-      pendingFont: null,
-    );
+    return _handleFileAssetContents(obj, doc, state, assets);
   }
   return (
     handled: false,
     fileAssetListIndex: state.fileAssetListIndex,
     pendingImageDocIdx: state.pendingImageDocIdx,
+    pendingAudioDocIdx: state.pendingAudioDocIdx,
     pendingFont: state.pendingFont,
+  );
+}
+
+({
+  bool handled,
+  int fileAssetListIndex,
+  int? pendingImageDocIdx,
+  int? pendingAudioDocIdx,
+  ({int listIdx, int riveId, String name})? pendingFont,
+}) _handleFileAssetContents(
+  _RivObject obj,
+  IrDocument doc,
+  ({
+    int fileAssetListIndex,
+    int? pendingImageDocIdx,
+    int? pendingAudioDocIdx,
+    ({int listIdx, int riveId, String name})? pendingFont,
+  }) state,
+  ({
+    Map<int, int> imageIdByRiveAssetId,
+    Map<int, (double w, double h)> imageDeclaredSizeByDocIdx,
+    Map<int, String> fontNameByRiveAssetId,
+    Map<int, _TtfMetrics> fontMetricsByRiveAssetId,
+    Set<String> usedFontFamilyNames,
+    Map<int, int> audioIdByRiveAssetId,
+    Map<int, double> audioVolumeByDocIdx,
+    bool includeAudio,
+  }) assets,
+) {
+  final Object? rawBytes = obj.props[RivePropKey.fileAssetBytes];
+  final Uint8List? payload =
+      rawBytes is Uint8List && rawBytes.isNotEmpty ? rawBytes : null;
+  if (state.pendingFont != null) {
+    if (payload != null) {
+      _registerEmbeddedFontAsset(doc, payload, state.pendingFont!, (
+        nameByAssetId: assets.fontNameByRiveAssetId,
+        metricsByAssetId: assets.fontMetricsByRiveAssetId,
+      ));
+    }
+    return (
+      handled: true,
+      fileAssetListIndex: state.fileAssetListIndex,
+      pendingImageDocIdx: state.pendingImageDocIdx,
+      pendingAudioDocIdx: state.pendingAudioDocIdx,
+      pendingFont: null,
+    );
+  }
+  if (payload != null) {
+    if (state.pendingAudioDocIdx != null) {
+      _replacePendingAudioAsset(doc, state.pendingAudioDocIdx!, payload);
+    } else if (state.pendingImageDocIdx != null) {
+      _replacePendingImageAsset(doc, state.pendingImageDocIdx!, payload);
+    }
+  }
+  return (
+    handled: true,
+    fileAssetListIndex: state.fileAssetListIndex,
+    pendingImageDocIdx: null,
+    pendingAudioDocIdx: null,
+    pendingFont: null,
   );
 }
 
 _ParsedRiveStream _parseGlobalObjectsAndArtboards(
   List<_RivObject> objects,
-  IrDocument doc,
-) {
+  IrDocument doc, {
+  required bool includeAudio,
+}) {
   final Map<int, int> imageIdByRiveAssetId = <int, int>{};
   final Map<int, (double w, double h)> imageDeclaredSizeByDocIdx =
       <int, (double w, double h)>{};
   final Map<int, String> fontNameByRiveAssetId = <int, String>{};
   final Map<int, _TtfMetrics> fontMetricsByRiveAssetId = <int, _TtfMetrics>{};
   final Set<String> usedFontFamilyNames = <String>{};
+  final Map<int, int> audioIdByRiveAssetId = <int, int>{};
+  final Map<int, double> audioVolumeByDocIdx = <int, double>{};
   final assets = (
     imageIdByRiveAssetId: imageIdByRiveAssetId,
     imageDeclaredSizeByDocIdx: imageDeclaredSizeByDocIdx,
     fontNameByRiveAssetId: fontNameByRiveAssetId,
     fontMetricsByRiveAssetId: fontMetricsByRiveAssetId,
     usedFontFamilyNames: usedFontFamilyNames,
+    audioIdByRiveAssetId: audioIdByRiveAssetId,
+    audioVolumeByDocIdx: audioVolumeByDocIdx,
+    includeAudio: includeAudio,
   );
   final List<_RiveConverterInfo> converters = <_RiveConverterInfo>[];
   final List<int> pendingGroupConverterIds = <int>[];
@@ -704,6 +816,7 @@ _ParsedRiveStream _parseGlobalObjectsAndArtboards(
   var assetState = (
     fileAssetListIndex: 0,
     pendingImageDocIdx: null as int?,
+    pendingAudioDocIdx: null as int?,
     pendingFont: null as ({int listIdx, int riveId, String name})?,
   );
   var dbState = (
@@ -747,6 +860,7 @@ _ParsedRiveStream _parseGlobalObjectsAndArtboards(
     assetState = (
       fileAssetListIndex: res.fileAssetListIndex,
       pendingImageDocIdx: res.pendingImageDocIdx,
+      pendingAudioDocIdx: res.pendingAudioDocIdx,
       pendingFont: res.pendingFont,
     );
     if (!res.handled) {
@@ -763,6 +877,8 @@ _ParsedRiveStream _parseGlobalObjectsAndArtboards(
     imageDeclaredSizeByDocIdx: imageDeclaredSizeByDocIdx,
     fontNameByRiveAssetId: fontNameByRiveAssetId,
     fontMetricsByRiveAssetId: fontMetricsByRiveAssetId,
+    audioIdByRiveAssetId: audioIdByRiveAssetId,
+    audioVolumeByDocIdx: audioVolumeByDocIdx,
   );
 }
 
@@ -1377,6 +1493,7 @@ extension _RiveFrontendObjects on RiveFrontend {
     bool enableNativeSkins = true,
     String? artboardName,
     bool pruneUnusedArtboards = false,
+    bool includeAudio = true,
   }) {
     final IrDocument doc = IrDocument(
       width: 500.0,
@@ -1386,8 +1503,11 @@ extension _RiveFrontendObjects on RiveFrontend {
       outPoint: 60.0,
       sourceFormat: 'rive',
     );
-    final _ParsedRiveStream parsed =
-        _parseGlobalObjectsAndArtboards(objects, doc);
+    final _ParsedRiveStream parsed = _parseGlobalObjectsAndArtboards(
+      objects,
+      doc,
+      includeAudio: includeAudio,
+    );
     if (parsed.artboardGroups.isEmpty) {
       doc.compositions
           .add(IrComposition(width: 500, height: 500, name: 'empty'));
@@ -1471,6 +1591,15 @@ extension _RiveFrontendObjects on RiveFrontend {
       );
     }
 
+    if (includeAudio && parsed.audioIdByRiveAssetId.isNotEmpty) {
+      _emitRiveAudioCues(
+        doc,
+        effectiveArtboards,
+        parsed.audioIdByRiveAssetId,
+        parsed.audioVolumeByDocIdx,
+      );
+    }
+
     if (doc.compositions.isNotEmpty) {
       doc.width = doc.compositions.first.width;
       doc.height = doc.compositions.first.height;
@@ -1481,5 +1610,36 @@ extension _RiveFrontendObjects on RiveFrontend {
       doc.outPoint = doc.animations.first.outPoint;
     }
     return doc;
+  }
+}
+
+void _emitRiveAudioCues(
+  IrDocument doc,
+  List<List<_RivObject>> effectiveArtboards,
+  Map<int, int> audioIdByRiveAssetId,
+  Map<int, double> audioVolumeByDocIdx,
+) {
+  for (int abIdx = 0; abIdx < effectiveArtboards.length; abIdx++) {
+    final List<_RivObject> abObjs = effectiveArtboards[abIdx];
+    final int sceneEnd = _findArtboardSceneEnd(abObjs);
+    for (int oi = 0; oi < sceneEnd; oi++) {
+      final _RivObject o = abObjs[oi];
+      if (o.typeKey != RiveTypeKey.audioEvent) continue;
+      final int rAssetId = o.u32(RivePropKey.audioEventAssetId, -1);
+      final int? docAudioId = audioIdByRiveAssetId[rAssetId];
+      if (docAudioId == null) continue;
+      final String eventName = o.str(RivePropKey.name) ?? 'Event_$oi';
+      final double assetVol = audioVolumeByDocIdx[docAudioId] ?? 1.0;
+      final double eventVol = o.flt(RivePropKey.audioAssetVolume, 1.0);
+      doc.audioCues.add(
+        IrAudioCue(
+          assetId: docAudioId,
+          kind: AudioCueKind.oneShot,
+          compositionIndex: abIdx,
+          eventName: eventName,
+          volume: (assetVol * eventVol).clamp(0.0, 1.0),
+        ),
+      );
+    }
   }
 }

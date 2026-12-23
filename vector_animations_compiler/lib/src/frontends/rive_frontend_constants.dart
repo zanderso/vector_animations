@@ -246,6 +246,9 @@ abstract final class RiveTypeKey {
   /// Audio file asset declaration (`406`).
   static const int audioAsset = 406;
 
+  /// Audio event declaration (`407`).
+  static const int audioEvent = 407;
+
   /// Responsive Yoga Flexbox layout container (`409`).
   static const int layoutComponent = 409;
 
@@ -797,6 +800,12 @@ abstract final class RivePropKey {
 
   /// ElasticInterpolator period (`float`, key `407`, default `1.0`).
   static const int elasticPeriod = 407;
+
+  /// AudioEvent assetId (`uint`, key `408`).
+  static const int audioEventAssetId = 408;
+
+  /// AudioAsset volume (`float`, key `530`, default `1.0`).
+  static const int audioAssetVolume = 530;
 
   /// LayoutComponent clip flag (`bool/uint`, key `196`).
   static const int layoutClip = 196;

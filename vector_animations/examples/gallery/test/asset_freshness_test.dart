@@ -141,6 +141,8 @@ String? _diffVanimModels(VectorAnimationData a, VectorAnimationData b) {
       a.followPaths.length != b.followPaths.length ||
       a.liveConstraints.length != b.liveConstraints.length ||
       a.liveFlexNodes.length != b.liveFlexNodes.length ||
+      a.audioAssets.length != b.audioAssets.length ||
+      a.audioCues.length != b.audioCues.length ||
       !_intListEqual(a.compositionViewModelIds, b.compositionViewModelIds)) {
     return 'section count mismatch';
   }

@@ -648,13 +648,7 @@ void _writeFontsSection(
     cursor = nextCursor;
     // Eagerly validate zlib header checksum without inflating so
     // corrupt font trailers fail deterministically during decode().
-    if (slice.length < 2 ||
-        (slice[0] & 0x0F) != 8 ||
-        ((slice[0] * 256 + slice[1]) % 31) != 0) {
-      throw const FormatException(
-        'VANIM compressedFontTrailer contains invalid zlib header.',
-      );
-    }
+    _validateZlibHeader(slice, 'compressedFontTrailer');
     fonts.add(
       FontAssetData.compressed(
         nameId: nameId,
@@ -665,6 +659,220 @@ void _writeFontsSection(
     );
   }
   return (fonts: fonts, trailerCursor: cursor);
+}
+
+const int _kAudioFlagHasBytes = 1 << 0;
+const int _kAudioFlagCompressed = 1 << 1;
+
+void _writeAudioAssetsSection(
+  AnimationWriteBuffer out,
+  List<AudioAssetData> audioAssets,
+  BytesBuilder trailerBytes, {
+  required bool useRawAudioTrailer,
+}) {
+  if (audioAssets.isEmpty) return;
+  out
+    ..putUint8(SectionTag.audioAssets)
+    ..putVarUint(audioAssets.length);
+  for (final AudioAssetData asset in audioAssets) {
+    _writeAudioAsset(
+      out,
+      asset,
+      trailerBytes,
+      useRawAudioTrailer: useRawAudioTrailer,
+    );
+  }
+}
+
+void _writeAudioAsset(
+  AnimationWriteBuffer out,
+  AudioAssetData asset,
+  BytesBuilder trailerBytes, {
+  required bool useRawAudioTrailer,
+}) {
+  out
+    ..putUint8(asset.format.index)
+    ..putUint16(asset.nameId)
+    ..putVarUint(asset.durationMs);
+  if (asset.isExternal) {
+    out.putUint8(0);
+    return;
+  }
+  final bool shouldCompress = asset.isCompressed ||
+      (useRawAudioTrailer && asset.format == CodecAudioFormat.wav);
+  final Uint8List payload = asset.isCompressed
+      ? asset.compressedBytes!
+      : (shouldCompress ? zlibCompress(asset.bytes!) : asset.bytes!);
+  final int assetFlags =
+      _kAudioFlagHasBytes | (shouldCompress ? _kAudioFlagCompressed : 0);
+  out.putUint8(assetFlags);
+  if (useRawAudioTrailer) {
+    out.putVarUint(payload.length);
+    trailerBytes.add(payload);
+  } else {
+    out.putLengthPrefixedBytes(payload);
+  }
+}
+
+({List<AudioAssetData> audioAssets, int trailerCursor}) _readAudioAssetsSection(
+  AnimationReadBuffer buf,
+  Uint8List bytes,
+  int trailerCursor, {
+  required bool useRawAudioTrailer,
+}) {
+  final int count = buf.getVarUint();
+  buf.requireCount(count, minBytesPerItem: 5);
+  int cursor = trailerCursor;
+  final List<AudioAssetData> assets = <AudioAssetData>[];
+  for (int i = 0; i < count; i++) {
+    final (:AudioAssetData asset, :int nextCursor) = _readAudioAsset(
+      buf,
+      bytes,
+      cursor,
+      useRawAudioTrailer: useRawAudioTrailer,
+    );
+    assets.add(asset);
+    cursor = nextCursor;
+  }
+  return (audioAssets: assets, trailerCursor: cursor);
+}
+
+({AudioAssetData asset, int nextCursor}) _readAudioAsset(
+  AnimationReadBuffer buf,
+  Uint8List bytes,
+  int trailerCursor, {
+  required bool useRawAudioTrailer,
+}) {
+  final CodecAudioFormat format =
+      _readEnum(buf, CodecAudioFormat.values, 'CodecAudioFormat');
+  final int nameId = buf.getUint16();
+  final int durationMs = buf.getVarUint();
+  final int assetFlags = buf.getUint8();
+  if ((assetFlags & _kAudioFlagHasBytes) == 0) {
+    return (
+      asset: AudioAssetData.external(
+        format: format,
+        nameId: nameId,
+        durationMs: durationMs,
+      ),
+      nextCursor: trailerCursor,
+    );
+  }
+  final bool isCompressed = (assetFlags & _kAudioFlagCompressed) != 0;
+  final Uint8List payload;
+  int nextCursor = trailerCursor;
+  if (useRawAudioTrailer) {
+    final ({Uint8List slice, int nextCursor}) res = _readTrailerSlice(
+      buf,
+      bytes,
+      trailerCursor,
+      'VANIM rawAudioTrailer slice exceeds stream bounds.',
+    );
+    payload = res.slice;
+    nextCursor = res.nextCursor;
+  } else {
+    payload = Uint8List.fromList(buf.getLengthPrefixedBytes());
+  }
+  if (isCompressed) {
+    _validateZlibHeader(payload, 'rawAudioTrailer');
+    return (
+      asset: AudioAssetData.compressed(
+        format: format,
+        compressedBytes: payload,
+        nameId: nameId,
+        durationMs: durationMs,
+      ),
+      nextCursor: nextCursor,
+    );
+  }
+  return (
+    asset: AudioAssetData(
+      format: format,
+      bytes: payload,
+      nameId: nameId,
+      durationMs: durationMs,
+    ),
+    nextCursor: nextCursor,
+  );
+}
+
+const int _kCueFlagLoop = 1 << 2;
+const int _kCueFlagVolume = 1 << 3;
+const int _kCueFlagClipOffset = 1 << 4;
+const int _kCueFlagEventName = 1 << 5;
+const int _kCueFlagAnimationIndex = 1 << 6;
+
+void _writeAudioCuesSection(
+  AnimationWriteBuffer out,
+  List<AudioCueData> audioCues,
+) {
+  if (audioCues.isEmpty) return;
+  out
+    ..putUint8(SectionTag.audioCues)
+    ..putVarUint(audioCues.length);
+  for (final AudioCueData cue in audioCues) {
+    _writeAudioCue(out, cue);
+  }
+}
+
+void _writeAudioCue(AnimationWriteBuffer out, AudioCueData cue) {
+  final bool hasVolume = (cue.volume - 1.0).abs() > 1e-5;
+  final bool hasOffset = cue.clipOffsetMs > 0;
+  final bool hasEvent = cue.eventNameId != kNoResourceId;
+  final bool hasAnim = cue.animationIndex != kNoResourceId;
+  final int kindFlags = (cue.kind.index & 0x03) |
+      (cue.loop ? _kCueFlagLoop : 0) |
+      (hasVolume ? _kCueFlagVolume : 0) |
+      (hasOffset ? _kCueFlagClipOffset : 0) |
+      (hasEvent ? _kCueFlagEventName : 0) |
+      (hasAnim ? _kCueFlagAnimationIndex : 0);
+  out
+    ..putUint16(cue.assetId)
+    ..putUint8(kindFlags)
+    ..putVarUint(cue.compositionIndex);
+  if (hasAnim) out.putUint16(cue.animationIndex);
+  if (hasEvent) out.putUint16(cue.eventNameId);
+  out.putFloat32(cue.startFrame);
+  if (cue.kind == AudioCueKind.ranged) out.putFloat32(cue.endFrame);
+  if (hasOffset) out.putVarUint(cue.clipOffsetMs);
+  if (hasVolume) out.putFloat32(cue.volume);
+}
+
+List<AudioCueData> _readAudioCuesSection(AnimationReadBuffer buf) {
+  final int count = buf.getVarUint();
+  buf.requireCount(count, minBytesPerItem: 8);
+  return List<AudioCueData>.generate(count, (_) => _readAudioCue(buf));
+}
+
+AudioCueData _readAudioCue(AnimationReadBuffer buf) {
+  final int assetId = buf.getUint16();
+  final int kindFlags = buf.getUint8();
+  final AudioCueKind kind =
+      _enumAt(kindFlags & 0x03, AudioCueKind.values, 'AudioCueKind');
+  final int compositionIndex = buf.getVarUint();
+  final int animationIndex = (kindFlags & _kCueFlagAnimationIndex) != 0
+      ? buf.getUint16()
+      : kNoResourceId;
+  final int eventNameId =
+      (kindFlags & _kCueFlagEventName) != 0 ? buf.getUint16() : kNoResourceId;
+  final double startFrame = buf.getFloat32();
+  final double endFrame = kind == AudioCueKind.ranged ? buf.getFloat32() : 0.0;
+  final int clipOffsetMs =
+      (kindFlags & _kCueFlagClipOffset) != 0 ? buf.getVarUint() : 0;
+  final double volume =
+      (kindFlags & _kCueFlagVolume) != 0 ? buf.getFloat32() : 1.0;
+  return AudioCueData(
+    assetId: assetId,
+    kind: kind,
+    compositionIndex: compositionIndex,
+    animationIndex: animationIndex,
+    eventNameId: eventNameId,
+    startFrame: startFrame,
+    endFrame: endFrame,
+    clipOffsetMs: clipOffsetMs,
+    volume: volume,
+    loop: (kindFlags & _kCueFlagLoop) != 0,
+  );
 }
 
 void _writeEffectsSection(AnimationWriteBuffer out, List<EffectData> effects) {

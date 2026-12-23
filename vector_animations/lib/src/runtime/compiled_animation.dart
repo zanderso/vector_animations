@@ -142,6 +142,15 @@ final class CompiledAnimation {
             data.stringAt(data.stateMachines[i].nameId) ?? 'StateMachine $i',
       );
 
+  /// Whether this animation declares any embedded or external audio assets.
+  bool get hasAudio => data.audioAssets.isNotEmpty;
+
+  /// Embedded or externally-referenced audio assets bundled in this animation.
+  List<AudioAssetData> get audioAssets => data.audioAssets;
+
+  /// Timed and event-bound audio playback cues declared by this animation.
+  List<AudioCueData> get audioCues => data.audioCues;
+
   /// Synchronously decodes [bytes] and constructs static `dart:ui` paths and
   /// shaders (without waiting for async image or GLSL shader loads).
   factory CompiledAnimation.fromBytesSync(

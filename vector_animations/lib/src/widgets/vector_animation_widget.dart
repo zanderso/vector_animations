@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 import '../runtime/animation_renderer.dart';
+import '../runtime/audio_delegate.dart';
 import '../runtime/compiled_animation.dart';
 import 'animation_loader.dart';
 import 'vector_animation_controller.dart';
@@ -130,6 +131,7 @@ class VectorAnimation extends StatefulWidget {
     super.key,
     required this.loader,
     this.controller,
+    this.audioDelegate,
     this.animationName,
     this.stateMachineName,
     this.autoPlay = true,
@@ -166,6 +168,7 @@ class VectorAnimation extends StatefulWidget {
     String? package,
     AssetBundle? bundle,
     this.controller,
+    this.audioDelegate,
     this.animationName,
     this.stateMachineName,
     this.autoPlay = true,
@@ -200,6 +203,7 @@ class VectorAnimation extends StatefulWidget {
     super.key,
     Object? cacheKey,
     this.controller,
+    this.audioDelegate,
     this.animationName,
     this.stateMachineName,
     this.autoPlay = true,
@@ -229,6 +233,7 @@ class VectorAnimation extends StatefulWidget {
     String path, {
     super.key,
     this.controller,
+    this.audioDelegate,
     this.animationName,
     this.stateMachineName,
     this.autoPlay = true,
@@ -259,6 +264,10 @@ class VectorAnimation extends StatefulWidget {
   /// inputs. If omitted, an internal controller is created and disposed
   /// automatically.
   final VectorAnimationController? controller;
+
+  /// Optional audio playback delegate forwarded to the internal controller
+  /// (ignored when an external [controller] is provided).
+  final VectorAnimationAudioDelegate? audioDelegate;
 
   /// Optional named timeline clip to activate after loading.
   final String? animationName;
@@ -369,6 +378,7 @@ class _VectorAnimationState extends State<VectorAnimation>
         loopMode: widget.loopMode,
         initialAnimationName: widget.animationName,
         initialStateMachineName: widget.stateMachineName,
+        audioDelegate: widget.audioDelegate,
       );
 
   void _rebuildRenderer() {
@@ -438,6 +448,9 @@ class _VectorAnimationState extends State<VectorAnimation>
 
   void _syncInternalController(VectorAnimation oldWidget) {
     final VectorAnimationController ctrl = _internalController!;
+    if (oldWidget.audioDelegate != widget.audioDelegate) {
+      ctrl.audioDelegate = widget.audioDelegate;
+    }
     if (oldWidget.speed != widget.speed) {
       ctrl.speed = widget.speed;
     }

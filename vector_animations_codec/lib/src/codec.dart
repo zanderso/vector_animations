@@ -46,8 +46,12 @@ final class VectorAnimationsCodec {
     final bool deltaFloatLists = (flags & CodecFlags.deltaFloatLists) != 0;
     final bool fp16Paths = (flags & CodecFlags.fp16Paths) != 0;
     final bool fp16Keyframes = (flags & CodecFlags.fp16Keyframes) != 0;
-    final (:bool useRawImage, :bool useCompressedFont, :bool useTrailer) =
-        _resolveTrailerFlags(flags);
+    final (
+      :bool useRawImage,
+      :bool useCompressedFont,
+      :bool useRawAudio,
+      :bool useTrailer,
+    ) = _resolveTrailerFlags(flags);
     final BytesBuilder trailerBuilder = BytesBuilder(copy: false);
     final AnimationWriteBuffer payload = AnimationWriteBuffer();
 
@@ -83,6 +87,12 @@ final class VectorAnimationsCodec {
       trailerBuilder,
       useCompressedFontTrailer: useCompressedFont,
     );
+    _writeAudioAssetsSection(
+      payload,
+      data.audioAssets,
+      trailerBuilder,
+      useRawAudioTrailer: useRawAudio,
+    );
     _writeEffectsSection(payload, data.effects);
     _writeCompositionsSection(payload, data.compositions);
     final Map<String, int> poolIndexBySig = _writeFloatListPoolSection(
@@ -108,6 +118,7 @@ final class VectorAnimationsCodec {
     _writeFollowPathsSection(payload, data.followPaths);
     _writeLiveConstraintsSection(payload, data.liveConstraints);
     _writeLiveFlexLayoutsSection(payload, data.liveFlexNodes);
+    _writeAudioCuesSection(payload, data.audioCues);
     payload.putUint8(SectionTag.endOfStream);
 
     final Uint8List rawPayload = payload.takeBytes();
@@ -151,8 +162,12 @@ final class VectorAnimationsCodec {
     final bool fp16Keyframes = (flags & CodecFlags.fp16Keyframes) != 0;
     final bool deltaPaths = (flags & CodecFlags.deltaPaths) != 0;
     final bool deltaFloatLists = (flags & CodecFlags.deltaFloatLists) != 0;
-    final (:bool useRawImage, :bool useCompressedFont, :bool useTrailer) =
-        _resolveTrailerFlags(flags);
+    final (
+      :bool useRawImage,
+      :bool useCompressedFont,
+      :bool useRawAudio,
+      :bool useTrailer,
+    ) = _resolveTrailerFlags(flags);
 
     final double width = buf.getFloat32();
     final double height = buf.getFloat32();
@@ -189,6 +204,8 @@ final class VectorAnimationsCodec {
         const <FollowPathConstraintData>[];
     List<LiveConstraintData> liveConstraints = const <LiveConstraintData>[];
     List<LiveFlexNodeData> liveFlexNodes = const <LiveFlexNodeData>[];
+    List<AudioAssetData> audioAssets = const <AudioAssetData>[];
+    List<AudioCueData> audioCues = const <AudioCueData>[];
     List<Float32List> floatListPool = const <Float32List>[];
     List<AnimationClipData> animations = const <AnimationClipData>[];
     List<StateMachineData> stateMachines = const <StateMachineData>[];
@@ -280,6 +297,18 @@ final class VectorAnimationsCodec {
           liveConstraints = _readLiveConstraintsSection(buf);
         case SectionTag.liveFlexLayouts:
           liveFlexNodes = _readLiveFlexLayoutsSection(buf);
+        case SectionTag.audioAssets:
+          final ({List<AudioAssetData> audioAssets, int trailerCursor}) res =
+              _readAudioAssetsSection(
+            buf,
+            bytes,
+            cursor,
+            useRawAudioTrailer: useRawAudio,
+          );
+          audioAssets = res.audioAssets;
+          cursor = res.trailerCursor;
+        case SectionTag.audioCues:
+          audioCues = _readAudioCuesSection(buf);
         default:
           throw FormatException(
             'Unknown VANIM section tag: 0x${tag.toRadixString(16)}',
@@ -318,6 +347,8 @@ final class VectorAnimationsCodec {
       followPaths: followPaths,
       liveConstraints: liveConstraints,
       liveFlexNodes: liveFlexNodes,
+      audioAssets: audioAssets,
+      audioCues: audioCues,
       defaultCompositionIndex: defaultCompIndex,
       defaultAnimationIndex: defaultAnimIndex,
     );
@@ -345,6 +376,11 @@ int _resolveEncodeFlags(VectorAnimationData data, int? flagsOverride) {
   flags = hasTrailerFonts
       ? (flags | CodecFlags.compressedFontTrailer)
       : (flags & ~CodecFlags.compressedFontTrailer);
+  final bool hasTrailerAudio =
+      compress && data.audioAssets.any((AudioAssetData a) => !a.isExternal);
+  flags = hasTrailerAudio
+      ? (flags | CodecFlags.rawAudioTrailer)
+      : (flags & ~CodecFlags.rawAudioTrailer);
   final bool deltaPaths = (flags & CodecFlags.deltaPaths) != 0;
   final bool deltaFloatLists = (flags & CodecFlags.deltaFloatLists) != 0;
   if ((flags & CodecFlags.fp16Paths) != 0 &&
@@ -439,9 +475,19 @@ void _validateSectionOrder(
 }) {
   switch (tag) {
     case SectionTag.images:
-      if (useTrailer && seenSections.contains(SectionTag.fonts)) {
+      if (useTrailer &&
+          (seenSections.contains(SectionTag.fonts) ||
+              seenSections.contains(SectionTag.audioAssets))) {
         throw const FormatException(
-          'SectionTag.images must precede SectionTag.fonts when trailer is used.',
+          'SectionTag.images must precede SectionTag.fonts and '
+          'SectionTag.audioAssets when trailer is used.',
+        );
+      }
+    case SectionTag.fonts:
+      if (useTrailer && seenSections.contains(SectionTag.audioAssets)) {
+        throw const FormatException(
+          'SectionTag.fonts must precede SectionTag.audioAssets when trailer '
+          'is used.',
         );
       }
     case SectionTag.textRuns:

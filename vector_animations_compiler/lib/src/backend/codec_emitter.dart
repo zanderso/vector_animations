@@ -115,6 +115,8 @@ final class CodecEmitter {
       followPaths: _lowerFollowPaths(doc.followPaths),
       liveConstraints: liveConstraints,
       liveFlexNodes: _lowerLiveFlexNodes(doc.liveFlexNodes),
+      audioAssets: _lowerAudioAssets(doc.audioAssets, interner),
+      audioCues: _lowerAudioCues(doc.audioCues, interner),
       defaultCompositionIndex: doc.defaultCompositionIndex,
       defaultAnimationIndex: doc.defaultAnimationIndex,
     );
@@ -123,6 +125,54 @@ final class CodecEmitter {
   /// Lowers [doc] and encodes it into a VANIM binary byte buffer.
   Uint8List emitBytes(IrDocument doc) => codec.encode(lowerToModel(doc));
 }
+
+List<AudioAssetData> _lowerAudioAssets(
+  List<IrAudioAsset> assets,
+  _StringInterner interner,
+) =>
+    <AudioAssetData>[
+      for (final IrAudioAsset a in assets) _lowerAudioAsset(a, interner),
+    ];
+
+List<AudioCueData> _lowerAudioCues(
+  List<IrAudioCue> cues,
+  _StringInterner interner,
+) =>
+    <AudioCueData>[
+      for (final IrAudioCue c in cues) _lowerAudioCue(c, interner),
+    ];
+
+AudioAssetData _lowerAudioAsset(IrAudioAsset a, _StringInterner interner) {
+  final int nameId = interner.intern(a.name);
+  final Uint8List? raw = a.bytes;
+  if (raw == null) {
+    return AudioAssetData.external(
+      format: a.format,
+      nameId: nameId,
+      durationMs: a.durationMs,
+    );
+  }
+  return AudioAssetData(
+    format: a.format,
+    bytes: raw,
+    nameId: nameId,
+    durationMs: a.durationMs,
+  );
+}
+
+AudioCueData _lowerAudioCue(IrAudioCue c, _StringInterner interner) =>
+    AudioCueData(
+      assetId: c.assetId,
+      kind: c.kind,
+      compositionIndex: c.compositionIndex,
+      animationIndex: c.animationIndex ?? kNoResourceId,
+      eventNameId: interner.intern(c.eventName),
+      startFrame: c.startFrame,
+      endFrame: c.endFrame,
+      clipOffsetMs: c.clipOffsetMs,
+      volume: c.volume,
+      loop: c.loop,
+    );
 
 final class _StringInterner {
   final List<String> strings = <String>[];
@@ -151,6 +201,7 @@ void _validateTableBounds(IrDocument doc) {
     ('paints', doc.paints.length),
     ('textConfigs', doc.textConfigs.length),
     ('fonts', doc.fonts.length),
+    ('audioAssets', doc.audioAssets.length),
     ('effects', doc.effects.length),
     ('compositions', doc.compositions.length),
     ('animations', doc.animations.length),
