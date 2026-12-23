@@ -25,8 +25,17 @@ jobs:
       - name: Analyze Pure-Dart Packages
         run: dart run melos run dart-analyze
 
-      - name: Test Pure-Dart Packages
-        run: dart run melos run dart-test
+      - name: Test Pure-Dart Packages with Coverage
+        run: dart run melos run dart-coverage
+
+      - name: Pure-Dart Coverage Summary
+        run: bash tool/coverage_summary.sh vector_animations_codec vector_animations_compiler vector_animations/benchmarks | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Pure-Dart LCOV Coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-dart-packages
+          path: coverage/lcov.info
 
       - name: Audit Compiled VANIM/VGPU/GLSL Asset Sizes
         run: dart run melos run audit-sizes
@@ -90,16 +99,25 @@ jobs:
       - name: Resolve Workspace Dependencies
         run: flutter pub get
 
-      - name: Test Standard Flutter Packages & Basic Example
+      - name: Test Standard Flutter Packages & Basic Example with Coverage
         run: |
           ulimit -s 65536
-          dart run melos run flutter-test
+          dart run melos run flutter-coverage
 
-      - name: Test Flutter GPU Package
+      - name: Test Flutter GPU Package with Coverage
         working-directory: vector_animations_gpu
         run: |
           ulimit -s 65536
-          flutter test --enable-impeller --enable-flutter-gpu
+          flutter test --coverage --enable-impeller --enable-flutter-gpu
+
+      - name: Flutter Packages Coverage Summary
+        run: bash tool/coverage_summary.sh vector_animations vector_animations_gpu vector_animations_glsl vector_animations/examples/basic | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Flutter Packages LCOV Coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-flutter-packages
+          path: coverage/lcov.info
 
   gallery-tests:
     name: Gallery Tests (${{ matrix.shard }})
