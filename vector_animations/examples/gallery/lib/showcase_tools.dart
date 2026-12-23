@@ -220,8 +220,9 @@ Future<ProceduralOverrideSwatch> createProceduralOverrideSwatch({
   final ui.Picture pic = rec.endRecording();
   final ui.Image image = await pic.toImage(size, size);
   pic.dispose();
-  final ByteData? bd =
-      await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  final ByteData? bd = await image.toByteData(
+    format: ui.ImageByteFormat.rawRgba,
+  );
   final Uint8List rgba = bd == null
       ? Uint8List(size * size * 4)
       : Uint8List.fromList(bd.buffer.asUint8List());
@@ -277,8 +278,10 @@ class _AssetInspectorSheetState extends State<AssetInspectorSheet> {
   Future<void> _loadAndAnalyze() async {
     try {
       final ByteData bd = await rootBundle.load(widget.sourceAsset);
-      final Uint8List bytes =
-          bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+      final Uint8List bytes = bd.buffer.asUint8List(
+        bd.offsetInBytes,
+        bd.lengthInBytes,
+      );
       if (!mounted) return;
       _rawBytes = bytes;
       _recompute();
@@ -299,16 +302,16 @@ class _AssetInspectorSheetState extends State<AssetInspectorSheet> {
       return;
     }
     try {
-      final BackendSelectionResult res =
-          const VectorAnimationCompiler().selectBackend(
-        raw,
-        filenameHint: widget.sourceAsset,
-        context: SelectionContext(
-          deviceTier: _tier,
-          priority: _priority,
-          concurrentInstances: _instances,
-        ),
-      );
+      final BackendSelectionResult res = const VectorAnimationCompiler()
+          .selectBackend(
+            raw,
+            filenameHint: widget.sourceAsset,
+            context: SelectionContext(
+              deviceTier: _tier,
+              priority: _priority,
+              concurrentInstances: _instances,
+            ),
+          );
       _selectionCache[cacheKey] = res;
       setState(() {
         _result = res;
@@ -320,10 +323,10 @@ class _AssetInspectorSheetState extends State<AssetInspectorSheet> {
   }
 
   static String _formatLabel(OutputFormat fmt) => switch (fmt) {
-        OutputFormat.vanim => 'VANIM',
-        OutputFormat.glslShader => 'GLSL Shader',
-        OutputFormat.flutterGpu => 'Flutter GPU',
-      };
+    OutputFormat.vanim => 'VANIM',
+    OutputFormat.glslShader => 'GLSL Shader',
+    OutputFormat.flutterGpu => 'Flutter GPU',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -368,175 +371,172 @@ class _AssetInspectorSheetState extends State<AssetInspectorSheet> {
                 ),
               ],
               const Divider(height: 20),
-              Text('Auto-Backend Context (--target=auto)', style: tt.labelLarge),
+              Text(
+                'Auto-Backend Context (--target=auto)',
+                style: tt.labelLarge,
+              ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  const Text('Device:'),
-                  for (final (DeviceTier t, String lbl)
-                      in const <(DeviceTier, String)>[
-                    (DeviceTier.desktopMetal, 'Desktop Metal'),
-                    (DeviceTier.mobileMidLow, 'Mobile Mid/Low'),
-                    (DeviceTier.mixed, 'Mixed'),
-                  ])
-                    ChoiceChip(
-                      label: Text(lbl),
-                      visualDensity: VisualDensity.compact,
-                      selected: _tier == t,
-                      onSelected: (_) {
-                        _tier = t;
-                        _recompute();
-                      },
-                    ),
+              _buildChoiceRow<DeviceTier>(
+                'Device:',
+                const <(DeviceTier, String)>[
+                  (DeviceTier.desktopMetal, 'Desktop Metal'),
+                  (DeviceTier.mobileMidLow, 'Mobile Mid/Low'),
+                  (DeviceTier.mixed, 'Mixed'),
                 ],
+                _tier,
+                (DeviceTier t) => _tier = t,
               ),
               const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  const Text('Priority:'),
-                  for (final (SelectionPriority p, String lbl)
-                      in const <(SelectionPriority, String)>[
-                    (SelectionPriority.balanced, 'Balanced'),
-                    (SelectionPriority.maxFps, 'Max FPS'),
-                    (SelectionPriority.minColdStart, 'Min Cold Start'),
-                    (SelectionPriority.minBundleSize, 'Min Size'),
-                  ])
-                    ChoiceChip(
-                      label: Text(lbl),
-                      visualDensity: VisualDensity.compact,
-                      selected: _priority == p,
-                      onSelected: (_) {
-                        _priority = p;
-                        _recompute();
-                      },
-                    ),
+              _buildChoiceRow<SelectionPriority>(
+                'Priority:',
+                const <(SelectionPriority, String)>[
+                  (SelectionPriority.balanced, 'Balanced'),
+                  (SelectionPriority.maxFps, 'Max FPS'),
+                  (SelectionPriority.minColdStart, 'Min Cold Start'),
+                  (SelectionPriority.minBundleSize, 'Min Size'),
                 ],
+                _priority,
+                (SelectionPriority p) => _priority = p,
               ),
               const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  const Text('Instances (K):'),
-                  for (final int k in const <int>[1, 10, 50])
-                    ChoiceChip(
-                      label: Text('${k}x'),
-                      visualDensity: VisualDensity.compact,
-                      selected: _instances == k,
-                      onSelected: (_) {
-                        _instances = k;
-                        _recompute();
-                      },
-                    ),
-                ],
+              _buildChoiceRow<int>(
+                'Instances (K):',
+                const <(int, String)>[(1, '1x'), (10, '10x'), (50, '50x')],
+                _instances,
+                (int k) => _instances = k,
               ),
               const SizedBox(height: 12),
-              if (_error != null)
-                Card(
-                  color: cs.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                      _error!,
-                      style: TextStyle(color: cs.onErrorContainer),
-                    ),
-                  ),
-                )
-              else if (_result == null)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                )
-              else ...<Widget>[
-                Card(
-                  color: cs.primaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Icon(
-                              Icons.auto_fix_high,
-                              color: cs.onPrimaryContainer,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Recommended: ${_formatLabel(_result!.selected)}',
-                              style: tt.titleSmall?.copyWith(
-                                color: cs.onPrimaryContainer,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _result!.rationale,
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onPrimaryContainer,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text('Stage 3 Cost Model', style: tt.labelLarge),
-                const SizedBox(height: 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columnSpacing: 16,
-                    horizontalMargin: 8,
-                    columns: const <DataColumn>[
-                      DataColumn(label: Text('Backend')),
-                      DataColumn(label: Text('Status')),
-                      DataColumn(label: Text('Cold Start'), numeric: true),
-                      DataColumn(label: Text('CPU/frame'), numeric: true),
-                      DataColumn(label: Text('GPU/frame'), numeric: true),
-                      DataColumn(label: Text('Est Size'), numeric: true),
-                      DataColumn(label: Text('Score'), numeric: true),
-                    ],
-                    rows: <DataRow>[
-                      for (final OutputFormat fmt in OutputFormat.values)
-                        _buildCostRow(fmt, _result!),
-                    ],
-                  ),
-                ),
-                if (_result!.disqualifiedReasons.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Text('Stage 1 Disqualification Reasons', style: tt.labelLarge),
-                  const SizedBox(height: 4),
-                  for (final MapEntry<OutputFormat, List<String>> e
-                      in _result!.disqualifiedReasons.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        '• ${_formatLabel(e.key)}: ${e.value.join('; ')}',
-                        style: tt.bodySmall,
-                      ),
-                    ),
-                ],
-                const SizedBox(height: 12),
-                Text('Stage 2 Static IR Metrics', style: tt.labelLarge),
-                const SizedBox(height: 6),
-                _buildMetricsChips(_result!.metrics),
-              ],
+              ..._buildSelectionOutcome(cs, tt),
             ],
           ),
         );
       },
     );
+  }
+
+  Widget _buildChoiceRow<T>(
+    String label,
+    List<(T, String)> options,
+    T selected,
+    ValueChanged<T> onSelect,
+  ) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Text(label),
+        for (final (T value, String lbl) in options)
+          ChoiceChip(
+            label: Text(lbl),
+            visualDensity: VisualDensity.compact,
+            selected: selected == value,
+            onSelected: (_) {
+              onSelect(value);
+              _recompute();
+            },
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _buildSelectionOutcome(ColorScheme cs, TextTheme tt) {
+    if (_error != null) {
+      return <Widget>[
+        Card(
+          color: cs.errorContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(_error!, style: TextStyle(color: cs.onErrorContainer)),
+          ),
+        ),
+      ];
+    }
+    final BackendSelectionResult? res = _result;
+    if (res == null) {
+      return const <Widget>[
+        Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      ];
+    }
+    return <Widget>[
+      Card(
+        color: cs.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.auto_fix_high,
+                    color: cs.onPrimaryContainer,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Recommended: ${_formatLabel(res.selected)}',
+                    style: tt.titleSmall?.copyWith(
+                      color: cs.onPrimaryContainer,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                res.rationale,
+                style: tt.bodySmall?.copyWith(color: cs.onPrimaryContainer),
+              ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Text('Stage 3 Cost Model', style: tt.labelLarge),
+      const SizedBox(height: 6),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columnSpacing: 16,
+          horizontalMargin: 8,
+          columns: const <DataColumn>[
+            DataColumn(label: Text('Backend')),
+            DataColumn(label: Text('Status')),
+            DataColumn(label: Text('Cold Start'), numeric: true),
+            DataColumn(label: Text('CPU/frame'), numeric: true),
+            DataColumn(label: Text('GPU/frame'), numeric: true),
+            DataColumn(label: Text('Est Size'), numeric: true),
+            DataColumn(label: Text('Score'), numeric: true),
+          ],
+          rows: <DataRow>[
+            for (final OutputFormat fmt in OutputFormat.values)
+              _buildCostRow(fmt, res),
+          ],
+        ),
+      ),
+      if (res.disqualifiedReasons.isNotEmpty) ...<Widget>[
+        const SizedBox(height: 12),
+        Text('Stage 1 Disqualification Reasons', style: tt.labelLarge),
+        const SizedBox(height: 4),
+        for (final MapEntry<OutputFormat, List<String>> e
+            in res.disqualifiedReasons.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              '• ${_formatLabel(e.key)}: ${e.value.join('; ')}',
+              style: tt.bodySmall,
+            ),
+          ),
+      ],
+      const SizedBox(height: 12),
+      Text('Stage 2 Static IR Metrics', style: tt.labelLarge),
+      const SizedBox(height: 6),
+      _buildMetricsChips(res.metrics),
+    ];
   }
 
   DataRow _buildCostRow(OutputFormat fmt, BackendSelectionResult res) {
@@ -550,9 +550,19 @@ class _AssetInspectorSheetState extends State<AssetInspectorSheet> {
       cells: <DataCell>[
         DataCell(Text(_formatLabel(fmt))),
         DataCell(Text(status)),
-        DataCell(Text(est != null ? '${est.coldStartMs.toStringAsFixed(1)} ms' : '—')),
-        DataCell(Text(est != null ? '${est.cpuUsPerFrame.toStringAsFixed(0)} µs' : '—')),
-        DataCell(Text(est != null ? '${est.gpuUsPerFrame.toStringAsFixed(0)} µs' : '—')),
+        DataCell(
+          Text(est != null ? '${est.coldStartMs.toStringAsFixed(1)} ms' : '—'),
+        ),
+        DataCell(
+          Text(
+            est != null ? '${est.cpuUsPerFrame.toStringAsFixed(0)} µs' : '—',
+          ),
+        ),
+        DataCell(
+          Text(
+            est != null ? '${est.gpuUsPerFrame.toStringAsFixed(0)} µs' : '—',
+          ),
+        ),
         DataCell(Text(est != null ? formatByteSize(est.estimatedBytes) : '—')),
         DataCell(Text(est != null ? est.totalScore.toStringAsFixed(1) : '—')),
       ],

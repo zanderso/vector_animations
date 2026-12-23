@@ -323,16 +323,13 @@ final class VectorAnimationController extends ChangeNotifier {
     if (compiled.data.stateMachines.isNotEmpty &&
         (_requestedStateMachineName != null ||
             compiled.data.animations.isEmpty)) {
-      int smIdx = 0;
-      if (_requestedStateMachineName != null) {
-        for (int i = 0; i < compiled.data.stateMachines.length; i++) {
-          if (compiled.data.stringAt(compiled.data.stateMachines[i].nameId) ==
-              _requestedStateMachineName) {
-            smIdx = i;
-            break;
-          }
-        }
-      }
+      final int smIdx = _requestedStateMachineName != null
+          ? _findStateMachineIndex(
+              compiled.data,
+              _requestedStateMachineName!,
+              fallback: 0,
+            )
+          : 0;
       final int compIdx = _compositionIndexForStateMachine(
         compiled.data,
         compiled.data.stateMachines[smIdx],
@@ -345,21 +342,19 @@ final class VectorAnimationController extends ChangeNotifier {
       _dispatchStateMachineCallbacks();
     } else {
       _usingStateMachine = false;
-      _activeAnimationIndex = compiled.data.defaultAnimationIndex.clamp(
+      final int defaultAnimIdx = compiled.data.defaultAnimationIndex.clamp(
         0,
         compiled.data.animations.isEmpty
             ? 0
             : compiled.data.animations.length - 1,
       );
-      if (_requestedAnimationName != null) {
-        for (int i = 0; i < compiled.data.animations.length; i++) {
-          if (compiled.data.stringAt(compiled.data.animations[i].nameId) ==
-              _requestedAnimationName) {
-            _activeAnimationIndex = i;
-            break;
-          }
-        }
-      }
+      _activeAnimationIndex = _requestedAnimationName != null
+          ? _findAnimationIndex(
+              compiled.data,
+              _requestedAnimationName!,
+              fallback: defaultAnimIdx,
+            )
+          : defaultAnimIdx;
       _activeCompositionIndex = _activeClip?.compositionIndex ??
           compiled.data.defaultCompositionIndex;
       _currentFrame = inPoint;
@@ -517,13 +512,10 @@ final class VectorAnimationController extends ChangeNotifier {
       _requestedAnimationName = name;
       return false;
     }
-    for (int i = 0; i < anim.data.animations.length; i++) {
-      if (anim.data.stringAt(anim.data.animations[i].nameId) == name) {
-        selectAnimation(i);
-        return true;
-      }
-    }
-    return false;
+    final int idx = _findAnimationIndex(anim.data, name);
+    if (idx < 0) return false;
+    selectAnimation(idx);
+    return true;
   }
 
   /// Activates a state machine by [name] (or index `0` if omitted).
@@ -533,18 +525,31 @@ final class VectorAnimationController extends ChangeNotifier {
       _requestedStateMachineName = name;
       return false;
     }
-    int idx = 0;
-    if (name != null) {
-      idx = -1;
-      for (int i = 0; i < anim.data.stateMachines.length; i++) {
-        if (anim.data.stringAt(anim.data.stateMachines[i].nameId) == name) {
-          idx = i;
-          break;
-        }
-      }
-      if (idx < 0) return false;
-    }
+    final int idx = name != null ? _findStateMachineIndex(anim.data, name) : 0;
+    if (idx < 0) return false;
     return activateStateMachineByIndex(idx);
+  }
+
+  static int _findAnimationIndex(
+    VectorAnimationData data,
+    String name, {
+    int fallback = -1,
+  }) {
+    for (int i = 0; i < data.animations.length; i++) {
+      if (data.stringAt(data.animations[i].nameId) == name) return i;
+    }
+    return fallback;
+  }
+
+  static int _findStateMachineIndex(
+    VectorAnimationData data,
+    String name, {
+    int fallback = -1,
+  }) {
+    for (int i = 0; i < data.stateMachines.length; i++) {
+      if (data.stringAt(data.stateMachines[i].nameId) == name) return i;
+    }
+    return fallback;
   }
 
   /// Activates a state machine by [index].
@@ -591,6 +596,18 @@ final class VectorAnimationController extends ChangeNotifier {
   bool get isJoystickUserControlled =>
       _evaluator?.stateMachine?.hasUserControlledJoystick ?? false;
 
+  static int? _firstAnimationIndexInState(StateData st, int animCount) {
+    if (st.kind == StateKind.animation && st.animationIndex < animCount) {
+      return st.animationIndex;
+    }
+    for (final Blend1DChildData child in st.blendChildren) {
+      if (child.animationIndex < animCount) {
+        return child.animationIndex;
+      }
+    }
+    return null;
+  }
+
   static int _compositionIndexForStateMachine(
     VectorAnimationData data,
     StateMachineData sm,
@@ -599,16 +616,12 @@ final class VectorAnimationController extends ChangeNotifier {
         sm.compositionIndex < data.compositions.length) {
       return sm.compositionIndex;
     }
+    final int animCount = data.animations.length;
     for (final StateMachineLayerData layer in sm.layers) {
       for (final StateData st in layer.states) {
-        if (st.kind == StateKind.animation &&
-            st.animationIndex < data.animations.length) {
-          return data.animations[st.animationIndex].compositionIndex;
-        }
-        for (final Blend1DChildData child in st.blendChildren) {
-          if (child.animationIndex < data.animations.length) {
-            return data.animations[child.animationIndex].compositionIndex;
-          }
+        final int? animIdx = _firstAnimationIndexInState(st, animCount);
+        if (animIdx != null) {
+          return data.animations[animIdx].compositionIndex;
         }
       }
     }
@@ -784,6 +797,67 @@ final class VectorAnimationController extends ChangeNotifier {
     }
   }
 
+  static ({double frame, bool didLoop, bool reverse}) _foldPingPongFrame(
+    double next,
+    double inPoint,
+    double outPoint,
+    bool reverse,
+  ) {
+    if (next <= outPoint && next >= inPoint) {
+      return (frame: next, didLoop: false, reverse: reverse);
+    }
+    // Fold arbitrarily large dt cleanly over the 2*total ping-pong period,
+    // supporting both positive and negative playback speeds without sticking.
+    final double total = outPoint - inPoint;
+    final double period = 2.0 * total;
+    double phase = (next - inPoint) % period;
+    if (phase < 0.0) phase += period;
+    // Determine how many boundary reflections occurred to flip direction accurately.
+    final int bounces = next > outPoint
+        ? ((next - inPoint) / total).floor()
+        : (((inPoint - next) / total).floor() + 1);
+    final double frame =
+        phase <= total ? inPoint + phase : outPoint - (phase - total);
+    return (
+      frame: frame,
+      didLoop: true,
+      reverse: bounces.isOdd ? !reverse : reverse,
+    );
+  }
+
+  ({double frame, bool didLoop, bool didComplete}) _resolveLoopFrame(
+    double next,
+    double deltaFrames,
+  ) {
+    final double total = totalFrames;
+    switch (loopMode) {
+      case AnimationLoopMode.oneShot:
+        if (deltaFrames >= 0.0 && next >= outPoint) {
+          _isPlaying = false;
+          return (frame: outPoint, didLoop: false, didComplete: true);
+        }
+        if (deltaFrames < 0.0 && next <= inPoint) {
+          _isPlaying = false;
+          return (frame: inPoint, didLoop: false, didComplete: true);
+        }
+        return (frame: next, didLoop: false, didComplete: false);
+      case AnimationLoopMode.loop:
+        final bool didLoop = next >= outPoint || next < inPoint;
+        double wrapped = inPoint + ((next - inPoint) % total);
+        if (wrapped < inPoint) wrapped += total;
+        return (frame: wrapped, didLoop: didLoop, didComplete: false);
+      case AnimationLoopMode.pingPong:
+        final ({double frame, bool didLoop, bool reverse}) folded =
+            _foldPingPongFrame(next, inPoint, outPoint, _pingPongReverse);
+        _pingPongReverse = folded.reverse;
+        return (
+          frame: folded.frame,
+          didLoop: folded.didLoop,
+          didComplete: false,
+        );
+    }
+  }
+
   /// Advances the animation by [dtSeconds].
   ///
   /// Invoked automatically on every frame tick by the widget's `Ticker`, or
@@ -803,64 +877,22 @@ final class VectorAnimationController extends ChangeNotifier {
       return;
     }
 
-    final double total = totalFrames;
-    if (total <= 1e-6) return;
+    if (totalFrames <= 1e-6) return;
 
     final double effectiveSpeed = _speed * clipSpeed;
     final double deltaFrames =
         dtSeconds * effectiveSpeed * fps * (_pingPongReverse ? -1.0 : 1.0);
-    double next = _currentFrame + deltaFrames;
-    bool didComplete = false;
-    bool didLoop = false;
+    final ({double frame, bool didLoop, bool didComplete}) step =
+        _resolveLoopFrame(_currentFrame + deltaFrames, deltaFrames);
 
-    switch (loopMode) {
-      case AnimationLoopMode.oneShot:
-        if (deltaFrames >= 0.0 && next >= outPoint) {
-          next = outPoint;
-          _isPlaying = false;
-          didComplete = true;
-        } else if (deltaFrames < 0.0 && next <= inPoint) {
-          next = inPoint;
-          _isPlaying = false;
-          didComplete = true;
-        }
-      case AnimationLoopMode.loop:
-        if (next >= outPoint || next < inPoint) {
-          didLoop = true;
-        }
-        next = inPoint + ((next - inPoint) % total);
-        if (next < inPoint) next += total;
-      case AnimationLoopMode.pingPong:
-        // Fold arbitrarily large dt cleanly over the 2*total ping-pong period,
-        // supporting both positive and negative playback speeds without sticking.
-        if (next > outPoint || next < inPoint) {
-          didLoop = true;
-          final double period = 2.0 * total;
-          double phase = (next - inPoint) % period;
-          if (phase < 0.0) phase += period;
-          // Determine how many boundary reflections occurred to flip direction accurately.
-          final int bounces = next > outPoint
-              ? ((next - inPoint) / total).floor()
-              : (((inPoint - next) / total).floor() + 1);
-          if (phase <= total) {
-            next = inPoint + phase;
-          } else {
-            next = outPoint - (phase - total);
-          }
-          if (bounces.isOdd) {
-            _pingPongReverse = !_pingPongReverse;
-          }
-        }
-    }
-
-    _currentFrame = next;
+    _currentFrame = step.frame;
     _evaluator!.evaluateClip(
       _activeAnimationIndex,
       _currentFrame,
       nestedDtSeconds: (dtSeconds * effectiveSpeed).abs(),
     );
     notifyListeners();
-    if (didLoop) onLoop?.call();
-    if (didComplete) onComplete?.call();
+    if (step.didLoop) onLoop?.call();
+    if (step.didComplete) onComplete?.call();
   }
 }

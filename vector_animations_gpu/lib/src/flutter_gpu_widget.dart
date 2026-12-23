@@ -349,48 +349,31 @@ final class _FlutterGpuAnimationWidgetState
     _stackTrace = null;
     _pingPongDir = 1;
 
-    if (widget.animation != null) {
-      _attachAnimation(widget.animation!, owned: false);
-    } else if (widget.bytes != null) {
-      _loadFromBytes(widget.bytes!);
-    } else if (widget.assetName != null) {
-      _loadFromAsset(widget.assetName!);
+    final FlutterGpuAnimation? anim = widget.animation;
+    final Uint8List? bytes = widget.bytes;
+    final String? assetName = widget.assetName;
+    if (anim != null) {
+      _attachAnimation(anim, owned: false);
+    } else if (bytes != null) {
+      _loadSource(() async => bytes);
+    } else if (assetName != null) {
+      _loadSource(() => _loadAssetBytes(assetName));
     }
   }
 
-  Future<void> _loadFromBytes(Uint8List bytes) async {
-    final int gen = _loadGeneration;
-    try {
-      final FlutterGpuAnimation anim = await FlutterGpuAnimation.fromBytes(
-        bytes,
-        pipelines: widget.pipelines,
-        onImageDecodeError: widget.onImageDecodeError,
-      );
-      if (!mounted || gen != _loadGeneration) {
-        anim.dispose();
-        return;
-      }
-      setState(() {
-        _attachAnimation(anim, owned: true);
-      });
-    } catch (error, stackTrace) {
-      if (!mounted || gen != _loadGeneration) return;
-      _handleLoadError(error, stackTrace);
-    }
+  Future<Uint8List> _loadAssetBytes(String assetName) async {
+    final String key = widget.package != null
+        ? 'packages/${widget.package}/$assetName'
+        : assetName;
+    final AssetBundle effectiveBundle = widget.bundle ?? rootBundle;
+    final ByteData bd = await effectiveBundle.load(key);
+    return bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
   }
 
-  Future<void> _loadFromAsset(String assetName) async {
+  Future<void> _loadSource(Future<Uint8List> Function() readBytes) async {
     final int gen = _loadGeneration;
     try {
-      final String key = widget.package != null
-          ? 'packages/${widget.package}/$assetName'
-          : assetName;
-      final AssetBundle effectiveBundle = widget.bundle ?? rootBundle;
-      final ByteData bd = await effectiveBundle.load(key);
-      final Uint8List raw = bd.buffer.asUint8List(
-        bd.offsetInBytes,
-        bd.lengthInBytes,
-      );
+      final Uint8List raw = await readBytes();
       final FlutterGpuAnimation anim = await FlutterGpuAnimation.fromBytes(
         raw,
         pipelines: widget.pipelines,
@@ -538,9 +521,8 @@ final class _FlutterGpuAnimationWidgetState
     final double span = anim.outPoint - anim.inPoint;
     if (span <= 0.0) return;
     final AnimationLoopMode mode = _effectiveLoopMode;
-    final double dir =
-        mode == AnimationLoopMode.pingPong ? _pingPongDir.toDouble() : 1.0;
-    double next = _frameNotifier.value + dt * anim.fps * widget.speed * dir;
+    final double delta = dt * anim.fps * widget.speed;
+    double next = _frameNotifier.value + delta;
     switch (mode) {
       case AnimationLoopMode.loop:
         if (next >= anim.outPoint) {
@@ -551,17 +533,14 @@ final class _FlutterGpuAnimationWidgetState
       case AnimationLoopMode.oneShot:
         next = next.clamp(anim.inPoint, anim.outPoint);
       case AnimationLoopMode.pingPong:
-        int guard = 0;
-        while ((next > anim.outPoint || next < anim.inPoint) && guard++ < 16) {
-          if (next > anim.outPoint) {
-            next = anim.outPoint - (next - anim.outPoint);
-            _pingPongDir = -_pingPongDir;
-          } else if (next < anim.inPoint) {
-            next = anim.inPoint + (anim.inPoint - next);
-            _pingPongDir = -_pingPongDir;
-          }
-        }
-        next = next.clamp(anim.inPoint, anim.outPoint);
+        final (double bounced, int nextDir) = _stepPingPong(
+          _frameNotifier.value + delta * _pingPongDir,
+          anim.inPoint,
+          anim.outPoint,
+          _pingPongDir,
+        );
+        next = bounced;
+        _pingPongDir = nextDir;
     }
     // Notify CustomPainter directly without triggering widget tree rebuilds!
     _frameNotifier.value = next;
@@ -642,4 +621,25 @@ final class _FlutterGpuAnimationWidgetState
 
     return child;
   }
+}
+
+(double frame, int dir) _stepPingPong(
+  double next,
+  double inPoint,
+  double outPoint,
+  int dir,
+) {
+  double frame = next;
+  int nextDir = dir;
+  for (int guard = 0; guard < 16; guard++) {
+    if (frame > outPoint) {
+      frame = outPoint - (frame - outPoint);
+    } else if (frame < inPoint) {
+      frame = inPoint + (inPoint - frame);
+    } else {
+      break;
+    }
+    nextDir = -nextDir;
+  }
+  return (frame.clamp(inPoint, outPoint), nextDir);
 }

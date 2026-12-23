@@ -366,153 +366,177 @@ final class BackendSelector {
       OutputFormat.flutterGpu: <String>[],
     };
 
-    if (m.hasStateMachines) {
-      disq[OutputFormat.glslShader]!.add(
+    final List<(bool, OutputFormat, String)> rules =
+        <(bool, OutputFormat, String)>[
+      (
+        m.hasStateMachines,
+        OutputFormat.glslShader,
         'Interactive StateMachine not supported in standalone GLSL shader',
-      );
-    }
-    if (m.hasPointerListeners) {
-      if (!m.hasStateMachines) {
-        disq[OutputFormat.glslShader]!.add(
-          'Pointer hit-test listeners are unsupported in standalone GLSL shader',
-        );
-      }
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasPointerListeners && !m.hasStateMachines,
+        OutputFormat.glslShader,
+        'Pointer hit-test listeners are unsupported in standalone GLSL shader',
+      ),
+      (
+        m.hasPointerListeners,
+        OutputFormat.flutterGpu,
         'Pointer hit-test listeners require VANIM runtime',
-      );
-    }
-    if (m.hasText) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasText,
+        OutputFormat.glslShader,
         'NodeKind.text requires OS font shaping (VANIM only)',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasText,
+        OutputFormat.flutterGpu,
         'NodeKind.text requires OS font shaping (VANIM only)',
-      );
-    }
-    if (m.hasImages) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasImages,
+        OutputFormat.glslShader,
         'Embedded raster images are unsupported in standalone GLSL shader',
-      );
-    }
-    if (m.hasTrackMattes) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasTrackMattes,
+        OutputFormat.glslShader,
         'Track mattes require offscreen render targets (unsupported in single-pass GLSL)',
-      );
-    }
-    if (m.hasPostEffects) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasPostEffects,
+        OutputFormat.glslShader,
         'Post-processing effects (blur/shadow/tint/colorMatrix) unsupported in single-pass GLSL',
-      );
-    }
-    if (m.hasUnsupportedGpuBlends) {
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasUnsupportedGpuBlends,
+        OutputFormat.flutterGpu,
         'Nested, clipped, or non-W3C advanced blend modes are unsupported by Flutter GPU',
-      );
-    }
-    if (m.hasTimeRemap) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasTimeRemap,
+        OutputFormat.glslShader,
         'Dynamic precomp timeRemap unsupported in standalone GLSL shader',
-      );
-    }
-    if (m.hasAnimatedRoundOrRepeater) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasAnimatedRoundOrRepeater,
+        OutputFormat.glslShader,
         'Animated roundCorners or repeater.copies unsupported in static GLSL unrolling',
-      );
-    }
-    if (m.hasSkins) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasSkins,
+        OutputFormat.glslShader,
         'Skeletal skinning (doc.skins) is unsupported in standalone GLSL shader',
-      );
-    }
-    if (m.hasUvMesh) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasUvMesh,
+        OutputFormat.glslShader,
         'Deformable UV meshes (GeometryKind.uvMesh) are unsupported in standalone GLSL shader',
-      );
-    }
-    if (m.hasSolo) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasSolo,
+        OutputFormat.glslShader,
         'Exclusive-child switching (NodeKind.solo) is unsupported in standalone GLSL shader',
-      );
-    }
-    if (m.hasBones) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasBones,
+        OutputFormat.glslShader,
         'Skeletal bone nodes (NodeKind.bone) are unsupported in standalone GLSL shader',
-      );
-    }
-    if (m.hasViewModels) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasViewModels,
+        OutputFormat.glslShader,
         'ViewModels (doc.viewModels) are unsupported in standalone GLSL shader',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasViewModels,
+        OutputFormat.flutterGpu,
         'ViewModels (doc.viewModels) require VANIM runtime',
-      );
-    }
-    if (m.hasDataBindings) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasDataBindings,
+        OutputFormat.glslShader,
         'Live data bindings (doc.dataBindings) are unsupported in standalone GLSL shader',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasDataBindings,
+        OutputFormat.flutterGpu,
         'Live data bindings (doc.dataBindings) require VANIM runtime',
-      );
-    }
-    if (m.hasArtboardLists) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasArtboardLists,
+        OutputFormat.glslShader,
         'Dynamic artboard lists (doc.artboardLists) are unsupported in standalone GLSL shader',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasArtboardLists,
+        OutputFormat.flutterGpu,
         'Dynamic artboard lists (doc.artboardLists) require VANIM runtime',
-      );
-    }
-    if (m.hasVmTransitionConditions) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasVmTransitionConditions,
+        OutputFormat.glslShader,
         'ViewModel transition conditions are unsupported in standalone GLSL shader',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasVmTransitionConditions,
+        OutputFormat.flutterGpu,
         'ViewModel transition conditions require VANIM runtime',
-      );
-    }
-    if (m.hasVmListenerActions) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasVmListenerActions,
+        OutputFormat.glslShader,
         'ViewModel listener actions are unsupported in standalone GLSL shader',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasVmListenerActions,
+        OutputFormat.flutterGpu,
         'ViewModel listener actions require VANIM runtime',
-      );
-    }
-    if (m.hasNestedStateMachines) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasNestedStateMachines,
+        OutputFormat.glslShader,
         'Nested state machines (doc.nestedStateMachines) are unsupported in standalone GLSL shader',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasNestedStateMachines,
+        OutputFormat.flutterGpu,
         'Nested state machines (doc.nestedStateMachines) require VANIM runtime',
-      );
-    }
-    if (m.hasFollowPaths) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasFollowPaths,
+        OutputFormat.glslShader,
         'Live FollowPath constraints (doc.followPaths) are unsupported in standalone GLSL shader',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasFollowPaths,
+        OutputFormat.flutterGpu,
         'Live FollowPath constraints (doc.followPaths) require VANIM runtime',
-      );
-    }
-    if (m.hasLiveConstraints) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.hasLiveConstraints,
+        OutputFormat.glslShader,
         'Live constraints (doc.liveConstraints) are unsupported in standalone GLSL shader',
-      );
-      disq[OutputFormat.flutterGpu]!.add(
+      ),
+      (
+        m.hasLiveConstraints,
+        OutputFormat.flutterGpu,
         'Live constraints (doc.liveConstraints) require VANIM runtime',
-      );
-    }
-    if (m.shapeCount > 96 || m.estimatedSegments > 1500 || m.morphVerts > 512) {
-      disq[OutputFormat.glslShader]!.add(
+      ),
+      (
+        m.shapeCount > 96 || m.estimatedSegments > 1500 || m.morphVerts > 512,
+        OutputFormat.glslShader,
         'Complexity exceeds practical GLSL shader budget '
-        '(shapes=${m.shapeCount}, segs=${m.estimatedSegments}, morphVerts=${m.morphVerts})',
-      );
-    }
-    if (context.platform == TargetPlatformCapability.skiaOrWeb) {
-      disq[OutputFormat.flutterGpu]!.add(
+            '(shapes=${m.shapeCount}, segs=${m.estimatedSegments}, morphVerts=${m.morphVerts})',
+      ),
+      (
+        context.platform == TargetPlatformCapability.skiaOrWeb,
+        OutputFormat.flutterGpu,
         'Target platform lacks Impeller Flutter GPU compute support',
-      );
+      ),
+    ];
+    for (final (bool hit, OutputFormat fmt, String reason) in rules) {
+      if (hit) disq[fmt]!.add(reason);
     }
 
     // Remove empty entries
@@ -562,77 +586,11 @@ final class BackendSelector {
 
   /// Stage 2: Extracts static [IrMetrics] from [doc] in `O(N)` time.
   IrMetrics extractMetrics(IrDocument doc) {
-    final Set<(int, int)> animatedNodes = <(int, int)>{};
-    final Set<(int, int)> animatedOpacityNodes = <(int, int)>{};
-    final Set<int> animatedPaints = <int>{};
-    final Set<int> animatedGeoms = <int>{};
-    final Set<int> animatedEffects = <int>{};
-    bool hasTimeRemap = false;
-    bool hasAnimatedRoundOrRepeater = false;
-    int trackCount = 0;
-    int keyframeCount = 0;
+    final _TrackMetrics tracks = _scanAnimationTracks(doc.animations);
 
-    for (final IrAnimation clip in doc.animations) {
-      for (final IrTrack tr in clip.tracks) {
-        trackCount++;
-        keyframeCount += tr.keyframes.length;
-        if (tr.property == AnimatedProperty.timeRemap) hasTimeRemap = true;
-        if (tr.property == AnimatedProperty.roundRadius ||
-            tr.property == AnimatedProperty.repeaterCopies) {
-          hasAnimatedRoundOrRepeater = true;
-        }
-        switch (tr.targetKind) {
-          case TrackTargetKind.node:
-            final (int, int) key = (tr.compositionIndex, tr.targetId);
-            animatedNodes.add(key);
-            if (tr.property == AnimatedProperty.opacity) {
-              animatedOpacityNodes.add(key);
-            }
-          case TrackTargetKind.paint:
-            animatedPaints.add(tr.targetId);
-          case TrackTargetKind.geometry:
-            animatedGeoms.add(tr.targetId);
-          case TrackTargetKind.effect:
-            animatedEffects.add(tr.targetId);
-          case TrackTargetKind.shader:
-          case TrackTargetKind.nestedInput:
-          case TrackTargetKind.viewModelProperty:
-          case TrackTargetKind.textRun:
-          case TrackTargetKind.liveConstraint:
-          case TrackTargetKind.liveFlex:
-            break;
-        }
-      }
-    }
-
-    int nodeCount = 0;
-    int shapeCount = 0;
-    int analyticShapeCount = 0;
-    int estimatedSegments = 0;
     int morphCount = 0;
     int morphVerts = 0;
-    int staticShapeCount = 0;
-    int clipMaskCount = 0;
-    int estimatedSaveLayers = 0;
-    int estimatedVgpuStencils = 0;
-    int estimatedVgpuCmds = 0;
-
-    bool hasText = false;
-    bool hasImages = doc.images.isNotEmpty;
-    bool hasTrackMattes = false;
-    bool hasPostEffects = false;
-    bool hasAdvancedBlends = false;
-    bool hasUnsupportedGpuBlends = false;
     bool hasUvMesh = false;
-    bool hasSolo = false;
-    bool hasBones = false;
-
-    for (final IrPaint p in doc.paints) {
-      if (!_kBasicGpuBlends.contains(p.blendMode)) {
-        hasAdvancedBlends = true;
-      }
-    }
-
     for (final IrGeometry g in doc.geometries) {
       if (g.kind == GeometryKind.morphPath) {
         morphCount++;
@@ -642,280 +600,18 @@ final class BackendSelector {
       }
     }
 
-    int staticBatchRuns = 0;
-    bool inStaticRun = false;
-
-    final List<Map<int, List<IrNode>>> childrenByComp =
-        <Map<int, List<IrNode>>>[];
-    final List<List<IrNode>> rootsByComp = <List<IrNode>>[];
-
-    for (int compIdx = 0; compIdx < doc.compositions.length; compIdx++) {
-      final IrComposition comp = doc.compositions[compIdx];
-      nodeCount += comp.nodes.length;
-      final Set<int> compNodeIds = <int>{
-        for (final IrNode n in comp.nodes) n.id,
-      };
-      final Map<int, List<IrNode>> childMap = <int, List<IrNode>>{};
-      final List<IrNode> roots = <IrNode>[];
-      for (final IrNode n in comp.nodes) {
-        if (n.parentId >= 0 && compNodeIds.contains(n.parentId)) {
-          (childMap[n.parentId] ??= <IrNode>[]).add(n);
-        } else {
-          roots.add(n);
-        }
-      }
-      childrenByComp.add(childMap);
-      rootsByComp.add(roots);
-
-      for (final IrNode n in comp.nodes) {
-        if (!_kBasicGpuBlends.contains(n.blendMode)) {
-          hasAdvancedBlends = true;
-        }
-        if (n.kind == NodeKind.text) hasText = true;
-        if (n.kind == NodeKind.solo) hasSolo = true;
-        if (n.kind == NodeKind.bone) hasBones = true;
-        if (n.kind == NodeKind.image) {
-          hasImages = true;
-          inStaticRun = false;
-          estimatedVgpuCmds++;
-        }
-        if (n.matteMode != MatteMode.none) {
-          hasTrackMattes = true;
-          estimatedSaveLayers += 2;
-          estimatedVgpuCmds += 3;
-          inStaticRun = false;
-        }
-        if (n.masks.isNotEmpty) {
-          clipMaskCount += n.masks.length;
-          estimatedVgpuCmds += n.masks.length * 2;
-          inStaticRun = false;
-        }
-        bool nodeHasTrim = false;
-        for (final int fxId in n.effectIds) {
-          if (fxId < 0 || fxId >= doc.effects.length) continue;
-          final EffectKind k = doc.effects[fxId].kind;
-          if (k == EffectKind.trimPath) nodeHasTrim = true;
-          if (_isPostEffectKind(k)) {
-            hasPostEffects = true;
-            estimatedSaveLayers++;
-            estimatedVgpuCmds += 2;
-            inStaticRun = false;
-          }
-        }
-        final bool nodeAnimated = animatedNodes.contains((compIdx, n.id));
-        if (n.kind == NodeKind.group &&
-            (childMap[n.id]?.length ?? 0) > 1 &&
-            (n.opacity < 0.999 || nodeAnimated)) {
-          estimatedSaveLayers++;
-        }
-
-        if (n.kind == NodeKind.shape) {
-          shapeCount++;
-          final bool nodeStatic = n.isStaticSubtree ||
-              (!nodeAnimated &&
-                  n.masks.isEmpty &&
-                  n.matteMode == MatteMode.none &&
-                  !n.geometryIds.any(animatedGeoms.contains) &&
-                  !n.paintIds.any(animatedPaints.contains) &&
-                  !n.effectIds.any(animatedEffects.contains));
-          if (nodeStatic) staticShapeCount++;
-
-          bool shapeHasMorph = false;
-          bool shapeAllAnalytic = n.geometryIds.isNotEmpty && !nodeHasTrim;
-          int shapeVerbs = 0;
-          for (final int gid in n.geometryIds) {
-            if (gid < 0 || gid >= doc.geometries.length) continue;
-            final IrGeometry g = doc.geometries[gid];
-            if (g.kind == GeometryKind.morphPath) {
-              shapeHasMorph = true;
-              shapeAllAnalytic = false;
-              estimatedSegments += math.max(8, g.verbs.length * 4);
-            } else if (g.kind == GeometryKind.uvMesh) {
-              shapeAllAnalytic = false;
-              hasUvMesh = true;
-            } else if (g.kind == GeometryKind.staticPath) {
-              shapeAllAnalytic = false;
-              shapeVerbs += g.verbs.length;
-              for (final int v in g.verbs) {
-                if (v == PathVerb.lineTo) {
-                  estimatedSegments += 1;
-                } else if (v == PathVerb.quadTo) {
-                  estimatedSegments += 4;
-                } else if (v == PathVerb.cubicTo) {
-                  estimatedSegments += 6;
-                }
-              }
-            }
-          }
-          if (shapeAllAnalytic) analyticShapeCount++;
-
-          for (final int pid in n.paintIds) {
-            if (pid < 0 || pid >= doc.paints.length) continue;
-            final IrPaint p = doc.paints[pid];
-            final bool canStaticBatch = nodeStatic &&
-                p.shaderId == null &&
-                !nodeHasTrim &&
-                (p.dashArray == null || p.dashArray!.isEmpty) &&
-                !shapeHasMorph &&
-                p.blendMode == CodecBlendMode.srcOver;
-            if (canStaticBatch) {
-              if (!inStaticRun) {
-                staticBatchRuns++;
-                inStaticRun = true;
-              }
-            } else {
-              inStaticRun = false;
-              if (shapeHasMorph ||
-                  (p.style == CodecPaintStyle.fill && shapeVerbs > 64)) {
-                estimatedVgpuStencils++;
-                estimatedVgpuCmds += 2;
-              } else {
-                estimatedVgpuCmds += 1;
-              }
-            }
-          }
-        }
-      }
-    }
-    estimatedVgpuCmds += staticBatchRuns;
-
-    // Tree-walk compositions to distinguish top-level unclipped W3C
-    // programmable blends (supported by Flutter GPU blit.frag) from nested,
-    // clipped, matte/effect-combined, or non-W3C advanced blends.
-    if (hasAdvancedBlends && doc.compositions.isNotEmpty) {
-      final Set<int> visitedComps = <int>{};
-
-      void checkBlendSubtree(
-        int compIdx,
-        IrNode node, {
-        required bool inOffscreen,
-        required bool inClip,
-        required Set<int> activeComps,
-        required Set<(int, int)> activeNodes,
-      }) {
-        final (int, int) nodeKey = (compIdx, node.id);
-        if (!activeNodes.add(nodeKey)) return;
-
-        bool nodeHasPostFx = false;
-        for (final int fxId in node.effectIds) {
-          if (fxId >= 0 &&
-              fxId < doc.effects.length &&
-              _isPostEffectKind(doc.effects[fxId].kind)) {
-            nodeHasPostFx = true;
-            break;
-          }
-        }
-        final bool nodeHasMatte = node.matteMode != MatteMode.none;
-        final List<IrNode> kids =
-            childrenByComp[compIdx][node.id] ?? const <IrNode>[];
-        final bool nodeIsGroupOpacityLayer = node.kind == NodeKind.group &&
-            kids.length > 1 &&
-            (node.opacity < 0.999 || animatedOpacityNodes.contains(nodeKey)) &&
-            !nodeHasMatte &&
-            !nodeHasPostFx;
-        final bool nodeIsClipped = inClip || node.masks.isNotEmpty;
-
-        if (!_kBasicGpuBlends.contains(node.blendMode)) {
-          final bool canTopLevelProg =
-              _isProgrammableW3cBlend(node.blendMode) &&
-                  !inOffscreen &&
-                  !nodeIsClipped &&
-                  !nodeHasMatte &&
-                  !nodeHasPostFx &&
-                  (node.kind == NodeKind.shape || nodeIsGroupOpacityLayer);
-          if (!canTopLevelProg) {
-            hasUnsupportedGpuBlends = true;
-          }
-        }
-
-        if (node.kind == NodeKind.shape) {
-          for (final int pid in node.paintIds) {
-            if (pid < 0 || pid >= doc.paints.length) continue;
-            final IrPaint p = doc.paints[pid];
-            final CodecBlendMode effBlend =
-                node.blendMode != CodecBlendMode.srcOver
-                    ? node.blendMode
-                    : p.blendMode;
-            if (!_kBasicGpuBlends.contains(effBlend)) {
-              final bool canTopLevelProg = _isProgrammableW3cBlend(effBlend) &&
-                  !inOffscreen &&
-                  !nodeIsClipped &&
-                  !nodeHasMatte &&
-                  !nodeHasPostFx;
-              if (!canTopLevelProg) {
-                hasUnsupportedGpuBlends = true;
-              }
-            }
-          }
-        }
-
-        final bool childInOffscreen = inOffscreen ||
-            nodeHasMatte ||
-            nodeHasPostFx ||
-            nodeIsGroupOpacityLayer ||
-            _isProgrammableW3cBlend(node.blendMode);
-        final bool childInClip = nodeIsClipped;
-
-        if (node.kind == NodeKind.precomp && node.precompIndex != null) {
-          final int targetCompIdx = node.precompIndex!;
-          if (targetCompIdx >= 0 &&
-              targetCompIdx < doc.compositions.length &&
-              activeComps.add(targetCompIdx)) {
-            visitedComps.add(targetCompIdx);
-            final bool precompClip =
-                childInClip || doc.compositions[targetCompIdx].clipToBounds;
-            for (final IrNode root in rootsByComp[targetCompIdx]) {
-              checkBlendSubtree(
-                targetCompIdx,
-                root,
-                inOffscreen: childInOffscreen,
-                inClip: precompClip,
-                activeComps: activeComps,
-                activeNodes: activeNodes,
-              );
-            }
-            activeComps.remove(targetCompIdx);
-          }
-        }
-
-        for (final IrNode kid in kids) {
-          checkBlendSubtree(
-            compIdx,
-            kid,
-            inOffscreen: childInOffscreen,
-            inClip: childInClip,
-            activeComps: activeComps,
-            activeNodes: activeNodes,
-          );
-        }
-
-        activeNodes.remove(nodeKey);
-      }
-
-      final int defaultCompIdx =
-          doc.defaultCompositionIndex.clamp(0, doc.compositions.length - 1);
-      final List<int> rootOrder = <int>[
-        defaultCompIdx,
-        for (int ci = 0; ci < doc.compositions.length; ci++)
-          if (ci != defaultCompIdx) ci,
-      ];
-      for (final int compIdx in rootOrder) {
-        if (visitedComps.contains(compIdx)) continue;
-        visitedComps.add(compIdx);
-        final Set<int> activeComps = <int>{compIdx};
-        final Set<(int, int)> activeNodes = <(int, int)>{};
-        for (final IrNode root in rootsByComp[compIdx]) {
-          checkBlendSubtree(
-            compIdx,
-            root,
-            inOffscreen: false,
-            inClip: false,
-            activeComps: activeComps,
-            activeNodes: activeNodes,
-          );
-        }
-      }
-    }
+    final bool paintHasAdvancedBlend =
+        doc.paints.any((IrPaint p) => !_kBasicGpuBlends.contains(p.blendMode));
+    final _CompositionScan scan = _scanCompositions(doc, tracks);
+    final bool hasAdvancedBlends =
+        paintHasAdvancedBlend || scan.hasAdvancedBlends;
+    final bool hasUnsupportedGpuBlends = hasAdvancedBlends &&
+        doc.compositions.isNotEmpty &&
+        _hasUnsupportedGpuBlends(
+          doc,
+          scan.trees,
+          tracks.animatedOpacityNodes,
+        );
 
     int imageBytes = 0;
     for (final IrImageAsset img in doc.images) {
@@ -931,35 +627,35 @@ final class BackendSelector {
         );
 
     return IrMetrics(
-      nodeCount: nodeCount,
-      shapeCount: shapeCount,
-      analyticShapeCount: analyticShapeCount,
-      estimatedSegments: estimatedSegments,
+      nodeCount: scan.nodeCount,
+      shapeCount: scan.shapeCount,
+      analyticShapeCount: scan.analyticShapeCount,
+      estimatedSegments: scan.estimatedSegments,
       morphCount: morphCount,
       morphVerts: morphVerts,
-      trackCount: trackCount,
-      keyframeCount: keyframeCount,
-      estimatedVgpuCmds: math.max(1, estimatedVgpuCmds),
-      estimatedVgpuStencils: estimatedVgpuStencils,
-      estimatedSaveLayers: estimatedSaveLayers,
-      staticShapeCount: staticShapeCount,
+      trackCount: tracks.trackCount,
+      keyframeCount: tracks.keyframeCount,
+      estimatedVgpuCmds: math.max(1, scan.estimatedVgpuCmds),
+      estimatedVgpuStencils: scan.estimatedVgpuStencils,
+      estimatedSaveLayers: scan.estimatedSaveLayers,
+      staticShapeCount: scan.staticShapeCount,
       imageCount: doc.images.length,
       imageBytes: imageBytes,
-      clipMaskCount: clipMaskCount,
+      clipMaskCount: scan.clipMaskCount,
       hasStateMachines: doc.stateMachines.isNotEmpty,
       hasPointerListeners: hasPointerListeners,
-      hasText: hasText,
-      hasImages: hasImages,
-      hasTrackMattes: hasTrackMattes,
-      hasPostEffects: hasPostEffects,
+      hasText: scan.hasText,
+      hasImages: doc.images.isNotEmpty || scan.hasImages,
+      hasTrackMattes: scan.hasTrackMattes,
+      hasPostEffects: scan.hasPostEffects,
       hasAdvancedBlends: hasAdvancedBlends,
-      hasTimeRemap: hasTimeRemap,
-      hasAnimatedRoundOrRepeater: hasAnimatedRoundOrRepeater,
+      hasTimeRemap: tracks.hasTimeRemap,
+      hasAnimatedRoundOrRepeater: tracks.hasAnimatedRoundOrRepeater,
       hasUnsupportedGpuBlends: hasUnsupportedGpuBlends,
       hasSkins: doc.skins.isNotEmpty,
-      hasUvMesh: hasUvMesh,
-      hasSolo: hasSolo,
-      hasBones: hasBones,
+      hasUvMesh: hasUvMesh || scan.hasUvMesh,
+      hasSolo: scan.hasSolo,
+      hasBones: scan.hasBones,
       hasViewModels: doc.viewModels.isNotEmpty,
       hasDataBindings: doc.dataBindings.isNotEmpty,
       hasArtboardLists: doc.artboardLists.isNotEmpty,
@@ -984,127 +680,853 @@ final class BackendSelector {
     final bool isDesktop = ctx.deviceTier == DeviceTier.desktopMetal;
     final bool isMobile = ctx.deviceTier == DeviceTier.mobileMidLow;
     final double pxScale = ctx.renderedPixels / (512.0 * 512.0);
+    final _BackendTierTable tier = isDesktop ? _kDesktopTier : _kMobileTier;
+    final double balancedColdWeight = isMobile ? 0.80 : 0.15;
 
     // Priority weights (lower totalScore wins; coldMs normalized by /200ms)
     final (double wFrame, double wCold, double wSize) = switch (ctx.priority) {
       SelectionPriority.maxFps => (1.0, 0.01, 0.01),
       SelectionPriority.minColdStart => (0.30, 8.0, 0.15),
       SelectionPriority.minBundleSize => (0.30, 0.2, 2.5),
-      SelectionPriority.balanced => (1.0, isMobile ? 0.80 : 0.15, 0.05),
+      SelectionPriority.balanced => (1.0, balancedColdWeight, 0.05),
     };
+
+    final double cpuUs;
+    final double gpuUs;
+    final double coldMs;
+    final int estBytes;
+    double extraPenalty = 0.0;
 
     switch (fmt) {
       case OutputFormat.vanim:
+        final _VanimTierCoeffs c = tier.vanim;
         final int dynNodes = math.max(
             1, (m.nodeCount * (1.0 - m.staticSubtreeRatio * 0.85)).round());
         final int staticPics = m.staticShapeCount >= 2 ? 1 : 0;
-        final double cEval = isDesktop ? 0.55 : 3.2;
-        final double cNode = isDesktop ? 0.45 : 2.8;
-        final double cMorph = isDesktop ? 0.15 : 0.9;
-        final double cPic = isDesktop ? 15.0 : 90.0;
-        final double cpuUs = k *
-            ((isDesktop ? 28.0 : 95.0) +
-                cEval * m.trackCount +
-                cNode * dynNodes +
-                cMorph * m.morphVerts +
-                cPic * staticPics);
-        final double cDraw = isDesktop ? 8.0 : 28.0;
-        final double cLayer = isDesktop ? 25.0 : 148.0;
+        cpuUs = k *
+            (c.cpuBase +
+                c.eval * m.trackCount +
+                c.node * dynNodes +
+                c.morph * m.morphVerts +
+                c.pic * staticPics);
         final double dynFrac = 1.0 - m.staticSubtreeRatio;
-        final double cSegTess = isDesktop ? 0.30 : 1.4;
-        final double gpuUs = (isDesktop ? 130.0 : 380.0) +
+        gpuUs = c.gpuBase +
             k *
-                (cDraw * math.max(1, m.shapeCount - m.staticShapeCount) +
-                    cSegTess * m.estimatedSegments * dynFrac +
-                    cLayer * m.estimatedSaveLayers +
-                    (m.staticShapeCount > 0
-                        ? (isDesktop ? 40.0 : 250.0)
-                        : 0.0));
-        final double coldMs =
-            1.0 + m.nodeCount * 0.01 + m.imageBytes / 200000.0;
-        final int estBytes = 512 +
+                (c.draw * math.max(1, m.shapeCount - m.staticShapeCount) +
+                    c.segTess * m.estimatedSegments * dynFrac +
+                    c.layer * m.estimatedSaveLayers +
+                    (m.staticShapeCount > 0 ? c.staticGpu : 0.0));
+        coldMs = 1.0 + m.nodeCount * 0.01 + m.imageBytes / 200000.0;
+        estBytes = 512 +
             m.nodeCount * 28 +
             m.keyframeCount * 10 +
             m.estimatedSegments * 6 +
             m.imageBytes;
-        final double frameUs =
-            math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
-        final double score = wFrame * (frameUs / 100.0) +
-            wCold * (coldMs / 200.0) +
-            wSize * (estBytes / 4096.0);
-        return BackendCostEstimate(
-          coldStartMs: coldMs,
-          cpuUsPerFrame: cpuUs,
-          gpuUsPerFrame: gpuUs,
-          estimatedBytes: estBytes,
-          totalScore: score,
-        );
 
       case OutputFormat.glslShader:
-        final double cpuUs = k * (isDesktop ? 18.0 : 40.0);
-        final double cAnalytic = isDesktop ? 8.0 : 38.0;
-        final double cSeg = isDesktop ? 4.8 : 28.0;
+        final _GlslTierCoeffs c = tier.glsl;
+        cpuUs = k * c.cpu;
         final double tileCull = m.estimatedSegments > 64 ? 4.5 : 1.0;
-        final double gpuUs = k *
+        gpuUs = k *
             math.max(0.25, pxScale) *
-            (cAnalytic * m.analyticShapeCount +
-                cSeg * (m.estimatedSegments / tileCull) +
-                (isDesktop ? 55.0 : 160.0));
+            (c.analytic * m.analyticShapeCount +
+                c.seg * (m.estimatedSegments / tileCull) +
+                c.gpuBase);
         // Mobile Mali Vulkan PSO compilation scales nonlinearly with segment loops
-        final double coldMs = isDesktop
-            ? (15.0 + m.estimatedSegments * 0.15)
-            : (60.0 + m.estimatedSegments * 6.5 + m.shapeCount * 8.0);
-        final int estBytes = 6000 +
+        coldMs = c.coldBase +
+            m.estimatedSegments * c.coldSeg +
+            m.shapeCount * c.coldShape;
+        estBytes = 6000 +
             m.shapeCount * 420 +
             m.estimatedSegments * 48 +
             m.keyframeCount * 36;
-        final double frameUs =
-            math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
-        final double score = wFrame * (frameUs / 100.0) +
-            wCold * (coldMs / 200.0) +
-            wSize * (estBytes / 4096.0);
-        return BackendCostEstimate(
-          coldStartMs: coldMs,
-          cpuUsPerFrame: cpuUs,
-          gpuUsPerFrame: gpuUs,
-          estimatedBytes: estBytes,
-          totalScore: score,
-        );
 
       case OutputFormat.flutterGpu:
-        final double cPass = isDesktop ? 120.0 : 650.0;
-        final double cFfi = isDesktop ? 5.5 : 54.0;
-        final double cpuUs = k * (cPass + cFfi * m.estimatedVgpuCmds);
-        final double gpuUs = (isDesktop ? 140.0 : 900.0) +
+        final _VgpuTierCoeffs c = tier.vgpu;
+        cpuUs = k * (c.pass + c.ffi * m.estimatedVgpuCmds);
+        double imgGpu = 0.0;
+        if (m.hasImages) {
+          imgGpu = c.imgGpu;
+          // Penalize VGPU slightly for high-res raster images (no mipmaps yet)
+          extraPenalty = c.mipPenalty;
+        }
+        gpuUs = c.gpuBase +
             k *
-                ((isDesktop ? 4.5 : 42.0) * m.estimatedVgpuCmds +
-                    (isDesktop ? 6.0 : 65.0) * m.estimatedVgpuStencils +
-                    (isDesktop ? 0.4 : 2.5) * m.trackCount +
-                    (m.hasImages ? (isDesktop ? 80.0 : 450.0) : 0.0));
+                (c.cmdGpu * m.estimatedVgpuCmds +
+                    c.stencilGpu * m.estimatedVgpuStencils +
+                    c.trackGpu * m.trackCount +
+                    imgGpu);
         // Shared one-time Compute PSO compilation amortized to ~5ms if app already uses VGPU
-        final double coldMs = ctx.isAppUsingFlutterGpu
+        coldMs = ctx.isAppUsingFlutterGpu
             ? (3.0 + m.estimatedSegments * 0.02)
-            : (isDesktop ? 35.0 : 1230.0);
-        final int estBytes = 1500 +
+            : c.coldMs;
+        estBytes = 1500 +
             m.nodeCount * 160 +
             m.estimatedSegments * 32 +
             m.keyframeCount * 24 +
             m.imageBytes;
-        // Penalize VGPU slightly for high-res raster images (no mipmaps yet)
-        final double mipPenalty = m.hasImages ? (isDesktop ? 8.0 : 18.0) : 0.0;
-        final double frameUs =
-            math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
-        final double score = wFrame * (frameUs / 100.0) +
-            wCold * (coldMs / 200.0) +
-            wSize * (estBytes / 4096.0) +
-            mipPenalty;
-        return BackendCostEstimate(
-          coldStartMs: coldMs,
-          cpuUsPerFrame: cpuUs,
-          gpuUsPerFrame: gpuUs,
-          estimatedBytes: estBytes,
-          totalScore: score,
-        );
+    }
+
+    final double frameUs =
+        math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
+    final double score = wFrame * (frameUs / 100.0) +
+        wCold * (coldMs / 200.0) +
+        wSize * (estBytes / 4096.0) +
+        extraPenalty;
+    return BackendCostEstimate(
+      coldStartMs: coldMs,
+      cpuUsPerFrame: cpuUs,
+      gpuUsPerFrame: gpuUs,
+      estimatedBytes: estBytes,
+      totalScore: score,
+    );
+  }
+}
+
+final class _VanimTierCoeffs {
+  const _VanimTierCoeffs(
+    this.cpuBase,
+    this.eval,
+    this.node,
+    this.morph,
+    this.pic,
+    this.draw,
+    this.layer,
+    this.segTess,
+    this.gpuBase,
+    this.staticGpu,
+  );
+
+  final double cpuBase,
+      eval,
+      node,
+      morph,
+      pic,
+      draw,
+      layer,
+      segTess,
+      gpuBase,
+      staticGpu;
+}
+
+final class _GlslTierCoeffs {
+  const _GlslTierCoeffs(
+    this.cpu,
+    this.analytic,
+    this.seg,
+    this.gpuBase,
+    this.coldBase,
+    this.coldSeg,
+    this.coldShape,
+  );
+
+  final double cpu, analytic, seg, gpuBase, coldBase, coldSeg, coldShape;
+}
+
+final class _VgpuTierCoeffs {
+  const _VgpuTierCoeffs(
+    this.pass,
+    this.ffi,
+    this.gpuBase,
+    this.cmdGpu,
+    this.stencilGpu,
+    this.trackGpu,
+    this.imgGpu,
+    this.coldMs,
+    this.mipPenalty,
+  );
+
+  final double pass,
+      ffi,
+      gpuBase,
+      cmdGpu,
+      stencilGpu,
+      trackGpu,
+      imgGpu,
+      coldMs,
+      mipPenalty;
+}
+
+final class _BackendTierTable {
+  const _BackendTierTable(this.vanim, this.glsl, this.vgpu);
+
+  final _VanimTierCoeffs vanim;
+  final _GlslTierCoeffs glsl;
+  final _VgpuTierCoeffs vgpu;
+}
+
+const _BackendTierTable _kDesktopTier = _BackendTierTable(
+  _VanimTierCoeffs(28.0, 0.55, 0.45, 0.15, 15.0, 8.0, 25.0, 0.30, 130.0, 40.0),
+  _GlslTierCoeffs(18.0, 8.0, 4.8, 55.0, 15.0, 0.15, 0.0),
+  _VgpuTierCoeffs(120.0, 5.5, 140.0, 4.5, 6.0, 0.4, 80.0, 35.0, 8.0),
+);
+
+const _BackendTierTable _kMobileTier = _BackendTierTable(
+  _VanimTierCoeffs(95.0, 3.2, 2.8, 0.9, 90.0, 28.0, 148.0, 1.4, 380.0, 250.0),
+  _GlslTierCoeffs(40.0, 38.0, 28.0, 160.0, 60.0, 6.5, 8.0),
+  _VgpuTierCoeffs(650.0, 54.0, 900.0, 42.0, 65.0, 2.5, 450.0, 1230.0, 18.0),
+);
+
+final class _TrackMetrics {
+  const _TrackMetrics({
+    required this.animatedNodes,
+    required this.animatedOpacityNodes,
+    required this.animatedPaints,
+    required this.animatedGeoms,
+    required this.animatedEffects,
+    required this.hasTimeRemap,
+    required this.hasAnimatedRoundOrRepeater,
+    required this.trackCount,
+    required this.keyframeCount,
+  });
+
+  final Set<(int, int)> animatedNodes;
+  final Set<(int, int)> animatedOpacityNodes;
+  final Set<int> animatedPaints;
+  final Set<int> animatedGeoms;
+  final Set<int> animatedEffects;
+  final bool hasTimeRemap;
+  final bool hasAnimatedRoundOrRepeater;
+  final int trackCount;
+  final int keyframeCount;
+}
+
+final class _CompositionTrees {
+  const _CompositionTrees(this.childrenByComp, this.rootsByComp);
+
+  final List<Map<int, List<IrNode>>> childrenByComp;
+  final List<List<IrNode>> rootsByComp;
+}
+
+final class _CompositionScan {
+  const _CompositionScan({
+    required this.trees,
+    required this.nodeCount,
+    required this.shapeCount,
+    required this.analyticShapeCount,
+    required this.estimatedSegments,
+    required this.staticShapeCount,
+    required this.clipMaskCount,
+    required this.estimatedSaveLayers,
+    required this.estimatedVgpuStencils,
+    required this.estimatedVgpuCmds,
+    required this.hasText,
+    required this.hasImages,
+    required this.hasTrackMattes,
+    required this.hasPostEffects,
+    required this.hasAdvancedBlends,
+    required this.hasUvMesh,
+    required this.hasSolo,
+    required this.hasBones,
+  });
+
+  final _CompositionTrees trees;
+  final int nodeCount;
+  final int shapeCount;
+  final int analyticShapeCount;
+  final int estimatedSegments;
+  final int staticShapeCount;
+  final int clipMaskCount;
+  final int estimatedSaveLayers;
+  final int estimatedVgpuStencils;
+  final int estimatedVgpuCmds;
+  final bool hasText;
+  final bool hasImages;
+  final bool hasTrackMattes;
+  final bool hasPostEffects;
+  final bool hasAdvancedBlends;
+  final bool hasUvMesh;
+  final bool hasSolo;
+  final bool hasBones;
+}
+
+final class _ShapeGeomStats {
+  const _ShapeGeomStats({
+    required this.hasMorph,
+    required this.analyticCount,
+    required this.uvFlag,
+    required this.verbs,
+    required this.segments,
+  });
+
+  final bool hasMorph;
+  final int analyticCount;
+  final int uvFlag;
+  final int verbs;
+  final int segments;
+}
+
+_TrackMetrics _scanAnimationTracks(List<IrAnimation> animations) {
+  final Set<(int, int)> animatedNodes = <(int, int)>{};
+  final Set<(int, int)> animatedOpacityNodes = <(int, int)>{};
+  final Set<int> animatedPaints = <int>{};
+  final Set<int> animatedGeoms = <int>{};
+  final Set<int> animatedEffects = <int>{};
+  bool hasTimeRemap = false;
+  bool hasAnimatedRoundOrRepeater = false;
+  int trackCount = 0;
+  int keyframeCount = 0;
+
+  for (final IrAnimation clip in animations) {
+    for (final IrTrack tr in clip.tracks) {
+      trackCount++;
+      keyframeCount += tr.keyframes.length;
+      switch (tr.property) {
+        case AnimatedProperty.timeRemap:
+          hasTimeRemap = true;
+        case AnimatedProperty.roundRadius:
+        case AnimatedProperty.repeaterCopies:
+          hasAnimatedRoundOrRepeater = true;
+        default:
+          break;
+      }
+      switch (tr.targetKind) {
+        case TrackTargetKind.node:
+          final (int, int) key = (tr.compositionIndex, tr.targetId);
+          animatedNodes.add(key);
+          if (tr.property == AnimatedProperty.opacity) {
+            animatedOpacityNodes.add(key);
+          }
+        case TrackTargetKind.paint:
+          animatedPaints.add(tr.targetId);
+        case TrackTargetKind.geometry:
+          animatedGeoms.add(tr.targetId);
+        case TrackTargetKind.effect:
+          animatedEffects.add(tr.targetId);
+        case TrackTargetKind.shader:
+        case TrackTargetKind.nestedInput:
+        case TrackTargetKind.viewModelProperty:
+        case TrackTargetKind.textRun:
+        case TrackTargetKind.liveConstraint:
+        case TrackTargetKind.liveFlex:
+          break;
+      }
     }
   }
+  return _TrackMetrics(
+    animatedNodes: animatedNodes,
+    animatedOpacityNodes: animatedOpacityNodes,
+    animatedPaints: animatedPaints,
+    animatedGeoms: animatedGeoms,
+    animatedEffects: animatedEffects,
+    hasTimeRemap: hasTimeRemap,
+    hasAnimatedRoundOrRepeater: hasAnimatedRoundOrRepeater,
+    trackCount: trackCount,
+    keyframeCount: keyframeCount,
+  );
+}
+
+({Map<int, List<IrNode>> childMap, List<IrNode> roots}) _buildCompositionTree(
+  IrComposition comp,
+) {
+  final Set<int> compNodeIds = <int>{for (final IrNode n in comp.nodes) n.id};
+  final Map<int, List<IrNode>> childMap = <int, List<IrNode>>{};
+  final List<IrNode> roots = <IrNode>[];
+  for (final IrNode n in comp.nodes) {
+    if (n.parentId >= 0 && compNodeIds.contains(n.parentId)) {
+      (childMap[n.parentId] ??= <IrNode>[]).add(n);
+    } else {
+      roots.add(n);
+    }
+  }
+  return (childMap: childMap, roots: roots);
+}
+
+({bool hasTrim, int postEffectCount}) _inspectNodeEffects(
+  IrNode node,
+  List<IrEffect> effects,
+) {
+  bool hasTrim = false;
+  int postEffectCount = 0;
+  for (final int fxId in node.effectIds) {
+    if (fxId < 0 || fxId >= effects.length) continue;
+    final EffectKind k = effects[fxId].kind;
+    if (k == EffectKind.trimPath) hasTrim = true;
+    if (BackendSelector._isPostEffectKind(k)) postEffectCount++;
+  }
+  return (hasTrim: hasTrim, postEffectCount: postEffectCount);
+}
+
+const Map<int, int> _kVerbSegmentCounts = <int, int>{
+  PathVerb.lineTo: 1,
+  PathVerb.quadTo: 4,
+  PathVerb.cubicTo: 6,
+};
+
+_ShapeGeomStats _measureShapeGeometries(
+  IrNode node,
+  List<IrGeometry> geometries,
+  bool nodeHasTrim,
+) {
+  bool hasMorph = false;
+  bool allAnalytic = node.geometryIds.isNotEmpty && !nodeHasTrim;
+  bool hasUvMesh = false;
+  int verbs = 0;
+  int segments = 0;
+  for (final int gid in node.geometryIds) {
+    if (gid < 0 || gid >= geometries.length) continue;
+    final IrGeometry g = geometries[gid];
+    switch (g.kind) {
+      case GeometryKind.morphPath:
+        hasMorph = true;
+        allAnalytic = false;
+        segments += math.max(8, g.verbs.length * 4);
+      case GeometryKind.uvMesh:
+        allAnalytic = false;
+        hasUvMesh = true;
+      case GeometryKind.staticPath:
+        allAnalytic = false;
+        verbs += g.verbs.length;
+        for (final int v in g.verbs) {
+          segments += _kVerbSegmentCounts[v] ?? 0;
+        }
+      case GeometryKind.rect:
+      case GeometryKind.ellipse:
+      case GeometryKind.polystar:
+        break;
+    }
+  }
+  return _ShapeGeomStats(
+    hasMorph: hasMorph,
+    analyticCount: allAnalytic ? 1 : 0,
+    uvFlag: hasUvMesh ? _kFlagUvMesh : 0,
+    verbs: verbs,
+    segments: segments,
+  );
+}
+
+const int _kFlagText = 1 << 0;
+const int _kFlagImages = 1 << 1;
+const int _kFlagTrackMattes = 1 << 2;
+const int _kFlagPostEffects = 1 << 3;
+const int _kFlagAdvancedBlends = 1 << 4;
+const int _kFlagSolo = 1 << 5;
+const int _kFlagBones = 1 << 6;
+const int _kFlagUvMesh = 1 << 7;
+
+final class _ShapeNodeDelta {
+  const _ShapeNodeDelta({
+    required this.analyticCount,
+    required this.flags,
+    required this.segments,
+    required this.batchRuns,
+    required this.inStaticRun,
+    required this.stencils,
+    required this.cmds,
+  });
+
+  final int analyticCount;
+  final int flags;
+  final int segments;
+  final int batchRuns;
+  final bool inStaticRun;
+  final int stencils;
+  final int cmds;
+}
+
+_ShapeNodeDelta _measureShapeNode(
+  IrNode n,
+  IrDocument doc,
+  ({bool nodeStatic, bool nodeHasTrim, bool inStaticRun}) ctx,
+) {
+  final _ShapeGeomStats geomStats =
+      _measureShapeGeometries(n, doc.geometries, ctx.nodeHasTrim);
+
+  int batchRuns = 0;
+  int stencils = 0;
+  int cmds = 0;
+  bool curStaticRun = ctx.inStaticRun;
+  for (final int pid in n.paintIds) {
+    if (pid < 0 || pid >= doc.paints.length) continue;
+    final IrPaint p = doc.paints[pid];
+    final bool canStaticBatch = ctx.nodeStatic &&
+        !ctx.nodeHasTrim &&
+        !geomStats.hasMorph &&
+        p.shaderId == null &&
+        (p.dashArray?.isEmpty ?? true) &&
+        p.blendMode == CodecBlendMode.srcOver;
+    if (canStaticBatch) {
+      if (!curStaticRun) {
+        batchRuns++;
+        curStaticRun = true;
+      }
+      continue;
+    }
+    curStaticRun = false;
+    cmds += 1;
+    if (geomStats.hasMorph ||
+        (p.style == CodecPaintStyle.fill && geomStats.verbs > 64)) {
+      stencils++;
+      cmds++;
+    }
+  }
+  return _ShapeNodeDelta(
+    analyticCount: geomStats.analyticCount,
+    flags: geomStats.uvFlag,
+    segments: geomStats.segments,
+    batchRuns: batchRuns,
+    inStaticRun: curStaticRun,
+    stencils: stencils,
+    cmds: cmds,
+  );
+}
+
+final class _NodeNonShapeDelta {
+  const _NodeNonShapeDelta({
+    required this.hasTrim,
+    required this.nodeStatic,
+    required this.staticCount,
+    required this.flags,
+    required this.clipMasks,
+    required this.saveLayers,
+    required this.vgpuCmds,
+    required this.breaksStaticRun,
+  });
+
+  final bool hasTrim;
+  final bool nodeStatic;
+  final int staticCount;
+  final int flags;
+  final int clipMasks;
+  final int saveLayers;
+  final int vgpuCmds;
+  final bool breaksStaticRun;
+}
+
+_NodeNonShapeDelta _measureNodeMetadata(
+  IrNode n,
+  IrDocument doc,
+  ({bool nodeAnimated, int childCount, _TrackMetrics tracks}) ctx,
+) {
+  int flags = BackendSelector._kBasicGpuBlends.contains(n.blendMode)
+      ? 0
+      : _kFlagAdvancedBlends;
+  int saveLayers = 0;
+  int vgpuCmds = 0;
+  bool breaksStaticRun = false;
+
+  switch (n.kind) {
+    case NodeKind.text:
+      flags |= _kFlagText;
+    case NodeKind.solo:
+      flags |= _kFlagSolo;
+    case NodeKind.bone:
+      flags |= _kFlagBones;
+    case NodeKind.image:
+      flags |= _kFlagImages;
+      breaksStaticRun = true;
+      vgpuCmds++;
+    case NodeKind.group:
+      if (ctx.childCount > 1 && (n.opacity < 0.999 || ctx.nodeAnimated)) {
+        saveLayers++;
+      }
+    case NodeKind.shape:
+    case NodeKind.nullNode:
+    case NodeKind.precomp:
+      break;
+  }
+
+  if (n.matteMode != MatteMode.none) {
+    flags |= _kFlagTrackMattes;
+    saveLayers += 2;
+    vgpuCmds += 3;
+    breaksStaticRun = true;
+  }
+  if (n.masks.isNotEmpty) {
+    vgpuCmds += n.masks.length * 2;
+    breaksStaticRun = true;
+  }
+
+  final (:bool hasTrim, :int postEffectCount) =
+      _inspectNodeEffects(n, doc.effects);
+  if (postEffectCount > 0) {
+    flags |= _kFlagPostEffects;
+    saveLayers += postEffectCount;
+    vgpuCmds += postEffectCount * 2;
+    breaksStaticRun = true;
+  }
+
+  final bool unAnimated = !ctx.nodeAnimated &&
+      n.masks.isEmpty &&
+      n.matteMode == MatteMode.none &&
+      !n.geometryIds.any(ctx.tracks.animatedGeoms.contains) &&
+      !n.paintIds.any(ctx.tracks.animatedPaints.contains) &&
+      !n.effectIds.any(ctx.tracks.animatedEffects.contains);
+  final bool nodeStatic = n.isStaticSubtree || unAnimated;
+
+  return _NodeNonShapeDelta(
+    hasTrim: hasTrim,
+    nodeStatic: nodeStatic,
+    staticCount: nodeStatic ? 1 : 0,
+    flags: flags,
+    clipMasks: n.masks.length,
+    saveLayers: saveLayers,
+    vgpuCmds: vgpuCmds,
+    breaksStaticRun: breaksStaticRun,
+  );
+}
+
+_CompositionScan _scanCompositions(IrDocument doc, _TrackMetrics tracks) {
+  int nodeCount = 0;
+  int shapeCount = 0;
+  int analyticShapeCount = 0;
+  int estimatedSegments = 0;
+  int staticShapeCount = 0;
+  int clipMaskCount = 0;
+  int estimatedSaveLayers = 0;
+  int estimatedVgpuStencils = 0;
+  int estimatedVgpuCmds = 0;
+  int staticBatchRuns = 0;
+  int flags = 0;
+  bool inStaticRun = false;
+
+  final List<Map<int, List<IrNode>>> childrenByComp =
+      <Map<int, List<IrNode>>>[];
+  final List<List<IrNode>> rootsByComp = <List<IrNode>>[];
+
+  for (int compIdx = 0; compIdx < doc.compositions.length; compIdx++) {
+    final IrComposition comp = doc.compositions[compIdx];
+    nodeCount += comp.nodes.length;
+    final (:Map<int, List<IrNode>> childMap, :List<IrNode> roots) =
+        _buildCompositionTree(comp);
+    childrenByComp.add(childMap);
+    rootsByComp.add(roots);
+
+    for (final IrNode n in comp.nodes) {
+      final _NodeNonShapeDelta meta = _measureNodeMetadata(
+        n,
+        doc,
+        (
+          nodeAnimated: tracks.animatedNodes.contains((compIdx, n.id)),
+          childCount: childMap[n.id]?.length ?? 0,
+          tracks: tracks,
+        ),
+      );
+      flags |= meta.flags;
+      clipMaskCount += meta.clipMasks;
+      estimatedSaveLayers += meta.saveLayers;
+      estimatedVgpuCmds += meta.vgpuCmds;
+      if (meta.breaksStaticRun) inStaticRun = false;
+      if (n.kind != NodeKind.shape) continue;
+
+      shapeCount++;
+      final _ShapeNodeDelta shape = _measureShapeNode(
+        n,
+        doc,
+        (
+          nodeStatic: meta.nodeStatic,
+          nodeHasTrim: meta.hasTrim,
+          inStaticRun: inStaticRun,
+        ),
+      );
+      staticShapeCount += meta.staticCount;
+      analyticShapeCount += shape.analyticCount;
+      flags |= shape.flags;
+      estimatedSegments += shape.segments;
+      staticBatchRuns += shape.batchRuns;
+      inStaticRun = shape.inStaticRun;
+      estimatedVgpuStencils += shape.stencils;
+      estimatedVgpuCmds += shape.cmds;
+    }
+  }
+
+  return _CompositionScan(
+    trees: _CompositionTrees(childrenByComp, rootsByComp),
+    nodeCount: nodeCount,
+    shapeCount: shapeCount,
+    analyticShapeCount: analyticShapeCount,
+    estimatedSegments: estimatedSegments,
+    staticShapeCount: staticShapeCount,
+    clipMaskCount: clipMaskCount,
+    estimatedSaveLayers: estimatedSaveLayers,
+    estimatedVgpuStencils: estimatedVgpuStencils,
+    estimatedVgpuCmds: estimatedVgpuCmds + staticBatchRuns,
+    hasText: (flags & _kFlagText) != 0,
+    hasImages: (flags & _kFlagImages) != 0,
+    hasTrackMattes: (flags & _kFlagTrackMattes) != 0,
+    hasPostEffects: (flags & _kFlagPostEffects) != 0,
+    hasAdvancedBlends: (flags & _kFlagAdvancedBlends) != 0,
+    hasUvMesh: (flags & _kFlagUvMesh) != 0,
+    hasSolo: (flags & _kFlagSolo) != 0,
+    hasBones: (flags & _kFlagBones) != 0,
+  );
+}
+
+bool _nodeHasUnsupportedBlend(
+  IrNode node,
+  List<IrPaint> paints,
+  ({bool canTopLevelBase, bool isGroupOpacityLayer}) ctx,
+) {
+  final bool nodeBlendOk =
+      BackendSelector._kBasicGpuBlends.contains(node.blendMode) ||
+          (ctx.canTopLevelBase &&
+              BackendSelector._isProgrammableW3cBlend(node.blendMode) &&
+              (node.kind == NodeKind.shape || ctx.isGroupOpacityLayer));
+  if (!nodeBlendOk) return true;
+  if (node.kind != NodeKind.shape) return false;
+
+  final CodecBlendMode? nodeOverride =
+      node.blendMode != CodecBlendMode.srcOver ? node.blendMode : null;
+  for (final int pid in node.paintIds) {
+    if (pid < 0 || pid >= paints.length) continue;
+    final CodecBlendMode effBlend = nodeOverride ?? paints[pid].blendMode;
+    final bool paintBlendOk =
+        BackendSelector._kBasicGpuBlends.contains(effBlend) ||
+            (ctx.canTopLevelBase &&
+                BackendSelector._isProgrammableW3cBlend(effBlend));
+    if (!paintBlendOk) return true;
+  }
+  return false;
+}
+
+typedef _BlendWalkState = ({
+  Set<int> visitedComps,
+  Set<int> activeComps,
+  Set<(int, int)> activeNodes,
+  Set<(int, int)> animatedOpacityNodes,
+});
+
+bool _anyUnsupportedBlendIn(
+  IrDocument doc,
+  _CompositionTrees trees,
+  ({int compIdx, List<IrNode> nodes, bool inOffscreen, bool inClip}) batch,
+  _BlendWalkState walk,
+) {
+  for (final IrNode node in batch.nodes) {
+    if (_checkBlendSubtree(
+      doc,
+      trees,
+      (
+        compIdx: batch.compIdx,
+        node: node,
+        inOffscreen: batch.inOffscreen,
+        inClip: batch.inClip,
+      ),
+      walk,
+    )) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool _checkBlendSubtree(
+  IrDocument doc,
+  _CompositionTrees trees,
+  ({int compIdx, IrNode node, bool inOffscreen, bool inClip}) ctx,
+  _BlendWalkState walk,
+) {
+  final (int, int) nodeKey = (ctx.compIdx, ctx.node.id);
+  if (!walk.activeNodes.add(nodeKey)) return false;
+
+  try {
+    final bool nodeHasPostFx =
+        _inspectNodeEffects(ctx.node, doc.effects).postEffectCount > 0;
+    final bool nodeHasMatte = ctx.node.matteMode != MatteMode.none;
+    final List<IrNode> kids =
+        trees.childrenByComp[ctx.compIdx][ctx.node.id] ?? const <IrNode>[];
+    final bool hasGroupOpacity =
+        ctx.node.opacity < 0.999 || walk.animatedOpacityNodes.contains(nodeKey);
+    final bool isGroupOpacityLayer = ctx.node.kind == NodeKind.group &&
+        kids.length > 1 &&
+        hasGroupOpacity &&
+        !nodeHasMatte &&
+        !nodeHasPostFx;
+    final bool nodeIsClipped = ctx.inClip || ctx.node.masks.isNotEmpty;
+    final bool canTopLevelBase =
+        !(ctx.inOffscreen || nodeIsClipped || nodeHasMatte || nodeHasPostFx);
+
+    if (_nodeHasUnsupportedBlend(
+      ctx.node,
+      doc.paints,
+      (
+        canTopLevelBase: canTopLevelBase,
+        isGroupOpacityLayer: isGroupOpacityLayer,
+      ),
+    )) {
+      return true;
+    }
+
+    final bool childInOffscreen = ctx.inOffscreen ||
+        nodeHasMatte ||
+        nodeHasPostFx ||
+        isGroupOpacityLayer ||
+        BackendSelector._isProgrammableW3cBlend(ctx.node.blendMode);
+
+    final int? targetCompIdx =
+        ctx.node.kind == NodeKind.precomp ? ctx.node.precompIndex : null;
+    if (targetCompIdx != null &&
+        targetCompIdx >= 0 &&
+        targetCompIdx < doc.compositions.length &&
+        walk.activeComps.add(targetCompIdx)) {
+      walk.visitedComps.add(targetCompIdx);
+      final bool precompClip =
+          nodeIsClipped || doc.compositions[targetCompIdx].clipToBounds;
+      final bool precompHit = _anyUnsupportedBlendIn(
+        doc,
+        trees,
+        (
+          compIdx: targetCompIdx,
+          nodes: trees.rootsByComp[targetCompIdx],
+          inOffscreen: childInOffscreen,
+          inClip: precompClip,
+        ),
+        walk,
+      );
+      walk.activeComps.remove(targetCompIdx);
+      if (precompHit) return true;
+    }
+
+    return _anyUnsupportedBlendIn(
+      doc,
+      trees,
+      (
+        compIdx: ctx.compIdx,
+        nodes: kids,
+        inOffscreen: childInOffscreen,
+        inClip: nodeIsClipped,
+      ),
+      walk,
+    );
+  } finally {
+    walk.activeNodes.remove(nodeKey);
+  }
+}
+
+bool _hasUnsupportedGpuBlends(
+  IrDocument doc,
+  _CompositionTrees trees,
+  Set<(int, int)> animatedOpacityNodes,
+) {
+  final Set<int> visitedComps = <int>{};
+  final int defaultCompIdx =
+      doc.defaultCompositionIndex.clamp(0, doc.compositions.length - 1);
+  final List<int> rootOrder = <int>[
+    defaultCompIdx,
+    for (int ci = 0; ci < doc.compositions.length; ci++)
+      if (ci != defaultCompIdx) ci,
+  ];
+  for (final int compIdx in rootOrder) {
+    if (!visitedComps.add(compIdx)) continue;
+    final _BlendWalkState walk = (
+      visitedComps: visitedComps,
+      activeComps: <int>{compIdx},
+      activeNodes: <(int, int)>{},
+      animatedOpacityNodes: animatedOpacityNodes,
+    );
+    if (_anyUnsupportedBlendIn(
+      doc,
+      trees,
+      (
+        compIdx: compIdx,
+        nodes: trees.rootsByComp[compIdx],
+        inOffscreen: false,
+        inClip: false,
+      ),
+      walk,
+    )) {
+      return true;
+    }
+  }
+  return false;
 }

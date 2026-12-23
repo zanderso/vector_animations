@@ -61,21 +61,18 @@ final class MacosBundleReport {
   String formatReport() {
     final StringBuffer buf = StringBuffer()
       ..writeln('APP_RAW_BYTES=$rawBytes')
-      ..writeln('APP_ZIP_BYTES=$zipBytes')
-      ..writeln('--- FRAMEWORKS & DYLIBS ---');
-    for (final SizedAssetEntry e in frameworks) {
-      buf.writeln('${e.sizeBytes.toString().padLeft(12)}  ${e.path}');
-    }
-    buf.writeln('--- ANIM ASSETS ---');
-    for (final SizedAssetEntry e in animAssets) {
-      buf.writeln('${e.sizeBytes.toString().padLeft(12)}  ${e.path}');
-    }
-    buf.writeln('--- PACKAGE ASSETS ---');
-    for (final SizedAssetEntry e in packageAssets) {
-      buf.writeln('${e.sizeBytes.toString().padLeft(12)}  ${e.path}');
-    }
+      ..writeln('APP_ZIP_BYTES=$zipBytes');
+    _writeSizedSection(
+        buf, '--- FRAMEWORKS & DYLIBS ---', frameworks, _formatBundleLine);
+    _writeSizedSection(
+        buf, '--- ANIM ASSETS ---', animAssets, _formatBundleLine);
+    _writeSizedSection(
+        buf, '--- PACKAGE ASSETS ---', packageAssets, _formatBundleLine);
     return buf.toString();
   }
+
+  static String _formatBundleLine(SizedAssetEntry e) =>
+      '${e.sizeBytes.toString().padLeft(12)}  ${e.path}';
 }
 
 /// Size breakdown of a built Android release `.apk`.
@@ -114,20 +111,11 @@ final class AndroidApkReport {
 
   /// Formats this report in the standard `*_apk.txt` layout.
   String formatReport() {
-    final StringBuffer buf = StringBuffer()
-      ..writeln('APK_BYTES=$apkBytes')
-      ..writeln('--- NATIVE LIBS ---');
-    for (final SizedAssetEntry e in nativeLibs) {
-      buf.writeln(_formatApkLine(e));
-    }
-    buf.writeln('--- ANIM ASSETS ---');
-    for (final SizedAssetEntry e in animAssets) {
-      buf.writeln(_formatApkLine(e));
-    }
-    buf.writeln('--- PACKAGE ASSETS ---');
-    for (final SizedAssetEntry e in packageAssets) {
-      buf.writeln(_formatApkLine(e));
-    }
+    final StringBuffer buf = StringBuffer()..writeln('APK_BYTES=$apkBytes');
+    _writeSizedSection(buf, '--- NATIVE LIBS ---', nativeLibs, _formatApkLine);
+    _writeSizedSection(buf, '--- ANIM ASSETS ---', animAssets, _formatApkLine);
+    _writeSizedSection(
+        buf, '--- PACKAGE ASSETS ---', packageAssets, _formatApkLine);
     buf
       ..writeln('--- ALL ENTRIES SUMMARY ---')
       ..writeln(
@@ -145,6 +133,24 @@ final class AndroidApkReport {
   }
 }
 
+void _writeSizedSection(
+  StringBuffer buf,
+  String header,
+  List<SizedAssetEntry> entries,
+  String Function(SizedAssetEntry) formatLine,
+) {
+  buf.writeln(header);
+  for (final SizedAssetEntry e in entries) {
+    buf.writeln(formatLine(e));
+  }
+}
+
+void _sortEntriesByPath(List<SizedAssetEntry> entries) {
+  entries.sort(
+    (SizedAssetEntry a, SizedAssetEntry b) => a.path.compareTo(b.path),
+  );
+}
+
 /// Computes the byte size breakdown of a built macOS `.app` bundle.
 Future<MacosBundleReport> analyzeMacosBundle(
   Directory appBundle, {
@@ -153,79 +159,23 @@ Future<MacosBundleReport> analyzeMacosBundle(
   Directory? tempDir,
 }) async {
   final int rawBytes = _sumDirectoryFileBytes(appBundle);
-
-  final Directory zipDir = tempDir ?? Directory.systemTemp;
-  final File tmpZip = File(p.join(zipDir.path, '${tag}_macos.zip'));
-  if (tmpZip.existsSync()) {
-    tmpZip.deleteSync();
-  }
-  int zipBytes = 0;
-  try {
-    final ProcessRunResult zipRes = await processRunner.run(
-      'zip',
-      <String>['-q', '-r', '-y', tmpZip.path, p.basename(appBundle.path)],
-      workingDirectory: p.dirname(appBundle.path),
-    );
-    if (zipRes.exitCode == 0 && tmpZip.existsSync()) {
-      zipBytes = tmpZip.lengthSync();
-    }
-  } finally {
-    if (tmpZip.existsSync()) {
-      tmpZip.deleteSync();
-    }
-  }
-
-  final List<SizedAssetEntry> frameworks = <SizedAssetEntry>[];
+  final int zipBytes = await _measureMacosZipBytes(
+    appBundle,
+    processRunner,
+    tag,
+    tempDir,
+  );
   final Directory frameworksDir = Directory(
     p.join(appBundle.path, 'Contents', 'Frameworks'),
   );
-  if (frameworksDir.existsSync()) {
-    final List<FileSystemEntity> entries = frameworksDir.listSync()
-      ..sort((FileSystemEntity a, FileSystemEntity b) =>
-          a.path.compareTo(b.path));
-    for (final FileSystemEntity entity in entries) {
-      final int sz = switch (entity) {
-        File f => f.lengthSync(),
-        Directory d => _sumDirectoryFileBytes(d),
-        _ => 0,
-      };
-      frameworks.add(
-        SizedAssetEntry(path: p.basename(entity.path), sizeBytes: sz),
-      );
-    }
-  }
-
-  final List<SizedAssetEntry> animAssets = <SizedAssetEntry>[];
-  final List<SizedAssetEntry> packageAssets = <SizedAssetEntry>[];
-  final Directory appFrameworkDir = Directory(
-    p.join(frameworksDir.path, 'App.framework'),
+  final List<SizedAssetEntry> frameworks =
+      _collectMacosFrameworks(frameworksDir);
+  final (
+    :List<SizedAssetEntry> animAssets,
+    :List<SizedAssetEntry> packageAssets
+  ) = _collectMacosFlutterAssets(
+    Directory(p.join(frameworksDir.path, 'App.framework')),
   );
-  if (appFrameworkDir.existsSync()) {
-    for (final FileSystemEntity entity
-        in appFrameworkDir.listSync(recursive: true, followLinks: false)) {
-      if (entity is! File) continue;
-      final List<String> segments = p.split(
-        p.relative(entity.path, from: appFrameworkDir.path),
-      );
-      final int faIdx = segments.indexOf('flutter_assets');
-      if (faIdx < 0 || faIdx + 1 >= segments.length) continue;
-      final List<String> subSegments = segments.sublist(faIdx + 1);
-      final String posixRel = p.posix.joinAll(subSegments);
-      final int sz = entity.lengthSync();
-      switch (subSegments) {
-        case ['assets', ...]:
-          animAssets.add(SizedAssetEntry(path: posixRel, sizeBytes: sz));
-        case ['packages', ...] || ['shaders', ...]:
-          packageAssets.add(SizedAssetEntry(path: posixRel, sizeBytes: sz));
-        default:
-          break;
-      }
-    }
-    animAssets.sort((SizedAssetEntry a, SizedAssetEntry b) =>
-        a.path.compareTo(b.path));
-    packageAssets.sort((SizedAssetEntry a, SizedAssetEntry b) =>
-        a.path.compareTo(b.path));
-  }
 
   return MacosBundleReport(
     rawBytes: rawBytes,
@@ -234,6 +184,87 @@ Future<MacosBundleReport> analyzeMacosBundle(
     animAssets: animAssets,
     packageAssets: packageAssets,
   );
+}
+
+Future<int> _measureMacosZipBytes(
+  Directory appBundle,
+  ProcessRunner processRunner,
+  String tag,
+  Directory? tempDir,
+) async {
+  final Directory zipDir = tempDir ?? Directory.systemTemp;
+  final File tmpZip = File(p.join(zipDir.path, '${tag}_macos.zip'));
+  if (tmpZip.existsSync()) {
+    tmpZip.deleteSync();
+  }
+  try {
+    final ProcessRunResult zipRes = await processRunner.run(
+      'zip',
+      <String>['-q', '-r', '-y', tmpZip.path, p.basename(appBundle.path)],
+      workingDirectory: p.dirname(appBundle.path),
+    );
+    if (zipRes.exitCode == 0 && tmpZip.existsSync()) {
+      return tmpZip.lengthSync();
+    }
+    return 0;
+  } finally {
+    if (tmpZip.existsSync()) {
+      tmpZip.deleteSync();
+    }
+  }
+}
+
+List<SizedAssetEntry> _collectMacosFrameworks(Directory frameworksDir) {
+  if (!frameworksDir.existsSync()) {
+    return <SizedAssetEntry>[];
+  }
+  final List<FileSystemEntity> entries = frameworksDir.listSync()
+    ..sort(
+      (FileSystemEntity a, FileSystemEntity b) => a.path.compareTo(b.path),
+    );
+  return <SizedAssetEntry>[
+    for (final FileSystemEntity entity in entries)
+      SizedAssetEntry(
+        path: p.basename(entity.path),
+        sizeBytes: switch (entity) {
+          File f => f.lengthSync(),
+          Directory d => _sumDirectoryFileBytes(d),
+          _ => 0,
+        },
+      ),
+  ];
+}
+
+({List<SizedAssetEntry> animAssets, List<SizedAssetEntry> packageAssets})
+    _collectMacosFlutterAssets(Directory appFrameworkDir) {
+  final List<SizedAssetEntry> animAssets = <SizedAssetEntry>[];
+  final List<SizedAssetEntry> packageAssets = <SizedAssetEntry>[];
+  if (!appFrameworkDir.existsSync()) {
+    return (animAssets: animAssets, packageAssets: packageAssets);
+  }
+  for (final FileSystemEntity entity
+      in appFrameworkDir.listSync(recursive: true, followLinks: false)) {
+    if (entity is! File) continue;
+    final List<String> segments = p.split(
+      p.relative(entity.path, from: appFrameworkDir.path),
+    );
+    final int faIdx = segments.indexOf('flutter_assets');
+    if (faIdx < 0 || faIdx + 1 >= segments.length) continue;
+    final List<String> subSegments = segments.sublist(faIdx + 1);
+    final String posixRel = p.posix.joinAll(subSegments);
+    final int sz = entity.lengthSync();
+    switch (subSegments) {
+      case ['assets', ...]:
+        animAssets.add(SizedAssetEntry(path: posixRel, sizeBytes: sz));
+      case ['packages', ...] || ['shaders', ...]:
+        packageAssets.add(SizedAssetEntry(path: posixRel, sizeBytes: sz));
+      default:
+        break;
+    }
+  }
+  _sortEntriesByPath(animAssets);
+  _sortEntriesByPath(packageAssets);
+  return (animAssets: animAssets, packageAssets: packageAssets);
 }
 
 /// Computes the byte size breakdown of an Android `.apk` using `package:archive`.
@@ -277,12 +308,9 @@ AndroidApkReport analyzeAndroidApk(File apkFile) {
     }
   }
 
-  nativeLibs.sort(
-      (SizedAssetEntry a, SizedAssetEntry b) => a.path.compareTo(b.path));
-  animAssets.sort(
-      (SizedAssetEntry a, SizedAssetEntry b) => a.path.compareTo(b.path));
-  packageAssets.sort(
-      (SizedAssetEntry a, SizedAssetEntry b) => a.path.compareTo(b.path));
+  _sortEntriesByPath(nativeLibs);
+  _sortEntriesByPath(animAssets);
+  _sortEntriesByPath(packageAssets);
 
   return AndroidApkReport(
     apkBytes: apkBytes,

@@ -41,10 +41,11 @@ final class SvgaFrontend {
         ? _parseSvga1xZip(svgaBytes)
         : _parseMovieEntity(_maybeInflate(svgaBytes));
 
-    final double width = movie.viewBoxWidth > 0 ? movie.viewBoxWidth : 500.0;
-    final double height = movie.viewBoxHeight > 0 ? movie.viewBoxHeight : 500.0;
-    final double fps = movie.fps > 0 ? movie.fps.toDouble() : 20.0;
-    final double totalFrames = movie.frames > 0 ? movie.frames.toDouble() : 1.0;
+    final double width = movie.effectiveWidth;
+    final double height = movie.effectiveHeight;
+    final double fps = movie.effectiveFps;
+    final int movieFrames = movie.effectiveFrames;
+    final double totalFrames = movieFrames.toDouble();
 
     final IrDocument doc = IrDocument(
       width: width,
@@ -54,7 +55,6 @@ final class SvgaFrontend {
       outPoint: totalFrames,
       sourceFormat: 'svga',
     );
-
     final IrComposition comp = IrComposition(
       name: 'svga_movie',
       width: width,
@@ -70,116 +70,19 @@ final class SvgaFrontend {
     );
     doc.animations.add(anim);
 
-    // Register embedded bitmap images (excluding MovieEntity.audios keys and
-    // probing true encoded dimensions instead of movie viewBox dimensions).
-    final Map<String, int> imageIds = <String, int>{};
-    for (final MapEntry<String, Uint8List> entry in movie.images.entries) {
-      if (movie.audioKeys.contains(entry.key)) continue;
-      final (CodecImageFormat imgFmt, int probedW, int probedH) =
-          inspectEncodedImage(
-        entry.value,
-        fallbackWidth: width.round(),
-        fallbackHeight: height.round(),
-      );
-      imageIds[entry.key] = doc.images.length;
-      doc.images.add(
-        IrImageAsset(
-          format: imgFmt,
-          width: probedW > 0 ? probedW : width.round(),
-          height: probedH > 0 ? probedH : height.round(),
-          bytes: entry.value,
-          name: entry.key,
-        ),
-      );
-    }
-
-    final int movieFrames = movie.frames > 0 ? movie.frames : 1;
+    final Map<String, int> imageIds =
+        _registerMovieImages(doc, movie, width, height);
     final double teleportThreshX = width * 0.20;
     final double teleportThreshY = height * 0.20;
-
-    // Detect movie-wide camera/scene cuts where >= 3 visible sprites
-    // simultaneously teleport (> 20% viewport jump) or flip handedness on the
-    // exact same frame (e.g., `svga_posche` frame 8 -> 9). Holding all sprites
-    // across a global camera cut prevents accompanying slow-moving elements
-    // (petals, smoke) from drifting mid-cut while keeping isolated per-sprite
-    // visibility toggles strictly scoped to that sprite.
-    final List<int> globalTeleportCounts = List<int>.filled(movieFrames, 0);
-    for (final _SvgaSprite sp in movie.sprites) {
-      final int nf = sp.frames.length;
-      for (int fi = 0; fi + 1 < nf && fi < movieFrames; fi++) {
-        final _SvgaFrame f0 = sp.frames[fi];
-        final _SvgaFrame f1 = sp.frames[fi + 1];
-        if (f0.alpha <= 1e-4 || f1.alpha <= 1e-4) continue;
-        final double dTx = (f1.transform[4] - f0.transform[4]).abs();
-        final double dTy = (f1.transform[5] - f0.transform[5]).abs();
-        final double det0 = f0.transform[0] * f0.transform[3] -
-            f0.transform[1] * f0.transform[2];
-        final double det1 = f1.transform[0] * f1.transform[3] -
-            f1.transform[1] * f1.transform[2];
-        if (dTx > teleportThreshX ||
-            dTy > teleportThreshY ||
-            det0 * det1 < 0.0) {
-          globalTeleportCounts[fi]++;
-        }
-      }
-    }
-    final List<bool> globalCutFrame = List<bool>.generate(
+    final List<bool> globalCutFrame = _computeGlobalCutFrames(
+      movie,
       movieFrames,
-      (int fi) => globalTeleportCounts[fi] >= 3,
+      (threshX: teleportThreshX, threshY: teleportThreshY),
     );
 
-    List<bool> computeSpriteCutFrames(
-      _SvgaSprite sprite,
-      List<List<_SvgaShape>> perFrameShapes,
-    ) {
-      final int nf = sprite.frames.length;
-      final List<bool> cutFrame = List<bool>.filled(nf, false);
-      for (int fi = 0; fi + 1 < nf; fi++) {
-        if (fi < movieFrames && globalCutFrame[fi]) {
-          cutFrame[fi] = true;
-          continue;
-        }
-        final _SvgaFrame f0 = sprite.frames[fi];
-        final _SvgaFrame f1 = sprite.frames[fi + 1];
-        final bool v0 = f0.alpha > 1e-4;
-        final bool v1 = f1.alpha > 1e-4;
-        if (v0 != v1) {
-          cutFrame[fi] = true;
-          continue;
-        }
-        if (v0 && v1) {
-          if (f0.clipPath != f1.clipPath) {
-            cutFrame[fi] = true;
-            continue;
-          }
-          if (perFrameShapes[fi].isNotEmpty &&
-              perFrameShapes[fi + 1].isNotEmpty &&
-              _shapesTopologySignature(perFrameShapes[fi]) !=
-                  _shapesTopologySignature(perFrameShapes[fi + 1])) {
-            cutFrame[fi] = true;
-            continue;
-          }
-          final double dTx = (f1.transform[4] - f0.transform[4]).abs();
-          final double dTy = (f1.transform[5] - f0.transform[5]).abs();
-          final double det0 = f0.transform[0] * f0.transform[3] -
-              f0.transform[1] * f0.transform[2];
-          final double det1 = f1.transform[0] * f1.transform[3] -
-              f1.transform[1] * f1.transform[2];
-          if (dTx > teleportThreshX ||
-              dTy > teleportThreshY ||
-              det0 * det1 < 0.0) {
-            cutFrame[fi] = true;
-          }
-        }
-      }
-      return cutFrame;
-    }
-
-    // Track matte sprite node indices by imageKey
     final Map<String, int> spriteNodeByKey = <String, int>{};
     final List<(IrNode, String)> pendingMattes = <(IrNode, String)>[];
-    String? activeMatteGroupKey;
-    int activeMatteGroupId = -1;
+    ({String? key, int id}) activeMatteGroup = (key: null, id: -1);
 
     for (int si = 0; si < movie.sprites.length; si++) {
       final _SvgaSprite sprite = movie.sprites[si];
@@ -187,757 +90,61 @@ final class SvgaFrontend {
 
       final int? imgId =
           sprite.imageKey.isNotEmpty ? imageIds[sprite.imageKey] : null;
-
-      // Resolve effective per-frame shapes (expanding ShapeType.KEEP == 3 even
-      // in mixed frames like `[KEEP, extraShape]`).
-      final List<List<_SvgaShape>> perFrameShapes = <List<_SvgaShape>>[];
-      List<_SvgaShape> lastNonKeep = const <_SvgaShape>[];
-      for (final _SvgaFrame fr in sprite.frames) {
-        if (fr.shapes.isEmpty) {
-          perFrameShapes.add(const <_SvgaShape>[]);
-          continue;
-        }
-        final bool hasKeep = fr.shapes.any((_SvgaShape s) => s.type == 3);
-        final List<_SvgaShape> nonKeep =
-            fr.shapes.where((_SvgaShape s) => s.type != 3).toList();
-        if (hasKeep) {
-          if (nonKeep.isEmpty) {
-            perFrameShapes.add(lastNonKeep);
-          } else {
-            final List<_SvgaShape> merged = <_SvgaShape>[
-              ...lastNonKeep,
-              ...nonKeep,
-            ];
-            lastNonKeep = merged;
-            perFrameShapes.add(merged);
-          }
-        } else if (nonKeep.isNotEmpty) {
-          lastNonKeep = nonKeep;
-          perFrameShapes.add(nonKeep);
-        } else {
-          perFrameShapes.add(lastNonKeep);
-        }
-      }
-
-      List<_SvgaShape> activeShapes = const <_SvgaShape>[];
-      for (final List<_SvgaShape> sList in perFrameShapes) {
-        if (sList.isNotEmpty) {
-          activeShapes = sList;
-          break;
-        }
-      }
+      final (:List<List<_SvgaShape>> perFrame, :List<_SvgaShape> activeShapes) =
+          _resolvePerFrameShapes(sprite);
 
       // Skip sprites that have neither bitmap, shapes, nor a dynamic imageKey
       // BEFORE opening a matte group so dangling empty matte_group_* nodes are
       // never created!
-      final bool isDynamicPlaceholder =
-          imgId == null && activeShapes.isEmpty && sprite.imageKey.isNotEmpty;
-      if (imgId == null && activeShapes.isEmpty && !isDynamicPlaceholder) {
+      if (imgId == null && activeShapes.isEmpty && sprite.imageKey.isEmpty) {
         continue;
       }
 
-      final List<bool> spriteCutFrame =
-          computeSpriteCutFrames(sprite, perFrameShapes);
-
-      // H-SVGA-1: Group contiguous sprites sharing an identical `matteKey`
-      // under a single parent `NodeKind.group` with `matteSourceNodeId` so
-      // VANIM and Flutter GPU composite the whole group in one matte pass!
-      int spriteParentId = -1;
-      bool matteAttachedToGroup = false;
-      if (sprite.matteKey.isNotEmpty) {
-        if (activeMatteGroupKey == sprite.matteKey && activeMatteGroupId >= 0) {
-          spriteParentId = activeMatteGroupId;
-          matteAttachedToGroup = true;
-        } else {
-          // Look ahead to see if the next non-empty renderable sprite shares this matteKey
-          bool nextSharesMatte = false;
-          for (int nj = si + 1; nj < movie.sprites.length; nj++) {
-            final _SvgaSprite nextSp = movie.sprites[nj];
-            if (nextSp.frames.isEmpty) continue;
-            final bool nextHasContent = nextSp.imageKey.isNotEmpty ||
-                nextSp.frames.any((_SvgaFrame f) => f.shapes.isNotEmpty);
-            if (!nextHasContent) continue;
-            nextSharesMatte = nextSp.matteKey == sprite.matteKey;
-            break;
-          }
-          if (nextSharesMatte) {
-            final int grpId = comp.nodes.length;
-            final IrNode grpNode = IrNode(
-              id: grpId,
-              kind: NodeKind.group,
-              parentId: -1,
-              name: 'matte_group_${sprite.matteKey}',
-            );
-            comp.nodes.add(grpNode);
-            pendingMattes.add((grpNode, sprite.matteKey));
-            activeMatteGroupKey = sprite.matteKey;
-            activeMatteGroupId = grpId;
-            spriteParentId = grpId;
-            matteAttachedToGroup = true;
-          } else {
-            activeMatteGroupKey = null;
-            activeMatteGroupId = -1;
-          }
-        }
-      } else {
-        activeMatteGroupKey = null;
-        activeMatteGroupId = -1;
-      }
-
-      // Compute first non-zero layout bounds
-      double layoutW = width;
-      double layoutH = height;
-      for (final _SvgaFrame fr in sprite.frames) {
-        if (fr.layoutWidth > 0 && fr.layoutHeight > 0) {
-          layoutW = fr.layoutWidth;
-          layoutH = fr.layoutHeight;
-          break;
-        }
-      }
-
-      final int nodeId = comp.nodes.length;
-      final IrNode node;
-      final List<IrNode> extraChildNodes = <IrNode>[];
-
-      bool isIdentityMatrix(List<double>? m) =>
-          m == null ||
-          m.length < 6 ||
-          ((m[0] - 1.0).abs() < 1e-5 &&
-              m[1].abs() < 1e-5 &&
-              m[2].abs() < 1e-5 &&
-              (m[3] - 1.0).abs() < 1e-5 &&
-              m[4].abs() < 1e-5 &&
-              m[5].abs() < 1e-5);
-
-      // Compute per-frame layout-adjusted bitmap local matrix
-      // `Translate(layoutX, layoutY) * Scale(layoutW/baseW, layoutH/baseH)`.
-      bool bitmapLayoutNeedsTransform = false;
-      final List<List<double>> bitmapLayoutMats = <List<double>>[];
-      for (final _SvgaFrame fr in sprite.frames) {
-        final double fw = fr.layoutWidth > 0 ? fr.layoutWidth : layoutW;
-        final double fh = fr.layoutHeight > 0 ? fr.layoutHeight : layoutH;
-        final double sx = layoutW > 1e-4 ? fw / layoutW : 1.0;
-        final double sy = layoutH > 1e-4 ? fh / layoutH : 1.0;
-        final double lx = fr.layoutX;
-        final double ly = fr.layoutY;
-        if ((sx - 1.0).abs() > 1e-4 ||
-            (sy - 1.0).abs() > 1e-4 ||
-            lx.abs() > 1e-4 ||
-            ly.abs() > 1e-4) {
-          bitmapLayoutNeedsTransform = true;
-        }
-        bitmapLayoutMats.add(<double>[sx, 0.0, 0.0, sy, lx, ly]);
-      }
-
-      List<double> mul2x3(List<double> a, List<double> b) => <double>[
-            a[0] * b[0] + a[2] * b[1],
-            a[1] * b[0] + a[3] * b[1],
-            a[0] * b[2] + a[2] * b[3],
-            a[1] * b[2] + a[3] * b[3],
-            a[0] * b[4] + a[2] * b[5] + a[4],
-            a[1] * b[4] + a[3] * b[5] + a[5],
-          ];
-
-      // Check whether clipPath varies across visible frames.
-      final List<String> frameClips = <String>[
-        for (final _SvgaFrame fr in sprite.frames) fr.clipPath,
-      ];
-      final Set<String> uniqueVisibleClips = <String>{};
-      for (int fi = 0; fi < sprite.frames.length; fi++) {
-        if (sprite.frames[fi].alpha > 1e-4) {
-          uniqueVisibleClips.add(frameClips[fi]);
-        }
-      }
-      final bool hasAnyClip = frameClips.any((String c) => c.isNotEmpty);
-      final bool clipVaries = hasAnyClip && uniqueVisibleClips.length > 1;
-      final bool hasBitmap = imgId != null || isDynamicPlaceholder;
-      final bool isHybrid = hasBitmap && activeShapes.isNotEmpty;
-      bool applyLayoutOnRootTransform = false;
-
-      // Helper to attach vector shape child nodes under [parentGroupId].
-      void emitShapeChildrenUnder(
-        int parentGroupId,
-        List<List<_SvgaShape>> shapesPerFrame,
-      ) {
-        final List<String> frameSigs = List<String>.generate(
-          shapesPerFrame.length,
-          (int fi) => _shapesTopologySignature(shapesPerFrame[fi]),
-        );
-        final String baseSig = _shapesTopologySignature(activeShapes);
-        bool topologyVaries = false;
-        for (int fi = 0; fi < frameSigs.length; fi++) {
-          if (shapesPerFrame[fi].isNotEmpty && frameSigs[fi] != baseSig) {
-            topologyVaries = true;
-            break;
-          }
-        }
-        if (topologyVaries) {
-          final Map<String, List<int>> framesBySig = <String, List<int>>{};
-          for (int fi = 0; fi < shapesPerFrame.length; fi++) {
-            if (shapesPerFrame[fi].isEmpty) continue;
-            framesBySig.putIfAbsent(frameSigs[fi], () => <int>[]).add(fi);
-          }
-          for (final MapEntry<String, List<int>> entry in framesBySig.entries) {
-            final String sig = entry.key;
-            final int repFrame = entry.value.first;
-            final List<_SvgaShape> bucketShapes = shapesPerFrame[repFrame];
-            final int bucketGroupId = nodeId + 1 + extraChildNodes.length;
-            final bool firstVis =
-                shapesPerFrame.first.isNotEmpty && frameSigs.first == sig;
-            extraChildNodes.add(
-              IrNode(
-                id: bucketGroupId,
-                kind: NodeKind.group,
-                parentId: parentGroupId,
-                visible: firstVis,
-              ),
-            );
-            final List<IrKeyframe> visKfs = <IrKeyframe>[];
-            bool? prevVis;
-            for (int fi = 0; fi < shapesPerFrame.length; fi++) {
-              final bool vis =
-                  shapesPerFrame[fi].isNotEmpty && frameSigs[fi] == sig;
-              if (prevVis == null || vis != prevVis) {
-                visKfs.add(
-                  IrKeyframe(
-                    frame: fi.toDouble(),
-                    valueType: KeyframeValueType.boolVal,
-                    interpolation: InterpolationMode.hold,
-                    boolValue: vis,
-                  ),
-                );
-                prevVis = vis;
-              }
-            }
-            if (visKfs.length > 1) {
-              anim.tracks.add(
-                IrTrack(
-                  targetKind: TrackTargetKind.node,
-                  targetId: bucketGroupId,
-                  property: AnimatedProperty.visible,
-                  valueType: KeyframeValueType.boolVal,
-                  keyframes: visKfs,
-                ),
-              );
-            }
-            final List<List<_SvgaShape>> bucketPerFrame =
-                List<List<_SvgaShape>>.filled(
-              shapesPerFrame.length,
-              bucketShapes,
-            );
-            List<_SvgaShape> lastActive = bucketShapes;
-            for (int fi = 0; fi < shapesPerFrame.length; fi++) {
-              if (shapesPerFrame[fi].isNotEmpty && frameSigs[fi] == sig) {
-                lastActive = shapesPerFrame[fi];
-              }
-              bucketPerFrame[fi] = lastActive;
-            }
-            for (int shi = 0; shi < bucketShapes.length; shi++) {
-              final _SvgaShape shape = bucketShapes[shi];
-              final IrGeometry? g =
-                  _convertSvgaShape(shape, bakeTransform: false);
-              if (g == null) continue;
-              final int gid = doc.geometries.length;
-              doc.geometries.add(g);
-              final List<int> paintIds = <int>[];
-              _appendSvgaPaintsWithLateAppearance(
-                shape,
-                shi,
-                bucketPerFrame,
-                doc,
-                paintIds,
-              );
-              final int childId = nodeId + 1 + extraChildNodes.length;
-              final IrNode childNode = IrNode(
-                id: childId,
-                kind: NodeKind.shape,
-                parentId: bucketGroupId,
-                geometryIds: <int>[gid],
-                paintIds: paintIds,
-                transform: !isIdentityMatrix(shape.transform)
-                    ? IrTransform(
-                        affineMatrix: List<double>.of(shape.transform!),
-                      )
-                    : IrTransform(),
-              );
-              extraChildNodes.add(childNode);
-              _attachPerFrameShapeTracks(
-                doc: doc,
-                anim: anim,
-                targetNode: childNode,
-                isSpriteRoot: false,
-                bakedShapeTransform: false,
-                shi: shi,
-                base: shape,
-                perFrameShapes: bucketPerFrame,
-                geomId: gid,
-                paintIds: paintIds,
-                cutFrames: spriteCutFrame,
-              );
-            }
-          }
-        } else {
-          for (int shi = 0; shi < activeShapes.length; shi++) {
-            final _SvgaShape shape = activeShapes[shi];
-            final IrGeometry? g =
-                _convertSvgaShape(shape, bakeTransform: false);
-            if (g == null) continue;
-            final int gid = doc.geometries.length;
-            doc.geometries.add(g);
-            final List<int> paintIds = <int>[];
-            _appendSvgaPaintsWithLateAppearance(
-              shape,
-              shi,
-              shapesPerFrame,
-              doc,
-              paintIds,
-            );
-            final int childId = nodeId + 1 + extraChildNodes.length;
-            final IrNode childNode = IrNode(
-              id: childId,
-              kind: NodeKind.shape,
-              parentId: parentGroupId,
-              geometryIds: <int>[gid],
-              paintIds: paintIds,
-              transform: !isIdentityMatrix(shape.transform)
-                  ? IrTransform(
-                      affineMatrix: List<double>.of(shape.transform!),
-                    )
-                  : IrTransform(),
-            );
-            extraChildNodes.add(childNode);
-            _attachPerFrameShapeTracks(
-              doc: doc,
-              anim: anim,
-              targetNode: childNode,
-              isSpriteRoot: false,
-              bakedShapeTransform: false,
-              shi: shi,
-              base: shape,
-              perFrameShapes: shapesPerFrame,
-              geomId: gid,
-              paintIds: paintIds,
-              cutFrames: spriteCutFrame,
-            );
-          }
-        }
-      }
-
-      if (hasBitmap && !isHybrid && !clipVaries) {
-        node = IrNode(
-          id: nodeId,
-          kind: NodeKind.image,
-          name: sprite.imageKey,
-          imageId: imgId,
-          imageWidth: layoutW,
-          imageHeight: layoutH,
-        );
-        applyLayoutOnRootTransform = bitmapLayoutNeedsTransform;
-      } else if (hasBitmap && !isHybrid && clipVaries) {
-        // Animated per-frame clipPath on an image sprite: parent group holds
-        // frame transform + opacity; each unique clipPath gets a masked child
-        // toggled via an AnimatedProperty.visible hold track.
-        node = IrNode(
-          id: nodeId,
-          kind: NodeKind.group,
-          name: sprite.imageKey,
-        );
-        applyLayoutOnRootTransform = bitmapLayoutNeedsTransform;
-        final List<String> clipVariants = uniqueVisibleClips.toList();
-        for (final String clipD in clipVariants) {
-          final int childId = nodeId + 1 + extraChildNodes.length;
-          final List<IrMask> masks = <IrMask>[];
-          if (clipD.isNotEmpty) {
-            final (List<int> cv, List<double> cc) = parseSvgPathData(clipD);
-            if (cv.isNotEmpty) {
-              final int cgid = doc.geometries.length;
-              doc.geometries.add(
-                IrGeometry(
-                  kind: GeometryKind.staticPath,
-                  verbs: cv,
-                  coordinates: cc,
-                ),
-              );
-              masks.add(IrMask(geometryId: cgid, mode: MaskMode.intersect));
-            }
-          }
-          final bool firstVisible =
-              sprite.frames.first.alpha > 1e-4 && frameClips.first == clipD;
-          extraChildNodes.add(
-            IrNode(
-              id: childId,
-              kind: NodeKind.image,
-              name: sprite.imageKey,
-              parentId: nodeId,
-              imageId: imgId,
-              imageWidth: layoutW,
-              imageHeight: layoutH,
-              masks: masks,
-              visible: firstVisible,
-            ),
-          );
-          final List<IrKeyframe> visKfs = <IrKeyframe>[];
-          bool? prevVis;
-          for (int fi = 0; fi < sprite.frames.length; fi++) {
-            final bool vis =
-                sprite.frames[fi].alpha > 1e-4 && frameClips[fi] == clipD;
-            if (prevVis == null || vis != prevVis) {
-              visKfs.add(
-                IrKeyframe(
-                  frame: fi.toDouble(),
-                  valueType: KeyframeValueType.boolVal,
-                  interpolation: InterpolationMode.hold,
-                  boolValue: vis,
-                ),
-              );
-              prevVis = vis;
-            }
-          }
-          if (visKfs.length > 1) {
-            anim.tracks.add(
-              IrTrack(
-                targetKind: TrackTargetKind.node,
-                targetId: childId,
-                property: AnimatedProperty.visible,
-                valueType: KeyframeValueType.boolVal,
-                keyframes: visKfs,
-              ),
-            );
-          }
-        }
-      } else if (isHybrid || clipVaries) {
-        // Hybrid bitmap+shape sprite OR vector shape sprite with varying clipPath:
-        // emit a group root and per-clipPath variant groups (or direct children).
-        node = IrNode(
-          id: nodeId,
-          kind: NodeKind.group,
-          name: sprite.imageKey.isNotEmpty ? sprite.imageKey : 'sprite_$si',
-        );
-        final List<String> clipVariants =
-            clipVaries ? uniqueVisibleClips.toList() : const <String>[''];
-        for (final String clipD in clipVariants) {
-          int containerId = nodeId;
-          if (clipVaries) {
-            final int clipGrpId = nodeId + 1 + extraChildNodes.length;
-            final List<IrMask> masks = <IrMask>[];
-            if (clipD.isNotEmpty) {
-              final (List<int> cv, List<double> cc) = parseSvgPathData(clipD);
-              if (cv.isNotEmpty) {
-                final int cgid = doc.geometries.length;
-                doc.geometries.add(
-                  IrGeometry(
-                    kind: GeometryKind.staticPath,
-                    verbs: cv,
-                    coordinates: cc,
-                  ),
-                );
-                masks.add(IrMask(geometryId: cgid, mode: MaskMode.intersect));
-              }
-            }
-            final bool firstVis =
-                sprite.frames.first.alpha > 1e-4 && frameClips.first == clipD;
-            extraChildNodes.add(
-              IrNode(
-                id: clipGrpId,
-                kind: NodeKind.group,
-                parentId: nodeId,
-                masks: masks,
-                visible: firstVis,
-              ),
-            );
-            final List<IrKeyframe> visKfs = <IrKeyframe>[];
-            bool? prevVis;
-            for (int fi = 0; fi < sprite.frames.length; fi++) {
-              final bool vis =
-                  sprite.frames[fi].alpha > 1e-4 && frameClips[fi] == clipD;
-              if (prevVis == null || vis != prevVis) {
-                visKfs.add(
-                  IrKeyframe(
-                    frame: fi.toDouble(),
-                    valueType: KeyframeValueType.boolVal,
-                    interpolation: InterpolationMode.hold,
-                    boolValue: vis,
-                  ),
-                );
-                prevVis = vis;
-              }
-            }
-            if (visKfs.length > 1) {
-              anim.tracks.add(
-                IrTrack(
-                  targetKind: TrackTargetKind.node,
-                  targetId: clipGrpId,
-                  property: AnimatedProperty.visible,
-                  valueType: KeyframeValueType.boolVal,
-                  keyframes: visKfs,
-                ),
-              );
-            }
-            containerId = clipGrpId;
-          }
-
-          if (hasBitmap) {
-            final int imgChildId = nodeId + 1 + extraChildNodes.length;
-            final IrNode imgChild = IrNode(
-              id: imgChildId,
-              kind: NodeKind.image,
-              name: sprite.imageKey,
-              parentId: containerId,
-              imageId: imgId,
-              imageWidth: layoutW,
-              imageHeight: layoutH,
-              transform: bitmapLayoutNeedsTransform
-                  ? IrTransform(
-                      affineMatrix: List<double>.of(bitmapLayoutMats.first),
-                    )
-                  : IrTransform(),
-            );
-            extraChildNodes.add(imgChild);
-            if (bitmapLayoutNeedsTransform && bitmapLayoutMats.length > 1) {
-              final List<IrKeyframe> layoutKfs = <IrKeyframe>[
-                for (int fi = 0; fi < bitmapLayoutMats.length; fi++)
-                  IrKeyframe(
-                    frame: fi.toDouble(),
-                    valueType: KeyframeValueType.floatList,
-                    interpolation: spriteCutFrame[fi]
-                        ? InterpolationMode.hold
-                        : InterpolationMode.linear,
-                    floatListValue: List<double>.of(bitmapLayoutMats[fi]),
-                  ),
-              ];
-              anim.tracks.add(
-                IrTrack(
-                  targetKind: TrackTargetKind.node,
-                  targetId: imgChildId,
-                  property: AnimatedProperty.affineMatrix,
-                  valueType: KeyframeValueType.floatList,
-                  keyframes: layoutKfs,
-                ),
-              );
-            }
-          }
-          emitShapeChildrenUnder(containerId, perFrameShapes);
-        }
-      } else {
-        // Pure vector shape sprite without varying clipPath
-        final List<String> frameSigs = List<String>.generate(
-          perFrameShapes.length,
-          (int fi) => _shapesTopologySignature(perFrameShapes[fi]),
-        );
-        final String baseSig = _shapesTopologySignature(activeShapes);
-        bool topologyVaries = false;
-        for (int fi = 0; fi < frameSigs.length; fi++) {
-          if (perFrameShapes[fi].isNotEmpty && frameSigs[fi] != baseSig) {
-            topologyVaries = true;
-            break;
-          }
-        }
-
-        bool anyShapeTransformOrPosVaries = false;
-        bool shapeCountVaries = false;
-        for (int shi = 0; shi < activeShapes.length; shi++) {
-          final _SvgaShape baseSh = activeShapes[shi];
-          final List<double> bTf =
-              baseSh.transform ?? const <double>[1, 0, 0, 1, 0, 0];
-          final double bx = baseSh.type == 2 ? baseSh.ellipseX : baseSh.rectX;
-          final double by = baseSh.type == 2 ? baseSh.ellipseY : baseSh.rectY;
-          for (final List<_SvgaShape> fShapes in perFrameShapes) {
-            if (fShapes.isNotEmpty && fShapes.length != activeShapes.length) {
-              shapeCountVaries = true;
-            }
-            if (shi < fShapes.length) {
-              final _SvgaShape fs = fShapes[shi];
-              final double fx = fs.type == 2 ? fs.ellipseX : fs.rectX;
-              final double fy = fs.type == 2 ? fs.ellipseY : fs.rectY;
-              if ((fx - bx).abs() > 1e-4 || (fy - by).abs() > 1e-4) {
-                anyShapeTransformOrPosVaries = true;
-              }
-              final List<double> fTf =
-                  fs.transform ?? const <double>[1, 0, 0, 1, 0, 0];
-              for (int k = 0; k < 6; k++) {
-                if ((fTf[k] - bTf[k]).abs() > 1e-4) {
-                  anyShapeTransformOrPosVaries = true;
-                  break;
-                }
-              }
-            }
-          }
-        }
-
-        final bool useChildShapeNodes = topologyVaries ||
-            shapeCountVaries ||
-            activeShapes.length > 1 ||
-            anyShapeTransformOrPosVaries;
-
-        if (!useChildShapeNodes) {
-          final _SvgaShape shape = activeShapes.first;
-          final IrGeometry? g = _convertSvgaShape(shape, bakeTransform: true);
-          final List<int> geomIds = <int>[];
-          final List<int> paintIds = <int>[];
-          if (g != null) {
-            geomIds.add(doc.geometries.length);
-            doc.geometries.add(g);
-          }
-          _appendSvgaPaintsWithLateAppearance(
-            shape,
-            0,
-            perFrameShapes,
-            doc,
-            paintIds,
-          );
-          node = IrNode(
-            id: nodeId,
-            kind: NodeKind.shape,
-            name: sprite.imageKey.isNotEmpty ? sprite.imageKey : 'sprite_$si',
-            geometryIds: geomIds,
-            paintIds: paintIds,
-          );
-          _attachPerFrameShapeTracks(
-            doc: doc,
-            anim: anim,
-            targetNode: node,
-            isSpriteRoot: true,
-            bakedShapeTransform: true,
-            shi: 0,
-            base: shape,
-            perFrameShapes: perFrameShapes,
-            geomId: geomIds.isNotEmpty ? geomIds.first : null,
-            paintIds: paintIds,
-            cutFrames: spriteCutFrame,
-          );
-        } else {
-          node = IrNode(
-            id: nodeId,
-            kind: NodeKind.group,
-            name: sprite.imageKey.isNotEmpty ? sprite.imageKey : 'sprite_$si',
-          );
-          emitShapeChildrenUnder(nodeId, perFrameShapes);
-        }
-      }
-
-      // Sanitize per-frame transforms on hidden (alpha == 0) frames: SVGA
-      // exporters omit `transform` on invisible frames, leaving `[1,0,0,1,0,0]`
-      // (top-left corner at 100% scale). Replace hidden frames' dummy identity
-      // transforms with the nearest visible frame's transform, and emit HOLD
-      // keyframes across per-sprite visibility cuts & large discontinuous
-      // teleports so sprites never fly in from or out to `(0, 0)`!
-      final int nFrames = sprite.frames.length;
-      final List<List<double>> cleanTransforms = List<List<double>>.generate(
-        nFrames,
-        (int i) => applyLayoutOnRootTransform
-            ? mul2x3(sprite.frames[i].transform, bitmapLayoutMats[i])
-            : List<double>.of(sprite.frames[i].transform),
+      final (
+        :int parentId,
+        :bool attachedToGroup,
+        :({String? key, int id}) nextGroup,
+      ) = _resolveSpriteMatteGroup(
+        movie.sprites,
+        si,
+        (
+          comp: comp,
+          pendingMattes: pendingMattes,
+          activeGroup: activeMatteGroup,
+        ),
       );
-      int firstVisible = -1;
-      for (int fi = 0; fi < nFrames; fi++) {
-        if (sprite.frames[fi].alpha > 1e-4) {
-          firstVisible = fi;
-          break;
-        }
-      }
-      if (firstVisible >= 0) {
-        for (int fi = 0; fi < firstVisible; fi++) {
-          cleanTransforms[fi] = List<double>.of(cleanTransforms[firstVisible]);
-        }
-        List<double> lastVisTf = cleanTransforms[firstVisible];
-        for (int fi = firstVisible + 1; fi < nFrames; fi++) {
-          if (sprite.frames[fi].alpha > 1e-4) {
-            lastVisTf = cleanTransforms[fi];
-          } else {
-            cleanTransforms[fi] = List<double>.of(lastVisTf);
-          }
-        }
-      }
+      activeMatteGroup = nextGroup;
 
-      // Apply first frame static defaults + static clipPath (when non-varying)
-      final _SvgaFrame firstFrame = sprite.frames.first;
-      node.opacity = firstFrame.alpha;
-      node.transform =
-          IrTransform(affineMatrix: List<double>.of(cleanTransforms.first));
-      if (hasAnyClip && !clipVaries) {
-        final String clipD =
-            frameClips.firstWhere((String c) => c.isNotEmpty, orElse: () => '');
-        if (clipD.isNotEmpty) {
-          final (List<int> verbs, List<double> coords) =
-              parseSvgPathData(clipD);
-          if (verbs.isNotEmpty) {
-            final int clipGeomId = doc.geometries.length;
-            doc.geometries.add(
-              IrGeometry(
-                kind: GeometryKind.staticPath,
-                verbs: verbs,
-                coordinates: coords,
-              ),
-            );
-            node.masks.add(
-              IrMask(geometryId: clipGeomId, mode: MaskMode.intersect),
-            );
-          }
-        }
-      }
+      final List<bool> spriteCutFrame = _computeSpriteCutFrames(
+        sprite,
+        perFrame,
+        (
+          movieFrames: movieFrames,
+          globalCut: globalCutFrame,
+          threshX: teleportThreshX,
+          threshY: teleportThreshY,
+        ),
+      );
 
-      if (sprite.imageKey.isNotEmpty) {
-        spriteNodeByKey[sprite.imageKey] = nodeId;
-      }
-      if (spriteParentId >= 0) {
-        node.parentId = spriteParentId;
-      }
-      if (sprite.matteKey.isNotEmpty && !matteAttachedToGroup) {
-        pendingMattes.add((node, sprite.matteKey));
-      }
-      comp.nodes.add(node);
-      comp.nodes.addAll(extraChildNodes);
-
-      // Build opacity and affineMatrix keyframe tracks across frames.
-      final List<IrKeyframe> alphaKfs = <IrKeyframe>[];
-      final List<IrKeyframe> matrixKfs = <IrKeyframe>[];
-      for (int fi = 0; fi < nFrames; fi++) {
-        final _SvgaFrame fr = sprite.frames[fi];
-        final bool visCur = fr.alpha > 1e-4;
-        final bool isCut = !visCur || (fi < movieFrames && spriteCutFrame[fi]);
-
-        alphaKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.scalar,
-            interpolation:
-                isCut ? InterpolationMode.hold : InterpolationMode.linear,
-            scalarValue: fr.alpha,
-          ),
-        );
-        matrixKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.floatList,
-            interpolation:
-                isCut ? InterpolationMode.hold : InterpolationMode.linear,
-            floatListValue: List<double>.of(cleanTransforms[fi]),
-          ),
-        );
-      }
-
-      if (alphaKfs.length > 1) {
-        anim.tracks.add(
-          IrTrack(
-            targetKind: TrackTargetKind.node,
-            targetId: nodeId,
-            property: AnimatedProperty.opacity,
-            valueType: KeyframeValueType.scalar,
-            keyframes: alphaKfs,
-          ),
-        );
-      }
-      if (matrixKfs.length > 1) {
-        anim.tracks.add(
-          IrTrack(
-            targetKind: TrackTargetKind.node,
-            targetId: nodeId,
-            property: AnimatedProperty.affineMatrix,
-            valueType: KeyframeValueType.floatList,
-            keyframes: matrixKfs,
-          ),
-        );
-      }
+      final _SpriteCompileInput input = _SpriteCompileInput(
+        spriteIndex: si,
+        sprite: sprite,
+        imgId: imgId,
+        hasBitmap: imgId != null || activeShapes.isEmpty,
+        perFrameShapes: perFrame,
+        activeShapes: activeShapes,
+        spriteCutFrame: spriteCutFrame,
+        movieFrames: movieFrames,
+        width: width,
+        height: height,
+        spriteParentId: parentId,
+        matteAttachedToGroup: attachedToGroup,
+      );
+      _compileSprite(
+        input,
+        (doc: doc, comp: comp, anim: anim),
+        (spriteNodeByKey: spriteNodeByKey, pendingMattes: pendingMattes),
+      );
     }
 
     // Wire SVGA matte links
@@ -951,6 +158,416 @@ final class SvgaFrontend {
     }
 
     return doc;
+  }
+
+  void _compileSprite(
+    _SpriteCompileInput input,
+    ({IrDocument doc, IrComposition comp, IrAnimation anim}) ir,
+    ({
+      Map<String, int> spriteNodeByKey,
+      List<(IrNode, String)> pendingMattes,
+    }) links,
+  ) {
+    final _SvgaSprite sprite = input.sprite;
+    final (double layoutW, double layoutH) =
+        _firstPositiveLayoutBounds(sprite, input.width, input.height);
+    final (:List<List<double>> mats, :bool needsTransform) =
+        _computeBitmapLayoutMats(sprite, layoutW, layoutH);
+
+    final List<String> frameClips = <String>[
+      for (final _SvgaFrame fr in sprite.frames) fr.clipPath,
+    ];
+    final Set<String> uniqueVisibleClips = <String>{
+      for (int fi = 0; fi < sprite.frames.length; fi++)
+        if (sprite.frames[fi].alpha > 1e-4) frameClips[fi],
+    };
+    final bool hasAnyClip = frameClips.any((String c) => c.isNotEmpty);
+    final bool clipVaries = hasAnyClip && uniqueVisibleClips.length > 1;
+    final bool isHybrid = input.hasBitmap && input.activeShapes.isNotEmpty;
+
+    final int nodeId = ir.comp.nodes.length;
+    final List<IrNode> extraChildNodes = <IrNode>[];
+    final _SpriteBuildContext buildCtx = _SpriteBuildContext(
+      input: input,
+      doc: ir.doc,
+      anim: ir.anim,
+      nodeId: nodeId,
+      extraChildNodes: extraChildNodes,
+      layoutW: layoutW,
+      layoutH: layoutH,
+      bitmapLayoutMats: mats,
+      bitmapLayoutNeedsTransform: needsTransform,
+      frameClips: frameClips,
+      uniqueVisibleClips: uniqueVisibleClips,
+      clipVaries: clipVaries,
+    );
+
+    final (IrNode node, bool applyLayoutOnRootTransform) =
+        _buildSpriteNode(buildCtx, isHybrid: isHybrid);
+
+    final List<List<double>> cleanTransforms = _sanitizeSpriteTransforms(
+      sprite,
+      mats,
+      applyLayoutOnRootTransform: applyLayoutOnRootTransform,
+    );
+
+    final _SvgaFrame firstFrame = sprite.frames.first;
+    node.opacity = firstFrame.alpha;
+    node.transform =
+        IrTransform(affineMatrix: List<double>.of(cleanTransforms.first));
+    if (hasAnyClip && !clipVaries) {
+      final String clipD =
+          frameClips.firstWhere((String c) => c.isNotEmpty, orElse: () => '');
+      final IrMask? mask = _addClipMask(ir.doc, clipD);
+      if (mask != null) node.masks.add(mask);
+    }
+
+    if (sprite.imageKey.isNotEmpty) {
+      links.spriteNodeByKey[sprite.imageKey] = nodeId;
+    }
+    if (input.spriteParentId >= 0) {
+      node.parentId = input.spriteParentId;
+    }
+    if (sprite.matteKey.isNotEmpty && !input.matteAttachedToGroup) {
+      links.pendingMattes.add((node, sprite.matteKey));
+    }
+    ir.comp.nodes.add(node);
+    ir.comp.nodes.addAll(extraChildNodes);
+
+    _attachSpriteRootTracks(
+      ir.anim,
+      nodeId,
+      (
+        sprite: sprite,
+        cleanTransforms: cleanTransforms,
+        spriteCutFrame: input.spriteCutFrame,
+        movieFrames: input.movieFrames,
+      ),
+    );
+  }
+
+  (IrNode, bool) _buildSpriteNode(
+    _SpriteBuildContext ctx, {
+    required bool isHybrid,
+  }) {
+    final _SvgaSprite sprite = ctx.input.sprite;
+    if (ctx.input.hasBitmap && !isHybrid && !ctx.clipVaries) {
+      return (
+        IrNode(
+          id: ctx.nodeId,
+          kind: NodeKind.image,
+          name: sprite.imageKey,
+          imageId: ctx.input.imgId,
+          imageWidth: ctx.layoutW,
+          imageHeight: ctx.layoutH,
+        ),
+        ctx.bitmapLayoutNeedsTransform,
+      );
+    }
+    if (ctx.input.hasBitmap && !isHybrid) {
+      return (
+        _buildVaryingClipImageSprite(ctx),
+        ctx.bitmapLayoutNeedsTransform
+      );
+    }
+    if (isHybrid || ctx.clipVaries) {
+      return (_buildHybridOrClippedSprite(ctx), false);
+    }
+    return (_buildPureVectorSprite(ctx), false);
+  }
+
+  ({int childId, List<IrMask> masks, List<bool> visFlags}) _prepareClipVariant(
+    _SpriteBuildContext ctx,
+    String clipD,
+  ) {
+    final _SvgaSprite sprite = ctx.input.sprite;
+    final int childId = ctx.nodeId + 1 + ctx.extraChildNodes.length;
+    final IrMask? mask = _addClipMask(ctx.doc, clipD);
+    final List<bool> visFlags = <bool>[
+      for (int fi = 0; fi < sprite.frames.length; fi++)
+        sprite.frames[fi].alpha > 1e-4 && ctx.frameClips[fi] == clipD,
+    ];
+    return (
+      childId: childId,
+      masks: mask != null ? <IrMask>[mask] : <IrMask>[],
+      visFlags: visFlags,
+    );
+  }
+
+  IrNode _buildVaryingClipImageSprite(_SpriteBuildContext ctx) {
+    final _SvgaSprite sprite = ctx.input.sprite;
+    final IrNode node = IrNode(
+      id: ctx.nodeId,
+      kind: NodeKind.group,
+      name: sprite.imageKey,
+    );
+    for (final String clipD in ctx.uniqueVisibleClips) {
+      final (:int childId, :List<IrMask> masks, :List<bool> visFlags) =
+          _prepareClipVariant(ctx, clipD);
+      ctx.extraChildNodes.add(
+        IrNode(
+          id: childId,
+          kind: NodeKind.image,
+          name: sprite.imageKey,
+          parentId: ctx.nodeId,
+          imageId: ctx.input.imgId,
+          imageWidth: ctx.layoutW,
+          imageHeight: ctx.layoutH,
+          masks: masks,
+          visible: visFlags.first,
+        ),
+      );
+      _appendVisibilityTrack(ctx.anim, childId, visFlags);
+    }
+    return node;
+  }
+
+  IrNode _buildHybridOrClippedSprite(_SpriteBuildContext ctx) {
+    final _SvgaSprite sprite = ctx.input.sprite;
+    final IrNode node = IrNode(
+      id: ctx.nodeId,
+      kind: NodeKind.group,
+      name: sprite.imageKey.isNotEmpty
+          ? sprite.imageKey
+          : 'sprite_${ctx.input.spriteIndex}',
+    );
+    final List<String> clipVariants =
+        ctx.clipVaries ? ctx.uniqueVisibleClips.toList() : const <String>[''];
+    for (final String clipD in clipVariants) {
+      int containerId = ctx.nodeId;
+      if (ctx.clipVaries) {
+        containerId = _emitClipVariantGroup(ctx, clipD);
+      }
+      if (ctx.input.hasBitmap) {
+        _emitHybridBitmapChild(ctx, containerId);
+      }
+      _emitShapeChildrenUnder(ctx, containerId, ctx.input.perFrameShapes);
+    }
+    return node;
+  }
+
+  int _emitClipVariantGroup(_SpriteBuildContext ctx, String clipD) {
+    final (
+      childId: int clipGrpId,
+      :List<IrMask> masks,
+      :List<bool> visFlags,
+    ) = _prepareClipVariant(ctx, clipD);
+    ctx.extraChildNodes.add(
+      IrNode(
+        id: clipGrpId,
+        kind: NodeKind.group,
+        parentId: ctx.nodeId,
+        masks: masks,
+        visible: visFlags.first,
+      ),
+    );
+    _appendVisibilityTrack(ctx.anim, clipGrpId, visFlags);
+    return clipGrpId;
+  }
+
+  void _emitHybridBitmapChild(_SpriteBuildContext ctx, int containerId) {
+    final int imgChildId = ctx.nodeId + 1 + ctx.extraChildNodes.length;
+    ctx.extraChildNodes.add(
+      IrNode(
+        id: imgChildId,
+        kind: NodeKind.image,
+        name: ctx.input.sprite.imageKey,
+        parentId: containerId,
+        imageId: ctx.input.imgId,
+        imageWidth: ctx.layoutW,
+        imageHeight: ctx.layoutH,
+        transform: ctx.bitmapLayoutNeedsTransform
+            ? IrTransform(
+                affineMatrix: List<double>.of(ctx.bitmapLayoutMats.first),
+              )
+            : IrTransform(),
+      ),
+    );
+    if (ctx.bitmapLayoutNeedsTransform && ctx.bitmapLayoutMats.length > 1) {
+      _addFloatListTrack(
+        ctx.anim,
+        (
+          kind: TrackTargetKind.node,
+          targetId: imgChildId,
+          prop: AnimatedProperty.affineMatrix,
+        ),
+        <List<double>>[
+          for (final List<double> m in ctx.bitmapLayoutMats) List<double>.of(m),
+        ],
+        ctx.input.spriteCutFrame,
+      );
+    }
+  }
+
+  IrNode _buildPureVectorSprite(_SpriteBuildContext ctx) {
+    final _SvgaSprite sprite = ctx.input.sprite;
+    final List<_SvgaShape> activeShapes = ctx.input.activeShapes;
+    final List<List<_SvgaShape>> perFrameShapes = ctx.input.perFrameShapes;
+    final bool topologyVaries =
+        _computeShapeTopology(perFrameShapes, activeShapes).varies;
+    final bool useChildShapeNodes = topologyVaries ||
+        activeShapes.length > 1 ||
+        _anyShapeCountOrTransformVaries(activeShapes, perFrameShapes);
+
+    final String nodeName = sprite.imageKey.isNotEmpty
+        ? sprite.imageKey
+        : 'sprite_${ctx.input.spriteIndex}';
+
+    if (useChildShapeNodes) {
+      final IrNode node = IrNode(
+        id: ctx.nodeId,
+        kind: NodeKind.group,
+        name: nodeName,
+      );
+      _emitShapeChildrenUnder(ctx, ctx.nodeId, perFrameShapes);
+      return node;
+    }
+
+    final _SvgaShape shape = activeShapes.first;
+    final IrGeometry? g = _convertSvgaShape(shape, bakeTransform: true);
+    final List<int> geomIds = <int>[];
+    final List<int> paintIds = <int>[];
+    if (g != null) {
+      geomIds.add(ctx.doc.geometries.length);
+      ctx.doc.geometries.add(g);
+    }
+    _appendSvgaPaintsWithLateAppearance(
+      shape,
+      0,
+      perFrameShapes,
+      ctx.doc,
+      paintIds,
+    );
+    final IrNode node = IrNode(
+      id: ctx.nodeId,
+      kind: NodeKind.shape,
+      name: nodeName,
+      geometryIds: geomIds,
+      paintIds: paintIds,
+    );
+    _attachPerFrameShapeTracks(
+      doc: ctx.doc,
+      anim: ctx.anim,
+      targetNode: node,
+      isSpriteRoot: true,
+      bakedShapeTransform: true,
+      shi: 0,
+      base: shape,
+      perFrameShapes: perFrameShapes,
+      geomId: geomIds.isNotEmpty ? geomIds.first : null,
+      paintIds: paintIds,
+      cutFrames: ctx.input.spriteCutFrame,
+    );
+    return node;
+  }
+
+  void _emitShapeChildList(
+    _SpriteBuildContext ctx,
+    int parentId,
+    List<_SvgaShape> baseShapes,
+    List<List<_SvgaShape>> shapesPerFrame,
+  ) {
+    for (int shi = 0; shi < baseShapes.length; shi++) {
+      final _SvgaShape shape = baseShapes[shi];
+      final IrGeometry? g = _convertSvgaShape(shape, bakeTransform: false);
+      if (g == null) continue;
+      final int gid = ctx.doc.geometries.length;
+      ctx.doc.geometries.add(g);
+      final List<int> paintIds = <int>[];
+      _appendSvgaPaintsWithLateAppearance(
+        shape,
+        shi,
+        shapesPerFrame,
+        ctx.doc,
+        paintIds,
+      );
+      final int childId = ctx.nodeId + 1 + ctx.extraChildNodes.length;
+      final List<double>? tf = shape.transform;
+      final bool hasTransform = tf != null &&
+          tf.length >= 6 &&
+          ((tf[0] - 1.0).abs() >= 1e-5 ||
+              tf[1].abs() >= 1e-5 ||
+              tf[2].abs() >= 1e-5 ||
+              (tf[3] - 1.0).abs() >= 1e-5 ||
+              tf[4].abs() >= 1e-5 ||
+              tf[5].abs() >= 1e-5);
+      final IrNode childNode = IrNode(
+        id: childId,
+        kind: NodeKind.shape,
+        parentId: parentId,
+        geometryIds: <int>[gid],
+        paintIds: paintIds,
+        transform: hasTransform
+            ? IrTransform(affineMatrix: List<double>.of(tf))
+            : IrTransform(),
+      );
+      ctx.extraChildNodes.add(childNode);
+      _attachPerFrameShapeTracks(
+        doc: ctx.doc,
+        anim: ctx.anim,
+        targetNode: childNode,
+        isSpriteRoot: false,
+        bakedShapeTransform: false,
+        shi: shi,
+        base: shape,
+        perFrameShapes: shapesPerFrame,
+        geomId: gid,
+        paintIds: paintIds,
+        cutFrames: ctx.input.spriteCutFrame,
+      );
+    }
+  }
+
+  void _emitShapeChildrenUnder(
+    _SpriteBuildContext ctx,
+    int parentGroupId,
+    List<List<_SvgaShape>> shapesPerFrame,
+  ) {
+    final (:List<String> frameSigs, :bool varies) =
+        _computeShapeTopology(shapesPerFrame, ctx.input.activeShapes);
+    if (!varies) {
+      _emitShapeChildList(
+        ctx,
+        parentGroupId,
+        ctx.input.activeShapes,
+        shapesPerFrame,
+      );
+      return;
+    }
+
+    final Map<String, List<int>> framesBySig = <String, List<int>>{};
+    for (int fi = 0; fi < shapesPerFrame.length; fi++) {
+      if (shapesPerFrame[fi].isEmpty) continue;
+      framesBySig.putIfAbsent(frameSigs[fi], () => <int>[]).add(fi);
+    }
+
+    for (final MapEntry<String, List<int>> entry in framesBySig.entries) {
+      final String sig = entry.key;
+      final List<_SvgaShape> bucketShapes = shapesPerFrame[entry.value.first];
+      final int bucketGroupId = ctx.nodeId + 1 + ctx.extraChildNodes.length;
+      final List<bool> visFlags = <bool>[
+        for (int fi = 0; fi < shapesPerFrame.length; fi++)
+          shapesPerFrame[fi].isNotEmpty && frameSigs[fi] == sig,
+      ];
+      ctx.extraChildNodes.add(
+        IrNode(
+          id: bucketGroupId,
+          kind: NodeKind.group,
+          parentId: parentGroupId,
+          visible: visFlags.first,
+        ),
+      );
+      _appendVisibilityTrack(ctx.anim, bucketGroupId, visFlags);
+
+      final List<List<_SvgaShape>> bucketPerFrame =
+          List<List<_SvgaShape>>.filled(shapesPerFrame.length, bucketShapes);
+      List<_SvgaShape> lastActive = bucketShapes;
+      for (int fi = 0; fi < shapesPerFrame.length; fi++) {
+        if (visFlags[fi]) lastActive = shapesPerFrame[fi];
+        bucketPerFrame[fi] = lastActive;
+      }
+      _emitShapeChildList(ctx, bucketGroupId, bucketShapes, bucketPerFrame);
+    }
   }
 
   static String _shapesTopologySignature(List<_SvgaShape> shapes) {
@@ -992,388 +609,45 @@ final class SvgaFrontend {
       if (doc.paints[pid].style == CodecPaintStyle.stroke) strokePid ??= pid;
     }
 
-    double shapeX(_SvgaShape s) => s.type == 2 ? s.ellipseX : s.rectX;
-    double shapeY(_SvgaShape s) => s.type == 2 ? s.ellipseY : s.rectY;
+    final _ShapeChangeFlags changes =
+        _detectShapeChanges(base, shi, perFrameShapes);
+    final List<_SvgaShape> frames = perFrameShapes
+        .map(
+          (List<_SvgaShape> fShapes) =>
+              shi < fShapes.length ? fShapes[shi] : base,
+        )
+        .toList();
+    final ({List<_SvgaShape> frames, List<bool>? cutFrames}) data =
+        (frames: frames, cutFrames: cutFrames);
 
-    bool posChanges = false;
-    bool sizeXChanges = false;
-    bool sizeYChanges = false;
-    bool cornerRadiusChanges = false;
-    bool dashOffsetChanges = false;
-    bool dashArrayChanges = false;
-    bool fillChanges = false;
-    bool strokeChanges = false;
-    bool strokeWidthChanges = false;
-    bool pathChanges = false;
-    bool tfChanges = false;
-    final List<double> baseTf =
-        base.transform ?? const <double>[1, 0, 0, 1, 0, 0];
-
-    InterpolationMode interpFor(int fi) =>
-        (cutFrames != null && fi < cutFrames.length && cutFrames[fi])
-            ? InterpolationMode.hold
-            : InterpolationMode.linear;
-
-    for (final List<_SvgaShape> fShapes in perFrameShapes) {
-      if (shi >= fShapes.length) continue;
-      final _SvgaShape fs = fShapes[shi];
-      if ((shapeX(fs) - shapeX(base)).abs() > 1e-4 ||
-          (shapeY(fs) - shapeY(base)).abs() > 1e-4) {
-        posChanges = true;
-      }
-      if (base.type == 1 && fs.type == 1) {
-        if ((fs.rectW - base.rectW).abs() > 1e-4) sizeXChanges = true;
-        if ((fs.rectH - base.rectH).abs() > 1e-4) sizeYChanges = true;
-        if ((fs.cornerRadius - base.cornerRadius).abs() > 1e-4) {
-          cornerRadiusChanges = true;
-        }
-      } else if (base.type == 2 && fs.type == 2) {
-        if ((fs.ellipseRx - base.ellipseRx).abs() > 1e-4) sizeXChanges = true;
-        if ((fs.ellipseRy - base.ellipseRy).abs() > 1e-4) sizeYChanges = true;
-      }
-      if ((fs.lineDashOffset - base.lineDashOffset).abs() > 1e-4) {
-        dashOffsetChanges = true;
-      }
-      if ((fs.lineDashI - base.lineDashI).abs() > 1e-4 ||
-          (fs.lineDashII - base.lineDashII).abs() > 1e-4) {
-        dashArrayChanges = true;
-      }
-      if (fs.fillColor != base.fillColor) fillChanges = true;
-      if (fs.strokeColor != base.strokeColor) strokeChanges = true;
-      if ((fs.strokeWidth - base.strokeWidth).abs() > 1e-4) {
-        strokeWidthChanges = true;
-      }
-      if (base.type == 0 && fs.type == 0 && fs.pathD != base.pathD) {
-        pathChanges = true;
-      }
-      final List<double> fTf = fs.transform ?? const <double>[1, 0, 0, 1, 0, 0];
-      for (int k = 0; k < 6; k++) {
-        if ((fTf[k] - baseTf[k]).abs() > 1e-4) {
-          tfChanges = true;
-          break;
-        }
-      }
-    }
-
-    if (posChanges && !isSpriteRoot) {
-      final List<IrKeyframe> posKfs = <IrKeyframe>[];
-      for (int fi = 0; fi < perFrameShapes.length; fi++) {
-        final _SvgaShape fs =
-            shi < perFrameShapes[fi].length ? perFrameShapes[fi][shi] : base;
-        posKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.vec2,
-            interpolation: interpFor(fi),
-            vec2X: shapeX(fs) - shapeX(base),
-            vec2Y: shapeY(fs) - shapeY(base),
-          ),
-        );
-      }
-      anim.tracks.add(
-        IrTrack(
-          targetKind: TrackTargetKind.node,
-          targetId: targetNode.id,
-          property: AnimatedProperty.position,
-          valueType: KeyframeValueType.vec2,
-          keyframes: posKfs,
-        ),
+    if (!isSpriteRoot) {
+      _attachShapeNodeTracks(
+        anim,
+        (nodeId: targetNode.id, base: base, changes: changes),
+        data,
       );
     }
-
-    if (geomId != null && (base.type == 1 || base.type == 2)) {
-      final IrGeometry geom = doc.geometries[geomId];
-      if (geom.kind == GeometryKind.rect || geom.kind == GeometryKind.ellipse) {
-        if (sizeXChanges) {
-          anim.tracks.add(
-            IrTrack(
-              targetKind: TrackTargetKind.geometry,
-              targetId: geomId,
-              property: AnimatedProperty.sizeX,
-              valueType: KeyframeValueType.scalar,
-              keyframes: <IrKeyframe>[
-                for (int fi = 0; fi < perFrameShapes.length; fi++)
-                  IrKeyframe(
-                    frame: fi.toDouble(),
-                    valueType: KeyframeValueType.scalar,
-                    interpolation: interpFor(fi),
-                    scalarValue: base.type == 1
-                        ? (shi < perFrameShapes[fi].length
-                            ? perFrameShapes[fi][shi].rectW
-                            : base.rectW)
-                        : (shi < perFrameShapes[fi].length
-                            ? perFrameShapes[fi][shi].ellipseRx
-                            : base.ellipseRx),
-                  ),
-              ],
-            ),
-          );
-        }
-        if (sizeYChanges) {
-          anim.tracks.add(
-            IrTrack(
-              targetKind: TrackTargetKind.geometry,
-              targetId: geomId,
-              property: AnimatedProperty.sizeY,
-              valueType: KeyframeValueType.scalar,
-              keyframes: <IrKeyframe>[
-                for (int fi = 0; fi < perFrameShapes.length; fi++)
-                  IrKeyframe(
-                    frame: fi.toDouble(),
-                    valueType: KeyframeValueType.scalar,
-                    interpolation: interpFor(fi),
-                    scalarValue: base.type == 1
-                        ? (shi < perFrameShapes[fi].length
-                            ? perFrameShapes[fi][shi].rectH
-                            : base.rectH)
-                        : (shi < perFrameShapes[fi].length
-                            ? perFrameShapes[fi][shi].ellipseRy
-                            : base.ellipseRy),
-                  ),
-              ],
-            ),
-          );
-        }
-        if (cornerRadiusChanges && geom.kind == GeometryKind.rect) {
-          anim.tracks.add(
-            IrTrack(
-              targetKind: TrackTargetKind.geometry,
-              targetId: geomId,
-              property: AnimatedProperty.cornerRadius,
-              valueType: KeyframeValueType.scalar,
-              keyframes: <IrKeyframe>[
-                for (int fi = 0; fi < perFrameShapes.length; fi++)
-                  IrKeyframe(
-                    frame: fi.toDouble(),
-                    valueType: KeyframeValueType.scalar,
-                    interpolation: interpFor(fi),
-                    scalarValue: shi < perFrameShapes[fi].length
-                        ? perFrameShapes[fi][shi].cornerRadius
-                        : base.cornerRadius,
-                  ),
-              ],
-            ),
-          );
-        }
-      }
-    }
-
-    if (tfChanges && !isSpriteRoot) {
-      final List<IrKeyframe> tfKfs = <IrKeyframe>[];
-      for (int fi = 0; fi < perFrameShapes.length; fi++) {
-        final _SvgaShape fs =
-            shi < perFrameShapes[fi].length ? perFrameShapes[fi][shi] : base;
-        final List<double> m = fs.transform ?? const <double>[1, 0, 0, 1, 0, 0];
-        tfKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.floatList,
-            interpolation: interpFor(fi),
-            floatListValue: List<double>.of(m),
-          ),
-        );
-      }
-      anim.tracks.add(
-        IrTrack(
-          targetKind: TrackTargetKind.node,
-          targetId: targetNode.id,
-          property: AnimatedProperty.affineMatrix,
-          valueType: KeyframeValueType.floatList,
-          keyframes: tfKfs,
-        ),
+    if (geomId != null) {
+      _attachParametricGeomTracks(
+        anim,
+        doc.geometries[geomId],
+        (geomId: geomId, base: base, changes: changes),
+        data,
       );
-    }
-
-    if (pathChanges && geomId != null) {
-      final IrGeometry baseGeom = doc.geometries[geomId];
-      final int expectedVerbs = baseGeom.verbs.length;
-      final int expectedCoords = baseGeom.coordinates.length;
-      bool topologyMatches = true;
-      final List<List<double>> frameCoords = <List<double>>[];
-      for (int fi = 0; fi < perFrameShapes.length; fi++) {
-        final _SvgaShape fs =
-            shi < perFrameShapes[fi].length ? perFrameShapes[fi][shi] : base;
-        if (fs.pathD.isEmpty) {
-          frameCoords.add(baseGeom.coordinates);
-          continue;
-        }
-        final (List<int> v, List<double> c) = parseSvgPathData(fs.pathD);
-        if (v.length != expectedVerbs || c.length != expectedCoords) {
-          topologyMatches = false;
-          break;
-        }
-        for (int vi = 0; vi < expectedVerbs; vi++) {
-          if (v[vi] != baseGeom.verbs[vi]) {
-            topologyMatches = false;
-            break;
-          }
-        }
-        if (!topologyMatches) break;
-        if (bakedShapeTransform && fs.transform != null) {
-          final List<double> m = fs.transform!;
-          final Affine2D mat = Affine2D(m[0], m[1], m[2], m[3], m[4], m[5]);
-          if (!mat.isIdentity) {
-            mat.applyToCoordinates(c);
-          }
-        }
-        frameCoords.add(c);
-      }
-      if (topologyMatches && frameCoords.length == perFrameShapes.length) {
-        doc.geometries[geomId] = IrGeometry(
-          kind: GeometryKind.morphPath,
-          fillRule: baseGeom.fillRule,
-          verbs: baseGeom.verbs,
-          coordinates: baseGeom.coordinates,
-        );
-        final List<IrKeyframe> pathKfs = <IrKeyframe>[];
-        for (int fi = 0; fi < frameCoords.length; fi++) {
-          pathKfs.add(
-            IrKeyframe(
-              frame: fi.toDouble(),
-              valueType: KeyframeValueType.floatList,
-              interpolation: interpFor(fi),
-              floatListValue: frameCoords[fi],
-            ),
-          );
-        }
-        anim.tracks.add(
-          IrTrack(
-            targetKind: TrackTargetKind.geometry,
-            targetId: geomId,
-            property: AnimatedProperty.pathVertices,
-            valueType: KeyframeValueType.floatList,
-            keyframes: pathKfs,
-          ),
+      if (changes.path) {
+        _attachMorphPathTrack(
+          doc,
+          anim,
+          (geomId: geomId, bakedShapeTransform: bakedShapeTransform),
+          data,
         );
       }
     }
-
-    if (fillChanges && fillPid != null) {
-      final List<IrKeyframe> colKfs = <IrKeyframe>[];
-      for (int fi = 0; fi < perFrameShapes.length; fi++) {
-        final _SvgaShape fs =
-            shi < perFrameShapes[fi].length ? perFrameShapes[fi][shi] : base;
-        colKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.color,
-            interpolation: interpFor(fi),
-            colorValue: fs.fillColor ?? 0x00000000,
-          ),
-        );
-      }
-      anim.tracks.add(
-        IrTrack(
-          targetKind: TrackTargetKind.paint,
-          targetId: fillPid,
-          property: AnimatedProperty.color,
-          valueType: KeyframeValueType.color,
-          keyframes: colKfs,
-        ),
-      );
-    }
-
-    if (strokeChanges && strokePid != null) {
-      final List<IrKeyframe> colKfs = <IrKeyframe>[];
-      for (int fi = 0; fi < perFrameShapes.length; fi++) {
-        final _SvgaShape fs =
-            shi < perFrameShapes[fi].length ? perFrameShapes[fi][shi] : base;
-        colKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.color,
-            interpolation: interpFor(fi),
-            colorValue: fs.strokeColor ?? 0x00000000,
-          ),
-        );
-      }
-      anim.tracks.add(
-        IrTrack(
-          targetKind: TrackTargetKind.paint,
-          targetId: strokePid,
-          property: AnimatedProperty.color,
-          valueType: KeyframeValueType.color,
-          keyframes: colKfs,
-        ),
-      );
-    }
-
-    if (strokeWidthChanges && strokePid != null) {
-      final List<IrKeyframe> wKfs = <IrKeyframe>[];
-      for (int fi = 0; fi < perFrameShapes.length; fi++) {
-        final _SvgaShape fs =
-            shi < perFrameShapes[fi].length ? perFrameShapes[fi][shi] : base;
-        wKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.scalar,
-            interpolation: interpFor(fi),
-            scalarValue: fs.strokeWidth,
-          ),
-        );
-      }
-      anim.tracks.add(
-        IrTrack(
-          targetKind: TrackTargetKind.paint,
-          targetId: strokePid,
-          property: AnimatedProperty.strokeWidth,
-          valueType: KeyframeValueType.scalar,
-          keyframes: wKfs,
-        ),
-      );
-    }
-
-    if (dashOffsetChanges && strokePid != null) {
-      final List<IrKeyframe> dashKfs = <IrKeyframe>[];
-      for (int fi = 0; fi < perFrameShapes.length; fi++) {
-        final _SvgaShape fs =
-            shi < perFrameShapes[fi].length ? perFrameShapes[fi][shi] : base;
-        dashKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.scalar,
-            interpolation: interpFor(fi),
-            scalarValue: -fs.lineDashOffset,
-          ),
-        );
-      }
-      anim.tracks.add(
-        IrTrack(
-          targetKind: TrackTargetKind.paint,
-          targetId: strokePid,
-          property: AnimatedProperty.dashOffset,
-          valueType: KeyframeValueType.scalar,
-          keyframes: dashKfs,
-        ),
-      );
-    }
-
-    if (dashArrayChanges && strokePid != null) {
-      final List<IrKeyframe> dashArrKfs = <IrKeyframe>[];
-      for (int fi = 0; fi < perFrameShapes.length; fi++) {
-        final _SvgaShape fs =
-            shi < perFrameShapes[fi].length ? perFrameShapes[fi][shi] : base;
-        final List<double> arr = fs.lineDash;
-        dashArrKfs.add(
-          IrKeyframe(
-            frame: fi.toDouble(),
-            valueType: KeyframeValueType.floatList,
-            interpolation: interpFor(fi),
-            floatListValue:
-                arr.isEmpty ? const <double>[1e6, 0.0] : List<double>.of(arr),
-          ),
-        );
-      }
-      anim.tracks.add(
-        IrTrack(
-          targetKind: TrackTargetKind.paint,
-          targetId: strokePid,
-          property: AnimatedProperty.dashArray,
-          valueType: KeyframeValueType.floatList,
-          keyframes: dashArrKfs,
-        ),
-      );
-    }
+    _attachShapePaintTracks(
+      anim,
+      (fillPid: fillPid, strokePid: strokePid, changes: changes),
+      data,
+    );
   }
 
   Uint8List _maybeInflate(Uint8List bytes) {
@@ -1401,48 +675,33 @@ final class SvgaFrontend {
     IrDocument doc,
     List<int> paintIds,
   ) {
-    final int? initialFill = base.fillColor;
-    bool hasAnyFill = initialFill != null;
-    _SvgaShape? firstStrokeShape =
-        (base.strokeColor != null && base.strokeWidth > 0) ? base : null;
-    if (!hasAnyFill || firstStrokeShape == null) {
-      for (final List<_SvgaShape> fShapes in perFrameShapes) {
-        if (shi >= fShapes.length) continue;
-        final _SvgaShape fs = fShapes[shi];
-        if (!hasAnyFill && fs.fillColor != null) {
-          hasAnyFill = true;
-        }
-        if (firstStrokeShape == null &&
-            fs.strokeColor != null &&
-            fs.strokeWidth > 0) {
-          firstStrokeShape = fs;
-        }
-      }
-    }
+    final (:bool hasAnyFill, :_SvgaShape? firstStrokeShape) =
+        _scanLatePaintPresence(base, shi, perFrameShapes);
     if (hasAnyFill) {
       paintIds.add(doc.paints.length);
       doc.paints.add(
-        IrPaint(style: CodecPaintStyle.fill, color: initialFill ?? 0x00000000),
-      );
-    }
-    if (firstStrokeShape != null) {
-      final bool activeAtBase =
-          base.strokeColor != null && base.strokeWidth > 0;
-      final _SvgaShape styleSrc = activeAtBase ? base : firstStrokeShape;
-      paintIds.add(doc.paints.length);
-      doc.paints.add(
         IrPaint(
-          style: CodecPaintStyle.stroke,
-          color: base.strokeColor ?? 0x00000000,
-          strokeWidth: activeAtBase ? base.strokeWidth : 0.0,
-          strokeCap: styleSrc.lineCap,
-          strokeJoin: styleSrc.lineJoin,
-          miterLimit: styleSrc.miterLimit,
-          dashArray: styleSrc.lineDash.isEmpty ? null : styleSrc.lineDash,
-          dashOffset: -base.lineDashOffset,
+          style: CodecPaintStyle.fill,
+          color: base.fillColor ?? 0x00000000,
         ),
       );
     }
+    if (firstStrokeShape == null) return;
+    final bool activeAtBase = _hasActiveStroke(base);
+    final _SvgaShape styleSrc = activeAtBase ? base : firstStrokeShape;
+    paintIds.add(doc.paints.length);
+    doc.paints.add(
+      IrPaint(
+        style: CodecPaintStyle.stroke,
+        color: base.strokeColor ?? 0x00000000,
+        strokeWidth: activeAtBase ? base.strokeWidth : 0.0,
+        strokeCap: styleSrc.lineCap,
+        strokeJoin: styleSrc.lineJoin,
+        miterLimit: styleSrc.miterLimit,
+        dashArray: styleSrc.lineDash.isEmpty ? null : styleSrc.lineDash,
+        dashOffset: -base.lineDashOffset,
+      ),
+    );
   }
 
   IrGeometry? _convertSvgaShape(_SvgaShape s, {bool bakeTransform = true}) {
@@ -1541,191 +800,32 @@ final class SvgaFrontend {
   /// official `svga/SVGA-Format` 1.x specification into the shared [_SvgaMovie]
   /// AST.
   _SvgaMovie _parseSvga1xZip(Uint8List zipBytes) {
-    final Archive archive;
-    try {
-      archive = ZipDecoder().decodeBytes(zipBytes);
-    } catch (e) {
-      throw FormatException('Invalid SVGA 1.x ZIP archive: $e');
-    }
-    ArchiveFile? specFile;
-    final Map<String, Uint8List> filesByName = <String, Uint8List>{};
-    for (final ArchiveFile f in archive.files) {
-      if (!f.isFile) continue;
-      final String name = f.name.replaceAll('\\', '/');
-      final int slash = name.lastIndexOf('/');
-      final String base = slash >= 0 ? name.substring(slash + 1) : name;
-      if (base == 'movie.spec') {
-        specFile = f;
-      } else {
-        final Uint8List data = Uint8List.fromList(f.content as List<int>);
-        filesByName[name] = data;
-        filesByName.putIfAbsent(base, () => data);
-      }
-    }
-    if (specFile == null) {
-      throw const FormatException(
-        'SVGA 1.x ZIP archive is missing required movie.spec entry.',
-      );
-    }
-
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(utf8.decode(specFile.content as List<int>));
-    } catch (e) {
-      throw FormatException('Malformed SVGA 1.x movie.spec JSON: $e');
-    }
-    if (decoded is! Map<String, Object?>) {
-      throw const FormatException(
-          'SVGA 1.x movie.spec root must be a JSON object.');
-    }
-    final Map<String, Object?> root = decoded;
-
-    double jNum(Object? v, [double fallback = 0.0]) =>
-        v is num ? v.toDouble() : fallback;
-    int jInt(Object? v, [int fallback = 0]) => v is num ? v.round() : fallback;
-    int? jColor(Object? v) {
-      if (v is! List<Object?> || v.length < 3) return null;
-      final int r = (jNum(v[0]) * 255.0).round().clamp(0, 255);
-      final int g = (jNum(v[1]) * 255.0).round().clamp(0, 255);
-      final int b = (jNum(v[2]) * 255.0).round().clamp(0, 255);
-      final int a = (v.length >= 4 ? jNum(v[3], 1.0) * 255.0 : 255.0)
-          .round()
-          .clamp(0, 255);
-      return (a << 24) | (r << 16) | (g << 8) | b;
-    }
-
+    final (:Map<String, Object?> root, :Map<String, Uint8List> filesByName) =
+        _extractSvga1xArchive(zipBytes);
     final _SvgaMovie movie = _SvgaMovie()
       ..version = (root['ver'] ?? '1.0').toString();
 
     final Object? movieObj = root['movie'];
     if (movieObj is Map<String, Object?>) {
-      movie.fps = jInt(movieObj['fps'], 20);
-      movie.frames = jInt(movieObj['frames'], 0);
+      movie.fps = _jInt(movieObj['fps'], 20);
+      movie.frames = _jInt(movieObj['frames'], 0);
       final Object? vb = movieObj['viewBox'];
       if (vb is Map<String, Object?>) {
-        movie.viewBoxWidth = jNum(vb['width'], 500.0);
-        movie.viewBoxHeight = jNum(vb['height'], 500.0);
+        movie.viewBoxWidth = _jNum(vb['width'], 500.0);
+        movie.viewBoxHeight = _jNum(vb['height'], 500.0);
       }
     }
 
-    final Object? imagesObj = root['images'];
-    if (imagesObj is Map<String, Object?>) {
-      for (final MapEntry<String, Object?> e in imagesObj.entries) {
-        final String ref = e.value?.toString() ?? '';
-        if (ref.isEmpty) continue;
-        final Uint8List? bytes = filesByName['$ref.png'] ??
-            filesByName[ref] ??
-            filesByName['$ref.jpg'] ??
-            filesByName['$ref.jpeg'];
-        if (bytes != null) {
-          movie.images[e.key] = bytes;
-        }
-      }
-    }
+    _populateSvga1xImages(root['images'], filesByName, movie.images);
 
     final Object? spritesRaw = root['sprites'];
     if (spritesRaw is List<Object?>) {
       for (final Object? sRaw in spritesRaw) {
-        if (sRaw is! Map<String, Object?>) continue;
-        final _SvgaSprite sprite = _SvgaSprite()
-          ..imageKey = (sRaw['imageKey'] ?? '').toString()
-          ..matteKey = (sRaw['matteKey'] ?? '').toString();
-        final Object? framesRaw = sRaw['frames'];
-        if (framesRaw is List<Object?>) {
-          for (final Object? fRaw in framesRaw) {
-            final _SvgaFrame frame = _SvgaFrame();
-            if (fRaw is Map<String, Object?>) {
-              frame.alpha = jNum(fRaw['alpha'], 0.0);
-              frame.clipPath = (fRaw['clipPath'] ?? '').toString();
-              final Object? lay = fRaw['layout'];
-              if (lay is Map<String, Object?>) {
-                frame.layoutX = jNum(lay['x']);
-                frame.layoutY = jNum(lay['y']);
-                frame.layoutWidth = jNum(lay['width']);
-                frame.layoutHeight = jNum(lay['height']);
-              }
-              final Object? tr = fRaw['transform'];
-              if (tr is Map<String, Object?>) {
-                frame.transform[0] = jNum(tr['a'], 1.0);
-                frame.transform[1] = jNum(tr['b'], 0.0);
-                frame.transform[2] = jNum(tr['c'], 0.0);
-                frame.transform[3] = jNum(tr['d'], 1.0);
-                frame.transform[4] = jNum(tr['tx'], 0.0);
-                frame.transform[5] = jNum(tr['ty'], 0.0);
-              }
-              final Object? shapesRaw = fRaw['shapes'];
-              if (shapesRaw is List<Object?>) {
-                for (final Object? shRaw in shapesRaw) {
-                  if (shRaw is! Map<String, Object?>) continue;
-                  final _SvgaShape sh = _SvgaShape();
-                  final String typeStr =
-                      (shRaw['type'] ?? 'shape').toString().toLowerCase();
-                  sh.type = switch (typeStr) {
-                    'rect' => 1,
-                    'ellipse' => 2,
-                    'keep' => 3,
-                    _ => 0,
-                  };
-                  final Object? args = shRaw['args'];
-                  if (args is Map<String, Object?>) {
-                    if (sh.type == 0) {
-                      sh.pathD = (args['d'] ?? '').toString();
-                    } else if (sh.type == 1) {
-                      sh.rectX = jNum(args['x']);
-                      sh.rectY = jNum(args['y']);
-                      sh.rectW = jNum(args['width']);
-                      sh.rectH = jNum(args['height']);
-                      sh.cornerRadius = jNum(args['cornerRadius']);
-                    } else if (sh.type == 2) {
-                      sh.ellipseX = jNum(args['x']);
-                      sh.ellipseY = jNum(args['y']);
-                      sh.ellipseRx = jNum(args['radiusX']);
-                      sh.ellipseRy = jNum(args['radiusY']);
-                    }
-                  }
-                  final Object? styles = shRaw['styles'];
-                  if (styles is Map<String, Object?>) {
-                    sh.fillColor = jColor(styles['fill']);
-                    sh.strokeColor = jColor(styles['stroke']);
-                    sh.strokeWidth = jNum(styles['strokeWidth']);
-                    sh.miterLimit = jNum(styles['miterLimit'], 4.0);
-                    final String cap =
-                        (styles['lineCap'] ?? '').toString().toLowerCase();
-                    if (cap == 'round') sh.lineCap = CodecStrokeCap.round;
-                    if (cap == 'square') sh.lineCap = CodecStrokeCap.square;
-                    final String join =
-                        (styles['lineJoin'] ?? '').toString().toLowerCase();
-                    if (join == 'round') sh.lineJoin = CodecStrokeJoin.round;
-                    if (join == 'bevel') sh.lineJoin = CodecStrokeJoin.bevel;
-                    final Object? dash = styles['lineDash'];
-                    if (dash is List<Object?> && dash.isNotEmpty) {
-                      sh.lineDashI = jNum(dash[0]);
-                      if (dash.length >= 2) sh.lineDashII = jNum(dash[1]);
-                      if (dash.length >= 3) sh.lineDashOffset = jNum(dash[2]);
-                    }
-                  }
-                  final Object? stTr = shRaw['transform'];
-                  if (stTr is Map<String, Object?>) {
-                    sh.transform = <double>[
-                      jNum(stTr['a'], 1.0),
-                      jNum(stTr['b'], 0.0),
-                      jNum(stTr['c'], 0.0),
-                      jNum(stTr['d'], 1.0),
-                      jNum(stTr['tx'], 0.0),
-                      jNum(stTr['ty'], 0.0),
-                    ];
-                  }
-                  frame.shapes.add(sh);
-                }
-              }
-            }
-            sprite.frames.add(frame);
-          }
+        if (sRaw is Map<String, Object?>) {
+          movie.sprites.add(_parseSvga1xSprite(sRaw));
         }
-        movie.sprites.add(sprite);
       }
     }
-
     return movie;
   }
 
@@ -1740,33 +840,14 @@ final class SvgaFrontend {
         case 2: // MovieParams
           _parseMovieParams(r.readBytes(), movie);
         case 3: // map<string, bytes> images
-          final _ProtoReader entry = _ProtoReader(r.readBytes());
-          String key = '';
-          Uint8List val = Uint8List(0);
-          while (entry.hasMore) {
-            final (int ef, int ew) = entry.readTag();
-            if (ef == 1) {
-              key = entry.readString();
-            } else if (ef == 2) {
-              val = Uint8List.fromList(entry.readBytes());
-            } else {
-              entry.skip(ew);
-            }
-          }
+          final (String key, Uint8List val) =
+              _parseProtoImageEntry(r.readBytes());
           if (key.isNotEmpty) movie.images[key] = val;
         case 4: // repeated SpriteEntity sprites
           movie.sprites.add(_parseSpriteEntity(r.readBytes()));
         case 5: // repeated AudioEntity audios { string audioKey = 1; ... }
-          final _ProtoReader ar = _ProtoReader(r.readBytes());
-          while (ar.hasMore) {
-            final (int af, int aw) = ar.readTag();
-            if (af == 1) {
-              final String ak = ar.readString();
-              if (ak.isNotEmpty) movie.audioKeys.add(ak);
-            } else {
-              ar.skip(aw);
-            }
-          }
+          final String ak = _parseProtoStringField1(r.readBytes());
+          if (ak.isNotEmpty) movie.audioKeys.add(ak);
         default:
           r.skip(wire);
       }
@@ -1821,47 +902,10 @@ final class SvgaFrontend {
         case 1:
           fr.alpha = r.readFloat();
         case 2: // Layout
-          final _ProtoReader lr = _ProtoReader(r.readBytes());
-          while (lr.hasMore) {
-            final (int lf, int lw) = lr.readTag();
-            switch (lf) {
-              case 1:
-                fr.layoutX = lr.readFloat();
-              case 2:
-                fr.layoutY = lr.readFloat();
-              case 3:
-                fr.layoutWidth = lr.readFloat();
-              case 4:
-                fr.layoutHeight = lr.readFloat();
-              default:
-                lr.skip(lw);
-            }
-          }
+          _parseProtoLayout(r.readBytes(), fr);
         case 3: // Transform (proto3: omitted float fields default to 0.0)
-          final Uint8List trBytes = r.readBytes();
-          if (trBytes.isNotEmpty) {
-            fr.transform.fillRange(0, 6, 0.0);
-            final _ProtoReader tr = _ProtoReader(trBytes);
-            while (tr.hasMore) {
-              final (int tf, int tw) = tr.readTag();
-              switch (tf) {
-                case 1:
-                  fr.transform[0] = tr.readFloat();
-                case 2:
-                  fr.transform[1] = tr.readFloat();
-                case 3:
-                  fr.transform[2] = tr.readFloat();
-                case 4:
-                  fr.transform[3] = tr.readFloat();
-                case 5:
-                  fr.transform[4] = tr.readFloat();
-                case 6:
-                  fr.transform[5] = tr.readFloat();
-                default:
-                  tr.skip(tw);
-              }
-            }
-          }
+          final List<double>? mat = _parseProtoTransform(r.readBytes());
+          if (mat != null) fr.transform.setAll(0, mat);
         case 4:
           fr.clipPath = r.readString();
         case 5:
@@ -1882,68 +926,16 @@ final class SvgaFrontend {
         case 1:
           s.type = r.readVarInt();
         case 2: // ShapeArgs { string d = 1 }
-          final _ProtoReader sr = _ProtoReader(r.readBytes());
-          while (sr.hasMore) {
-            final (int sf, int sw) = sr.readTag();
-            if (sf == 1) {
-              s.pathD = sr.readString();
-            } else {
-              sr.skip(sw);
-            }
-          }
+          s.pathD = _parseProtoStringField1(r.readBytes());
         case 3: // RectArgs { x=1, y=2, w=3, h=4, cornerRadius=5 }
-          final _ProtoReader rr = _ProtoReader(r.readBytes());
-          while (rr.hasMore) {
-            final (int rf, int rw) = rr.readTag();
-            switch (rf) {
-              case 1:
-                s.rectX = rr.readFloat();
-              case 2:
-                s.rectY = rr.readFloat();
-              case 3:
-                s.rectW = rr.readFloat();
-              case 4:
-                s.rectH = rr.readFloat();
-              case 5:
-                s.cornerRadius = rr.readFloat();
-              default:
-                rr.skip(rw);
-            }
-          }
+          _parseProtoRectArgs(r.readBytes(), s);
         case 4: // EllipseArgs { x=1, y=2, rx=3, ry=4 }
-          final _ProtoReader er = _ProtoReader(r.readBytes());
-          while (er.hasMore) {
-            final (int ef, int ew) = er.readTag();
-            switch (ef) {
-              case 1:
-                s.ellipseX = er.readFloat();
-              case 2:
-                s.ellipseY = er.readFloat();
-              case 3:
-                s.ellipseRx = er.readFloat();
-              case 4:
-                s.ellipseRy = er.readFloat();
-              default:
-                er.skip(ew);
-            }
-          }
+          _parseProtoEllipseArgs(r.readBytes(), s);
         case 10: // ShapeStyle
           _parseShapeStyle(r.readBytes(), s);
         case 11: // Transform (proto3: omitted float fields default to 0.0)
-          final Uint8List trBytes = r.readBytes();
-          if (trBytes.isNotEmpty) {
-            final List<double> m = <double>[0, 0, 0, 0, 0, 0];
-            final _ProtoReader tr = _ProtoReader(trBytes);
-            while (tr.hasMore) {
-              final (int tf, int tw) = tr.readTag();
-              if (tf >= 1 && tf <= 6) {
-                m[tf - 1] = tr.readFloat();
-              } else {
-                tr.skip(tw);
-              }
-            }
-            s.transform = m;
-          }
+          final List<double>? mat = _parseProtoTransform(r.readBytes());
+          if (mat != null) s.transform = mat;
         default:
           r.skip(wire);
       }
@@ -2040,75 +1032,91 @@ final class SvgaBinaryWriter {
     }
 
     for (final SvgaSpriteSpec sp in sprites) {
-      final _ProtoWriter spw = _ProtoWriter();
-      if (sp.imageKey.isNotEmpty) spw.writeString(1, sp.imageKey);
-      for (final SvgaFrameSpec fr in sp.frames) {
-        final _ProtoWriter fw = _ProtoWriter()..writeFloat(1, fr.alpha);
-        final _ProtoWriter lw = _ProtoWriter()
-          ..writeFloat(1, 0)
-          ..writeFloat(2, 0)
-          ..writeFloat(3, fr.width)
-          ..writeFloat(4, fr.height);
-        fw.writeBytes(2, lw.takeBytes());
-        final _ProtoWriter tw = _ProtoWriter()
-          ..writeFloat(1, fr.a)
-          ..writeFloat(2, fr.b)
-          ..writeFloat(3, fr.c)
-          ..writeFloat(4, fr.d)
-          ..writeFloat(5, fr.tx)
-          ..writeFloat(6, fr.ty);
-        fw.writeBytes(3, tw.takeBytes());
-        if (fr.clipPath.isNotEmpty) fw.writeString(4, fr.clipPath);
-        for (final SvgaShapeSpec sh in fr.shapes) {
-          final _ProtoWriter shw = _ProtoWriter()..writeVarInt(1, sh.type);
-          if (sh.type == 3) {
-            // ShapeType.KEEP: inherit shapes from previous frame (no args/style)
-            fw.writeBytes(5, shw.takeBytes());
-            continue;
-          }
-          if (sh.type == 0) {
-            final _ProtoWriter args = _ProtoWriter()..writeString(1, sh.pathD);
-            shw.writeBytes(2, args.takeBytes());
-          } else if (sh.type == 1) {
-            final _ProtoWriter args = _ProtoWriter()
-              ..writeFloat(1, sh.x)
-              ..writeFloat(2, sh.y)
-              ..writeFloat(3, sh.w)
-              ..writeFloat(4, sh.h)
-              ..writeFloat(5, sh.cornerRadius);
-            shw.writeBytes(3, args.takeBytes());
-          } else if (sh.type == 2) {
-            final _ProtoWriter args = _ProtoWriter()
-              ..writeFloat(1, sh.x)
-              ..writeFloat(2, sh.y)
-              ..writeFloat(3, sh.rx)
-              ..writeFloat(4, sh.ry);
-            shw.writeBytes(4, args.takeBytes());
-          }
-          final _ProtoWriter style = _ProtoWriter();
-          if (sh.fillArgb != null) {
-            style.writeBytes(1, _encodeColor(sh.fillArgb!));
-          }
-          if (sh.strokeArgb != null) {
-            style
-              ..writeBytes(2, _encodeColor(sh.strokeArgb!))
-              ..writeFloat(3, sh.strokeWidth);
-            if (sh.lineCap != 0) style.writeVarInt(4, sh.lineCap);
-            if (sh.lineJoin != 0) style.writeVarInt(5, sh.lineJoin);
-            if (sh.lineDashI > 0) style.writeFloat(7, sh.lineDashI);
-            if (sh.lineDashII > 0) style.writeFloat(8, sh.lineDashII);
-            if (sh.lineDashIII != 0) style.writeFloat(9, sh.lineDashIII);
-          }
-          shw.writeBytes(10, style.takeBytes());
-          fw.writeBytes(5, shw.takeBytes());
-        }
-        spw.writeBytes(2, fw.takeBytes());
-      }
-      if (sp.matteKey.isNotEmpty) spw.writeString(3, sp.matteKey);
-      root.writeBytes(4, spw.takeBytes());
+      root.writeBytes(4, _encodeSprite(sp));
     }
 
     return Uint8List.fromList(ZLibCodec().encode(root.takeBytes()));
+  }
+
+  static Uint8List _encodeSprite(SvgaSpriteSpec sp) {
+    final _ProtoWriter spw = _ProtoWriter();
+    if (sp.imageKey.isNotEmpty) spw.writeString(1, sp.imageKey);
+    for (final SvgaFrameSpec fr in sp.frames) {
+      spw.writeBytes(2, _encodeFrame(fr));
+    }
+    if (sp.matteKey.isNotEmpty) spw.writeString(3, sp.matteKey);
+    return spw.takeBytes();
+  }
+
+  static Uint8List _encodeFrame(SvgaFrameSpec fr) {
+    final _ProtoWriter fw = _ProtoWriter()..writeFloat(1, fr.alpha);
+    final _ProtoWriter lw = _ProtoWriter()
+      ..writeFloat(1, 0)
+      ..writeFloat(2, 0)
+      ..writeFloat(3, fr.width)
+      ..writeFloat(4, fr.height);
+    fw.writeBytes(2, lw.takeBytes());
+    final _ProtoWriter tw = _ProtoWriter()
+      ..writeFloat(1, fr.a)
+      ..writeFloat(2, fr.b)
+      ..writeFloat(3, fr.c)
+      ..writeFloat(4, fr.d)
+      ..writeFloat(5, fr.tx)
+      ..writeFloat(6, fr.ty);
+    fw.writeBytes(3, tw.takeBytes());
+    if (fr.clipPath.isNotEmpty) fw.writeString(4, fr.clipPath);
+    for (final SvgaShapeSpec sh in fr.shapes) {
+      fw.writeBytes(5, _encodeShape(sh));
+    }
+    return fw.takeBytes();
+  }
+
+  static Uint8List _encodeShape(SvgaShapeSpec sh) {
+    final _ProtoWriter shw = _ProtoWriter()..writeVarInt(1, sh.type);
+    if (sh.type == 3) {
+      // ShapeType.KEEP: inherit shapes from previous frame (no args/style)
+      return shw.takeBytes();
+    }
+    switch (sh.type) {
+      case 0:
+        shw.writeBytes(
+            2, (_ProtoWriter()..writeString(1, sh.pathD)).takeBytes());
+      case 1:
+        final _ProtoWriter args = _ProtoWriter()
+          ..writeFloat(1, sh.x)
+          ..writeFloat(2, sh.y)
+          ..writeFloat(3, sh.w)
+          ..writeFloat(4, sh.h)
+          ..writeFloat(5, sh.cornerRadius);
+        shw.writeBytes(3, args.takeBytes());
+      case 2:
+        final _ProtoWriter args = _ProtoWriter()
+          ..writeFloat(1, sh.x)
+          ..writeFloat(2, sh.y)
+          ..writeFloat(3, sh.rx)
+          ..writeFloat(4, sh.ry);
+        shw.writeBytes(4, args.takeBytes());
+    }
+    shw.writeBytes(10, _encodeShapeStyle(sh));
+    return shw.takeBytes();
+  }
+
+  static Uint8List _encodeShapeStyle(SvgaShapeSpec sh) {
+    final _ProtoWriter style = _ProtoWriter();
+    if (sh.fillArgb != null) {
+      style.writeBytes(1, _encodeColor(sh.fillArgb!));
+    }
+    if (sh.strokeArgb != null) {
+      style
+        ..writeBytes(2, _encodeColor(sh.strokeArgb!))
+        ..writeFloat(3, sh.strokeWidth);
+      if (sh.lineCap != 0) style.writeVarInt(4, sh.lineCap);
+      if (sh.lineJoin != 0) style.writeVarInt(5, sh.lineJoin);
+      if (sh.lineDashI > 0) style.writeFloat(7, sh.lineDashI);
+      if (sh.lineDashII > 0) style.writeFloat(8, sh.lineDashII);
+      if (sh.lineDashIII != 0) style.writeFloat(9, sh.lineDashIII);
+    }
+    return style.takeBytes();
   }
 
   static Uint8List _encodeColor(int argb) {
@@ -2280,6 +1288,11 @@ final class _SvgaMovie {
   final Map<String, Uint8List> images = <String, Uint8List>{};
   final Set<String> audioKeys = <String>{};
   final List<_SvgaSprite> sprites = <_SvgaSprite>[];
+
+  double get effectiveWidth => viewBoxWidth > 0 ? viewBoxWidth : 500.0;
+  double get effectiveHeight => viewBoxHeight > 0 ? viewBoxHeight : 500.0;
+  double get effectiveFps => fps > 0 ? fps.toDouble() : 20.0;
+  int get effectiveFrames => frames > 0 ? frames : 1;
 }
 
 final class _SvgaSprite {
@@ -2322,6 +1335,9 @@ final class _SvgaShape {
           lineDashII < 0.1 ? 0.1 : lineDashII,
         ]
       : const <double>[];
+
+  List<double> get animatedLineDash =>
+      lineDash.isEmpty ? const <double>[1e6, 0.0] : List<double>.of(lineDash);
 }
 
 final class _ProtoReader {
@@ -2367,14 +1383,19 @@ final class _ProtoReader {
     return v;
   }
 
-  Uint8List readBytes() {
+  int _readCheckedLength(String kind) {
     final int len = readVarInt();
     if (len < 0 || len > _bytes.length - _pos) {
       throw FormatException(
-        'Invalid SVGA protobuf length-delimited field length: $len '
+        'Invalid SVGA protobuf $kind length: $len '
         '(remaining: ${_bytes.length - _pos}).',
       );
     }
+    return len;
+  }
+
+  Uint8List readBytes() {
+    final int len = _readCheckedLength('length-delimited field');
     final Uint8List slice = Uint8List.sublistView(_bytes, _pos, _pos + len);
     _pos += len;
     return slice;
@@ -2392,14 +1413,7 @@ final class _ProtoReader {
         }
         _pos += 8;
       case 2:
-        final int len = readVarInt();
-        if (len < 0 || len > _bytes.length - _pos) {
-          throw FormatException(
-            'Invalid SVGA protobuf skip length: $len '
-            '(remaining: ${_bytes.length - _pos}).',
-          );
-        }
-        _pos += len;
+        _pos += _readCheckedLength('skip');
       case 5:
         if (_pos + 4 > _bytes.length) {
           throw const FormatException('Truncated SVGA protobuf fixed32.');
@@ -2445,4 +1459,1188 @@ final class _ProtoWriter {
       writeBytes(field, Uint8List.fromList(utf8.encode(s)));
 
   Uint8List takeBytes() => _buf.takeBytes();
+}
+
+const List<double> _kIdentity2x3 = <double>[1, 0, 0, 1, 0, 0];
+
+final class _SpriteCompileInput {
+  const _SpriteCompileInput({
+    required this.spriteIndex,
+    required this.sprite,
+    required this.imgId,
+    required this.hasBitmap,
+    required this.perFrameShapes,
+    required this.activeShapes,
+    required this.spriteCutFrame,
+    required this.movieFrames,
+    required this.width,
+    required this.height,
+    required this.spriteParentId,
+    required this.matteAttachedToGroup,
+  });
+
+  final int spriteIndex;
+  final _SvgaSprite sprite;
+  final int? imgId;
+  final bool hasBitmap;
+  final List<List<_SvgaShape>> perFrameShapes;
+  final List<_SvgaShape> activeShapes;
+  final List<bool> spriteCutFrame;
+  final int movieFrames;
+  final double width;
+  final double height;
+  final int spriteParentId;
+  final bool matteAttachedToGroup;
+}
+
+final class _SpriteBuildContext {
+  const _SpriteBuildContext({
+    required this.input,
+    required this.doc,
+    required this.anim,
+    required this.nodeId,
+    required this.extraChildNodes,
+    required this.layoutW,
+    required this.layoutH,
+    required this.bitmapLayoutMats,
+    required this.bitmapLayoutNeedsTransform,
+    required this.frameClips,
+    required this.uniqueVisibleClips,
+    required this.clipVaries,
+  });
+
+  final _SpriteCompileInput input;
+  final IrDocument doc;
+  final IrAnimation anim;
+  final int nodeId;
+  final List<IrNode> extraChildNodes;
+  final double layoutW;
+  final double layoutH;
+  final List<List<double>> bitmapLayoutMats;
+  final bool bitmapLayoutNeedsTransform;
+  final List<String> frameClips;
+  final Set<String> uniqueVisibleClips;
+  final bool clipVaries;
+}
+
+final class _ShapeChangeFlags {
+  const _ShapeChangeFlags({
+    required this.pos,
+    required this.sizeX,
+    required this.sizeY,
+    required this.cornerRadius,
+    required this.dashOffset,
+    required this.dashArray,
+    required this.fill,
+    required this.stroke,
+    required this.strokeWidth,
+    required this.path,
+    required this.tf,
+  });
+
+  final bool pos;
+  final bool sizeX;
+  final bool sizeY;
+  final bool cornerRadius;
+  final bool dashOffset;
+  final bool dashArray;
+  final bool fill;
+  final bool stroke;
+  final bool strokeWidth;
+  final bool path;
+  final bool tf;
+}
+
+bool _affineMatricesDiffer(List<double>? a, List<double>? b) {
+  final List<double> ma = a ?? _kIdentity2x3;
+  final List<double> mb = b ?? _kIdentity2x3;
+  for (int k = 0; k < 6; k++) {
+    if ((ma[k] - mb[k]).abs() > 1e-4) return true;
+  }
+  return false;
+}
+
+double _shapePosX(_SvgaShape s) => s.type == 2 ? s.ellipseX : s.rectX;
+double _shapePosY(_SvgaShape s) => s.type == 2 ? s.ellipseY : s.rectY;
+
+bool _hasActiveStroke(_SvgaShape s) =>
+    s.strokeColor != null && s.strokeWidth > 0;
+
+bool _isFrameTeleport(
+  _SvgaFrame f0,
+  _SvgaFrame f1,
+  double threshX,
+  double threshY,
+) {
+  final double dTx = (f1.transform[4] - f0.transform[4]).abs();
+  final double dTy = (f1.transform[5] - f0.transform[5]).abs();
+  final double det0 =
+      f0.transform[0] * f0.transform[3] - f0.transform[1] * f0.transform[2];
+  final double det1 =
+      f1.transform[0] * f1.transform[3] - f1.transform[1] * f1.transform[2];
+  return dTx > threshX || dTy > threshY || det0 * det1 < 0.0;
+}
+
+Map<String, int> _registerMovieImages(
+  IrDocument doc,
+  _SvgaMovie movie,
+  double width,
+  double height,
+) {
+  final Map<String, int> imageIds = <String, int>{};
+  for (final MapEntry<String, Uint8List> entry in movie.images.entries) {
+    if (movie.audioKeys.contains(entry.key)) continue;
+    final (CodecImageFormat imgFmt, int probedW, int probedH) =
+        inspectEncodedImage(
+      entry.value,
+      fallbackWidth: width.round(),
+      fallbackHeight: height.round(),
+    );
+    imageIds[entry.key] = doc.images.length;
+    doc.images.add(
+      IrImageAsset(
+        format: imgFmt,
+        width: probedW > 0 ? probedW : width.round(),
+        height: probedH > 0 ? probedH : height.round(),
+        bytes: entry.value,
+        name: entry.key,
+      ),
+    );
+  }
+  return imageIds;
+}
+
+List<bool> _computeGlobalCutFrames(
+  _SvgaMovie movie,
+  int movieFrames,
+  ({double threshX, double threshY}) thresh,
+) {
+  final List<int> counts = List<int>.filled(movieFrames, 0);
+  for (final _SvgaSprite sp in movie.sprites) {
+    final int nf = sp.frames.length;
+    for (int fi = 0; fi + 1 < nf && fi < movieFrames; fi++) {
+      final _SvgaFrame f0 = sp.frames[fi];
+      final _SvgaFrame f1 = sp.frames[fi + 1];
+      if (f0.alpha <= 1e-4 || f1.alpha <= 1e-4) continue;
+      if (_isFrameTeleport(f0, f1, thresh.threshX, thresh.threshY)) {
+        counts[fi]++;
+      }
+    }
+  }
+  return List<bool>.generate(movieFrames, (int fi) => counts[fi] >= 3);
+}
+
+List<bool> _computeSpriteCutFrames(
+  _SvgaSprite sprite,
+  List<List<_SvgaShape>> perFrameShapes,
+  ({int movieFrames, List<bool> globalCut, double threshX, double threshY}) cfg,
+) {
+  final int nf = sprite.frames.length;
+  final List<bool> cutFrame = List<bool>.filled(nf, false);
+  for (int fi = 0; fi + 1 < nf; fi++) {
+    if (fi < cfg.movieFrames && cfg.globalCut[fi]) {
+      cutFrame[fi] = true;
+      continue;
+    }
+    final _SvgaFrame f0 = sprite.frames[fi];
+    final _SvgaFrame f1 = sprite.frames[fi + 1];
+    final bool v0 = f0.alpha > 1e-4;
+    final bool v1 = f1.alpha > 1e-4;
+    if (v0 != v1) {
+      cutFrame[fi] = true;
+      continue;
+    }
+    if (!v0) continue;
+    final bool shapeTopologyChanged = perFrameShapes[fi].isNotEmpty &&
+        perFrameShapes[fi + 1].isNotEmpty &&
+        SvgaFrontend._shapesTopologySignature(perFrameShapes[fi]) !=
+            SvgaFrontend._shapesTopologySignature(perFrameShapes[fi + 1]);
+    if (f0.clipPath != f1.clipPath ||
+        shapeTopologyChanged ||
+        _isFrameTeleport(f0, f1, cfg.threshX, cfg.threshY)) {
+      cutFrame[fi] = true;
+    }
+  }
+  return cutFrame;
+}
+
+({List<List<_SvgaShape>> perFrame, List<_SvgaShape> activeShapes})
+    _resolvePerFrameShapes(_SvgaSprite sprite) {
+  final List<List<_SvgaShape>> perFrame = <List<_SvgaShape>>[];
+  List<_SvgaShape> lastNonKeep = const <_SvgaShape>[];
+  List<_SvgaShape> firstActive = const <_SvgaShape>[];
+  for (final _SvgaFrame fr in sprite.frames) {
+    if (fr.shapes.isEmpty) {
+      perFrame.add(const <_SvgaShape>[]);
+      continue;
+    }
+    final bool hasKeep = fr.shapes.any((_SvgaShape s) => s.type == 3);
+    final List<_SvgaShape> nonKeep =
+        fr.shapes.where((_SvgaShape s) => s.type != 3).toList();
+    final List<_SvgaShape> resolved;
+    if (hasKeep && nonKeep.isNotEmpty) {
+      resolved = <_SvgaShape>[...lastNonKeep, ...nonKeep];
+      lastNonKeep = resolved;
+    } else if (!hasKeep && nonKeep.isNotEmpty) {
+      resolved = nonKeep;
+      lastNonKeep = nonKeep;
+    } else {
+      resolved = lastNonKeep;
+    }
+    perFrame.add(resolved);
+    if (firstActive.isEmpty && resolved.isNotEmpty) firstActive = resolved;
+  }
+  return (perFrame: perFrame, activeShapes: firstActive);
+}
+
+bool _nextRenderableSpriteSharesMatte(List<_SvgaSprite> sprites, int si) {
+  final String matteKey = sprites[si].matteKey;
+  for (int nj = si + 1; nj < sprites.length; nj++) {
+    final _SvgaSprite nextSp = sprites[nj];
+    if (nextSp.frames.isEmpty) continue;
+    final bool nextHasContent = nextSp.imageKey.isNotEmpty ||
+        nextSp.frames.any((_SvgaFrame f) => f.shapes.isNotEmpty);
+    if (!nextHasContent) continue;
+    return nextSp.matteKey == matteKey;
+  }
+  return false;
+}
+
+({int parentId, bool attachedToGroup, ({String? key, int id}) nextGroup})
+    _resolveSpriteMatteGroup(
+  List<_SvgaSprite> sprites,
+  int si,
+  ({
+    IrComposition comp,
+    List<(IrNode, String)> pendingMattes,
+    ({String? key, int id}) activeGroup,
+  }) state,
+) {
+  final String matteKey = sprites[si].matteKey;
+  if (matteKey.isEmpty) {
+    return (
+      parentId: -1,
+      attachedToGroup: false,
+      nextGroup: (key: null, id: -1)
+    );
+  }
+  if (state.activeGroup.key == matteKey && state.activeGroup.id >= 0) {
+    return (
+      parentId: state.activeGroup.id,
+      attachedToGroup: true,
+      nextGroup: state.activeGroup,
+    );
+  }
+  if (!_nextRenderableSpriteSharesMatte(sprites, si)) {
+    return (
+      parentId: -1,
+      attachedToGroup: false,
+      nextGroup: (key: null, id: -1)
+    );
+  }
+  final int grpId = state.comp.nodes.length;
+  final IrNode grpNode = IrNode(
+    id: grpId,
+    kind: NodeKind.group,
+    parentId: -1,
+    name: 'matte_group_$matteKey',
+  );
+  state.comp.nodes.add(grpNode);
+  state.pendingMattes.add((grpNode, matteKey));
+  return (
+    parentId: grpId,
+    attachedToGroup: true,
+    nextGroup: (key: matteKey, id: grpId),
+  );
+}
+
+(double, double) _firstPositiveLayoutBounds(
+  _SvgaSprite sprite,
+  double defaultW,
+  double defaultH,
+) {
+  for (final _SvgaFrame fr in sprite.frames) {
+    if (fr.layoutWidth > 0 && fr.layoutHeight > 0) {
+      return (fr.layoutWidth, fr.layoutHeight);
+    }
+  }
+  return (defaultW, defaultH);
+}
+
+({List<List<double>> mats, bool needsTransform}) _computeBitmapLayoutMats(
+  _SvgaSprite sprite,
+  double layoutW,
+  double layoutH,
+) {
+  bool needsTransform = false;
+  final List<List<double>> mats = <List<double>>[];
+  for (final _SvgaFrame fr in sprite.frames) {
+    final double fw = fr.layoutWidth > 0 ? fr.layoutWidth : layoutW;
+    final double fh = fr.layoutHeight > 0 ? fr.layoutHeight : layoutH;
+    final double sx = layoutW > 1e-4 ? fw / layoutW : 1.0;
+    final double sy = layoutH > 1e-4 ? fh / layoutH : 1.0;
+    final double lx = fr.layoutX;
+    final double ly = fr.layoutY;
+    if ((sx - 1.0).abs() > 1e-4 ||
+        (sy - 1.0).abs() > 1e-4 ||
+        lx.abs() > 1e-4 ||
+        ly.abs() > 1e-4) {
+      needsTransform = true;
+    }
+    mats.add(<double>[sx, 0.0, 0.0, sy, lx, ly]);
+  }
+  return (mats: mats, needsTransform: needsTransform);
+}
+
+({List<String> frameSigs, bool varies}) _computeShapeTopology(
+  List<List<_SvgaShape>> perFrameShapes,
+  List<_SvgaShape> activeShapes,
+) {
+  final List<String> frameSigs = List<String>.generate(
+    perFrameShapes.length,
+    (int fi) => SvgaFrontend._shapesTopologySignature(perFrameShapes[fi]),
+  );
+  final String baseSig = SvgaFrontend._shapesTopologySignature(activeShapes);
+  bool varies = false;
+  for (int fi = 0; fi < frameSigs.length; fi++) {
+    if (perFrameShapes[fi].isNotEmpty && frameSigs[fi] != baseSig) {
+      varies = true;
+      break;
+    }
+  }
+  return (frameSigs: frameSigs, varies: varies);
+}
+
+bool _anyShapeCountOrTransformVaries(
+  List<_SvgaShape> activeShapes,
+  List<List<_SvgaShape>> perFrameShapes,
+) {
+  for (final List<_SvgaShape> fShapes in perFrameShapes) {
+    if (fShapes.isNotEmpty && fShapes.length != activeShapes.length) {
+      return true;
+    }
+  }
+  for (int shi = 0; shi < activeShapes.length; shi++) {
+    final _SvgaShape baseSh = activeShapes[shi];
+    final double bx = _shapePosX(baseSh);
+    final double by = _shapePosY(baseSh);
+    for (final List<_SvgaShape> fShapes in perFrameShapes) {
+      if (shi >= fShapes.length) continue;
+      final _SvgaShape fs = fShapes[shi];
+      if ((_shapePosX(fs) - bx).abs() > 1e-4 ||
+          (_shapePosY(fs) - by).abs() > 1e-4 ||
+          _affineMatricesDiffer(fs.transform, baseSh.transform)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+IrMask? _addClipMask(IrDocument doc, String clipD) {
+  if (clipD.isEmpty) return null;
+  final (List<int> cv, List<double> cc) = parseSvgPathData(clipD);
+  if (cv.isEmpty) return null;
+  final int cgid = doc.geometries.length;
+  doc.geometries.add(
+    IrGeometry(kind: GeometryKind.staticPath, verbs: cv, coordinates: cc),
+  );
+  return IrMask(geometryId: cgid, mode: MaskMode.intersect);
+}
+
+void _appendVisibilityTrack(
+  IrAnimation anim,
+  int targetId,
+  List<bool> visiblePerFrame,
+) {
+  final List<IrKeyframe> visKfs = <IrKeyframe>[];
+  bool? prevVis;
+  for (int fi = 0; fi < visiblePerFrame.length; fi++) {
+    final bool vis = visiblePerFrame[fi];
+    if (prevVis == null || vis != prevVis) {
+      visKfs.add(
+        IrKeyframe(
+          frame: fi.toDouble(),
+          valueType: KeyframeValueType.boolVal,
+          interpolation: InterpolationMode.hold,
+          boolValue: vis,
+        ),
+      );
+      prevVis = vis;
+    }
+  }
+  if (visKfs.length > 1) {
+    anim.tracks.add(
+      IrTrack(
+        targetKind: TrackTargetKind.node,
+        targetId: targetId,
+        property: AnimatedProperty.visible,
+        valueType: KeyframeValueType.boolVal,
+        keyframes: visKfs,
+      ),
+    );
+  }
+}
+
+List<List<double>> _sanitizeSpriteTransforms(
+  _SvgaSprite sprite,
+  List<List<double>> bitmapLayoutMats, {
+  required bool applyLayoutOnRootTransform,
+}) {
+  final int nFrames = sprite.frames.length;
+  final List<List<double>> clean =
+      List<List<double>>.generate(nFrames, (int i) {
+    final List<double> a = sprite.frames[i].transform;
+    if (!applyLayoutOnRootTransform) return List<double>.of(a);
+    final List<double> b = bitmapLayoutMats[i];
+    return <double>[
+      a[0] * b[0] + a[2] * b[1],
+      a[1] * b[0] + a[3] * b[1],
+      a[0] * b[2] + a[2] * b[3],
+      a[1] * b[2] + a[3] * b[3],
+      a[0] * b[4] + a[2] * b[5] + a[4],
+      a[1] * b[4] + a[3] * b[5] + a[5],
+    ];
+  });
+  final int firstVisible =
+      sprite.frames.indexWhere((_SvgaFrame f) => f.alpha > 1e-4);
+  if (firstVisible < 0) return clean;
+  for (int fi = 0; fi < firstVisible; fi++) {
+    clean[fi] = List<double>.of(clean[firstVisible]);
+  }
+  List<double> lastVisTf = clean[firstVisible];
+  for (int fi = firstVisible + 1; fi < nFrames; fi++) {
+    if (sprite.frames[fi].alpha > 1e-4) {
+      lastVisTf = clean[fi];
+    } else {
+      clean[fi] = List<double>.of(lastVisTf);
+    }
+  }
+  return clean;
+}
+
+void _attachSpriteRootTracks(
+  IrAnimation anim,
+  int nodeId,
+  ({
+    _SvgaSprite sprite,
+    List<List<double>> cleanTransforms,
+    List<bool> spriteCutFrame,
+    int movieFrames,
+  }) ctx,
+) {
+  final int nFrames = ctx.sprite.frames.length;
+  if (nFrames <= 1) return;
+  final List<bool> isCut = List<bool>.generate(
+    nFrames,
+    (int fi) =>
+        ctx.sprite.frames[fi].alpha <= 1e-4 ||
+        (fi < ctx.movieFrames && ctx.spriteCutFrame[fi]),
+  );
+  _addScalarTrack(
+    anim,
+    (
+      kind: TrackTargetKind.node,
+      targetId: nodeId,
+      prop: AnimatedProperty.opacity,
+    ),
+    <double>[for (final _SvgaFrame fr in ctx.sprite.frames) fr.alpha],
+    isCut,
+  );
+  _addFloatListTrack(
+    anim,
+    (
+      kind: TrackTargetKind.node,
+      targetId: nodeId,
+      prop: AnimatedProperty.affineMatrix,
+    ),
+    <List<double>>[
+      for (final List<double> m in ctx.cleanTransforms) List<double>.of(m),
+    ],
+    isCut,
+  );
+}
+
+InterpolationMode _interpModeFor(List<bool>? cutFrames, int fi) =>
+    (cutFrames != null && fi < cutFrames.length && cutFrames[fi])
+        ? InterpolationMode.hold
+        : InterpolationMode.linear;
+
+void _addScalarTrack(
+  IrAnimation anim,
+  ({TrackTargetKind kind, int targetId, AnimatedProperty prop}) target,
+  List<double> values,
+  List<bool>? cutFrames,
+) {
+  anim.tracks.add(
+    IrTrack(
+      targetKind: target.kind,
+      targetId: target.targetId,
+      property: target.prop,
+      valueType: KeyframeValueType.scalar,
+      keyframes: <IrKeyframe>[
+        for (int fi = 0; fi < values.length; fi++)
+          IrKeyframe(
+            frame: fi.toDouble(),
+            valueType: KeyframeValueType.scalar,
+            interpolation: _interpModeFor(cutFrames, fi),
+            scalarValue: values[fi],
+          ),
+      ],
+    ),
+  );
+}
+
+void _addColorTrack(
+  IrAnimation anim,
+  int paintId,
+  List<int> colors,
+  List<bool>? cutFrames,
+) {
+  anim.tracks.add(
+    IrTrack(
+      targetKind: TrackTargetKind.paint,
+      targetId: paintId,
+      property: AnimatedProperty.color,
+      valueType: KeyframeValueType.color,
+      keyframes: <IrKeyframe>[
+        for (int fi = 0; fi < colors.length; fi++)
+          IrKeyframe(
+            frame: fi.toDouble(),
+            valueType: KeyframeValueType.color,
+            interpolation: _interpModeFor(cutFrames, fi),
+            colorValue: colors[fi],
+          ),
+      ],
+    ),
+  );
+}
+
+void _addFloatListTrack(
+  IrAnimation anim,
+  ({TrackTargetKind kind, int targetId, AnimatedProperty prop}) target,
+  List<List<double>> values,
+  List<bool>? cutFrames,
+) {
+  anim.tracks.add(
+    IrTrack(
+      targetKind: target.kind,
+      targetId: target.targetId,
+      property: target.prop,
+      valueType: KeyframeValueType.floatList,
+      keyframes: <IrKeyframe>[
+        for (int fi = 0; fi < values.length; fi++)
+          IrKeyframe(
+            frame: fi.toDouble(),
+            valueType: KeyframeValueType.floatList,
+            interpolation: _interpModeFor(cutFrames, fi),
+            floatListValue: values[fi],
+          ),
+      ],
+    ),
+  );
+}
+
+const int _kChgPos = 1 << 0;
+const int _kChgSizeX = 1 << 1;
+const int _kChgSizeY = 1 << 2;
+const int _kChgCornerRadius = 1 << 3;
+const int _kChgDashOffset = 1 << 4;
+const int _kChgDashArray = 1 << 5;
+const int _kChgFill = 1 << 6;
+const int _kChgStroke = 1 << 7;
+const int _kChgStrokeWidth = 1 << 8;
+const int _kChgPath = 1 << 9;
+const int _kChgTf = 1 << 10;
+
+int _bitIf(bool cond, int bit) => cond ? bit : 0;
+
+bool _diffGt1e4(double a, double b) => (a - b).abs() > 1e-4;
+
+_ShapeChangeFlags _detectShapeChanges(
+  _SvgaShape base,
+  int shi,
+  List<List<_SvgaShape>> perFrameShapes,
+) {
+  int flags = 0;
+
+  for (final List<_SvgaShape> fShapes in perFrameShapes) {
+    if (shi >= fShapes.length) continue;
+    final _SvgaShape fs = fShapes[shi];
+    flags |= _bitIf(
+      _diffGt1e4(_shapePosX(fs), _shapePosX(base)) ||
+          _diffGt1e4(_shapePosY(fs), _shapePosY(base)),
+      _kChgPos,
+    );
+    if (base.type == 1 && fs.type == 1) {
+      flags |= _bitIf(_diffGt1e4(fs.rectW, base.rectW), _kChgSizeX);
+      flags |= _bitIf(_diffGt1e4(fs.rectH, base.rectH), _kChgSizeY);
+      flags |= _bitIf(
+        _diffGt1e4(fs.cornerRadius, base.cornerRadius),
+        _kChgCornerRadius,
+      );
+    } else if (base.type == 2 && fs.type == 2) {
+      flags |= _bitIf(_diffGt1e4(fs.ellipseRx, base.ellipseRx), _kChgSizeX);
+      flags |= _bitIf(_diffGt1e4(fs.ellipseRy, base.ellipseRy), _kChgSizeY);
+    }
+    flags |= _bitIf(
+      _diffGt1e4(fs.lineDashOffset, base.lineDashOffset),
+      _kChgDashOffset,
+    );
+    flags |= _bitIf(
+      _diffGt1e4(fs.lineDashI, base.lineDashI) ||
+          _diffGt1e4(fs.lineDashII, base.lineDashII),
+      _kChgDashArray,
+    );
+    flags |= _bitIf(fs.fillColor != base.fillColor, _kChgFill);
+    flags |= _bitIf(fs.strokeColor != base.strokeColor, _kChgStroke);
+    flags |= _bitIf(
+      _diffGt1e4(fs.strokeWidth, base.strokeWidth),
+      _kChgStrokeWidth,
+    );
+    flags |= _bitIf(
+      base.type == 0 && fs.type == 0 && fs.pathD != base.pathD,
+      _kChgPath,
+    );
+    flags |=
+        _bitIf(_affineMatricesDiffer(fs.transform, base.transform), _kChgTf);
+  }
+
+  return _ShapeChangeFlags(
+    pos: (flags & _kChgPos) != 0,
+    sizeX: (flags & _kChgSizeX) != 0,
+    sizeY: (flags & _kChgSizeY) != 0,
+    cornerRadius: (flags & _kChgCornerRadius) != 0,
+    dashOffset: (flags & _kChgDashOffset) != 0,
+    dashArray: (flags & _kChgDashArray) != 0,
+    fill: (flags & _kChgFill) != 0,
+    stroke: (flags & _kChgStroke) != 0,
+    strokeWidth: (flags & _kChgStrokeWidth) != 0,
+    path: (flags & _kChgPath) != 0,
+    tf: (flags & _kChgTf) != 0,
+  );
+}
+
+void _attachShapeNodeTracks(
+  IrAnimation anim,
+  ({int nodeId, _SvgaShape base, _ShapeChangeFlags changes}) spec,
+  ({List<_SvgaShape> frames, List<bool>? cutFrames}) data,
+) {
+  if (spec.changes.pos) {
+    final double bx = _shapePosX(spec.base);
+    final double by = _shapePosY(spec.base);
+    anim.tracks.add(
+      IrTrack(
+        targetKind: TrackTargetKind.node,
+        targetId: spec.nodeId,
+        property: AnimatedProperty.position,
+        valueType: KeyframeValueType.vec2,
+        keyframes: <IrKeyframe>[
+          for (int fi = 0; fi < data.frames.length; fi++)
+            IrKeyframe(
+              frame: fi.toDouble(),
+              valueType: KeyframeValueType.vec2,
+              interpolation: _interpModeFor(data.cutFrames, fi),
+              vec2X: _shapePosX(data.frames[fi]) - bx,
+              vec2Y: _shapePosY(data.frames[fi]) - by,
+            ),
+        ],
+      ),
+    );
+  }
+  if (spec.changes.tf) {
+    _addFloatListTrack(
+      anim,
+      (
+        kind: TrackTargetKind.node,
+        targetId: spec.nodeId,
+        prop: AnimatedProperty.affineMatrix,
+      ),
+      data.frames
+          .map(
+              (_SvgaShape fs) => List<double>.of(fs.transform ?? _kIdentity2x3))
+          .toList(),
+      data.cutFrames,
+    );
+  }
+}
+
+void _attachParametricGeomTracks(
+  IrAnimation anim,
+  IrGeometry geom,
+  ({int geomId, _SvgaShape base, _ShapeChangeFlags changes}) spec,
+  ({List<_SvgaShape> frames, List<bool>? cutFrames}) data,
+) {
+  final bool isRect = spec.base.type == 1;
+  if (!isRect && spec.base.type != 2) return;
+  if (geom.kind != GeometryKind.rect && geom.kind != GeometryKind.ellipse) {
+    return;
+  }
+  if (spec.changes.sizeX) {
+    _addScalarTrack(
+      anim,
+      (
+        kind: TrackTargetKind.geometry,
+        targetId: spec.geomId,
+        prop: AnimatedProperty.sizeX,
+      ),
+      data.frames
+          .map((_SvgaShape fs) => isRect ? fs.rectW : fs.ellipseRx)
+          .toList(),
+      data.cutFrames,
+    );
+  }
+  if (spec.changes.sizeY) {
+    _addScalarTrack(
+      anim,
+      (
+        kind: TrackTargetKind.geometry,
+        targetId: spec.geomId,
+        prop: AnimatedProperty.sizeY,
+      ),
+      data.frames
+          .map((_SvgaShape fs) => isRect ? fs.rectH : fs.ellipseRy)
+          .toList(),
+      data.cutFrames,
+    );
+  }
+  if (spec.changes.cornerRadius && geom.kind == GeometryKind.rect) {
+    _addScalarTrack(
+      anim,
+      (
+        kind: TrackTargetKind.geometry,
+        targetId: spec.geomId,
+        prop: AnimatedProperty.cornerRadius,
+      ),
+      data.frames.map((_SvgaShape fs) => fs.cornerRadius).toList(),
+      data.cutFrames,
+    );
+  }
+}
+
+void _attachMorphPathTrack(
+  IrDocument doc,
+  IrAnimation anim,
+  ({int geomId, bool bakedShapeTransform}) spec,
+  ({List<_SvgaShape> frames, List<bool>? cutFrames}) data,
+) {
+  final IrGeometry baseGeom = doc.geometries[spec.geomId];
+  final List<List<double>> frameCoords = <List<double>>[];
+  for (final _SvgaShape fs in data.frames) {
+    if (fs.pathD.isEmpty) {
+      frameCoords.add(baseGeom.coordinates);
+      continue;
+    }
+    final (List<int> v, List<double> c) = parseSvgPathData(fs.pathD);
+    if (!_verbsMatch(v, baseGeom.verbs) ||
+        c.length != baseGeom.coordinates.length) {
+      return;
+    }
+    if (spec.bakedShapeTransform && fs.transform != null) {
+      final List<double> m = fs.transform!;
+      final Affine2D mat = Affine2D(m[0], m[1], m[2], m[3], m[4], m[5]);
+      if (!mat.isIdentity) mat.applyToCoordinates(c);
+    }
+    frameCoords.add(c);
+  }
+  doc.geometries[spec.geomId] = IrGeometry(
+    kind: GeometryKind.morphPath,
+    fillRule: baseGeom.fillRule,
+    verbs: baseGeom.verbs,
+    coordinates: baseGeom.coordinates,
+  );
+  _addFloatListTrack(
+    anim,
+    (
+      kind: TrackTargetKind.geometry,
+      targetId: spec.geomId,
+      prop: AnimatedProperty.pathVertices,
+    ),
+    frameCoords,
+    data.cutFrames,
+  );
+}
+
+bool _verbsMatch(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (int i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+void _attachShapePaintTracks(
+  IrAnimation anim,
+  ({int? fillPid, int? strokePid, _ShapeChangeFlags changes}) spec,
+  ({List<_SvgaShape> frames, List<bool>? cutFrames}) data,
+) {
+  final int? fillPid = spec.fillPid;
+  if (spec.changes.fill && fillPid != null) {
+    _addColorTrack(
+      anim,
+      fillPid,
+      data.frames.map((_SvgaShape fs) => fs.fillColor ?? 0x00000000).toList(),
+      data.cutFrames,
+    );
+  }
+  final int? strokePid = spec.strokePid;
+  if (strokePid == null) return;
+  if (spec.changes.stroke) {
+    _addColorTrack(
+      anim,
+      strokePid,
+      data.frames.map((_SvgaShape fs) => fs.strokeColor ?? 0x00000000).toList(),
+      data.cutFrames,
+    );
+  }
+  if (spec.changes.strokeWidth) {
+    _addScalarTrack(
+      anim,
+      (
+        kind: TrackTargetKind.paint,
+        targetId: strokePid,
+        prop: AnimatedProperty.strokeWidth,
+      ),
+      data.frames.map((_SvgaShape fs) => fs.strokeWidth).toList(),
+      data.cutFrames,
+    );
+  }
+  if (spec.changes.dashOffset) {
+    _addScalarTrack(
+      anim,
+      (
+        kind: TrackTargetKind.paint,
+        targetId: strokePid,
+        prop: AnimatedProperty.dashOffset,
+      ),
+      data.frames.map((_SvgaShape fs) => -fs.lineDashOffset).toList(),
+      data.cutFrames,
+    );
+  }
+  if (spec.changes.dashArray) {
+    _addFloatListTrack(
+      anim,
+      (
+        kind: TrackTargetKind.paint,
+        targetId: strokePid,
+        prop: AnimatedProperty.dashArray,
+      ),
+      data.frames.map((_SvgaShape fs) => fs.animatedLineDash).toList(),
+      data.cutFrames,
+    );
+  }
+}
+
+({bool hasAnyFill, _SvgaShape? firstStrokeShape}) _scanLatePaintPresence(
+  _SvgaShape base,
+  int shi,
+  List<List<_SvgaShape>> perFrameShapes,
+) {
+  bool hasAnyFill = base.fillColor != null;
+  _SvgaShape? firstStrokeShape = _hasActiveStroke(base) ? base : null;
+  if (hasAnyFill && firstStrokeShape != null) {
+    return (hasAnyFill: true, firstStrokeShape: firstStrokeShape);
+  }
+  for (final List<_SvgaShape> fShapes in perFrameShapes) {
+    if (shi >= fShapes.length) continue;
+    final _SvgaShape fs = fShapes[shi];
+    if (!hasAnyFill && fs.fillColor != null) hasAnyFill = true;
+    if (firstStrokeShape == null && _hasActiveStroke(fs)) {
+      firstStrokeShape = fs;
+    }
+    if (hasAnyFill && firstStrokeShape != null) break;
+  }
+  return (hasAnyFill: hasAnyFill, firstStrokeShape: firstStrokeShape);
+}
+
+// --- SVGA 1.x ZIP / JSON helpers ---
+
+double _jNum(Object? v, [double fallback = 0.0]) =>
+    v is num ? v.toDouble() : fallback;
+
+int _jInt(Object? v, [int fallback = 0]) => v is num ? v.round() : fallback;
+
+int? _jColor(Object? v) {
+  if (v is! List<Object?> || v.length < 3) return null;
+  final int r = (_jNum(v[0]) * 255.0).round().clamp(0, 255);
+  final int g = (_jNum(v[1]) * 255.0).round().clamp(0, 255);
+  final int b = (_jNum(v[2]) * 255.0).round().clamp(0, 255);
+  final int a =
+      (v.length >= 4 ? _jNum(v[3], 1.0) * 255.0 : 255.0).round().clamp(0, 255);
+  return (a << 24) | (r << 16) | (g << 8) | b;
+}
+
+List<double>? _jTransform(Object? raw) {
+  if (raw is! Map<String, Object?>) return null;
+  return <double>[
+    _jNum(raw['a'], 1.0),
+    _jNum(raw['b'], 0.0),
+    _jNum(raw['c'], 0.0),
+    _jNum(raw['d'], 1.0),
+    _jNum(raw['tx'], 0.0),
+    _jNum(raw['ty'], 0.0),
+  ];
+}
+
+({Map<String, Object?> root, Map<String, Uint8List> filesByName})
+    _extractSvga1xArchive(Uint8List zipBytes) {
+  final Archive archive;
+  try {
+    archive = ZipDecoder().decodeBytes(zipBytes);
+  } catch (e) {
+    throw FormatException('Invalid SVGA 1.x ZIP archive: $e');
+  }
+  ArchiveFile? specFile;
+  final Map<String, Uint8List> filesByName = <String, Uint8List>{};
+  for (final ArchiveFile f in archive.files) {
+    if (!f.isFile) continue;
+    final String name = f.name.replaceAll('\\', '/');
+    final int slash = name.lastIndexOf('/');
+    final String base = slash >= 0 ? name.substring(slash + 1) : name;
+    if (base == 'movie.spec') {
+      specFile = f;
+    } else {
+      final Uint8List data = Uint8List.fromList(f.content as List<int>);
+      filesByName[name] = data;
+      filesByName.putIfAbsent(base, () => data);
+    }
+  }
+  if (specFile == null) {
+    throw const FormatException(
+      'SVGA 1.x ZIP archive is missing required movie.spec entry.',
+    );
+  }
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(utf8.decode(specFile.content as List<int>));
+  } catch (e) {
+    throw FormatException('Malformed SVGA 1.x movie.spec JSON: $e');
+  }
+  if (decoded is! Map<String, Object?>) {
+    throw const FormatException(
+      'SVGA 1.x movie.spec root must be a JSON object.',
+    );
+  }
+  return (root: decoded, filesByName: filesByName);
+}
+
+void _populateSvga1xImages(
+  Object? imagesObj,
+  Map<String, Uint8List> filesByName,
+  Map<String, Uint8List> outImages,
+) {
+  if (imagesObj is! Map<String, Object?>) return;
+  for (final MapEntry<String, Object?> e in imagesObj.entries) {
+    final String ref = e.value?.toString() ?? '';
+    if (ref.isEmpty) continue;
+    final Uint8List? bytes = filesByName['$ref.png'] ??
+        filesByName[ref] ??
+        filesByName['$ref.jpg'] ??
+        filesByName['$ref.jpeg'];
+    if (bytes != null) outImages[e.key] = bytes;
+  }
+}
+
+_SvgaSprite _parseSvga1xSprite(Map<String, Object?> sRaw) {
+  final _SvgaSprite sprite = _SvgaSprite()
+    ..imageKey = (sRaw['imageKey'] ?? '').toString()
+    ..matteKey = (sRaw['matteKey'] ?? '').toString();
+  final Object? framesRaw = sRaw['frames'];
+  if (framesRaw is List<Object?>) {
+    for (final Object? fRaw in framesRaw) {
+      sprite.frames.add(_parseSvga1xFrame(fRaw));
+    }
+  }
+  return sprite;
+}
+
+_SvgaFrame _parseSvga1xFrame(Object? fRaw) {
+  final _SvgaFrame frame = _SvgaFrame();
+  if (fRaw is! Map<String, Object?>) return frame;
+  frame.alpha = _jNum(fRaw['alpha'], 0.0);
+  frame.clipPath = (fRaw['clipPath'] ?? '').toString();
+  final Object? lay = fRaw['layout'];
+  if (lay is Map<String, Object?>) {
+    frame.layoutX = _jNum(lay['x']);
+    frame.layoutY = _jNum(lay['y']);
+    frame.layoutWidth = _jNum(lay['width']);
+    frame.layoutHeight = _jNum(lay['height']);
+  }
+  final List<double>? tr = _jTransform(fRaw['transform']);
+  if (tr != null) frame.transform.setAll(0, tr);
+  final Object? shapesRaw = fRaw['shapes'];
+  if (shapesRaw is List<Object?>) {
+    for (final Object? shRaw in shapesRaw) {
+      if (shRaw is Map<String, Object?>) {
+        frame.shapes.add(_parseSvga1xShape(shRaw));
+      }
+    }
+  }
+  return frame;
+}
+
+_SvgaShape _parseSvga1xShape(Map<String, Object?> shRaw) {
+  final _SvgaShape sh = _SvgaShape();
+  final String typeStr = (shRaw['type'] ?? 'shape').toString().toLowerCase();
+  sh.type = switch (typeStr) {
+    'rect' => 1,
+    'ellipse' => 2,
+    'keep' => 3,
+    _ => 0,
+  };
+  final Object? args = shRaw['args'];
+  if (args is Map<String, Object?>) {
+    switch (sh.type) {
+      case 0:
+        sh.pathD = (args['d'] ?? '').toString();
+      case 1:
+        sh.rectX = _jNum(args['x']);
+        sh.rectY = _jNum(args['y']);
+        sh.rectW = _jNum(args['width']);
+        sh.rectH = _jNum(args['height']);
+        sh.cornerRadius = _jNum(args['cornerRadius']);
+      case 2:
+        sh.ellipseX = _jNum(args['x']);
+        sh.ellipseY = _jNum(args['y']);
+        sh.ellipseRx = _jNum(args['radiusX']);
+        sh.ellipseRy = _jNum(args['radiusY']);
+    }
+  }
+  final Object? styles = shRaw['styles'];
+  if (styles is Map<String, Object?>) {
+    _parseSvga1xShapeStyle(styles, sh);
+  }
+  sh.transform = _jTransform(shRaw['transform']);
+  return sh;
+}
+
+void _parseSvga1xShapeStyle(Map<String, Object?> styles, _SvgaShape sh) {
+  sh.fillColor = _jColor(styles['fill']);
+  sh.strokeColor = _jColor(styles['stroke']);
+  sh.strokeWidth = _jNum(styles['strokeWidth']);
+  sh.miterLimit = _jNum(styles['miterLimit'], 4.0);
+  sh.lineCap = switch ((styles['lineCap'] ?? '').toString().toLowerCase()) {
+    'round' => CodecStrokeCap.round,
+    'square' => CodecStrokeCap.square,
+    _ => CodecStrokeCap.butt,
+  };
+  sh.lineJoin = switch ((styles['lineJoin'] ?? '').toString().toLowerCase()) {
+    'round' => CodecStrokeJoin.round,
+    'bevel' => CodecStrokeJoin.bevel,
+    _ => CodecStrokeJoin.miter,
+  };
+  final Object? dash = styles['lineDash'];
+  if (dash is List<Object?> && dash.isNotEmpty) {
+    sh.lineDashI = _jNum(dash[0]);
+    if (dash.length >= 2) sh.lineDashII = _jNum(dash[1]);
+    if (dash.length >= 3) sh.lineDashOffset = _jNum(dash[2]);
+  }
+}
+
+// --- SVGA 2.0 Protobuf message helpers ---
+
+(String, Uint8List) _parseProtoImageEntry(Uint8List bytes) {
+  final _ProtoReader entry = _ProtoReader(bytes);
+  String key = '';
+  Uint8List val = Uint8List(0);
+  while (entry.hasMore) {
+    final (int ef, int ew) = entry.readTag();
+    switch (ef) {
+      case 1:
+        key = entry.readString();
+      case 2:
+        val = Uint8List.fromList(entry.readBytes());
+      default:
+        entry.skip(ew);
+    }
+  }
+  return (key, val);
+}
+
+String _parseProtoStringField1(Uint8List bytes) {
+  final _ProtoReader r = _ProtoReader(bytes);
+  String value = '';
+  while (r.hasMore) {
+    final (int field, int wire) = r.readTag();
+    if (field == 1) {
+      value = r.readString();
+    } else {
+      r.skip(wire);
+    }
+  }
+  return value;
+}
+
+void _parseProtoLayout(Uint8List bytes, _SvgaFrame fr) {
+  final _ProtoReader lr = _ProtoReader(bytes);
+  while (lr.hasMore) {
+    final (int lf, int lw) = lr.readTag();
+    switch (lf) {
+      case 1:
+        fr.layoutX = lr.readFloat();
+      case 2:
+        fr.layoutY = lr.readFloat();
+      case 3:
+        fr.layoutWidth = lr.readFloat();
+      case 4:
+        fr.layoutHeight = lr.readFloat();
+      default:
+        lr.skip(lw);
+    }
+  }
+}
+
+List<double>? _parseProtoTransform(Uint8List bytes) {
+  if (bytes.isEmpty) return null;
+  final List<double> m = <double>[0, 0, 0, 0, 0, 0];
+  final _ProtoReader tr = _ProtoReader(bytes);
+  while (tr.hasMore) {
+    final (int tf, int tw) = tr.readTag();
+    if (tf >= 1 && tf <= 6) {
+      m[tf - 1] = tr.readFloat();
+    } else {
+      tr.skip(tw);
+    }
+  }
+  return m;
+}
+
+void _parseProtoRectArgs(Uint8List bytes, _SvgaShape s) {
+  final _ProtoReader rr = _ProtoReader(bytes);
+  while (rr.hasMore) {
+    final (int rf, int rw) = rr.readTag();
+    switch (rf) {
+      case 1:
+        s.rectX = rr.readFloat();
+      case 2:
+        s.rectY = rr.readFloat();
+      case 3:
+        s.rectW = rr.readFloat();
+      case 4:
+        s.rectH = rr.readFloat();
+      case 5:
+        s.cornerRadius = rr.readFloat();
+      default:
+        rr.skip(rw);
+    }
+  }
+}
+
+void _parseProtoEllipseArgs(Uint8List bytes, _SvgaShape s) {
+  final _ProtoReader er = _ProtoReader(bytes);
+  while (er.hasMore) {
+    final (int ef, int ew) = er.readTag();
+    switch (ef) {
+      case 1:
+        s.ellipseX = er.readFloat();
+      case 2:
+        s.ellipseY = er.readFloat();
+      case 3:
+        s.ellipseRx = er.readFloat();
+      case 4:
+        s.ellipseRy = er.readFloat();
+      default:
+        er.skip(ew);
+    }
+  }
 }

@@ -152,19 +152,19 @@ final class AnimationWriteBuffer {
     if (values.isEmpty) {
       return;
     }
+    if (!deltaEncode && halfPrecision) {
+      _ensureCapacity(values.length * 2);
+      for (int i = 0; i < values.length; i++) {
+        _data.setUint16(_offset, floatToHalf(values[i]), Endian.little);
+        _offset += 2;
+      }
+      return;
+    }
     if (!deltaEncode) {
-      if (halfPrecision) {
-        _ensureCapacity(values.length * 2);
-        for (int i = 0; i < values.length; i++) {
-          _data.setUint16(_offset, floatToHalf(values[i]), Endian.little);
-          _offset += 2;
-        }
-      } else {
-        _ensureCapacity(values.length * 4);
-        for (int i = 0; i < values.length; i++) {
-          _data.setFloat32(_offset, values[i], Endian.little);
-          _offset += 4;
-        }
+      _ensureCapacity(values.length * 4);
+      for (int i = 0; i < values.length; i++) {
+        _data.setFloat32(_offset, values[i], Endian.little);
+        _offset += 4;
       }
       return;
     }
@@ -172,25 +172,18 @@ final class AnimationWriteBuffer {
     // 2D delta encoding: store (x0, y0), then (dx, dy) relative to previous
     // pair (reduces dynamic range for fp16 and improves zlib compressibility).
     // Track quantized cumulative sums identically to [AnimationReadBuffer] so
-    // float32/fp16 rounding error never accumulates monotonically.
-    double prevX = 0.0;
-    double prevY = 0.0;
+    // float32/fp16 rounding error never accumulates monotonically. Ping-pong
+    // prev/other to alternate independent X (even) and Y (odd) accumulators.
+    double prev = 0.0;
+    double other = 0.0;
     for (int i = 0; i < values.length; i++) {
-      final double v = values[i];
-      final double delta;
-      if (i.isEven) {
-        delta = v - prevX;
-        final double qDelta = halfPrecision
-            ? halfToFloat(floatToHalf(delta))
-            : _roundToFloat32(delta);
-        prevX += qDelta;
-      } else {
-        delta = v - prevY;
-        final double qDelta = halfPrecision
-            ? halfToFloat(floatToHalf(delta))
-            : _roundToFloat32(delta);
-        prevY += qDelta;
-      }
+      final double delta = values[i] - prev;
+      final double qDelta = halfPrecision
+          ? halfToFloat(floatToHalf(delta))
+          : _roundToFloat32(delta);
+      final double next = prev + qDelta;
+      prev = other;
+      other = next;
       putFloat(delta, halfPrecision: halfPrecision);
     }
   }
@@ -368,32 +361,28 @@ final class AnimationReadBuffer {
     final int elemBytes = halfPrecision ? 2 : 4;
     requireCount(count, minBytesPerItem: elemBytes);
     final Float32List result = Float32List(count);
+    if (!deltaEncode && halfPrecision) {
+      for (int i = 0; i < count; i++) {
+        result[i] = halfToFloat(_data.getUint16(_offset, Endian.little));
+        _offset += 2;
+      }
+      return result;
+    }
     if (!deltaEncode) {
-      if (halfPrecision) {
-        for (int i = 0; i < count; i++) {
-          result[i] = halfToFloat(_data.getUint16(_offset, Endian.little));
-          _offset += 2;
-        }
-      } else {
-        for (int i = 0; i < count; i++) {
-          result[i] = _data.getFloat32(_offset, Endian.little);
-          _offset += 4;
-        }
+      for (int i = 0; i < count; i++) {
+        result[i] = _data.getFloat32(_offset, Endian.little);
+        _offset += 4;
       }
       return result;
     }
 
-    double prevX = 0.0;
-    double prevY = 0.0;
+    double prev = 0.0;
+    double other = 0.0;
     for (int i = 0; i < count; i++) {
-      final double delta = getFloat(halfPrecision: halfPrecision);
-      if (i.isEven) {
-        prevX += delta;
-        result[i] = prevX;
-      } else {
-        prevY += delta;
-        result[i] = prevY;
-      }
+      final double next = prev + getFloat(halfPrecision: halfPrecision);
+      result[i] = next;
+      prev = other;
+      other = next;
     }
     return result;
   }

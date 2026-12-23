@@ -47,6 +47,28 @@ jobs:
       - name: Analyze All Flutter Packages, Examples & Benchmarks
         run: dart run melos run flutter-analyze
 
+  analytica:
+    name: Code Health (Cognitive Complexity, Dedupe & Undead)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Resolve Workspace Dependencies
+        run: flutter pub get
+
+      - name: Check Cognitive Complexity (<= 15)
+        run: dart run melos run analytica-complexity
+
+      - name: Check Dead / Unreachable Code (undead)
+        run: dart run melos run analytica-undead
+
+      - name: Check Structural Code Duplication (dedupe)
+        run: dart run melos run analytica-dedupe
+
   flutter-packages-test:
     name: Test Flutter Packages & Basic Example
     runs-on: ubuntu-latest

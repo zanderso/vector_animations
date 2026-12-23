@@ -17,10 +17,17 @@ import 'dart:ui' as ui;
 import 'package:vector_animations_compiler/vector_animations_compiler.dart';
 import 'package:xml/xml.dart';
 
+import 'src/smil_svg_helpers.dart';
+
 /// Baseline runtime XML+SMIL SVG player that parses the XML DOM directly at
 /// load time and evaluates SMIL tags during each `paint` pass.
 final class XmlSvgSmilBaseline {
-  XmlSvgSmilBaseline._(this.document, this.width, this.height, this.durationSec);
+  XmlSvgSmilBaseline._(
+    this.document,
+    this.width,
+    this.height,
+    this.durationSec,
+  );
 
   /// Parsed XML DOM kept in memory (typical of runtime SVG interpreters).
   final XmlDocument document;
@@ -39,7 +46,8 @@ final class XmlSvgSmilBaseline {
     final XmlDocument doc = XmlDocument.parse(svgSource);
     final XmlElement root = doc.rootElement;
     final double w = double.tryParse(root.getAttribute('width') ?? '') ?? 512.0;
-    final double h = double.tryParse(root.getAttribute('height') ?? '') ?? 512.0;
+    final double h =
+        double.tryParse(root.getAttribute('height') ?? '') ?? 512.0;
     return XmlSvgSmilBaseline._(doc, w, h, 3.0);
   }
 
@@ -47,11 +55,7 @@ final class XmlSvgSmilBaseline {
   /// [progress] in `[0.0, 1.0]`.
   void paint(ui.Canvas canvas, double progress) {
     final XmlElement root = document.rootElement;
-    final Map<String, XmlElement> defsById = <String, XmlElement>{};
-    for (final XmlElement el in root.descendants.whereType<XmlElement>()) {
-      final String? id = el.getAttribute('id');
-      if (id != null) defsById[id] = el;
-    }
+    final Map<String, XmlElement> defsById = indexXmlElementsById(root);
     _drawChildren(canvas, root, progress, defsById);
   }
 
@@ -63,122 +67,190 @@ final class XmlSvgSmilBaseline {
   ) {
     for (final XmlElement el in parent.childElements) {
       final String tag = el.name.local;
-      if (tag == 'defs' || tag == 'animate' || tag == 'animateTransform' || tag == 'animateMotion') {
-        continue;
-      }
-      if (el.getAttribute('visibility') == 'hidden' ||
+      if (tag == 'defs' ||
+          tag == 'animate' ||
+          tag == 'animateTransform' ||
+          tag == 'animateMotion' ||
+          el.getAttribute('visibility') == 'hidden' ||
           el.getAttribute('display') == 'none') {
         continue;
       }
 
       canvas.save();
-      final double op = double.tryParse(el.getAttribute('opacity') ?? '') ?? 1.0;
+      final double op =
+          double.tryParse(el.getAttribute('opacity') ?? '') ?? 1.0;
       if (op < 0.999) {
         canvas.saveLayer(
           null,
-          ui.Paint()..color = ui.Color.fromARGB((op * 255).round(), 255, 255, 255),
+          ui.Paint()
+            ..color = ui.Color.fromARGB((op * 255).round(), 255, 255, 255),
         );
       }
 
-      // Parse static transform string each frame (unoptimized baseline)
-      final Affine2D tf = parseSvgTransform(el.getAttribute('transform'));
-      if (!tf.isIdentity) {
-        canvas.transform(
-          Float64List.fromList(<double>[
-            tf.a, tf.b, 0, 0,
-            tf.c, tf.d, 0, 0,
-            0, 0, 1, 0,
-            tf.tx, tf.ty, 0, 1,
-          ]),
-        );
-      }
-
-      // Evaluate child SMIL elements on the fly
-      double? animR;
-      String? animD;
-      int? animFill;
-      for (final XmlElement smil in el.childElements) {
-        if (smil.name.local == 'animateTransform' &&
-            smil.getAttribute('type') == 'rotate') {
-          final List<double> from = _nums(smil.getAttribute('from') ?? '0');
-          final List<double> to = _nums(smil.getAttribute('to') ?? '360');
-          final double deg = (from.isNotEmpty ? from[0] : 0) +
-              ((to.isNotEmpty ? to[0] : 360) - (from.isNotEmpty ? from[0] : 0)) * t;
-          if (from.length >= 3) {
-            canvas.translate(from[1], from[2]);
-            canvas.rotate(deg * math.pi / 180.0);
-            canvas.translate(-from[1], -from[2]);
-          } else {
-            canvas.rotate(deg * math.pi / 180.0);
-          }
-        } else if (smil.name.local == 'animateMotion') {
-          final XmlElement? mpath = smil.childElements
-              .where((XmlElement c) => c.name.local == 'mpath')
-              .firstOrNull;
-          final String? href = mpath?.getAttribute('href');
-          final String? refD = href != null && href.startsWith('#')
-              ? defsById[href.substring(1)]?.getAttribute('d')
-              : smil.getAttribute('path');
-          if (refD != null) {
-            final ui.Path p = _buildUiPath(refD);
-            final List<ui.PathMetric> ms = p.computeMetrics().toList();
-            if (ms.isNotEmpty) {
-              final ui.Tangent? tan = ms.first.getTangentForOffset(ms.first.length * t);
-              if (tan != null) {
-                canvas.translate(tan.position.dx, tan.position.dy);
-              }
-            }
-          }
-        } else if (smil.name.local == 'animate') {
-          final String attr = smil.getAttribute('attributeName') ?? '';
-          final List<String> vals = (smil.getAttribute('values') ?? '')
-              .split(';')
-              .map((String s) => s.trim())
-              .where((String s) => s.isNotEmpty)
-              .toList();
-          if (vals.length >= 2) {
-            final int seg = (t * (vals.length - 1)).floor().clamp(0, vals.length - 2);
-            final double localT = (t * (vals.length - 1)) - seg;
-            if (attr == 'r') {
-              final double a = double.tryParse(vals[seg]) ?? 10;
-              final double b = double.tryParse(vals[seg + 1]) ?? 10;
-              animR = a + (b - a) * localT;
-            } else if (attr == 'd') {
-              animD = vals[seg];
-            } else if (attr == 'fill') {
-              animFill = parseCssColor(vals[seg]);
-            }
-          }
-        }
-      }
+      _applyStaticTransform(canvas, el);
+      final ({double? animR, String? animD, int? animFill}) smilOverrides =
+          _evaluateChildSmil(canvas, el, t, defsById);
 
       if (tag == 'g') {
         _drawChildren(canvas, el, t, defsById);
       } else {
-        final ui.Path? path = _elementToPath(el, animR: animR, animD: animD);
+        final ui.Path? path = _elementToPath(
+          el,
+          animR: smilOverrides.animR,
+          animD: smilOverrides.animD,
+        );
         if (path != null) {
-          final String? fillRaw = el.getAttribute('fill');
-          if (fillRaw != 'none') {
-            final int col = animFill ?? parseCssColor(fillRaw) ?? 0xFF3A506B;
-            canvas.drawPath(path, ui.Paint()..color = ui.Color(col));
-          }
-          final String? strokeRaw = el.getAttribute('stroke');
-          if (strokeRaw != null && strokeRaw != 'none') {
-            final int scol = parseCssColor(strokeRaw) ?? 0xFFFFFFFF;
-            final double sw = double.tryParse(el.getAttribute('stroke-width') ?? '') ?? 1.0;
-            canvas.drawPath(
-              path,
-              ui.Paint()
-                ..style = ui.PaintingStyle.stroke
-                ..strokeWidth = sw
-                ..color = ui.Color(scol),
-            );
-          }
+          _paintElementPath(canvas, el, path, smilOverrides.animFill);
         }
       }
 
       if (op < 0.999) canvas.restore();
       canvas.restore();
+    }
+  }
+
+  static void _applyStaticTransform(ui.Canvas canvas, XmlElement el) {
+    // Parse static transform string each frame (unoptimized baseline).
+    final Affine2D tf = parseSvgTransform(el.getAttribute('transform'));
+    if (tf.isIdentity) return;
+    canvas.transform(
+      Float64List.fromList(<double>[
+        tf.a,
+        tf.b,
+        0,
+        0,
+        tf.c,
+        tf.d,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        tf.tx,
+        tf.ty,
+        0,
+        1,
+      ]),
+    );
+  }
+
+  static ({double? animR, String? animD, int? animFill}) _evaluateChildSmil(
+    ui.Canvas canvas,
+    XmlElement el,
+    double t,
+    Map<String, XmlElement> defsById,
+  ) {
+    double? animR;
+    String? animD;
+    int? animFill;
+    for (final XmlElement smil in el.childElements) {
+      switch (smil.name.local) {
+        case 'animateTransform':
+          if (smil.getAttribute('type') == 'rotate') {
+            _applySmilRotate(canvas, smil, t);
+          }
+        case 'animateMotion':
+          _applySmilMotion(canvas, smil, t, defsById);
+        case 'animate':
+          final ({double? r, String? d, int? fill}) patch = _evalSmilAnimate(
+            smil,
+            t,
+          );
+          animR = patch.r ?? animR;
+          animD = patch.d ?? animD;
+          animFill = patch.fill ?? animFill;
+      }
+    }
+    return (animR: animR, animD: animD, animFill: animFill);
+  }
+
+  static void _applySmilRotate(ui.Canvas canvas, XmlElement smil, double t) {
+    final List<double> from = parseSvgNumberList(
+      smil.getAttribute('from') ?? '0',
+    );
+    final List<double> to = parseSvgNumberList(
+      smil.getAttribute('to') ?? '360',
+    );
+    final double fromDeg = from.isNotEmpty ? from[0] : 0;
+    final double toDeg = to.isNotEmpty ? to[0] : 360;
+    final double rad = (fromDeg + (toDeg - fromDeg) * t) * math.pi / 180.0;
+    if (from.length >= 3) {
+      canvas.translate(from[1], from[2]);
+      canvas.rotate(rad);
+      canvas.translate(-from[1], -from[2]);
+    } else {
+      canvas.rotate(rad);
+    }
+  }
+
+  static void _applySmilMotion(
+    ui.Canvas canvas,
+    XmlElement smil,
+    double t,
+    Map<String, XmlElement> defsById,
+  ) {
+    final String? refD = resolveAnimateMotionPathD(smil, defsById);
+    if (refD == null) return;
+    final List<ui.PathMetric> ms = buildSvgUiPath(refD)
+        .computeMetrics()
+        .toList();
+    if (ms.isEmpty) return;
+    final ui.Tangent? tan = ms.first.getTangentForOffset(ms.first.length * t);
+    if (tan != null) {
+      canvas.translate(tan.position.dx, tan.position.dy);
+    }
+  }
+
+  static ({double? r, String? d, int? fill}) _evalSmilAnimate(
+    XmlElement smil,
+    double t,
+  ) {
+    final List<String> vals = parseSemicolonValues(
+      smil.getAttribute('values') ?? '',
+    );
+    if (vals.length < 2) return (r: null, d: null, fill: null);
+    final int seg = (t * (vals.length - 1)).floor().clamp(0, vals.length - 2);
+    final double localT = (t * (vals.length - 1)) - seg;
+    return switch (smil.getAttribute('attributeName') ?? '') {
+      'r' => (
+        r:
+            (double.tryParse(vals[seg]) ?? 10) +
+            ((double.tryParse(vals[seg + 1]) ?? 10) -
+                    (double.tryParse(vals[seg]) ?? 10)) *
+                localT,
+        d: null,
+        fill: null,
+      ),
+      'd' => (r: null, d: vals[seg], fill: null),
+      'fill' => (r: null, d: null, fill: parseCssColor(vals[seg])),
+      _ => (r: null, d: null, fill: null),
+    };
+  }
+
+  static void _paintElementPath(
+    ui.Canvas canvas,
+    XmlElement el,
+    ui.Path path,
+    int? animFill,
+  ) {
+    final String? fillRaw = el.getAttribute('fill');
+    if (fillRaw != 'none') {
+      final int col = animFill ?? parseCssColor(fillRaw) ?? 0xFF3A506B;
+      canvas.drawPath(path, ui.Paint()..color = ui.Color(col));
+    }
+    final String? strokeRaw = el.getAttribute('stroke');
+    if (strokeRaw != null && strokeRaw != 'none') {
+      final int scol = parseCssColor(strokeRaw) ?? 0xFFFFFFFF;
+      final double sw =
+          double.tryParse(el.getAttribute('stroke-width') ?? '') ?? 1.0;
+      canvas.drawPath(
+        path,
+        ui.Paint()
+          ..style = ui.PaintingStyle.stroke
+          ..strokeWidth = sw
+          ..color = ui.Color(scol),
+      );
     }
   }
 
@@ -195,13 +267,16 @@ final class XmlSvgSmilBaseline {
       case 'circle':
         final double cx = double.tryParse(el.getAttribute('cx') ?? '') ?? 0;
         final double cy = double.tryParse(el.getAttribute('cy') ?? '') ?? 0;
-        final double r = animR ?? (double.tryParse(el.getAttribute('r') ?? '') ?? 0);
+        final double r =
+            animR ?? (double.tryParse(el.getAttribute('r') ?? '') ?? 0);
         return ui.Path()
           ..addOval(ui.Rect.fromCircle(center: ui.Offset(cx, cy), radius: r));
       case 'path':
-        return _buildUiPath(animD ?? (el.getAttribute('d') ?? ''));
+        return buildSvgUiPath(animD ?? (el.getAttribute('d') ?? ''));
       case 'polygon':
-        final List<double> pts = _nums(el.getAttribute('points') ?? '');
+        final List<double> pts = parseSvgNumberList(
+          el.getAttribute('points') ?? '',
+        );
         if (pts.length < 4) return null;
         final ui.Path p = ui.Path()..moveTo(pts[0], pts[1]);
         for (int i = 2; i + 1 < pts.length; i += 2) {
@@ -212,34 +287,4 @@ final class XmlSvgSmilBaseline {
         return null;
     }
   }
-
-  ui.Path _buildUiPath(String d) {
-    final (List<int> verbs, List<double> coords) = parseSvgPathData(d);
-    final ui.Path path = ui.Path();
-    int ci = 0;
-    for (final int v in verbs) {
-      switch (v) {
-        case PathVerb.moveTo:
-          path.moveTo(coords[ci], coords[ci + 1]);
-          ci += 2;
-        case PathVerb.lineTo:
-          path.lineTo(coords[ci], coords[ci + 1]);
-          ci += 2;
-        case PathVerb.quadTo:
-          path.quadraticBezierTo(coords[ci], coords[ci + 1], coords[ci + 2], coords[ci + 3]);
-          ci += 4;
-        case PathVerb.cubicTo:
-          path.cubicTo(
-            coords[ci], coords[ci + 1], coords[ci + 2], coords[ci + 3], coords[ci + 4], coords[ci + 5],
-          );
-          ci += 6;
-        case PathVerb.close:
-          path.close();
-      }
-    }
-    return path;
-  }
-
-  static List<double> _nums(String s) =>
-      RegExp(r'[-+]?(?:\d+\.?\d*|\.\d+)').allMatches(s).map((RegExpMatch m) => double.parse(m.group(0)!)).toList();
 }

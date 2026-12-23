@@ -336,16 +336,91 @@ final class FlutterGpuPipelineCache {
 
   /// Initializes from pre-loaded `.shaderbundle` bytes.
   static Future<FlutterGpuPipelineCache> fromBytes(ByteData bytes) async {
-    final gpu.ShaderLibrary? lib = await gpu.ShaderLibrary.fromBytes(bytes);
-    if (lib == null) {
-      throw StateError('Invalid Flutter GPU shader bundle bytes.');
-    }
-    final FlutterGpuPipelineCache cache = _createFromLibrary(lib);
+    final FlutterGpuPipelineCache cache = await _loadFromBytesDirect(bytes);
     if (_shared == null || _shared!.isDisposed) {
       _shared = cache;
     }
     return cache;
   }
+
+  static const gpu.VertexAttribute _attrPos = gpu.VertexAttribute(
+    name: 'position',
+    offsetInBytes: 0,
+    format: gpu.VertexFormat.float32x2,
+  );
+  static const gpu.VertexAttribute _attrColor = gpu.VertexAttribute(
+    name: 'color',
+    offsetInBytes: 8,
+    format: gpu.VertexFormat.float32x4,
+  );
+  static const gpu.VertexAttribute _attrOffsetDir = gpu.VertexAttribute(
+    name: 'offset_dir',
+    offsetInBytes: 8,
+    format: gpu.VertexFormat.float32x2,
+  );
+  static const gpu.VertexAttribute _attrArcInfo = gpu.VertexAttribute(
+    name: 'arc_info',
+    offsetInBytes: 16,
+    format: gpu.VertexFormat.float32x4,
+  );
+  static const gpu.VertexAttribute _attrUv = gpu.VertexAttribute(
+    name: 'uv',
+    offsetInBytes: 8,
+    format: gpu.VertexFormat.float32x2,
+  );
+
+  // Shared 96-byte InstanceOut vertex buffer attribute definitions
+  static const gpu.VertexAttribute _attrInstXform0 = gpu.VertexAttribute(
+    name: 'i_xform0',
+    offsetInBytes: 0,
+    format: gpu.VertexFormat.float32x4,
+  );
+  static const gpu.VertexAttribute _attrInstXform1 = gpu.VertexAttribute(
+    name: 'i_xform1',
+    offsetInBytes: 16,
+    format: gpu.VertexFormat.float32x4,
+  );
+  static const gpu.VertexAttribute _attrInstColor = gpu.VertexAttribute(
+    name: 'i_color',
+    offsetInBytes: 32,
+    format: gpu.VertexFormat.float32x4,
+  );
+  static const gpu.VertexAttribute _attrInstGrad = gpu.VertexAttribute(
+    name: 'i_grad',
+    offsetInBytes: 48,
+    format: gpu.VertexFormat.float32x4,
+  );
+  static const gpu.VertexAttribute _attrInstTrim = gpu.VertexAttribute(
+    name: 'i_trim',
+    offsetInBytes: 64,
+    format: gpu.VertexFormat.float32x4,
+  );
+  static const gpu.VertexAttribute _attrInstMeta = gpu.VertexAttribute(
+    name: 'i_meta',
+    offsetInBytes: 80,
+    format: gpu.VertexFormat.float32x4,
+  );
+
+  static const gpu.VertexBuffer _posVertBuf = gpu.VertexBuffer(
+    strideInBytes: 8,
+    attributes: <gpu.VertexAttribute>[_attrPos],
+  );
+  static const gpu.VertexBuffer _posUvVertBuf = gpu.VertexBuffer(
+    strideInBytes: 16,
+    attributes: <gpu.VertexAttribute>[_attrPos, _attrUv],
+  );
+  static const gpu.VertexBuffer _xformInstBuf = gpu.VertexBuffer(
+    strideInBytes: 96,
+    stepMode: gpu.VertexStepMode.instance,
+    attributes: <gpu.VertexAttribute>[_attrInstXform0, _attrInstXform1],
+  );
+
+  static gpu.VertexBuffer _instBuf(List<gpu.VertexAttribute> attributes) =>
+      gpu.VertexBuffer(
+        strideInBytes: 96,
+        stepMode: gpu.VertexStepMode.instance,
+        attributes: attributes,
+      );
 
   static FlutterGpuPipelineCache _createFromLibrary(gpu.ShaderLibrary lib) {
     final gpu.GpuContext ctx = gpu.gpuContext;
@@ -361,259 +436,96 @@ final class FlutterGpuPipelineCache {
         ? ctx.createComputePipeline(lib['SkinEval']!)
         : null;
 
-    // Shared 96-byte InstanceOut vertex buffer attribute definitions
-    const gpu.VertexAttribute attrXform0 = gpu.VertexAttribute(
-      name: 'i_xform0',
-      offsetInBytes: 0,
-      format: gpu.VertexFormat.float32x4,
-    );
-    const gpu.VertexAttribute attrXform1 = gpu.VertexAttribute(
-      name: 'i_xform1',
-      offsetInBytes: 16,
-      format: gpu.VertexFormat.float32x4,
-    );
-    const gpu.VertexAttribute attrColor = gpu.VertexAttribute(
-      name: 'i_color',
-      offsetInBytes: 32,
-      format: gpu.VertexFormat.float32x4,
-    );
-    const gpu.VertexAttribute attrGrad = gpu.VertexAttribute(
-      name: 'i_grad',
-      offsetInBytes: 48,
-      format: gpu.VertexFormat.float32x4,
-    );
-    const gpu.VertexAttribute attrTrim = gpu.VertexAttribute(
-      name: 'i_trim',
-      offsetInBytes: 64,
-      format: gpu.VertexFormat.float32x4,
-    );
-    const gpu.VertexAttribute attrMeta = gpu.VertexAttribute(
-      name: 'i_meta',
-      offsetInBytes: 80,
-      format: gpu.VertexFormat.float32x4,
+    gpu.RenderPipeline buildPipeline(
+      String vert,
+      String frag,
+      List<gpu.VertexBuffer> buffers,
+    ) =>
+        ctx.createRenderPipeline(
+          lib[vert]!,
+          lib[frag]!,
+          vertexLayout: gpu.VertexLayout(buffers: buffers),
+        );
+
+    final gpu.RenderPipeline fillPipeline = buildPipeline(
+      'FillVert',
+      'FillFrag',
+      <gpu.VertexBuffer>[
+        _posVertBuf,
+        _instBuf(const <gpu.VertexAttribute>[
+          _attrInstXform0,
+          _attrInstXform1,
+          _attrInstColor,
+          _attrInstGrad,
+          _attrInstMeta,
+        ]),
+      ],
     );
 
-    final gpu.RenderPipeline fillPipeline = ctx.createRenderPipeline(
-      lib['FillVert']!,
-      lib['FillFrag']!,
-      vertexLayout: const gpu.VertexLayout(
-        buffers: <gpu.VertexBuffer>[
-          gpu.VertexBuffer(
-            strideInBytes: 8,
-            attributes: <gpu.VertexAttribute>[
-              gpu.VertexAttribute(
-                name: 'position',
-                offsetInBytes: 0,
-                format: gpu.VertexFormat.float32x2,
-              ),
-            ],
-          ),
-          gpu.VertexBuffer(
-            strideInBytes: 96,
-            stepMode: gpu.VertexStepMode.instance,
-            attributes: <gpu.VertexAttribute>[
-              attrXform0,
-              attrXform1,
-              attrColor,
-              attrGrad,
-              attrMeta,
-            ],
-          ),
-        ],
-      ),
+    final gpu.RenderPipeline staticFillPipeline = buildPipeline(
+      'StaticFillVert',
+      'StaticFillFrag',
+      const <gpu.VertexBuffer>[
+        gpu.VertexBuffer(
+          strideInBytes: 24,
+          attributes: <gpu.VertexAttribute>[_attrPos, _attrColor],
+        ),
+        _xformInstBuf,
+      ],
     );
 
-    final gpu.RenderPipeline staticFillPipeline = ctx.createRenderPipeline(
-      lib['StaticFillVert']!,
-      lib['StaticFillFrag']!,
-      vertexLayout: const gpu.VertexLayout(
-        buffers: <gpu.VertexBuffer>[
-          gpu.VertexBuffer(
-            strideInBytes: 24,
-            attributes: <gpu.VertexAttribute>[
-              gpu.VertexAttribute(
-                name: 'position',
-                offsetInBytes: 0,
-                format: gpu.VertexFormat.float32x2,
-              ),
-              gpu.VertexAttribute(
-                name: 'color',
-                offsetInBytes: 8,
-                format: gpu.VertexFormat.float32x4,
-              ),
-            ],
-          ),
-          gpu.VertexBuffer(
-            strideInBytes: 96,
-            stepMode: gpu.VertexStepMode.instance,
-            attributes: <gpu.VertexAttribute>[
-              attrXform0,
-              attrXform1,
-            ],
-          ),
-        ],
-      ),
+    final gpu.RenderPipeline stencilPipeline = buildPipeline(
+      'StencilVert',
+      'StencilFrag',
+      const <gpu.VertexBuffer>[_posVertBuf, _xformInstBuf],
     );
 
-    final gpu.RenderPipeline stencilPipeline = ctx.createRenderPipeline(
-      lib['StencilVert']!,
-      lib['StencilFrag']!,
-      vertexLayout: const gpu.VertexLayout(
-        buffers: <gpu.VertexBuffer>[
-          gpu.VertexBuffer(
-            strideInBytes: 8,
-            attributes: <gpu.VertexAttribute>[
-              gpu.VertexAttribute(
-                name: 'position',
-                offsetInBytes: 0,
-                format: gpu.VertexFormat.float32x2,
-              ),
-            ],
-          ),
-          gpu.VertexBuffer(
-            strideInBytes: 96,
-            stepMode: gpu.VertexStepMode.instance,
-            attributes: <gpu.VertexAttribute>[
-              attrXform0,
-              attrXform1,
-            ],
-          ),
-        ],
-      ),
+    final gpu.RenderPipeline strokePipeline = buildPipeline(
+      'StrokeVert',
+      'StrokeFrag',
+      <gpu.VertexBuffer>[
+        const gpu.VertexBuffer(
+          strideInBytes: 32,
+          attributes: <gpu.VertexAttribute>[
+            _attrPos,
+            _attrOffsetDir,
+            _attrArcInfo,
+          ],
+        ),
+        _instBuf(const <gpu.VertexAttribute>[
+          _attrInstXform0,
+          _attrInstXform1,
+          _attrInstColor,
+          _attrInstGrad,
+          _attrInstTrim,
+          _attrInstMeta,
+        ]),
+      ],
     );
 
-    final gpu.RenderPipeline strokePipeline = ctx.createRenderPipeline(
-      lib['StrokeVert']!,
-      lib['StrokeFrag']!,
-      vertexLayout: const gpu.VertexLayout(
-        buffers: <gpu.VertexBuffer>[
-          gpu.VertexBuffer(
-            strideInBytes: 32,
-            attributes: <gpu.VertexAttribute>[
-              gpu.VertexAttribute(
-                name: 'position',
-                offsetInBytes: 0,
-                format: gpu.VertexFormat.float32x2,
-              ),
-              gpu.VertexAttribute(
-                name: 'offset_dir',
-                offsetInBytes: 8,
-                format: gpu.VertexFormat.float32x2,
-              ),
-              gpu.VertexAttribute(
-                name: 'arc_info',
-                offsetInBytes: 16,
-                format: gpu.VertexFormat.float32x4,
-              ),
-            ],
-          ),
-          gpu.VertexBuffer(
-            strideInBytes: 96,
-            stepMode: gpu.VertexStepMode.instance,
-            attributes: <gpu.VertexAttribute>[
-              attrXform0,
-              attrXform1,
-              attrColor,
-              attrGrad,
-              attrTrim,
-              attrMeta,
-            ],
-          ),
-        ],
-      ),
+    final gpu.RenderPipeline imagePipeline = buildPipeline(
+      'ImageVert',
+      'ImageFrag',
+      const <gpu.VertexBuffer>[_posUvVertBuf, _xformInstBuf],
     );
 
-    final gpu.RenderPipeline imagePipeline = ctx.createRenderPipeline(
-      lib['ImageVert']!,
-      lib['ImageFrag']!,
-      vertexLayout: const gpu.VertexLayout(
-        buffers: <gpu.VertexBuffer>[
-          gpu.VertexBuffer(
-            strideInBytes: 16,
-            attributes: <gpu.VertexAttribute>[
-              gpu.VertexAttribute(
-                name: 'position',
-                offsetInBytes: 0,
-                format: gpu.VertexFormat.float32x2,
-              ),
-              gpu.VertexAttribute(
-                name: 'uv',
-                offsetInBytes: 8,
-                format: gpu.VertexFormat.float32x2,
-              ),
-            ],
-          ),
-          gpu.VertexBuffer(
-            strideInBytes: 96,
-            stepMode: gpu.VertexStepMode.instance,
-            attributes: <gpu.VertexAttribute>[
-              attrXform0,
-              attrXform1,
-            ],
-          ),
-        ],
-      ),
+    final gpu.RenderPipeline imageMorphPipeline = buildPipeline(
+      'ImageVert',
+      'ImageFrag',
+      const <gpu.VertexBuffer>[
+        _posVertBuf,
+        gpu.VertexBuffer(
+          strideInBytes: 16,
+          attributes: <gpu.VertexAttribute>[_attrUv],
+        ),
+        _xformInstBuf,
+      ],
     );
 
-    final gpu.RenderPipeline imageMorphPipeline = ctx.createRenderPipeline(
-      lib['ImageVert']!,
-      lib['ImageFrag']!,
-      vertexLayout: const gpu.VertexLayout(
-        buffers: <gpu.VertexBuffer>[
-          gpu.VertexBuffer(
-            strideInBytes: 8,
-            attributes: <gpu.VertexAttribute>[
-              gpu.VertexAttribute(
-                name: 'position',
-                offsetInBytes: 0,
-                format: gpu.VertexFormat.float32x2,
-              ),
-            ],
-          ),
-          gpu.VertexBuffer(
-            strideInBytes: 16,
-            attributes: <gpu.VertexAttribute>[
-              gpu.VertexAttribute(
-                name: 'uv',
-                offsetInBytes: 8,
-                format: gpu.VertexFormat.float32x2,
-              ),
-            ],
-          ),
-          gpu.VertexBuffer(
-            strideInBytes: 96,
-            stepMode: gpu.VertexStepMode.instance,
-            attributes: <gpu.VertexAttribute>[
-              attrXform0,
-              attrXform1,
-            ],
-          ),
-        ],
-      ),
-    );
-
-    final gpu.RenderPipeline blitPipeline = ctx.createRenderPipeline(
-      lib['BlitVert']!,
-      lib['BlitFrag']!,
-      vertexLayout: const gpu.VertexLayout(
-        buffers: <gpu.VertexBuffer>[
-          gpu.VertexBuffer(
-            strideInBytes: 16,
-            attributes: <gpu.VertexAttribute>[
-              gpu.VertexAttribute(
-                name: 'position',
-                offsetInBytes: 0,
-                format: gpu.VertexFormat.float32x2,
-              ),
-              gpu.VertexAttribute(
-                name: 'uv',
-                offsetInBytes: 8,
-                format: gpu.VertexFormat.float32x2,
-              ),
-            ],
-          ),
-        ],
-      ),
+    final gpu.RenderPipeline blitPipeline = buildPipeline(
+      'BlitVert',
+      'BlitFrag',
+      const <gpu.VertexBuffer>[_posUvVertBuf],
     );
 
     // Fullscreen NDC quad: (-1,+1) top-left -> uv (0,0), (+1,-1) bottom-right -> uv (1,1)

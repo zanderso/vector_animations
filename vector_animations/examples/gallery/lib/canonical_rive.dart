@@ -66,20 +66,25 @@ Future<rive.File?> decodeCanonicalRiveFile(
     riveFactory: factory,
     assetLoader: (oobImage == null && oobFont == null)
         ? null
-        : (rive.FileAsset asset, Uint8List? embeddedBytes) {
-            if (oobImage != null &&
-                asset is rive.ImageAsset &&
-                (embeddedBytes == null || embeddedBytes.isEmpty)) {
-              return asset.renderImage(oobImage);
-            }
-            if (oobFont != null &&
-                asset is rive.FontAsset &&
-                (embeddedBytes == null || embeddedBytes.isEmpty)) {
-              return asset.font(oobFont);
-            }
-            return false;
-          },
+        : (rive.FileAsset asset, Uint8List? embeddedBytes) =>
+              _tryLoadOutOfBandAsset(asset, embeddedBytes, oobImage, oobFont),
   );
+}
+
+bool _tryLoadOutOfBandAsset(
+  rive.FileAsset asset,
+  Uint8List? embeddedBytes,
+  rive.RenderImage? oobImage,
+  rive.Font? oobFont,
+) {
+  if (embeddedBytes != null && embeddedBytes.isNotEmpty) return false;
+  if (oobImage != null && asset is rive.ImageAsset) {
+    return asset.renderImage(oobImage);
+  }
+  if (oobFont != null && asset is rive.FontAsset) {
+    return asset.font(oobFont);
+  }
+  return false;
 }
 
 /// Instantiates the default [rive.ViewModelInstance] for [artboard] (if the
@@ -100,111 +105,64 @@ rive.ViewModelInstance? bindDefaultViewModel(
   return vmi;
 }
 
+T? _findViewModelProperty<T>(
+  rive.ViewModelInstance? vmi,
+  String name,
+  ({rive.DataType type, T? Function(rive.ViewModelInstance, String) read})
+  spec, {
+  int depth = 0,
+}) {
+  if (vmi == null || depth > 3) return null;
+  final T? direct = spec.read(vmi, name);
+  if (direct != null) return direct;
+  final String lower = name.toLowerCase();
+  for (final rive.ViewModelProperty prop in vmi.properties) {
+    if (prop.type == spec.type && prop.name.toLowerCase() == lower) {
+      return spec.read(vmi, prop.name);
+    }
+    if (prop.type == rive.DataType.viewModel) {
+      final T? nested = _findViewModelProperty<T>(
+        vmi.viewModel(prop.name),
+        name,
+        spec,
+        depth: depth + 1,
+      );
+      if (nested != null) return nested;
+    }
+  }
+  return null;
+}
+
 /// Recursively locates a ViewModel trigger property matching [name] (exact or
 /// case-insensitive).
 rive.ViewModelInstanceTrigger? findViewModelTrigger(
   rive.ViewModelInstance? vmi,
   String name, {
   int depth = 0,
-}) {
-  if (vmi == null || depth > 3) return null;
-  final rive.ViewModelInstanceTrigger? direct = vmi.trigger(name);
-  if (direct != null) return direct;
-  final String lower = name.toLowerCase();
-  for (final rive.ViewModelProperty prop in vmi.properties) {
-    if (prop.type == rive.DataType.trigger && prop.name.toLowerCase() == lower) {
-      return vmi.trigger(prop.name);
-    }
-    if (prop.type == rive.DataType.viewModel) {
-      final rive.ViewModelInstanceTrigger? nested = findViewModelTrigger(
-        vmi.viewModel(prop.name),
-        name,
-        depth: depth + 1,
-      );
-      if (nested != null) return nested;
-    }
-  }
-  return null;
-}
+}) => _findViewModelProperty<rive.ViewModelInstanceTrigger>(vmi, name, (
+  type: rive.DataType.trigger,
+  read: (rive.ViewModelInstance inst, String key) => inst.trigger(key),
+), depth: depth);
 
 /// Recursively locates a ViewModel boolean property matching [name].
 rive.ViewModelInstanceBoolean? findViewModelBoolean(
   rive.ViewModelInstance? vmi,
   String name, {
   int depth = 0,
-}) {
-  if (vmi == null || depth > 3) return null;
-  final rive.ViewModelInstanceBoolean? direct = vmi.boolean(name);
-  if (direct != null) return direct;
-  final String lower = name.toLowerCase();
-  for (final rive.ViewModelProperty prop in vmi.properties) {
-    if (prop.type == rive.DataType.boolean && prop.name.toLowerCase() == lower) {
-      return vmi.boolean(prop.name);
-    }
-    if (prop.type == rive.DataType.viewModel) {
-      final rive.ViewModelInstanceBoolean? nested = findViewModelBoolean(
-        vmi.viewModel(prop.name),
-        name,
-        depth: depth + 1,
-      );
-      if (nested != null) return nested;
-    }
-  }
-  return null;
-}
+}) => _findViewModelProperty<rive.ViewModelInstanceBoolean>(vmi, name, (
+  type: rive.DataType.boolean,
+  read: (rive.ViewModelInstance inst, String key) => inst.boolean(key),
+), depth: depth);
 
 /// Recursively locates a ViewModel number property matching [name].
 rive.ViewModelInstanceNumber? findViewModelNumber(
   rive.ViewModelInstance? vmi,
   String name, {
   int depth = 0,
-}) {
-  if (vmi == null || depth > 3) return null;
-  final rive.ViewModelInstanceNumber? direct = vmi.number(name);
-  if (direct != null) return direct;
-  final String lower = name.toLowerCase();
-  for (final rive.ViewModelProperty prop in vmi.properties) {
-    if (prop.type == rive.DataType.number && prop.name.toLowerCase() == lower) {
-      return vmi.number(prop.name);
-    }
-    if (prop.type == rive.DataType.viewModel) {
-      final rive.ViewModelInstanceNumber? nested = findViewModelNumber(
-        vmi.viewModel(prop.name),
-        name,
-        depth: depth + 1,
-      );
-      if (nested != null) return nested;
-    }
-  }
-  return null;
-}
-
-/// Recursively locates a ViewModel enumerator property matching [name].
-rive.ViewModelInstanceEnum? findViewModelEnum(
-  rive.ViewModelInstance? vmi,
-  String name, {
-  int depth = 0,
-}) {
-  if (vmi == null || depth > 3) return null;
-  final rive.ViewModelInstanceEnum? direct = vmi.enumerator(name);
-  if (direct != null) return direct;
-  final String lower = name.toLowerCase();
-  for (final rive.ViewModelProperty prop in vmi.properties) {
-    if (prop.type == rive.DataType.enumType &&
-        prop.name.toLowerCase() == lower) {
-      return vmi.enumerator(prop.name);
-    }
-    if (prop.type == rive.DataType.viewModel) {
-      final rive.ViewModelInstanceEnum? nested = findViewModelEnum(
-        vmi.viewModel(prop.name),
-        name,
-        depth: depth + 1,
-      );
-      if (nested != null) return nested;
-    }
-  }
-  return null;
-}
+}) => _findViewModelProperty<rive.ViewModelInstanceNumber>(vmi, name, (
+  type: rive.DataType.number,
+  read: (rive.ViewModelInstance inst, String key) => inst.number(key),
+), depth: depth);
 
 /// Descriptor for a discoverable property on a canonical Rive
 /// [rive.ViewModelInstance] (including nested child ViewModels).
@@ -244,52 +202,61 @@ List<CanonicalViewModelProp> collectViewModelProperties(
   final Map<String, List<String>> enumsByName = <String, List<String>>{
     for (final rive.DataEnum e in file.enums) e.name: e.values,
   };
-  final List<CanonicalViewModelProp> out = <CanonicalViewModelProp>[];
+  return _collectViewModelPropsRecursive(vmi, '', maxDepth, enumsByName);
+}
 
-  void walk(rive.ViewModelInstance cur, String prefix, int depth) {
-    for (final rive.ViewModelProperty prop in cur.properties) {
-      final String fullPath =
-          prefix.isEmpty ? prop.name : '$prefix/${prop.name}';
-      switch (prop.type) {
-        case rive.DataType.trigger:
-        case rive.DataType.boolean:
-        case rive.DataType.number:
-          out.add(
-            CanonicalViewModelProp(
-              path: fullPath,
-              name: prop.name,
-              type: prop.type,
-              instance: cur,
+List<CanonicalViewModelProp> _collectViewModelPropsRecursive(
+  rive.ViewModelInstance cur,
+  String prefix,
+  int remainingDepth,
+  Map<String, List<String>> enumsByName,
+) {
+  final List<CanonicalViewModelProp> out = <CanonicalViewModelProp>[];
+  for (final rive.ViewModelProperty prop in cur.properties) {
+    final String fullPath = prefix.isEmpty ? prop.name : '$prefix/${prop.name}';
+    switch (prop.type) {
+      case rive.DataType.trigger:
+      case rive.DataType.boolean:
+      case rive.DataType.number:
+        out.add(
+          CanonicalViewModelProp(
+            path: fullPath,
+            name: prop.name,
+            type: prop.type,
+            instance: cur,
+          ),
+        );
+      case rive.DataType.enumType:
+        final rive.ViewModelInstanceEnum? eProp = cur.enumerator(prop.name);
+        final List<String> opts = eProp != null
+            ? (enumsByName[eProp.enumType] ?? const <String>[])
+            : const <String>[];
+        out.add(
+          CanonicalViewModelProp(
+            path: fullPath,
+            name: prop.name,
+            type: prop.type,
+            instance: cur,
+            enumValues: opts,
+          ),
+        );
+      case rive.DataType.viewModel:
+        if (remainingDepth <= 0) break;
+        final rive.ViewModelInstance? child = cur.viewModel(prop.name);
+        if (child != null) {
+          out.addAll(
+            _collectViewModelPropsRecursive(
+              child,
+              fullPath,
+              remainingDepth - 1,
+              enumsByName,
             ),
           );
-        case rive.DataType.enumType:
-          final rive.ViewModelInstanceEnum? eProp = cur.enumerator(prop.name);
-          final List<String> opts = eProp != null
-              ? (enumsByName[eProp.enumType] ?? const <String>[])
-              : const <String>[];
-          out.add(
-            CanonicalViewModelProp(
-              path: fullPath,
-              name: prop.name,
-              type: prop.type,
-              instance: cur,
-              enumValues: opts,
-            ),
-          );
-        case rive.DataType.viewModel:
-          if (depth < maxDepth) {
-            final rive.ViewModelInstance? child = cur.viewModel(prop.name);
-            if (child != null) {
-              walk(child, fullPath, depth + 1);
-            }
-          }
-        default:
-          break;
-      }
+        }
+      default:
+        break;
     }
   }
-
-  walk(vmi, '', 0);
   return out;
 }
 
@@ -312,8 +279,9 @@ bool setCanonicalJoystickPosition(
   double x,
   double y,
 ) {
-  final rive.Component? handle =
-      artboard.component('__va_joy_handle_$joystickIndex');
+  final rive.Component? handle = artboard.component(
+    '__va_joy_handle_$joystickIndex',
+  );
   if (handle == null) return false;
   final double cx = x.clamp(-1.0, 1.0);
   final double cy = y.clamp(-1.0, 1.0);
@@ -328,67 +296,94 @@ bool setCanonicalJoystickPosition(
   return true;
 }
 
-/// Applies a joystick axis animation (`val` in `[-1, 1]`) directly to
-/// [artboard], mirroring C++ `Joystick::apply()`.
-void applyCanonicalJoystickAxis(
-  rive.Artboard artboard,
-  String animationName,
-  double value,
-) {
-  final rive.Animation? anim = artboard.animationNamed(animationName);
-  if (anim == null) return;
-  try {
-    final double norm = ((value + 1.0) * 0.5).clamp(0.0, 1.0);
-    anim.time = anim.duration * norm;
-    anim.apply(mix: 1.0);
-  } finally {
-    anim.dispose();
+typedef _JoystickPatch = ({
+  int objStart,
+  int objEnd,
+  int insertOffset,
+  int handleObjIdx,
+  int joyIdx,
+  List<int> preservedPropBytes,
+});
+
+typedef _PendingJoystick = ({
+  int objStart,
+  int objEnd,
+  int joyIdx,
+  List<int> preservedPropBytes,
+});
+
+const Set<int> _kOverriddenJoystickProps = <int>{
+  303,
+  304,
+  305,
+  306,
+  307,
+  308,
+  313,
+};
+
+({int value, int nextPos}) _readRivVarUint(Uint8List bytes, int startPos) {
+  int pos = startPos;
+  int res = 0;
+  int shift = 0;
+  while (pos < bytes.length) {
+    final int b = bytes[pos++];
+    res |= (b & 0x7F) << shift;
+    if ((b & 0x80) == 0) break;
+    shift += 7;
+  }
+  return (value: res, nextPos: pos);
+}
+
+void _writeRivVarUint(BytesBuilder out, int value) {
+  int n = value;
+  while (true) {
+    int byte = n & 0x7F;
+    n >>= 7;
+    if (n != 0) byte |= 0x80;
+    out.addByte(byte);
+    if (n == 0) break;
   }
 }
 
-/// Splices a virtual `Node` handle (`__va_joy_handle_<n>`) into any artboard
-/// containing a handle-less `Joystick` (`typeKey = 148`, missing `prop 313`),
-/// leaving all other `.riv` files completely untouched.
-Uint8List _injectVirtualJoystickHandles(Uint8List bytes) {
+void _writeRivFloat32(BytesBuilder out, double value) {
+  final ByteData bd = ByteData(4)..setFloat32(0, value, Endian.little);
+  out.add(bd.buffer.asUint8List());
+}
+
+({int pos, Map<int, int> tocTypes})? _parseRivHeaderAndToc(Uint8List bytes) {
   if (bytes.length < 8 ||
       bytes[0] != 0x52 ||
       bytes[1] != 0x49 ||
       bytes[2] != 0x56 ||
       bytes[3] != 0x45) {
-    return bytes;
+    return null;
   }
 
-  int pos = 4;
-  int readVarUint() {
-    int res = 0;
-    int shift = 0;
-    while (pos < bytes.length) {
-      final int b = bytes[pos++];
-      res |= (b & 0x7F) << shift;
-      if ((b & 0x80) == 0) break;
-      shift += 7;
-    }
-    return res;
-  }
-
-  final int major = readVarUint();
-  readVarUint(); // minor
-  readVarUint(); // fileId
-  if (major != 7) return bytes;
+  final ({int value, int nextPos}) major = _readRivVarUint(bytes, 4);
+  final ({int value, int nextPos}) minor = _readRivVarUint(
+    bytes,
+    major.nextPos,
+  );
+  int pos = _readRivVarUint(bytes, minor.nextPos).nextPos;
+  if (major.value != 7) return null;
 
   final List<int> tocKeys = <int>[];
   while (pos < bytes.length) {
-    final int k = readVarUint();
-    if (k == 0) break;
-    tocKeys.add(k);
+    final ({int value, int nextPos}) k = _readRivVarUint(bytes, pos);
+    pos = k.nextPos;
+    if (k.value == 0) break;
+    tocKeys.add(k.value);
   }
+
   final Map<int, int> tocTypes = <int, int>{};
   int curWord = 0;
   int curBit = 8;
   for (final int k in tocKeys) {
     if (curBit == 8) {
-      if (pos + 4 > bytes.length) return bytes;
-      curWord = bytes[pos] |
+      if (pos + 4 > bytes.length) return null;
+      curWord =
+          bytes[pos] |
           (bytes[pos + 1] << 8) |
           (bytes[pos + 2] << 16) |
           (bytes[pos + 3] << 24);
@@ -398,178 +393,197 @@ Uint8List _injectVirtualJoystickHandles(Uint8List bytes) {
     tocTypes[k] = (curWord >> curBit) & 0x03;
     curBit += 2;
   }
+  return (pos: pos, tocTypes: tocTypes);
+}
 
-  int backingType(int pk) {
-    final int? known = _rivKnownBackingType(pk);
-    if (known != null) return known;
-    return tocTypes[pk] ?? 0;
+({int objEnd, bool isNonArtboard, bool hasHandleSource, List<int> keptProps})?
+_scanRivObjectProperties(
+  Uint8List bytes,
+  int startPos,
+  int typeKey,
+  Map<int, int> tocTypes,
+) {
+  int pos = startPos;
+  bool hasParentId = false;
+  bool hasHandleSource = false;
+  final List<int> keptProps = <int>[];
+
+  while (pos < bytes.length) {
+    final int propStart = pos;
+    final ({int value, int nextPos}) pkRead = _readRivVarUint(bytes, pos);
+    final int pk = pkRead.value;
+    pos = pkRead.nextPos;
+    if (pk == 0) break;
+    switch (pk) {
+      case 5:
+        hasParentId = true;
+      case 313:
+        hasHandleSource = true;
+    }
+
+    switch (_rivKnownBackingType(pk) ?? tocTypes[pk] ?? 0) {
+      case 0:
+        pos = _readRivVarUint(bytes, pos).nextPos;
+      case 1:
+        final ({int value, int nextPos}) lenRead = _readRivVarUint(bytes, pos);
+        pos = lenRead.nextPos + lenRead.value;
+      case 2 || 3:
+        pos += 4;
+    }
+    if (pos > bytes.length) return null;
+
+    if (typeKey == 148 && !_kOverriddenJoystickProps.contains(pk)) {
+      keptProps.addAll(bytes.sublist(propStart, pos));
+    }
   }
+  final bool isNonArtboard =
+      !hasParentId && (typeKey == 533 || (typeKey >= 433 && typeKey <= 455));
+  return (
+    objEnd: pos,
+    isNonArtboard: isNonArtboard,
+    hasHandleSource: hasHandleSource,
+    keptProps: keptProps,
+  );
+}
 
-  // Record byte spans of handle-less Joysticks and insertion points right
-  // before the first LinearAnimation / StateMachine / next Artboard / EOF.
-  final List<({int objStart, int objEnd, int insertOffset, int handleObjIdx, int joyIdx, List<int> preservedPropBytes})>
-      patches = <({int objStart, int objEnd, int insertOffset, int handleObjIdx, int joyIdx, List<int> preservedPropBytes})>[];
+List<_JoystickPatch> _flushPendingArtboardJoysticks(
+  List<_PendingJoystick> pending,
+  int insertOffset,
+  int abObjCount,
+) {
+  final List<_JoystickPatch> flushed = <_JoystickPatch>[
+    for (int i = 0; i < pending.length; i++)
+      (
+        objStart: pending[i].objStart,
+        objEnd: pending[i].objEnd,
+        insertOffset: insertOffset,
+        handleObjIdx: abObjCount + i,
+        joyIdx: pending[i].joyIdx,
+        preservedPropBytes: pending[i].preservedPropBytes,
+      ),
+  ];
+  pending.clear();
+  return flushed;
+}
 
+List<_JoystickPatch>? _collectUnboundJoystickPatches(
+  Uint8List bytes,
+  int startPos,
+  Map<int, int> tocTypes,
+) {
+  final List<_JoystickPatch> patches = <_JoystickPatch>[];
+  final List<_PendingJoystick> pendingAbJoys = <_PendingJoystick>[];
   bool inArtboardScene = false;
   int abObjCount = 0;
   int abJoyCount = 0;
-  final List<({int objStart, int objEnd, int joyIdx, List<int> preservedPropBytes})>
-      pendingAbJoys = <({int objStart, int objEnd, int joyIdx, List<int> preservedPropBytes})>[];
-
-  void flushAb(int insertOffset) {
-    if (pendingAbJoys.isEmpty) return;
-    for (int i = 0; i < pendingAbJoys.length; i++) {
-      final p = pendingAbJoys[i];
-      patches.add((
-        objStart: p.objStart,
-        objEnd: p.objEnd,
-        insertOffset: insertOffset,
-        handleObjIdx: abObjCount + i,
-        joyIdx: p.joyIdx,
-        preservedPropBytes: p.preservedPropBytes,
-      ));
-    }
-    pendingAbJoys.clear();
-  }
+  int pos = startPos;
 
   while (pos < bytes.length) {
     final int objStart = pos;
-    final int tk = readVarUint();
+    final ({int value, int nextPos}) tkRead = _readRivVarUint(bytes, pos);
+    final int tk = tkRead.value;
+    pos = tkRead.nextPos;
     if (tk == 0) break;
 
-    if (tk == 1) {
-      if (inArtboardScene) flushAb(objStart);
-      inArtboardScene = true;
-      abObjCount = 1;
-      abJoyCount = 0;
-    } else if (tk == 31 || tk == 53) {
-      if (inArtboardScene) {
-        flushAb(objStart);
+    switch (tk) {
+      case 1:
+        patches.addAll(
+          _flushPendingArtboardJoysticks(pendingAbJoys, objStart, abObjCount),
+        );
+        inArtboardScene = true;
+        abObjCount = 1;
+        abJoyCount = 0;
+      case 31 || 53:
+        patches.addAll(
+          _flushPendingArtboardJoysticks(pendingAbJoys, objStart, abObjCount),
+        );
         inArtboardScene = false;
-      }
     }
 
-    bool hasParentId = false;
-    bool hasHandleSource = false;
-    final List<int> keptProps = <int>[];
+    final scanned = _scanRivObjectProperties(bytes, pos, tk, tocTypes);
+    if (scanned == null) return null;
+    pos = scanned.objEnd;
 
-    while (pos < bytes.length) {
-      final int propStart = pos;
-      final int pk = readVarUint();
-      if (pk == 0) break;
-      if (pk == 5) hasParentId = true;
-      if (pk == 313) hasHandleSource = true;
-      final int bt = backingType(pk);
-      if (bt == 0) {
-        readVarUint();
-      } else if (bt == 1) {
-        final int len = readVarUint();
-        pos += len;
-        if (pos > bytes.length) return bytes;
-      } else if (bt == 2 || bt == 3) {
-        pos += 4;
-        if (pos > bytes.length) return bytes;
+    if (!inArtboardScene || tk == 1 || scanned.isNonArtboard) continue;
+    if (tk == 148) {
+      if (!scanned.hasHandleSource) {
+        pendingAbJoys.add((
+          objStart: objStart,
+          objEnd: scanned.objEnd,
+          joyIdx: abJoyCount,
+          preservedPropBytes: scanned.keptProps,
+        ));
       }
-      // Keep all Joystick props except geometry/handle fields we override.
-      if (tk == 148 &&
-          pk != 303 &&
-          pk != 304 &&
-          pk != 305 &&
-          pk != 306 &&
-          pk != 307 &&
-          pk != 308 &&
-          pk != 313) {
-        keptProps.addAll(bytes.sublist(propStart, pos));
-      }
+      abJoyCount++;
     }
-    final int objEnd = pos;
-
-    if (inArtboardScene && tk != 1) {
-      final bool isNonArtboard =
-          ((tk >= 433 && tk <= 455) || tk == 533) && !hasParentId;
-      if (!isNonArtboard) {
-        if (tk == 148) {
-          if (!hasHandleSource) {
-            pendingAbJoys.add((
-              objStart: objStart,
-              objEnd: objEnd,
-              joyIdx: abJoyCount,
-              preservedPropBytes: keptProps,
-            ));
-          }
-          abJoyCount++;
-        }
-        abObjCount++;
-      }
-    }
-  }
-  if (inArtboardScene) flushAb(pos);
-  if (patches.isEmpty) return bytes;
-
-  void writeVarUint(BytesBuilder out, int v) {
-    int n = v;
-    while (true) {
-      int byte = n & 0x7F;
-      n >>= 7;
-      if (n != 0) byte |= 0x80;
-      out.addByte(byte);
-      if (n == 0) break;
-    }
+    abObjCount++;
   }
 
-  void writeFloat32(BytesBuilder out, double v) {
-    final ByteData bd = ByteData(4)..setFloat32(0, v, Endian.little);
-    out.add(bd.buffer.asUint8List());
-  }
+  patches.addAll(
+    _flushPendingArtboardJoysticks(pendingAbJoys, pos, abObjCount),
+  );
+  return patches;
+}
 
-  // Group patches by objStart (replacement) and insertOffset (node insertion).
+List<int> _encodePatchedJoystick(_JoystickPatch patch) {
+  final BytesBuilder joyOut = BytesBuilder(copy: false);
+  _writeRivVarUint(joyOut, 148);
+  joyOut.add(patch.preservedPropBytes);
+  // posX=0, posY=0, width=2, height=2, originX=0.5, originY=0.5 => AABB(-1,-1,+1,+1)
+  const List<(int, double)> boundsProps = <(int, double)>[
+    (303, 0.0),
+    (304, 0.0),
+    (305, 2.0),
+    (306, 2.0),
+    (307, 0.5),
+    (308, 0.5),
+  ];
+  for (final (int key, double val) in boundsProps) {
+    _writeRivVarUint(joyOut, key);
+    _writeRivFloat32(joyOut, val);
+  }
+  _writeRivVarUint(joyOut, 313);
+  _writeRivVarUint(joyOut, patch.handleObjIdx);
+  joyOut.addByte(0);
+  return joyOut.takeBytes();
+}
+
+List<int> _encodeVirtualHandleNode(int joyIdx) {
+  final BytesBuilder nodeOut = BytesBuilder(copy: false);
+  final List<int> nameUtf8 = '__va_joy_handle_$joyIdx'.codeUnits;
+  _writeRivVarUint(nodeOut, 2); // Node
+  _writeRivVarUint(nodeOut, 4); // name
+  _writeRivVarUint(nodeOut, nameUtf8.length);
+  nodeOut.add(nameUtf8);
+  _writeRivVarUint(nodeOut, 5); // parentId = 0 (Artboard)
+  _writeRivVarUint(nodeOut, 0);
+  _writeRivVarUint(nodeOut, 13); // x = 0.0
+  _writeRivFloat32(nodeOut, 0.0);
+  _writeRivVarUint(nodeOut, 14); // y = 0.0
+  _writeRivFloat32(nodeOut, 0.0);
+  nodeOut.addByte(0);
+  return nodeOut.takeBytes();
+}
+
+Uint8List _applyRivPatches(Uint8List bytes, List<_JoystickPatch> patches) {
   final Map<int, ({int objEnd, List<int> replacement})> replacements =
       <int, ({int objEnd, List<int> replacement})>{};
   final Map<int, List<int>> insertions = <int, List<int>>{};
 
-  for (final p in patches) {
-    final BytesBuilder joyOut = BytesBuilder(copy: false);
-    writeVarUint(joyOut, 148);
-    joyOut.add(p.preservedPropBytes);
-    // posX=0, posY=0, width=2, height=2, originX=0.5, originY=0.5 => AABB(-1,-1,+1,+1)
-    writeVarUint(joyOut, 303);
-    writeFloat32(joyOut, 0.0);
-    writeVarUint(joyOut, 304);
-    writeFloat32(joyOut, 0.0);
-    writeVarUint(joyOut, 305);
-    writeFloat32(joyOut, 2.0);
-    writeVarUint(joyOut, 306);
-    writeFloat32(joyOut, 2.0);
-    writeVarUint(joyOut, 307);
-    writeFloat32(joyOut, 0.5);
-    writeVarUint(joyOut, 308);
-    writeFloat32(joyOut, 0.5);
-    writeVarUint(joyOut, 313);
-    writeVarUint(joyOut, p.handleObjIdx);
-    joyOut.addByte(0);
-    replacements[p.objStart] = (objEnd: p.objEnd, replacement: joyOut.takeBytes());
-
-    final BytesBuilder nodeOut = BytesBuilder(copy: false);
-    final List<int> nameUtf8 = '__va_joy_handle_${p.joyIdx}'.codeUnits;
-    writeVarUint(nodeOut, 2); // Node
-    writeVarUint(nodeOut, 4); // name
-    writeVarUint(nodeOut, nameUtf8.length);
-    nodeOut.add(nameUtf8);
-    writeVarUint(nodeOut, 5); // parentId = 0 (Artboard)
-    writeVarUint(nodeOut, 0);
-    writeVarUint(nodeOut, 13); // x = 0.0
-    writeFloat32(nodeOut, 0.0);
-    writeVarUint(nodeOut, 14); // y = 0.0
-    writeFloat32(nodeOut, 0.0);
-    nodeOut.addByte(0);
-    insertions.putIfAbsent(p.insertOffset, () => <int>[]).addAll(nodeOut.takeBytes());
+  for (final _JoystickPatch p in patches) {
+    replacements[p.objStart] = (
+      objEnd: p.objEnd,
+      replacement: _encodePatchedJoystick(p),
+    );
+    insertions
+        .putIfAbsent(p.insertOffset, () => <int>[])
+        .addAll(_encodeVirtualHandleNode(p.joyIdx));
   }
 
   final List<int> eventOffsets = <int>{
     ...replacements.keys,
     ...insertions.keys,
-  }.toList()
-    ..sort();
+  }.toList()..sort();
 
   final BytesBuilder result = BytesBuilder(copy: false);
   int cursor = 0;
@@ -579,9 +593,7 @@ Uint8List _injectVirtualJoystickHandles(Uint8List bytes) {
       cursor = off;
     }
     final List<int>? ins = insertions[off];
-    if (ins != null) {
-      result.add(ins);
-    }
+    if (ins != null) result.add(ins);
     final ({int objEnd, List<int> replacement})? rep = replacements[off];
     if (rep != null) {
       result.add(rep.replacement);
@@ -594,6 +606,25 @@ Uint8List _injectVirtualJoystickHandles(Uint8List bytes) {
   return result.takeBytes();
 }
 
+/// Splices a virtual `Node` handle (`__va_joy_handle_<n>`) into any artboard
+/// containing a handle-less `Joystick` (`typeKey = 148`, missing `prop 313`),
+/// leaving all other `.riv` files completely untouched.
+Uint8List _injectVirtualJoystickHandles(Uint8List bytes) {
+  final ({int pos, Map<int, int> tocTypes})? header = _parseRivHeaderAndToc(
+    bytes,
+  );
+  if (header == null) return bytes;
+
+  final List<_JoystickPatch>? patches = _collectUnboundJoystickPatches(
+    bytes,
+    header.pos,
+    header.tocTypes,
+  );
+  if (patches == null || patches.isEmpty) return bytes;
+  return _applyRivPatches(bytes, patches);
+}
+
+// dart format off
 int? _rivKnownBackingType(int propKey) => switch (propKey) {
       395 || 401 => 4,
       4 || 55 || 138 || 203 || 212 || 223 || 246 || 248 || 268 || 280 ||
@@ -641,6 +672,7 @@ int? _rivKnownBackingType(int propKey) => switch (propKey) {
         0,
       _ => null,
     };
+// dart format on
 
 /// Draws a [Factory.flutter]-backed [artboard] onto [canvas] fitted with
 /// `BoxFit.contain` inside [targetSize].

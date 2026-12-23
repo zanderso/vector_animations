@@ -82,115 +82,124 @@ class _VectorAnimationControlsState extends State<VectorAnimationControls> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            if (showPlaybackControls)
-              Row(
-                children: <Widget>[
-                  IconButton(
-                    tooltip: controller.isPlaying ? 'Pause' : 'Play',
-                    icon: Icon(
-                      controller.isPlaying ? Icons.pause : Icons.play_arrow,
-                    ),
-                    onPressed: controller.isPlaying
-                        ? controller.pause
-                        : controller.play,
-                  ),
-                  IconButton(
-                    tooltip: 'Reset',
-                    icon: const Icon(Icons.replay),
-                    onPressed: controller.reset,
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      label: 'Animation timeline progress',
-                      child: Slider(
-                        value: controller.progress.clamp(0.0, 1.0),
-                        semanticFormatterCallback: (double v) =>
-                            '${(v * 100).round()}%',
-                        onChanged: smActive ? null : controller.seek,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    smActive
-                        ? 'SM'
-                        : '${controller.currentFrame.toStringAsFixed(0)}/${controller.outPoint.toStringAsFixed(0)}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  if (!showSpeedSelector)
-                    PopupMenuButton<double>(
-                      tooltip: 'Playback speed',
-                      initialValue: controller.speed,
-                      onSelected: (double sp) => controller.speed = sp,
-                      itemBuilder: (BuildContext context) =>
-                          const <PopupMenuEntry<double>>[
-                        PopupMenuItem<double>(value: 0.5, child: Text('0.5x')),
-                        PopupMenuItem<double>(value: 1.0, child: Text('1.0x')),
-                        PopupMenuItem<double>(value: 1.5, child: Text('1.5x')),
-                        PopupMenuItem<double>(value: 2.0, child: Text('2.0x')),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          '${controller.speed == controller.speed.roundToDouble() ? controller.speed.toInt() : controller.speed}x',
-                          style: Theme.of(context).textTheme.labelMedium,
-                        ),
-                      ),
-                    ),
-                  IconButton(
-                    tooltip: smActive
-                        ? 'Loop mode (controlled by state machine)'
-                        : 'Loop mode: ${controller.loopMode.name}',
-                    icon: Icon(_loopIcon(controller.loopMode)),
-                    onPressed: smActive
-                        ? null
-                        : () {
-                            final List<AnimationLoopMode> modes =
-                                AnimationLoopMode.values;
-                            final int next =
-                                (controller.loopMode.index + 1) % modes.length;
-                            controller.loopMode = modes[next];
-                          },
-                  ),
-                ],
-              ),
-            if (showPlaybackControls && showSpeedSelector)
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  const Text('Speed:'),
-                  for (final double sp in const <double>[0.5, 1.0, 1.5, 2.0])
-                    ChoiceChip(
-                      label: Text('${sp}x'),
-                      selected: (controller.speed - sp).abs() < 0.01,
-                      onSelected: (_) => controller.speed = sp,
-                    ),
-                ],
-              ),
-            if (showStateMachineInputs &&
-                controller.isStateMachineActive &&
-                smMeta != null)
-              Padding(
-                padding: EdgeInsets.only(top: showPlaybackControls ? 8 : 0),
-                child: verticalStateMachineLayout
-                    ? _buildVerticalStateMachineControls(context, smMeta)
-                    : Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          _buildStateChip(context),
-                          for (final _InputMeta inp in smMeta.inputs)
-                            _buildInputControl(context, inp),
-                        ],
-                      ),
-              ),
+            if (showPlaybackControls) _buildPlaybackRow(context, smActive),
+            if (showPlaybackControls && showSpeedSelector) _buildSpeedChips(),
+            if (showStateMachineInputs && smActive && smMeta != null)
+              _buildStateMachineSection(context, smMeta),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildPlaybackRow(BuildContext context, bool smActive) {
+    return Row(
+      children: <Widget>[
+        IconButton(
+          tooltip: controller.isPlaying ? 'Pause' : 'Play',
+          icon: Icon(
+            controller.isPlaying ? Icons.pause : Icons.play_arrow,
+          ),
+          onPressed: controller.isPlaying ? controller.pause : controller.play,
+        ),
+        IconButton(
+          tooltip: 'Reset',
+          icon: const Icon(Icons.replay),
+          onPressed: controller.reset,
+        ),
+        Expanded(
+          child: Semantics(
+            label: 'Animation timeline progress',
+            child: Slider(
+              value: controller.progress.clamp(0.0, 1.0),
+              semanticFormatterCallback: (double v) => '${(v * 100).round()}%',
+              onChanged: smActive ? null : controller.seek,
+            ),
+          ),
+        ),
+        Text(
+          smActive
+              ? 'SM'
+              : '${controller.currentFrame.toStringAsFixed(0)}/${controller.outPoint.toStringAsFixed(0)}',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (!showSpeedSelector) _buildCompactSpeedMenu(context),
+        IconButton(
+          tooltip: smActive
+              ? 'Loop mode (controlled by state machine)'
+              : 'Loop mode: ${controller.loopMode.name}',
+          icon: Icon(_loopIcon(controller.loopMode)),
+          onPressed: smActive ? null : _cycleLoopMode,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCompactSpeedMenu(BuildContext context) {
+    final num formattedSpeed =
+        controller.speed == controller.speed.roundToDouble()
+            ? controller.speed.toInt()
+            : controller.speed;
+    return PopupMenuButton<double>(
+      tooltip: 'Playback speed',
+      initialValue: controller.speed,
+      onSelected: (double sp) => controller.speed = sp,
+      itemBuilder: (BuildContext context) => const <PopupMenuEntry<double>>[
+        PopupMenuItem<double>(value: 0.5, child: Text('0.5x')),
+        PopupMenuItem<double>(value: 1.0, child: Text('1.0x')),
+        PopupMenuItem<double>(value: 1.5, child: Text('1.5x')),
+        PopupMenuItem<double>(value: 2.0, child: Text('2.0x')),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Text(
+          '${formattedSpeed}x',
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
+      ),
+    );
+  }
+
+  void _cycleLoopMode() {
+    final List<AnimationLoopMode> modes = AnimationLoopMode.values;
+    final int next = (controller.loopMode.index + 1) % modes.length;
+    controller.loopMode = modes[next];
+  }
+
+  Widget _buildSpeedChips() {
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        const Text('Speed:'),
+        for (final double sp in const <double>[0.5, 1.0, 1.5, 2.0])
+          ChoiceChip(
+            label: Text('${sp}x'),
+            selected: (controller.speed - sp).abs() < 0.01,
+            onSelected: (_) => controller.speed = sp,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildStateMachineSection(
+    BuildContext context,
+    _StateMachineMeta smMeta,
+  ) {
+    return Padding(
+      padding: EdgeInsets.only(top: showPlaybackControls ? 8 : 0),
+      child: verticalStateMachineLayout
+          ? _buildVerticalStateMachineControls(context, smMeta)
+          : Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                _buildStateChip(context),
+                for (final _InputMeta inp in smMeta.inputs)
+                  _buildInputControl(context, inp),
+              ],
+            ),
     );
   }
 
@@ -257,42 +266,7 @@ class _VectorAnimationControlsState extends State<VectorAnimationControls> {
     final String name = inp.name;
     switch (inp.kind) {
       case StateMachineInputKind.boolean:
-        final bool val = controller.getBoolInput(name) ?? false;
-        return InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => controller.setBoolInput(name, !val),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: Row(
-              mainAxisSize: verticalStateMachineLayout
-                  ? MainAxisSize.max
-                  : MainAxisSize.min,
-              children: <Widget>[
-                Checkbox(
-                  key: ValueKey<String>('sm_bool_$name'),
-                  value: val,
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  onChanged: (bool? next) {
-                    if (next != null) {
-                      controller.setBoolInput(name, next);
-                    }
-                  },
-                ),
-                const SizedBox(width: 4),
-                if (verticalStateMachineLayout)
-                  Expanded(
-                    child: Text(
-                      name,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  )
-                else
-                  Text(name),
-              ],
-            ),
-          ),
-        );
+        return _buildBoolInputControl(name);
       case StateMachineInputKind.trigger:
         final ActionChip chip = ActionChip(
           key: ValueKey<String>('sm_trigger_$name'),
@@ -304,53 +278,88 @@ class _VectorAnimationControlsState extends State<VectorAnimationControls> {
             ? Align(alignment: Alignment.centerLeft, child: chip)
             : chip;
       case StateMachineInputKind.number:
-        final double val = controller.getNumberInput(name) ?? 0.0;
-        final double minVal = inp.minValue;
-        final double maxVal =
-            inp.maxValue > minVal ? inp.maxValue : minVal + 1.0;
-        final int? divisions = inp.divisions;
-        final String displayVal = divisions != null
-            ? val.round().toString()
-            : val.toStringAsFixed(maxVal > 10 ? 0 : 2);
-        final Widget slider = Semantics(
-          label: name,
-          child: Slider(
-            key: ValueKey<String>('sm_number_$name'),
-            value: val.clamp(minVal, maxVal),
-            min: minVal,
-            max: maxVal,
-            divisions: divisions,
-            label: divisions != null ? displayVal : null,
-            semanticFormatterCallback: (double v) =>
-                divisions != null ? v.round().toString() : v.toStringAsFixed(2),
-            onChanged: (double v) => controller.setNumberInput(
-              name,
-              divisions != null ? v.roundToDouble() : v,
-            ),
-          ),
-        );
-        if (verticalStateMachineLayout) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                '$name: $displayVal',
-                style: Theme.of(context).textTheme.bodySmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-              slider,
-            ],
-          );
-        }
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text('$name: $displayVal'),
-            SizedBox(width: 120, child: slider),
-          ],
-        );
+        return _buildNumberInputControl(context, inp);
     }
+  }
+
+  Widget _buildBoolInputControl(String name) {
+    final bool val = controller.getBoolInput(name) ?? false;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: () => controller.setBoolInput(name, !val),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(
+          mainAxisSize:
+              verticalStateMachineLayout ? MainAxisSize.max : MainAxisSize.min,
+          children: <Widget>[
+            Checkbox(
+              key: ValueKey<String>('sm_bool_$name'),
+              value: val,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onChanged: (bool? next) {
+                if (next != null) controller.setBoolInput(name, next);
+              },
+            ),
+            const SizedBox(width: 4),
+            if (verticalStateMachineLayout)
+              Expanded(child: Text(name, overflow: TextOverflow.ellipsis))
+            else
+              Text(name),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNumberInputControl(BuildContext context, _InputMeta inp) {
+    final String name = inp.name;
+    final double val = controller.getNumberInput(name) ?? 0.0;
+    final double minVal = inp.minValue;
+    final double maxVal = inp.maxValue > minVal ? inp.maxValue : minVal + 1.0;
+    final int? divisions = inp.divisions;
+    final String displayVal = divisions != null
+        ? val.round().toString()
+        : val.toStringAsFixed(maxVal > 10 ? 0 : 2);
+    final Widget slider = Semantics(
+      label: name,
+      child: Slider(
+        key: ValueKey<String>('sm_number_$name'),
+        value: val.clamp(minVal, maxVal),
+        min: minVal,
+        max: maxVal,
+        divisions: divisions,
+        label: divisions != null ? displayVal : null,
+        semanticFormatterCallback: (double v) =>
+            divisions != null ? v.round().toString() : v.toStringAsFixed(2),
+        onChanged: (double v) => controller.setNumberInput(
+          name,
+          divisions != null ? v.roundToDouble() : v,
+        ),
+      ),
+    );
+    if (verticalStateMachineLayout) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            '$name: $displayVal',
+            style: Theme.of(context).textTheme.bodySmall,
+            overflow: TextOverflow.ellipsis,
+          ),
+          slider,
+        ],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text('$name: $displayVal'),
+        SizedBox(width: 120, child: slider),
+      ],
+    );
   }
 
   static _StateMachineMeta? _extractStateMachineMeta(
@@ -385,85 +394,119 @@ class _VectorAnimationControlsState extends State<VectorAnimationControls> {
     return _StateMachineMeta(inputs);
   }
 
+  static ({double lo, double hi}) _extendRange(
+    double? lo,
+    double? hi,
+    double v,
+  ) =>
+      (
+        lo: (lo == null || v < lo) ? v : lo,
+        hi: (hi == null || v > hi) ? v : hi,
+      );
+
+  static ({double? lo, double? hi, bool allInt}) _scanConditionRange(
+    StateMachineData sm,
+    int inputIndex,
+  ) {
+    double? lo;
+    double? hi;
+    bool allInt = true;
+    for (final StateMachineLayerData layer in sm.layers) {
+      for (final StateTransitionData tr in layer.transitions) {
+        for (final TransitionConditionData c in tr.conditions) {
+          if (c.inputIndex != inputIndex) continue;
+          final double v = c.numberValue;
+          if ((v - v.roundToDouble()).abs() > 1e-4) allInt = false;
+          (:lo, :hi) = _extendRange(lo, hi, v);
+        }
+      }
+    }
+    return (lo: lo, hi: hi, allInt: allInt);
+  }
+
+  static ({double? lo, double? hi}) _scanStateBlendRange(
+    StateData st,
+    int inputIndex,
+    bool isJoystickAxis,
+  ) {
+    if (st.kind == StateKind.blend1D && st.blendInputIndex == inputIndex) {
+      double? lo;
+      double? hi;
+      for (final Blend1DChildData child in st.blendChildren) {
+        (:lo, :hi) = _extendRange(lo, hi, child.value);
+      }
+      return (lo: lo, hi: hi);
+    }
+    if (st.kind != StateKind.blendDirect) return (lo: null, hi: null);
+    final double rLo = isJoystickAxis ? -1.0 : 0.0;
+    final double rHi = isJoystickAxis ? 1.0 : 100.0;
+    for (final Blend1DChildData child in st.blendChildren) {
+      if (child.value >= 0.0 && child.value.round() == inputIndex) {
+        // Rive BlendAnimationDirect numeric inputs use 0..100 mix percent,
+        // while joystick axes span -1..1.
+        return (lo: rLo, hi: rHi);
+      }
+    }
+    return (lo: null, hi: null);
+  }
+
+  static ({double? lo, double? hi}) _scanBlendRange(
+    StateMachineData sm,
+    int inputIndex,
+    bool isJoystickAxis,
+  ) {
+    double? lo = isJoystickAxis ? -1.0 : null;
+    double? hi = isJoystickAxis ? 1.0 : null;
+    for (final StateMachineLayerData layer in sm.layers) {
+      for (final StateData st in layer.states) {
+        final ({double? lo, double? hi}) r =
+            _scanStateBlendRange(st, inputIndex, isJoystickAxis);
+        if (r.lo != null) (:lo, :hi) = _extendRange(lo, hi, r.lo!);
+        if (r.hi != null) (:lo, :hi) = _extendRange(lo, hi, r.hi!);
+      }
+    }
+    return (lo: lo, hi: hi);
+  }
+
   static (double, double, int?) _inferNumberMeta(
     StateMachineData sm,
     int inputIndex,
     String name,
     double defaultValue,
   ) {
-    double? lo;
-    double? hi;
-    bool hasCondition = false;
-    bool allIntConditions = true;
-    bool usedInBlendOrJoystick = false;
-    void record(double v) {
-      lo = lo == null ? v : (v < lo! ? v : lo!);
-      hi = hi == null ? v : (v > hi! ? v : hi!);
+    final bool isJoystickAxis = name.endsWith('_x') || name.endsWith('_y');
+    final ({double? lo, double? hi, bool allInt}) cond =
+        _scanConditionRange(sm, inputIndex);
+    final ({double? lo, double? hi}) blend =
+        _scanBlendRange(sm, inputIndex, isJoystickAxis);
+
+    double? lo = cond.lo;
+    double? hi = cond.hi;
+    if (blend.lo != null) {
+      (:lo, :hi) = _extendRange(lo, hi, blend.lo!);
+      (:lo, :hi) = _extendRange(lo, hi, blend.hi!);
     }
 
-    for (final StateMachineLayerData layer in sm.layers) {
-      for (final StateTransitionData tr in layer.transitions) {
-        for (final TransitionConditionData c in tr.conditions) {
-          if (c.inputIndex == inputIndex) {
-            hasCondition = true;
-            if ((c.numberValue - c.numberValue.roundToDouble()).abs() > 1e-4) {
-              allIntConditions = false;
-            }
-            record(c.numberValue);
-          }
-        }
-      }
-      for (final StateData st in layer.states) {
-        if (st.kind == StateKind.blend1D && st.blendInputIndex == inputIndex) {
-          usedInBlendOrJoystick = true;
-          for (final Blend1DChildData child in st.blendChildren) {
-            record(child.value);
-          }
-        } else if (st.kind == StateKind.blendDirect) {
-          final bool isJoystickAxis =
-              name.endsWith('_x') || name.endsWith('_y');
-          for (final Blend1DChildData child in st.blendChildren) {
-            if (child.value >= 0.0 && child.value.round() == inputIndex) {
-              usedInBlendOrJoystick = true;
-              if (isJoystickAxis) {
-                record(-1.0);
-                record(1.0);
-              } else {
-                // Rive BlendAnimationDirect numeric inputs use 0..100 mix percent.
-                record(0.0);
-                record(100.0);
-              }
-            }
-          }
-        }
-      }
+    if (lo == null || hi == null) {
+      final double minBound = defaultValue < 0.0 ? -100.0 : 0.0;
+      final double maxBound = defaultValue.abs() <= 1.0 ? 1.0 : 100.0;
+      return (minBound, maxBound, null);
     }
 
-    if (name.endsWith('_x') || name.endsWith('_y')) {
-      usedInBlendOrJoystick = true;
-      record(-1.0);
-      record(1.0);
-    }
-
-    if (lo != null && hi != null) {
-      final double minBound = lo! > 0.0 ? 0.0 : lo!;
-      final double maxBound = hi! <= minBound ? minBound + 1.0 : hi!;
-      final double finalMin = defaultValue < minBound ? defaultValue : minBound;
-      final double finalMax = defaultValue > maxBound ? defaultValue : maxBound;
-      final double span = finalMax - finalMin;
-      final int? divs = (hasCondition &&
-              allIntConditions &&
-              !usedInBlendOrJoystick &&
-              span >= 1.0 &&
-              span <= 20.0 &&
-              (span - span.roundToDouble()).abs() < 1e-4)
-          ? span.round()
-          : null;
-      return (finalMin, finalMax, divs);
-    }
-    final double minBound = defaultValue < 0.0 ? -100.0 : 0.0;
-    final double maxBound = defaultValue.abs() <= 1.0 ? 1.0 : 100.0;
-    return (minBound, maxBound, null);
+    final double minBound = lo > 0.0 ? 0.0 : lo;
+    final double maxBound = hi <= minBound ? minBound + 1.0 : hi;
+    final double finalMin = defaultValue < minBound ? defaultValue : minBound;
+    final double finalMax = defaultValue > maxBound ? defaultValue : maxBound;
+    final double span = finalMax - finalMin;
+    final int? divs = (cond.lo != null &&
+            cond.allInt &&
+            blend.lo == null &&
+            span >= 1.0 &&
+            span <= 20.0 &&
+            (span - span.roundToDouble()).abs() < 1e-4)
+        ? span.round()
+        : null;
+    return (finalMin, finalMax, divs);
   }
 
   static IconData _loopIcon(AnimationLoopMode mode) => switch (mode) {
