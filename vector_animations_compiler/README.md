@@ -4,26 +4,6 @@
 
 `vector_animations_compiler` compiles Animated SVG (SMIL and CSS `@keyframes`), Lottie JSON, dotLottie (`.lottie` and `.tgs`), SVGA (1.x and 2.0), and Rive v7 (`.riv`) assets ahead of time. It emits `.vanim`, `.vgpu` (Flutter GPU), or `.frag` (GLSL FragmentShader) files through a CLI or Flutter asset transformer.
 
-## When to Use vector_animations_compiler
-
-Add `vector_animations_compiler` to `dev_dependencies` whenever a Flutter app plays animations with `vector_animations`, `vector_animations_gpu`, or `vector_animations_glsl`. Use it as a Flutter build-time asset transformer for `.vanim` and `.vgpu` assets. Run the CLI to pre-compile `.frag` shaders and CI artifacts.
-
-Using `vector_animations_compiler` offers these measured benefits across our 134-file gallery corpus and Android arm64 benchmarks:
-
-- **Smaller compiled assets**: In `--optimize=size` mode across the gallery corpus, `.vanim` files shrink Lottie JSON by 94% (2.61 MB to 148 KB). dotLottie shrinks by 92% (699 KB to 55 KB), and Animated SVG shrinks by 82% (323 KB to 57 KB). Rive `.riv` shrinks by 65% (31.3 MB to 10.9 MB), and SVGA shrinks by 15% (852 KB to 724 KB). In the 6-asset Lottie benchmark APK, compiled assets are also 42% smaller than zip-deflated JSON (77 KB vs. 133 KB).
-- **Faster cold asset loading (2.6× to 18× faster)**: Lowering XML, JSON, CSS, Protobuf, ZIP, and SVG path strings during `flutter build` removes runtime parsing. In our Android arm64 benchmarks (6 assets per app), SVG load drops from 310 ms to 17 ms (18× faster). Lottie drops from 560 ms to 29–91 ms, and dotLottie drops from 535 ms to 112 ms (4.8× faster). Rive drops from 145–153 ms to 25–29 ms (~5× faster), and SVGA drops from 260 ms to 98 ms (2.6× faster).
-- **No compiler code in release builds**: Keep the compiler and all format parsers in `dev_dependencies`. Release binaries contain only compiled assets and avoid 3.96–7.68 MB per ABI of native canonical engine libraries.
-- **Configurable optimization passes**: Choose `size`, `balanced`, `speed`, or `none` profiles to trade compression ratio against cold-start and frame-render speed.
-- **One pipeline for three backends**: Target `.vanim`, `.vgpu`, or `.frag` from the same source files, or let `BackendSelector` (`--output-format=auto`) choose a backend per asset.
-- **Embedded media optimization**: Re-encode embedded PNG, JPEG, and raw RGBA sprites into the smallest safe format (PNG, opaque JPEG, or WebP via `cwebp`/`magick`). Compress WAV and FLAC audio to MP3 (`package:wav` + `package:glint_audio_pure` with `ffmpeg` fallback) and subset static TTF/OTF fonts via `hb-subset` or `pyftsubset`.
-- **Audio asset preservation**: Package embedded audio assets and timed or event cues from Rive, Lottie, and SVGA into `.vanim` binaries for `VectorAnimationAudioDelegate`.
-
-## Screenshots
-
-| Showcase (Rive across backends) | Compare (Lottie across backends) |
-| :---: | :---: |
-| ![Showcase view rendering a Rive animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/showcase_rive_little_machine.png) | ![Compare view rendering a Lottie animation across VANIM, canonical, Flutter GPU, and GLSL backends](screenshots/compare_lottie_orbital.png) |
-
 ## Flutter Asset Transformer (Recommended)
 
 `vector_animations_compiler` implements Flutter's [build-time asset transformation](https://docs.flutter.dev/ui/assets/asset-transformation) protocol, like `vector_graphics_compiler`. Add `vector_animations_compiler` to `dev_dependencies` so release builds exclude the compiler and source parsers. Declare a `transformers:` entry in `pubspec.yaml`:
