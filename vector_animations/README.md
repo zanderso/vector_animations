@@ -6,22 +6,14 @@
 
 ## When to Use vector_animations
 
-Use `vector_animations` as the default runtime for most Flutter apps in this suite:
+Choose `vector_animations` to reduce the binary size of your app, and the load latency of your animations.
 
-- Your app mixes multiple formats (Animated SVG, Lottie, dotLottie, SVGA, or Rive) and needs one renderer.
-- Your app targets Flutter Web alongside Android, iOS, macOS, Linux, and Windows.
-- Your app wants to avoid native C++ or Rust engine SDK binaries and PlatformView compositing limits.
-- Your app needs interactive features such as Rive State Machines, ViewModels, text reflow, or audio cues.
+- **One Canvas and Impeller runtime**: Play Animated SVG, Lottie, dotLottie, SVGA, and Rive through one pure-Dart renderer with direct widget compositing and optional audio.
+- **Smaller binaries and assets**: Remove native runtimes from you APK. Shrink assets by 15%–94%.
+- **Faster cold loads**: Ahead-of-time compilation removes runtime XML, JSON, CSS, Protobuf, and ZIP parsing, cutting cold asset load times by 2.6×–18×.
+- **Opt-in GPU and GLSL backends**: Compile the same source assets to GLSL fragment shaders or to use `flutter_gpu` when scenes benefit from GPU compute or single-draw-call shaders.
 
-Using `vector_animations` offers these measured benefits across our Android arm64 benchmarks and 134-file gallery corpus:
-
-- **Smaller release binaries (up to 58% smaller APKs)**: Replacing `rive` removes `librive_native.so` (7.68 MB on `arm64-v8a`) and adds 0.72 MB to `libapp.so`. That cuts our Rive benchmark APK from 37.7 MB to 15.9 MB (-58%). Replacing `dotlottie_flutter` removes 3.96 MB of `arm64-v8a` native libraries and cuts the benchmark APK from 26.9 MB to 15.9 MB (-41%). For SVG-only apps against `vector_graphics`, APK size is comparable (15.8 MB vs. 15.5 MB).
-- **Faster cold asset loading (2.6× to 18× faster)**: Android arm64 benchmarks (6 assets) cut SVG load from 310 ms to 17 ms (18× faster). Lottie drops from 560 ms to 29–91 ms, and dotLottie drops from 535 ms to 112 ms (4.8× faster). Rive drops from 145–153 ms to 25–29 ms (~5× faster), and SVGA drops from 260 ms to 98 ms (2.6× faster).
-- **Smaller compiled assets**: In `--optimize=size` mode across the gallery corpus, Lottie JSON shrinks by 94% (2.61 MB to 148 KB). dotLottie shrinks by 92% (699 KB to 55 KB), and Animated SVG shrinks by 82% (323 KB to 57 KB). Rive `.riv` shrinks by 65% (31.3 MB to 10.9 MB), and SVGA shrinks by 15% (852 KB to 724 KB).
-- **Zero runtime parsing**: Keep `vector_animations_compiler` in `dev_dependencies` so release builds contain compiled `.vanim` binaries instead of source parsers.
-- **Direct widget compositing**: Clip, mask, transform, and composite animations directly on Flutter's `Canvas` without PlatformView overhead.
-- **Optional audio playback**: Play embedded audio assets and timed or event cues in Rive, Lottie, and SVGA through `VectorAnimationAudioDelegate`. Connect an app-supplied backend such as `flutter_soloud` or `just_audio` without adding mandatory audio plugin dependencies.
-- **Opt-in GPU and GLSL upgrade path**: Compile the same source assets to `.vgpu` or `.frag` later if specific scenes benefit from GPU compute or single-draw-call shaders.
+See [Benchmarks and Measured Results](#benchmarks-and-measured-results) below for per-format measurements.
 
 ## Screenshots
 
@@ -71,6 +63,14 @@ VectorAnimation.asset(
 ```
 
 You can also load pre-compiled `.vanim` files from the CLI directly with `VectorAnimation.asset('assets/hero_size.vanim')`.
+
+## Benchmarks and Measured Results
+
+Across our single-format Android arm64 benchmarks (6 assets per app, median of 3 runs) and 134-file gallery corpus:
+
+- **Release APK size**: Replacing `rive` removes `librive_native.so` (7.68 MB on `arm64-v8a`, 22.5 MB across 3 ABIs) and adds 0.72 MB to `libapp.so`. That cuts the Rive APK from 37.7 MB to 15.9 MB (-58%). Replacing `dotlottie_flutter` removes 3.96 MB on `arm64-v8a` and cuts the Lottie and dotLottie APKs from 26.9 MB to 15.9 MB (-41%). SVGA drops from 16.4 MB to 15.9 MB (-3%), and SVG vs. `vector_graphics` is comparable (15.8 MB vs. 15.5 MB).
+- **Cold asset load time**: SVG drops from 310 ms to 17 ms (18× faster), and Lottie drops from 560 ms to 29–91 ms (6×–19× faster). dotLottie drops from 535 ms to 112 ms (4.8× faster), and Rive drops from 145–153 ms plus native init to 25–29 ms (~5× faster). SVGA drops from 260 ms to 98 ms (2.6× faster).
+- **Compiled asset size (`--optimize=size`)**: Lottie JSON shrinks from 2.61 MB to 148 KB (-94%), and dotLottie shrinks from 699 KB to 55 KB (-92%). Animated SVG shrinks from 323 KB to 57 KB (-82%). Rive `.riv` shrinks from 31.3 MB to 10.9 MB (-65%), and SVGA shrinks from 852 KB to 724 KB (-15%).
 
 ## Related packages & Limitations
 

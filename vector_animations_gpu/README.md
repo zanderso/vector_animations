@@ -6,18 +6,13 @@
 
 ## When to Use vector_animations_gpu
 
-Choose `vector_animations_gpu` when your app meets these conditions:
+Choose `vector_animations_gpu` for geometry-heavy scenes on native Impeller platforms (Flutter `>=3.51.0-0.1.pre` with Flutter GPU enabled) that fit the `.vgpu` feature subset. Use `vector_animations` instead for Flutter Web, Skia, text nodes, live Flexbox reflow, Rive ViewModels, or live constraints.
 
-- Your app targets native Impeller platforms (Android, iOS, Linux, macOS, Windows) on Flutter `>=3.51.0-0.1.pre` with Flutter GPU enabled.
-- Your scenes are geometry-heavy and fit the `.vgpu` feature subset.
-- Your app does not need Flutter Web, Skia, text nodes, live Flexbox reflow, Rive ViewModels, or live runtime constraints for those assets. (Use `vector_animations` for those cases.)
+- **GPU compute evaluation**: Offloads keyframe, morph, repeater, and 4-bone skeletal skinning to compute shaders (with CPU fallback).
+- **Pre-tessellated 4× MSAA**: Moves curve tessellation to compile time so frames replay a fixed-stride command tape.
+- **Opt-in isolation**: Keeps the shared shader bundle outside `vector_animations` while avoiding third-party native animation SDKs.
 
-Using `vector_animations_gpu` offers these measured characteristics and potential benefits:
-
-- **GPU compute evaluation**: Offload keyframe, morph, repeater, and 4-bone skeletal skinning to GPU compute shaders. Fall back to CPU host buffers when compute shaders are unavailable.
-- **Pre-tessellated 4× MSAA rendering**: Move curve tessellation to compile time. Runtime frames replay a fixed-stride command tape on Metal, Vulkan, OpenGL ES, and OpenGL Desktop without per-frame CPU path tessellation.
-- **Shared shader bundle overhead**: Keep `assets/vector_gpu.shaderbundle` (3.85 MB uncompressed before APK/IPA compression) in this opt-in package so VANIM-only apps omit Flutter GPU shaders. Every `.vgpu` asset in the app shares that single bundle.
-- **No third-party native animation SDKs**: Compile `.svg`, `.json`, `.lottie`, `.svga`, and `.riv` files to `.vgpu` through `vector_animations_compiler` in `dev_dependencies`. This avoids `librive_native.so` (7.68 MB on `arm64-v8a`) and `libdotlottie_player.so` (3.96 MB on `arm64-v8a`).
+See [Benchmarks and Footprint](#benchmarks-and-footprint) below for bundle details.
 
 ## Screenshots
 
@@ -65,6 +60,11 @@ FlutterGpuAnimationWidget.asset(
   fit: BoxFit.contain,
 )
 ```
+
+## Benchmarks and Footprint
+
+- **Shared shader bundle**: `assets/vector_gpu.shaderbundle` is 3.85 MB uncompressed before APK or IPA compression. Every `.vgpu` asset in the app shares this single bundle.
+- **No third-party native SDKs**: Compiling `.svg`, `.json`, `.lottie`, `.svga`, and `.riv` files to `.vgpu` with `vector_animations_compiler` in `dev_dependencies` avoids `librive_native.so` (7.68 MB on `arm64-v8a`) and `libdotlottie_player.so` (3.96 MB on `arm64-v8a`).
 
 ## Related packages
 
