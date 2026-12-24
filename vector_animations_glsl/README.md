@@ -11,12 +11,12 @@ Choose `vector_animations_glsl` when your app meets these conditions:
 - Your app runs on Impeller and renders small, simple, non-interactive vector animations such as icons, spinners, loaders, or short loops.
 - Your animations do not need interactivity (StateMachines, listeners, ViewModels), text, embedded raster images, skeletal skinning, audio cues, or Skia support. (Use `vector_animations` for those assets.)
 
-Using `vector_animations_glsl` offers these potential benefits:
+Using `vector_animations_glsl` offers these measured characteristics and potential benefits:
 
-- **Single draw call**: Render a compiled animation in one `canvas.drawRect` call with four uniforms (`uSize.xy`, `uFrame`, `uDpr`).
-- **Zero runtime binary decoding**: Evaluate vector shapes directly in the fragment shader without decoding `.vanim` streams or building CPU paths.
-- **Shared source assets**: Compile existing SVG, Lottie, dotLottie, SVGA, or Rive files into `.frag` shaders with `vector_animations_compiler`.
-- **Isolated opt-in package**: Keep GLSL shader code outside `vector_animations` so VANIM-only apps omit extra shader runtime code.
+- **Single draw call (~2 µs CPU per frame)**: Render a complete compiled animation in one `canvas.drawRect` call with four float uniforms (`uSize.xy`, `uFrame`, `uDpr`).
+- **Zero runtime binary decoding**: Evaluate vector shapes directly in the fragment shader without decoding `.vanim` streams or building CPU `ui.Path` objects.
+- **Compact shaders for small UI loops**: Across 48 `.frag` shaders in our gallery corpus, shader source averages 27 KB and starts at 10 KB. Keep `.frag` sources under ~70 KB to limit `impellerc` build time and per-pixel fragment cost.
+- **Shared source assets and isolated runtime**: Compile SVG, Lottie, dotLottie, SVGA, or Rive files to `.frag` shaders with `vector_animations_compiler`. This avoids `librive_native.so` (7.68 MB on `arm64-v8a`) and `libdotlottie_player.so` (3.96 MB on `arm64-v8a`). Keep GLSL runtime code outside `vector_animations` so VANIM-only apps omit it.
 
 ## Screenshots
 

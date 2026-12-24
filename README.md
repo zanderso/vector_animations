@@ -14,14 +14,25 @@ Choose `vector_animations` when your Flutter app matches one or more of these ne
 - Your app wants ahead-of-time compilation with zero runtime XML, JSON, CSS, Protobuf, or ZIP parsing.
 - Your app wants optional GPU compute (`.vgpu`) or single-draw-call GLSL (`.frag`) rendering from the same source assets.
 
-Using this suite offers these potential benefits:
+Using this suite offers these measured benefits across our Android arm64 benchmarks and 134-file gallery corpus:
 
-- **One Canvas and Impeller runtime**: Replace separate format-specific packages (`dotlottie_flutter`, `rive`, `flutter_svga`, `lottie`, `vector_graphics`) with one runtime. This consolidates maintenance and can reduce release binary size.
+- **Smaller release binaries (up to 58% smaller APKs)**: Replacing `rive` removes `librive_native.so` (7.68 MB on `arm64-v8a`, or 22.5 MB across 3 ABIs). The Dart runtime adds 0.72 MB to `libapp.so`. Replacing `dotlottie_flutter` removes 3.96 MB of `arm64-v8a` native libraries (11.2 MB across 3 ABIs). In our benchmark APKs, Rive drops from 37.7 MB to 15.9 MB (-58%). Lottie and dotLottie drop from 26.9 MB to 15.9 MB (-41%).
+- **Faster cold asset loading (2.6× to 18× faster)**: Ahead-of-time compilation removes runtime XML, JSON, CSS, Protobuf, and ZIP parsing plus native engine init. In our Android arm64 benchmarks (6 assets per app), SVG load time drops from 310 ms to 17 ms (18× faster). Lottie drops from 560 ms to 29–91 ms, and dotLottie drops from 535 ms to 112 ms (4.8× faster). Rive drops from 145–153 ms plus native init to 25–29 ms (~5× faster). SVGA drops from 260 ms to 98 ms (2.6× faster).
+- **Smaller compiled assets (up to 94% smaller than raw source)**: Across the 134-file gallery corpus (`--optimize=size`), Lottie JSON shrinks from 2.61 MB to 163 KB (-94%). Animated SVG shrinks from 323 KB to 57 KB (-82%). Rive `.riv` shrinks from 31.3 MB to 19.8 MB (-37%), and `.tgs` shrinks by 30%. In the Lottie benchmark APK, compiled VANIM assets are also 42% smaller than zip-deflated JSON (77 KB vs. 133 KB).
 - **Zero runtime compiler code**: Keep `vector_animations_compiler` in `dev_dependencies` as a Flutter build-time asset transformer. Release builds contain only compiled binary assets and zero source parser or compiler code.
 - **Direct Flutter `Canvas` compositing**: Render directly onto Flutter's `Canvas` (Impeller or Skia) without native `.so` or `.xcframework` engine wrappers. Flutter widgets clip, mask, transform, and composite animations directly without PlatformView overhead, including on Flutter Web.
-- **Configurable optimization profiles**: Select `size`, `balanced`, or `speed` profiles. Trade `fp16`, delta, and zlib compression against fast cold start, `saveLayer` removal, static `ui.Picture` caching, and cubic-easing lookup tables.
 - **Interactive features and optional audio**: Run Rive State Machines, ViewModels, DataBindings, converter chains, skeletal skinning, live IK/FollowPath constraints, and dynamic Flexbox text reflow. Support dotLottie v2 themes and state machines. Play embedded audio assets and timed or event cues in Rive, Lottie, and SVGA through `VectorAnimationAudioDelegate`. Supply an audio backend such as `flutter_soloud` or `just_audio` without adding mandatory audio plugin dependencies.
 - **Opt-in GPU and GLSL backends**: Compile the same source assets to `.vgpu` (`vector_animations_gpu`) or `.frag` (`vector_animations_glsl`). You can also let `BackendSelector` (`--output-format=auto`) select a backend per asset.
+
+| Format (Android arm64 benchmark, 6 assets) | Canonical APK | VANIM APK | Canonical Load | VANIM Load | Gallery Size (`--optimize=size`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Rive (`.riv`)** | 37.7 MB | 15.9 MB (-58%) | 145–153 ms | 25–29 ms | -37% (37 files) |
+| **Lottie JSON** | 26.9 MB | 15.9 MB (-41%) | 560 ms | 29–91 ms | -94% (52 files) |
+| **dotLottie (`.lottie`)** | 26.9 MB | 15.9 MB (-41%) | 535 ms | 112 ms | ~0% raster / -30% `.tgs` |
+| **SVGA** | 16.4 MB | 15.9 MB (-3%) | 260 ms | 98 ms | +12% (17 raster-heavy files) |
+| **Animated SVG** | 15.5 MB | 15.8 MB (+2%) | 310 ms | 17 ms | -82% (24 files) |
+
+> Benchmark APK numbers compare single-format apps in [`vector_animations/benchmarks/`](vector_animations/benchmarks/README.md) (median of 3 Android arm64 runs). Actual savings depend on target ABI splitting and embedded raster or audio content.
 
 ## Screenshots
 

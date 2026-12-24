@@ -8,10 +8,11 @@
 
 Add `vector_animations_compiler` to `dev_dependencies` whenever a Flutter app plays animations with `vector_animations`, `vector_animations_gpu`, or `vector_animations_glsl`. Use it as a Flutter build-time asset transformer for `.vanim` and `.vgpu` assets. Run the CLI to pre-compile `.frag` shaders and CI artifacts.
 
-Using `vector_animations_compiler` offers these potential benefits:
+Using `vector_animations_compiler` offers these measured benefits across our 134-file gallery corpus and Android arm64 benchmarks:
 
-- **Zero runtime parsing**: Lower XML, JSON, CSS, Protobuf, ZIP, and SVG path strings during `flutter build` instead of on user devices.
-- **No compiler code in release builds**: Keep the compiler and all format parsers in `dev_dependencies` so release binaries contain only compact compiled assets.
+- **Smaller compiled assets**: In `--optimize=size` mode across the gallery corpus, `.vanim` files shrink Lottie JSON by 94% (2.61 MB to 163 KB). Animated SVG shrinks by 82% (323 KB to 57 KB), and Rive `.riv` shrinks by 37% (31.3 MB to 19.8 MB). In the 6-asset Lottie benchmark APK, compiled assets are also 42% smaller than zip-deflated JSON (77 KB vs. 133 KB).
+- **Faster cold asset loading (2.6× to 18× faster)**: Lowering XML, JSON, CSS, Protobuf, ZIP, and SVG path strings during `flutter build` removes runtime parsing. In our Android arm64 benchmarks (6 assets per app), SVG load drops from 310 ms to 17 ms (18× faster). Lottie drops from 560 ms to 29–91 ms, and dotLottie drops from 535 ms to 112 ms (4.8× faster). Rive drops from 145–153 ms to 25–29 ms (~5× faster), and SVGA drops from 260 ms to 98 ms (2.6× faster).
+- **No compiler code in release builds**: Keep the compiler and all format parsers in `dev_dependencies`. Release binaries contain only compiled assets and avoid 3.96–7.68 MB per ABI of native canonical engine libraries.
 - **Configurable optimization passes**: Choose `size`, `balanced`, `speed`, or `none` profiles to trade compression ratio against cold-start and frame-render speed.
 - **One pipeline for three backends**: Target `.vanim`, `.vgpu`, or `.frag` from the same source files, or let `BackendSelector` (`--output-format=auto`) choose a backend per asset.
 - **Audio asset preservation**: Package embedded audio assets and timed or event cues from Rive, Lottie, and SVGA into `.vanim` binaries for `VectorAnimationAudioDelegate`.

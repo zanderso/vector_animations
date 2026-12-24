@@ -13,12 +13,13 @@ Use `vector_animations` as the default runtime for most Flutter apps in this sui
 - Your app wants to avoid native C++ or Rust engine SDK binaries and PlatformView compositing limits.
 - Your app needs interactive features such as Rive State Machines, ViewModels, text reflow, or audio cues.
 
-Using `vector_animations` offers these potential benefits:
+Using `vector_animations` offers these measured benefits across our Android arm64 benchmarks and 134-file gallery corpus:
 
-- **One Canvas and Impeller runtime**: Replace separate format-specific packages with one Flutter renderer. This can reduce release binary size and maintenance scope.
+- **Smaller release binaries (up to 58% smaller APKs)**: Replacing `rive` removes `librive_native.so` (7.68 MB on `arm64-v8a`) and adds 0.72 MB to `libapp.so`. That cuts our Rive benchmark APK from 37.7 MB to 15.9 MB (-58%). Replacing `dotlottie_flutter` removes 3.96 MB of `arm64-v8a` native libraries and cuts the benchmark APK from 26.9 MB to 15.9 MB (-41%). For SVG-only apps against `vector_graphics`, APK size is comparable (15.8 MB vs. 15.5 MB).
+- **Faster cold asset loading (2.6× to 18× faster)**: Android arm64 benchmarks (6 assets) cut SVG load from 310 ms to 17 ms (18× faster). Lottie drops from 560 ms to 29–91 ms, and dotLottie drops from 535 ms to 112 ms (4.8× faster). Rive drops from 145–153 ms to 25–29 ms (~5× faster), and SVGA drops from 260 ms to 98 ms (2.6× faster).
+- **Smaller compiled assets**: In `--optimize=size` mode across the gallery corpus, Lottie JSON shrinks by 94% (2.61 MB to 163 KB). Animated SVG shrinks by 82% (323 KB to 57 KB), and Rive `.riv` shrinks by 37% (31.3 MB to 19.8 MB).
 - **Zero runtime parsing**: Keep `vector_animations_compiler` in `dev_dependencies` so release builds contain compiled `.vanim` binaries instead of source parsers.
 - **Direct widget compositing**: Clip, mask, transform, and composite animations directly on Flutter's `Canvas` without PlatformView overhead.
-- **Configurable optimization profiles**: Choose `size`, `balanced`, or `speed` profiles at build time to balance asset size against cold start and frame cost.
 - **Optional audio playback**: Play embedded audio assets and timed or event cues in Rive, Lottie, and SVGA through `VectorAnimationAudioDelegate`. Connect an app-supplied backend such as `flutter_soloud` or `just_audio` without adding mandatory audio plugin dependencies.
 - **Opt-in GPU and GLSL upgrade path**: Compile the same source assets to `.vgpu` or `.frag` later if specific scenes benefit from GPU compute or single-draw-call shaders.
 

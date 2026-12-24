@@ -12,12 +12,12 @@ Choose `vector_animations_gpu` when your app meets these conditions:
 - Your scenes are geometry-heavy and fit the `.vgpu` feature subset.
 - Your app does not need Flutter Web, Skia, text nodes, live Flexbox reflow, Rive ViewModels, or live runtime constraints for those assets. (Use `vector_animations` for those cases.)
 
-Using `vector_animations_gpu` offers these potential benefits:
+Using `vector_animations_gpu` offers these measured characteristics and potential benefits:
 
-- **GPU compute evaluation**: Offload keyframe and transform evaluation to compute shaders, with a CPU host-buffer fallback when compute shaders are unavailable.
-- **Pre-tessellated 4× MSAA rendering**: Render pre-tessellated meshes directly through `package:flutter_gpu` on Metal, Vulkan, OpenGL ES, and OpenGL Desktop.
-- **Shared source workflow**: Compile existing `.svg`, `.json`, `.lottie`, `.svga`, and `.riv` files into `.vgpu` assets through `vector_animations_compiler` in `dev_dependencies`.
-- **Isolated shader bundle**: Keep `assets/vector_gpu.shaderbundle` in this opt-in package so VANIM-only apps omit Flutter GPU shaders.
+- **GPU compute evaluation**: Offload keyframe, morph, repeater, and 4-bone skeletal skinning to GPU compute shaders. Fall back to CPU host buffers when compute shaders are unavailable.
+- **Pre-tessellated 4× MSAA rendering**: Move curve tessellation to compile time. Runtime frames replay a fixed-stride command tape on Metal, Vulkan, OpenGL ES, and OpenGL Desktop without per-frame CPU path tessellation.
+- **Shared shader bundle overhead**: Keep `assets/vector_gpu.shaderbundle` (3.85 MB uncompressed before APK/IPA compression) in this opt-in package so VANIM-only apps omit Flutter GPU shaders. Every `.vgpu` asset in the app shares that single bundle.
+- **No third-party native animation SDKs**: Compile `.svg`, `.json`, `.lottie`, `.svga`, and `.riv` files to `.vgpu` through `vector_animations_compiler` in `dev_dependencies`. This avoids `librive_native.so` (7.68 MB on `arm64-v8a`) and `libdotlottie_player.so` (3.96 MB on `arm64-v8a`).
 
 ## Screenshots
 

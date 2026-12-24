@@ -8,10 +8,11 @@
 
 Most Flutter apps do not import `vector_animations_codec` directly because `vector_animations`, `vector_animations_gpu`, and `vector_animations_compiler` depend on it automatically. Use this package directly when you build pure-Dart tools, servers, build scripts, or inspection utilities that read or write `.vanim` and `.vgpu` binaries without Flutter.
 
-Using `vector_animations_codec` offers these potential benefits:
+Using `vector_animations_codec` offers these measured benefits across our gallery corpus and Android arm64 benchmarks:
 
+- **Compact binary storage**: Across the 134-file gallery corpus in `--optimize=size` mode, VANIM shrinks Lottie JSON by 94% (2.61 MB to 163 KB). Animated SVG shrinks by 82% (323 KB to 57 KB), and Rive `.riv` shrinks by 37% (31.3 MB to 19.8 MB). The codec uses delta float lists, `fp16` quantization with `float32` overflow fallback, and raw or individually compressed media trailers.
+- **Fast binary decoding**: Flat table indexing and uncompressed media trailers avoid runtime text parsing and double decompression. In our Android arm64 benchmarks, decoding 6 compiled assets takes 17–29 ms for SVG, Lottie, and Rive, compared to 145–560 ms with canonical source parsers.
 - **Zero Flutter dependency**: Run the codec in pure-Dart CLI tools, servers, build pipelines, and Flutter Web without importing `package:flutter`.
-- **Compact binary storage**: Support delta float lists, `fp16` quantization with `float32` overflow fallback, and embedded image, font, and audio trailers.
 - **Strict binary checks**: Protect decoders with bounds checks, enum range checks, allocation caps, RFC 1950 zlib checks, and section-order checks.
 - **Shared immutable model**: Inspect or transform the exact data model that `vector_animations_compiler` writes and the Flutter runtimes decode.
 
