@@ -2,6 +2,7 @@
 
 #include <flutter_linux/flutter_linux.h>
 #include <sys/resource.h>
+#include <unistd.h>
 
 #include <cstdint>
 #include <cstdio>
@@ -92,8 +93,14 @@ const gchar* lookup_string_arg(FlValue* args, const char* key) {
 }
 
 gboolean exit_timeout_cb(gpointer user_data) {
-  g_application_quit(G_APPLICATION(user_data));
-  return G_SOURCE_REMOVE;
+  (void)user_data;
+  // Flush all telemetry and terminate directly. Calling g_application_quit()
+  // on GTK3 leaves GtkApplicationWindow alive via its app reference cycle
+  // (GNOME/gtk#6190), causing exit() static destructors to race with
+  // Flutter/Impeller/Mesa threads and crash with SIGSEGV (-11).
+  std::fflush(stdout);
+  std::fflush(stderr);
+  _exit(0);
 }
 
 }  // namespace

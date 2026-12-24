@@ -299,6 +299,8 @@ jobs:
 
       - name: Build & Run Linux Benchmarks (${{ matrix.mode }})
         timeout-minutes: 25
+        env:
+          NO_AT_BRIDGE: '1'
         run: |
           ulimit -s 65536
           xvfb-run -a -s "-screen 0 1024x1280x24 +extension GLX +render -noreset" \
