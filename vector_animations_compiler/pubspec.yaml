@@ -2,7 +2,7 @@ name: vector_animations_compiler
 description: >-
   Ahead-of-time compiler and optimizer translating Animated SVG, SVGA, Lottie,
   and Rive animations into VANIM, Flutter GPU, or GLSL shader formats.
-version: 0.1.1
+version: 0.1.2
 repository: https://github.com/zanderso/vector_animations/tree/main/vector_animations_compiler
 issue_tracker: https://github.com/zanderso/vector_animations/issues
 
@@ -40,7 +40,7 @@ dependencies:
   image_size_getter: ^2.4.1
   meta: ^1.15.0
   path_parsing: ^1.1.0
-  vector_animations_codec: ^0.1.1
+  vector_animations_codec: ^0.1.2
   wav: ^1.5.0
   xml: '>=6.5.0 <8.0.0'
 

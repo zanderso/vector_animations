@@ -2,7 +2,7 @@ name: vector_animations_codec
 description: >-
   Binary codec for encoding and decoding compiled animated vector graphics
   (Animated SVG, SVGA, Lottie, and Rive) into the compact VANIM binary format.
-version: 0.1.1
+version: 0.1.2
 repository: https://github.com/zanderso/vector_animations/tree/main/vector_animations_codec
 issue_tracker: https://github.com/zanderso/vector_animations/issues
 

@@ -17,10 +17,10 @@ dependencies:
   flutter_soloud: ^5.6.1
   flutter_svga: ^0.0.14
   rive: ^0.14.0
-  vector_animations: ^0.1.1
-  vector_animations_compiler: ^0.1.1
-  vector_animations_glsl: ^0.1.0+1
-  vector_animations_gpu: ^0.1.1+1
+  vector_animations: ^0.1.2
+  vector_animations_compiler: ^0.1.2
+  vector_animations_glsl: ^0.1.0+2
+  vector_animations_gpu: ^0.1.1+2
   vector_graphics: ^1.1.19
   vector_graphics_compiler: ^1.1.19
   xml: ^6.5.0
