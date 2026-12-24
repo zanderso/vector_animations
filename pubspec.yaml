@@ -183,6 +183,10 @@ melos:
       description: List available standalone benchmark targets.
       run: dart run vector_animations_benchmarks:bench list --mode=all
 
+    bench-linux:
+      description: Run Linux release benchmarks (baseline set by default).
+      run: dart run vector_animations_benchmarks:bench linux
+
     bench-macos:
       description: Run macOS release benchmarks (baseline set by default).
       run: dart run vector_animations_benchmarks:bench macos

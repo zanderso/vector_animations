@@ -14,12 +14,14 @@ void main() {
       expect(dirs.length, equals(26));
     });
 
-    test('default filter returns canonical + vanim_size baseline (11 apps)', () {
+    test('default filter returns canonical + vanim_size baseline (11 apps)',
+        () {
       final List<BenchmarkTarget> baseline = filterTargets(kBenchmarkTargets);
       expect(baseline.length, equals(11));
       for (final BenchmarkTarget t in baseline) {
         expect(
-          t.mode == BenchmarkMode.canonical || t.mode == BenchmarkMode.vanimSize,
+          t.mode == BenchmarkMode.canonical ||
+              t.mode == BenchmarkMode.vanimSize,
           isTrue,
         );
       }
@@ -80,7 +82,8 @@ void main() {
         modeFilter: 'vanim_size',
         nameFilter: 'lottie_vanim_size',
       );
-      expect(exact.map((BenchmarkTarget t) => t.appDir), equals(<String>['lottie_vanim_size']));
+      expect(exact.map((BenchmarkTarget t) => t.appDir),
+          equals(<String>['lottie_vanim_size']));
 
       final List<BenchmarkTarget> substr = filterTargets(
         kBenchmarkTargets,
@@ -100,10 +103,12 @@ void main() {
       );
     });
 
-    test('product names and Android package IDs match platform conventions', () {
+    test('product names and Android package IDs match platform conventions',
+        () {
       const BenchmarkTarget t =
           BenchmarkTarget('lottie_vanim_size', BenchmarkMode.vanimSize);
       expect(t.macosProductName, equals('bench_lottie_vanim_size'));
+      expect(t.linuxBinaryName, equals('bench_lottie_vanim_size'));
       expect(t.androidPackageId, equals('com.example.bench_lottie_vanim_size'));
     });
   });

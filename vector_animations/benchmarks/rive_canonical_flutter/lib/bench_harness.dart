@@ -189,7 +189,7 @@ class _BenchGridAppState extends State<BenchGridApp> {
           },
         };
         final String loadLine = 'A2A_LOAD ${jsonEncode(payload)}';
-        if (!Platform.isMacOS) {
+        if (!Platform.isMacOS && !Platform.isLinux) {
           // ignore: avoid_print
           print(loadLine);
         }
@@ -242,7 +242,8 @@ class _BenchGridAppState extends State<BenchGridApp> {
     }
     final List<double> sorted = List<double>.of(raw)..sort();
     double pct(double p) {
-      final int idx = ((sorted.length - 1) * p).round().clamp(0, sorted.length - 1);
+      final int idx =
+          ((sorted.length - 1) * p).round().clamp(0, sorted.length - 1);
       return double.parse(sorted[idx].toStringAsFixed(3));
     }
 
@@ -288,7 +289,7 @@ class _BenchGridAppState extends State<BenchGridApp> {
       'jankTotal': jankTotal,
     };
     final String line = 'A2A_FRAMES ${jsonEncode(payload)}';
-    if (!Platform.isMacOS) {
+    if (!Platform.isMacOS && !Platform.isLinux) {
       // ignore: avoid_print
       print(line);
     }

@@ -50,6 +50,9 @@ final class BenchmarkTarget {
   /// macOS `.app` bundle product name (without `.app` suffix).
   String get macosProductName => 'bench_$appDir';
 
+  /// Linux desktop executable name inside `build/linux/<arch>/release/bundle/`.
+  String get linuxBinaryName => 'bench_$appDir';
+
   /// Android applicationId / package name.
   String get androidPackageId => 'com.example.bench_$appDir';
 

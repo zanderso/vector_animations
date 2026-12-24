@@ -66,12 +66,192 @@ String parseIoregGpuSample(String ioregStdout) {
   return matches.map((RegExpMatch m) => m.group(0)!).join(' ');
 }
 
+/// Validates stdout and exit status from a single desktop benchmark cold run.
+///
+/// Returns `null` when the run succeeded and emitted both `A2A_LOAD` and
+/// `A2A_FRAMES` telemetry without any `A2A_ERROR` lines, or a diagnostic
+/// message describing the failure.
+String? validateDesktopBenchmarkRun({
+  required BenchmarkTarget target,
+  required int runIdx,
+  required ProcessRunResult launchRes,
+  required List<String> metricLines,
+}) {
+  if (launchRes.exitCode != 0) {
+    return 'Benchmark ${target.appDir} (run $runIdx) exited with code '
+        '${launchRes.exitCode}.';
+  }
+  final List<String> errors =
+      metricLines.where((String l) => l.startsWith('A2A_ERROR ')).toList();
+  if (errors.isNotEmpty) {
+    return 'Benchmark ${target.appDir} (run $runIdx) reported errors:\n'
+        '${errors.join('\n')}';
+  }
+  final bool hasLoad = metricLines.any((String l) => l.startsWith('A2A_LOAD '));
+  final bool hasFrames =
+      metricLines.any((String l) => l.startsWith('A2A_FRAMES '));
+  if (!hasLoad || !hasFrames) {
+    return 'Benchmark ${target.appDir} (run $runIdx) did not emit required '
+        'telemetry (hasLoad=$hasLoad, hasFrames=$hasFrames).';
+  }
+  return null;
+}
+
 /// Filters stdout lines from a macOS benchmark binary to structured `A2A_*` lines.
 List<String> extractMacosMetricLines(String binaryStdout) {
   return binaryStdout
       .split(RegExp(r'\r?\n'))
       .where(kMacosMetricLinePattern.hasMatch)
       .toList();
+}
+
+/// Shared lifecycle driver for desktop (macOS / Linux) benchmark suites.
+Future<int> runDesktopTargetSuite({
+  required String benchmarksDir,
+  required String resultsSubdir,
+  required String platformLabel,
+  required String? modeFilter,
+  required String? nameFilter,
+  required StringSink outSink,
+  required StringSink errSink,
+  required Future<int> Function(BenchmarkTarget target, Directory resultsDir)
+      runTarget,
+  Future<void> Function(Directory resultsDir)? beforeTargets,
+}) async {
+  final List<BenchmarkTarget> targets = filterTargets(
+    kBenchmarkTargets,
+    modeFilter: modeFilter,
+    nameFilter: nameFilter,
+  );
+  if (targets.isEmpty) {
+    errSink.writeln('No benchmark targets matched the given filters.');
+    return 64;
+  }
+
+  final Directory resultsDir = Directory(
+    p.join(benchmarksDir, resultsSubdir),
+  )..createSync(recursive: true);
+
+  if (beforeTargets != null) {
+    await beforeTargets(resultsDir);
+  }
+
+  for (final BenchmarkTarget target in targets) {
+    final int exitCode = await runTarget(target, resultsDir);
+    if (exitCode != 0) return exitCode;
+  }
+
+  outSink
+    ..writeln()
+    ..writeln(
+      'All requested $platformLabel benchmarks completed! Results in ${resultsDir.path}',
+    );
+  return 0;
+}
+
+/// Shared cold-run loop for desktop benchmark targets.
+Future<int> runDesktopColdRuns({
+  required BenchmarkTarget target,
+  required String platformName,
+  required String binPath,
+  required Directory resultsDir,
+  required int totalRuns,
+  required Duration betweenRunsDelay,
+  required ProcessRunner processRunner,
+  required List<String> Function(String stdout) extractMetrics,
+  required StringSink outSink,
+  required StringSink errSink,
+  Future<void> Function(int runIdx)? beforeRun,
+  Future<void> Function(int runIdx)? afterRun,
+}) async {
+  final StringBuffer runLog = StringBuffer();
+  for (int runIdx = 1; runIdx <= totalRuns; runIdx++) {
+    final int exitCode = await _executeSingleDesktopColdRun(
+      target: target,
+      platformName: platformName,
+      binPath: binPath,
+      resultsDir: resultsDir,
+      runIdx: runIdx,
+      totalRuns: totalRuns,
+      betweenRunsDelay: betweenRunsDelay,
+      processRunner: processRunner,
+      extractMetrics: extractMetrics,
+      runLog: runLog,
+      outSink: outSink,
+      errSink: errSink,
+      beforeRun: beforeRun,
+      afterRun: afterRun,
+    );
+    if (exitCode != 0) return exitCode;
+  }
+
+  File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
+      .writeAsStringSync(runLog.toString());
+  return 0;
+}
+
+Future<int> _executeSingleDesktopColdRun({
+  required BenchmarkTarget target,
+  required String platformName,
+  required String binPath,
+  required Directory resultsDir,
+  required int runIdx,
+  required int totalRuns,
+  required Duration betweenRunsDelay,
+  required ProcessRunner processRunner,
+  required List<String> Function(String stdout) extractMetrics,
+  required StringBuffer runLog,
+  required StringSink outSink,
+  required StringSink errSink,
+  Future<void> Function(int runIdx)? beforeRun,
+  Future<void> Function(int runIdx)? afterRun,
+}) async {
+  final String header =
+      '--- ${target.appDir} $platformName cold run $runIdx/$totalRuns ---';
+  outSink.writeln(header);
+  runLog.writeln(header);
+
+  if (beforeRun != null) {
+    await beforeRun(runIdx);
+  }
+  if (betweenRunsDelay > Duration.zero) {
+    await Future<void>.delayed(betweenRunsDelay);
+  }
+
+  final ProcessRunResult launchRes = await processRunner.run(
+    binPath,
+    const <String>[],
+    environment: <String, String>{
+      ...Platform.environment,
+      'A2A_AUTO_EXIT': '1',
+    },
+  );
+  final List<String> metricLines = extractMetrics(launchRes.stdout);
+  for (final String line in metricLines) {
+    outSink.writeln(line);
+    runLog.writeln(line);
+  }
+
+  if (afterRun != null) {
+    await afterRun(runIdx);
+  }
+
+  final String? validationError = validateDesktopBenchmarkRun(
+    target: target,
+    runIdx: runIdx,
+    launchRes: launchRes,
+    metricLines: metricLines,
+  );
+  if (validationError != null) {
+    File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
+        .writeAsStringSync(runLog.toString());
+    errSink.writeln(validationError);
+    if (launchRes.stderr.trim().isNotEmpty) {
+      errSink.writeln(launchRes.stderr.trim());
+    }
+    return launchRes.exitCode != 0 ? launchRes.exitCode : 1;
+  }
+  return 0;
 }
 
 /// Builds and executes standalone macOS release benchmark apps.
@@ -98,36 +278,21 @@ final class MacosBenchmarkRunner {
   final StringSink errSink;
 
   /// Runs all targets matching [options] and returns `0` on success.
-  Future<int> run(MacosBenchmarkOptions options) async {
-    final List<BenchmarkTarget> targets = filterTargets(
-      kBenchmarkTargets,
-      modeFilter: options.modeFilter,
-      nameFilter: options.nameFilter,
-    );
-    if (targets.isEmpty) {
-      errSink.writeln('No benchmark targets matched the given filters.');
-      return 64;
-    }
-
-    final Directory resultsDir = Directory(
-      p.join(benchmarksDir, 'results_macos'),
-    )..createSync(recursive: true);
-
-    await _keepDisplayAwake();
-    await _sampleIdleGpu(resultsDir, options);
-
-    for (final BenchmarkTarget target in targets) {
-      final int exitCode = await _runTarget(target, resultsDir, options);
-      if (exitCode != 0) return exitCode;
-    }
-
-    outSink
-      ..writeln()
-      ..writeln(
-        'All requested macOS M1 benchmarks completed! Results in ${resultsDir.path}',
+  Future<int> run(MacosBenchmarkOptions options) => runDesktopTargetSuite(
+        benchmarksDir: benchmarksDir,
+        resultsSubdir: 'results_macos',
+        platformLabel: 'macOS M1',
+        modeFilter: options.modeFilter,
+        nameFilter: options.nameFilter,
+        outSink: outSink,
+        errSink: errSink,
+        beforeTargets: (Directory resultsDir) async {
+          await _keepDisplayAwake();
+          await _sampleIdleGpu(resultsDir, options);
+        },
+        runTarget: (BenchmarkTarget target, Directory resultsDir) =>
+            _runTarget(target, resultsDir, options),
       );
-    return 0;
-  }
 
   Future<void> _sampleIdleGpu(
     Directory resultsDir,
@@ -207,120 +372,49 @@ final class MacosBenchmarkRunner {
       ..writeln('APP_ZIP_BYTES=${bundleReport.zipBytes}');
 
     final String binPath = p.join(appBundle.path, 'Contents', 'MacOS', prod);
-    final StringBuffer runLog = StringBuffer();
-    for (int runIdx = 1; runIdx <= options.totalRuns; runIdx++) {
-      final int exitCode = await _executeColdRun(
-        target: target,
-        binPath: binPath,
-        resultsDir: resultsDir,
-        runIdx: runIdx,
-        runLog: runLog,
-        options: options,
-      );
-      if (exitCode != 0) return exitCode;
-    }
-
-    File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
-        .writeAsStringSync(runLog.toString());
-    return 0;
-  }
-
-  Future<int> _executeColdRun({
-    required BenchmarkTarget target,
-    required String binPath,
-    required Directory resultsDir,
-    required int runIdx,
-    required StringBuffer runLog,
-    required MacosBenchmarkOptions options,
-  }) async {
-    final String header =
-        '--- ${target.appDir} macOS cold run $runIdx/${options.totalRuns} ---';
-    outSink.writeln(header);
-    runLog.writeln(header);
-
-    await _keepDisplayAwake();
-    if (options.betweenRunsDelay > Duration.zero) {
-      await Future<void>.delayed(options.betweenRunsDelay);
-    }
-
     final int gpuStart = options.totalRuns - options.pfRuns + 1;
-    final File runGpuFile = File(
-      p.join(resultsDir.path, '${target.appDir}_run${runIdx}_gpu.txt'),
-    );
-    final _GpuSampler? gpuSampler = runIdx >= gpuStart
-        ? (_GpuSampler(
-            outputFile: runGpuFile,
+    _GpuSampler? activeSampler;
+    File? activeGpuFile;
+
+    return runDesktopColdRuns(
+      target: target,
+      platformName: 'macOS',
+      binPath: binPath,
+      resultsDir: resultsDir,
+      totalRuns: options.totalRuns,
+      betweenRunsDelay: options.betweenRunsDelay,
+      processRunner: processRunner,
+      extractMetrics: extractMacosMetricLines,
+      outSink: outSink,
+      errSink: errSink,
+      beforeRun: (int runIdx) async {
+        await _keepDisplayAwake();
+        if (runIdx >= gpuStart) {
+          activeGpuFile = File(
+            p.join(resultsDir.path, '${target.appDir}_run${runIdx}_gpu.txt'),
+          );
+          activeSampler = _GpuSampler(
+            outputFile: activeGpuFile!,
             processRunner: processRunner,
             interval: options.gpuSampleInterval,
-          )..start())
-        : null;
-
-    final ProcessRunResult launchRes = await processRunner.run(
-      binPath,
-      const <String>[],
-      environment: <String, String>{
-        ...Platform.environment,
-        'A2A_AUTO_EXIT': '1',
+          )..start();
+        } else {
+          activeGpuFile = null;
+          activeSampler = null;
+        }
+      },
+      afterRun: (int runIdx) async {
+        if (activeSampler != null) {
+          await activeSampler!.stop();
+          if (runIdx == options.totalRuns && activeGpuFile!.existsSync()) {
+            activeGpuFile!.copySync(
+              p.join(resultsDir.path, '${target.appDir}_gpu.txt'),
+            );
+          }
+          activeSampler = null;
+        }
       },
     );
-    final List<String> metricLines = extractMacosMetricLines(launchRes.stdout);
-    for (final String line in metricLines) {
-      outSink.writeln(line);
-      runLog.writeln(line);
-    }
-
-    if (gpuSampler != null) {
-      await gpuSampler.stop();
-      if (runIdx == options.totalRuns && runGpuFile.existsSync()) {
-        runGpuFile.copySync(
-          p.join(resultsDir.path, '${target.appDir}_gpu.txt'),
-        );
-      }
-    }
-
-    final String? validationError = _validateMacosRun(
-      target: target,
-      runIdx: runIdx,
-      launchRes: launchRes,
-      metricLines: metricLines,
-    );
-    if (validationError != null) {
-      File(p.join(resultsDir.path, '${target.appDir}_runs.txt'))
-          .writeAsStringSync(runLog.toString());
-      errSink.writeln(validationError);
-      if (launchRes.stderr.trim().isNotEmpty) {
-        errSink.writeln(launchRes.stderr.trim());
-      }
-      return launchRes.exitCode != 0 ? launchRes.exitCode : 1;
-    }
-    return 0;
-  }
-
-  String? _validateMacosRun({
-    required BenchmarkTarget target,
-    required int runIdx,
-    required ProcessRunResult launchRes,
-    required List<String> metricLines,
-  }) {
-    if (launchRes.exitCode != 0) {
-      return 'Benchmark ${target.appDir} (run $runIdx) exited with code '
-          '${launchRes.exitCode}.';
-    }
-    final List<String> errors =
-        metricLines.where((String l) => l.startsWith('A2A_ERROR ')).toList();
-    if (errors.isNotEmpty) {
-      return 'Benchmark ${target.appDir} (run $runIdx) reported errors:\n'
-          '${errors.join('\n')}';
-    }
-    final bool hasLoad =
-        metricLines.any((String l) => l.startsWith('A2A_LOAD '));
-    final bool hasFrames =
-        metricLines.any((String l) => l.startsWith('A2A_FRAMES '));
-    if (!hasLoad || !hasFrames) {
-      return 'Benchmark ${target.appDir} (run $runIdx) did not emit required '
-          'telemetry (hasLoad=$hasLoad, hasFrames=$hasFrames).';
-    }
-    return null;
   }
 
   Future<void> _keepDisplayAwake() async {

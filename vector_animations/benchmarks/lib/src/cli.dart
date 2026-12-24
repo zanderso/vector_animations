@@ -13,6 +13,7 @@ import 'package:io/io.dart' show ExitCode;
 import 'package:path/path.dart' as p;
 
 import 'android_runner.dart';
+import 'linux_runner.dart';
 import 'macos_runner.dart';
 import 'perfetto_analyzer.dart';
 import 'process_runner.dart';
@@ -50,8 +51,16 @@ Future<int> runBenchCli(
 
   final CommandRunner<int> runner = CommandRunner<int>(
     'bench',
-    'Unified macOS and Android benchmark driver for vector_animations.',
+    'Unified Linux, macOS, and Android benchmark driver for vector_animations.',
   )
+    ..addCommand(
+      _LinuxCommand(
+        benchmarksDir: resolvedDir,
+        processRunner: processRunner,
+        outSink: out,
+        errSink: err,
+      ),
+    )
     ..addCommand(
       _MacosCommand(
         benchmarksDir: resolvedDir,
@@ -159,6 +168,62 @@ abstract base class _BenchCommand extends Command<int> {
       runs: _parseBoundedInt(results.option('runs')!, 'runs', min: 1),
       pfRuns: _parseBoundedInt(results.option('pf-runs')!, 'pf-runs', min: 0),
       filter: _firstRestArg,
+    );
+  }
+}
+
+final class _LinuxCommand extends _BenchCommand {
+  _LinuxCommand({
+    required this.benchmarksDir,
+    required this.processRunner,
+    required super.outSink,
+    required super.errSink,
+  }) {
+    _addCommonFilterOptions(argParser);
+    argParser
+      ..addOption(
+        'runs',
+        defaultsTo: '3',
+        help: 'Number of cold start runs per target.',
+      )
+      ..addFlag(
+        'build-only',
+        negatable: false,
+        help:
+            'Only build Linux release bundles and size reports without launching binaries.',
+      );
+  }
+
+  final String benchmarksDir;
+  final ProcessRunner processRunner;
+
+  @override
+  String get name => 'linux';
+
+  @override
+  String get description =>
+      'Build and run Linux desktop release benchmarks with bundle size, FPS, and CPU/RSS telemetry.';
+
+  @override
+  String get invocation => 'bench linux [options] [filter]';
+
+  @override
+  Future<int> run() async {
+    final ArgResults results = argResults!;
+    final int runs = _parseBoundedInt(results.option('runs')!, 'runs', min: 1);
+    final LinuxBenchmarkRunner runner = LinuxBenchmarkRunner(
+      benchmarksDir: benchmarksDir,
+      processRunner: processRunner,
+      outSink: outSink,
+      errSink: errSink,
+    );
+    return runner.run(
+      LinuxBenchmarkOptions(
+        modeFilter: results.option('mode'),
+        nameFilter: _firstRestArg,
+        totalRuns: runs,
+        buildOnly: results.flag('build-only'),
+      ),
     );
   }
 }
