@@ -61,9 +61,13 @@ final class _CliRequest {
     required this.stripAudio,
     required this.imageFormat,
     required this.imageQuality,
+    required this.maxImageDim,
+    required this.maxImageScale,
     required this.audioFormat,
     required this.audioBitrateKbps,
     required this.subsetFonts,
+    required this.fontSubsetCharset,
+    required this.flattenTolerance,
     required this.renderedWidth,
     required this.renderedHeight,
     required this.dpr,
@@ -81,9 +85,13 @@ final class _CliRequest {
   final bool stripAudio;
   final EmbeddedImageFormat? imageFormat;
   final int? imageQuality;
+  final int? maxImageDim;
+  final double? maxImageScale;
   final EmbeddedAudioFormat? audioFormat;
   final int? audioBitrateKbps;
   final bool? subsetFonts;
+  final String? fontSubsetCharset;
+  final double? flattenTolerance;
   final double renderedWidth;
   final double renderedHeight;
   final double dpr;
@@ -92,16 +100,29 @@ final class _CliRequest {
   bool get hasMediaOverrides =>
       imageFormat != null ||
       imageQuality != null ||
+      maxImageDim != null ||
+      maxImageScale != null ||
       audioFormat != null ||
       audioBitrateKbps != null ||
-      subsetFonts != null;
+      subsetFonts != null ||
+      fontSubsetCharset != null;
+
+  FlutterGpuOptions? get flutterGpuOptions => flattenTolerance != null
+      ? FlutterGpuOptions(
+          flattenTolerance: flattenTolerance!,
+          compress: goal != OptimizationGoal.speed,
+        )
+      : null;
 
   OptimizationConfig applyOverrides(OptimizationConfig base) => base.copyWith(
         embeddedImageFormat: imageFormat,
         embeddedImageQuality: imageQuality,
+        maxEmbeddedImageDimension: maxImageDim,
+        maxEmbeddedImageScale: maxImageScale,
         embeddedAudioFormat: audioFormat,
         embeddedAudioBitrateKbps: audioBitrateKbps,
         enableFontSubsetting: subsetFonts,
+        fontSubsetCharset: fontSubsetCharset,
         pruneUnusedArtboards: pruneUnusedArtboards,
       );
 }
@@ -255,10 +276,21 @@ ArgParser _buildArgParser() => ArgParser()
     help: 'Quality (0..100; 100 = lossless WebP) for lossy image encoding.',
   )
   ..addOption(
+    'max-image-dim',
+    help:
+        'Maximum width/height in pixels for embedded raster images (integer >= 16).',
+  )
+  ..addOption(
+    'max-image-scale',
+    help:
+        'Maximum pixel density scale factor relative to rendered bounds for embedded images (positive number).',
+  )
+  ..addOption(
     'audio-format',
     defaultsTo: 'auto',
-    allowed: const <String>['auto', 'original', 'mp3', 'ogg'],
-    help: 'Embedded audio optimization format (auto, original, mp3, ogg).',
+    allowed: const <String>['auto', 'original', 'mp3', 'ogg', 'opus'],
+    help:
+        'Embedded audio optimization format (auto, original, mp3, ogg, opus).',
   )
   ..addOption(
     'audio-bitrate',
@@ -271,6 +303,16 @@ ArgParser _buildArgParser() => ArgParser()
     defaultsTo: true,
     help:
         'Subset embedded TTF/OTF fonts to statically used glyphs when hb-subset or pyftsubset is installed.',
+  )
+  ..addOption(
+    'font-subset-charset',
+    help:
+        'Charset for subsetting dynamic fonts: ascii, latin1, or explicit characters.',
+  )
+  ..addOption(
+    'flatten-tolerance',
+    help:
+        'Chord error tolerance in design units for Flutter GPU curve flattening (default: 0.12; 0.30 for --optimize=size).',
   )
   ..addFlag(
     'dump-ir',
@@ -349,12 +391,14 @@ _CliRequest? _resolveCliRequest(ArgParser parser, ArgResults args) {
     min: 1,
     expectedDesc: 'integer >= 1',
   );
+  final _OptionalCliOpts? optOpts = _parseOptionalCliOptions(args);
   if (imageQuality == null ||
       audioBitrate == null ||
       renderedWidth == null ||
       renderedHeight == null ||
       dpr == null ||
-      concurrentInstances == null) {
+      concurrentInstances == null ||
+      optOpts == null) {
     return null;
   }
 
@@ -390,17 +434,101 @@ _CliRequest? _resolveCliRequest(ArgParser parser, ArgResults args) {
         ? _parseImageFormat(args.option('image-format'))
         : null,
     imageQuality: args.wasParsed('image-quality') ? imageQuality : null,
+    maxImageDim: optOpts.maxImageDim,
+    maxImageScale: optOpts.maxImageScale,
     audioFormat: args.wasParsed('audio-format')
         ? _parseAudioFormat(args.option('audio-format'))
         : null,
     audioBitrateKbps: args.wasParsed('audio-bitrate') ? audioBitrate : null,
     subsetFonts:
         args.wasParsed('subset-fonts') ? args.flag('subset-fonts') : null,
+    fontSubsetCharset: optOpts.fontSubsetCharset,
+    flattenTolerance: optOpts.flattenTolerance,
     renderedWidth: renderedWidth,
     renderedHeight: renderedHeight,
     dpr: dpr,
     concurrentInstances: concurrentInstances,
   );
+}
+
+typedef _OptionalCliOpts = ({
+  double? flattenTolerance,
+  String? fontSubsetCharset,
+  int? maxImageDim,
+  double? maxImageScale,
+});
+
+_OptionalCliOpts? _parseOptionalCliOptions(ArgResults args) {
+  final (bool okTol, double? flattenTolerance) = _parseOptionalPositiveDouble(
+    args,
+    'flatten-tolerance',
+    max: 100.0,
+  );
+  final (bool okDim, int? maxImageDim) = _parseOptionalIntInRange(
+    args,
+    'max-image-dim',
+    min: 16,
+    expectedDesc: 'integer >= 16',
+  );
+  final (bool okScale, double? maxImageScale) = _parseOptionalPositiveDouble(
+    args,
+    'max-image-scale',
+  );
+  final (bool okCharset, String? fontSubsetCharset) =
+      _parseOptionalNonEmptyString(args, 'font-subset-charset');
+  if (!okTol || !okDim || !okScale || !okCharset) return null;
+  return (
+    flattenTolerance: flattenTolerance,
+    fontSubsetCharset: fontSubsetCharset,
+    maxImageDim: maxImageDim,
+    maxImageScale: maxImageScale,
+  );
+}
+
+(bool, double?) _parseOptionalPositiveDouble(
+  ArgResults args,
+  String optionName, {
+  double? max,
+}) {
+  if (!args.wasParsed(optionName)) return (true, null);
+  final double? val = _parsePositiveDouble(
+    args.option(optionName) ?? '',
+    '--$optionName',
+    max: max,
+  );
+  return (val != null, val);
+}
+
+(bool, int?) _parseOptionalIntInRange(
+  ArgResults args,
+  String optionName, {
+  required int min,
+  required String expectedDesc,
+}) {
+  if (!args.wasParsed(optionName)) return (true, null);
+  final int? val = _parseIntInRange(
+    args.option(optionName) ?? '',
+    '--$optionName',
+    min: min,
+    expectedDesc: expectedDesc,
+  );
+  return (val != null, val);
+}
+
+(bool, String?) _parseOptionalNonEmptyString(
+  ArgResults args,
+  String optionName,
+) {
+  if (!args.wasParsed(optionName)) return (true, null);
+  final String? val = args.option(optionName);
+  if (val == null || val.isEmpty) {
+    stderr.writeln(
+      'Error: Invalid --$optionName "". Expected a non-empty value.',
+    );
+    exitCode = _kExitUsage;
+    return (false, null);
+  }
+  return (true, val);
 }
 
 EmbeddedImageFormat _parseImageFormat(String? value) => switch (value) {
@@ -415,6 +543,7 @@ EmbeddedAudioFormat _parseAudioFormat(String? value) => switch (value) {
       'original' => EmbeddedAudioFormat.original,
       'mp3' => EmbeddedAudioFormat.mp3,
       'ogg' => EmbeddedAudioFormat.ogg,
+      'opus' => EmbeddedAudioFormat.opus,
       _ => EmbeddedAudioFormat.auto,
     };
 
@@ -454,6 +583,7 @@ void _compileAuto(
     includeAudio: !req.stripAudio,
     optimization: autoOpt,
     goal: req.goal,
+    flutterGpuOptions: req.flutterGpuOptions,
     context: SelectionContext(
       deviceTier: switch (args.option('device-tier')) {
         'desktop' => DeviceTier.desktopMetal,
@@ -541,6 +671,7 @@ void _compileFlutterGpu(
     pruneUnusedArtboards: req.pruneUnusedArtboards,
     optimization: customOpt,
     goal: req.goal,
+    flutterGpuOptions: req.flutterGpuOptions,
   );
   final String outputPath = args.option('output') ?? '${req.inputPath}.vgpu';
   if (!_writeOutputFile(
@@ -664,12 +795,13 @@ int? _parseIntInRange(
   return parsed;
 }
 
-double? _parsePositiveDouble(String raw, String flagName) {
+double? _parsePositiveDouble(String raw, String flagName, {double? max}) {
   final double? v = double.tryParse(raw);
-  if (v == null || !v.isFinite || v <= 0.0) {
-    stderr.writeln(
-      'Error: Invalid $flagName "$raw". Expected a positive number.',
-    );
+  if (v == null || !v.isFinite || v <= 0.0 || (max != null && v > max)) {
+    final String desc = max != null
+        ? 'a number in (0, ${max.toStringAsFixed(0)}]'
+        : 'a positive number';
+    stderr.writeln('Error: Invalid $flagName "$raw". Expected $desc.');
     exitCode = _kExitUsage;
     return null;
   }

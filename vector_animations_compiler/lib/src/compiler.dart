@@ -443,8 +443,27 @@ final class VectorAnimationCompiler {
   GlslShaderBackend _resolveGlslBackend(GlslShaderOptions? options) =>
       options != null ? GlslShaderBackend(options: options) : glslBackend;
 
-  FlutterGpuBackend _resolveFlutterGpuBackend(FlutterGpuOptions? options) =>
-      options != null ? FlutterGpuBackend(options: options) : flutterGpuBackend;
+  FlutterGpuBackend _resolveFlutterGpuBackend(
+    FlutterGpuOptions? options,
+    OptimizationConfig cfg,
+  ) {
+    if (options != null) return FlutterGpuBackend(options: options);
+    return switch (cfg.goal) {
+      OptimizationGoal.size => FlutterGpuBackend(
+          options: FlutterGpuOptions(
+            flattenTolerance: 0.30,
+            compress: cfg.useCompression,
+          ),
+        ),
+      OptimizationGoal.speed => FlutterGpuBackend(
+          options: FlutterGpuOptions(
+            flattenTolerance: 0.12,
+            compress: cfg.useCompression,
+          ),
+        ),
+      OptimizationGoal.balanced || OptimizationGoal.none => flutterGpuBackend,
+    };
+  }
 
   IrDocument _parseToIr(
     Uint8List bytes,
@@ -530,7 +549,8 @@ final class VectorAnimationCompiler {
       includeFonts: false,
       warnings: mediaWarnings,
     );
-    final FlutterGpuOutput gpu = _resolveFlutterGpuBackend(options).emit(ir);
+    final FlutterGpuOutput gpu =
+        _resolveFlutterGpuBackend(options, cfg).emit(ir);
     if (mediaWarnings.isNotEmpty) {
       gpu.warnings.addAll(mediaWarnings);
     }
@@ -594,7 +614,7 @@ final class VectorAnimationCompiler {
         outBytes = Uint8List.fromList(utf8.encode(shader.glslSource));
       case OutputFormat.flutterGpu:
         final FlutterGpuOutput gpu =
-            _resolveFlutterGpuBackend(flutterGpuOptions).emit(ir);
+            _resolveFlutterGpuBackend(flutterGpuOptions, cfg).emit(ir);
         warnings.addAll(gpu.warnings);
         outBytes = gpu.bytes;
     }

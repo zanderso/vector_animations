@@ -58,13 +58,22 @@ enum EmbeddedAudioFormat {
   /// Preserve original embedded audio bytes untouched.
   original,
 
-  /// Re-encode non-MP3 embedded audio assets to MP3 (only replacing when
-  /// strictly smaller than the original payload).
+  /// Re-encode embedded audio assets to MP3 at
+  /// [OptimizationConfig.embeddedAudioBitrateKbps] (including bitrate-capped
+  /// re-encoding of existing MP3 streams, replacing payloads only when strictly
+  /// smaller than the original).
   mp3,
 
-  /// Re-encode non-Ogg embedded audio assets to Ogg Vorbis via `ffmpeg` (only
-  /// replacing when strictly smaller than the original payload).
+  /// Re-encode embedded audio assets to Ogg Vorbis via `ffmpeg` at
+  /// [OptimizationConfig.embeddedAudioBitrateKbps] (including bitrate-capped
+  /// re-encoding of existing Ogg streams, replacing payloads only when strictly
+  /// smaller than the original).
   ogg,
+
+  /// Re-encode embedded audio assets to Ogg Opus (`libopus`) via `ffmpeg` at
+  /// [OptimizationConfig.embeddedAudioBitrateKbps] (stored in an Ogg container,
+  /// replacing payloads only when strictly smaller than the original).
+  opus,
 }
 
 /// Fine-grained compiler optimization configuration.
@@ -96,9 +105,12 @@ final class OptimizationConfig {
     this.pruneUnusedArtboards = false,
     this.embeddedImageFormat = EmbeddedImageFormat.original,
     this.embeddedImageQuality = 85,
+    this.maxEmbeddedImageDimension,
+    this.maxEmbeddedImageScale,
     this.embeddedAudioFormat = EmbeddedAudioFormat.original,
     this.embeddedAudioBitrateKbps = 128,
     this.enableFontSubsetting = false,
+    this.fontSubsetCharset,
   });
 
   /// Preset configuration for [OptimizationGoal.none].
@@ -259,9 +271,12 @@ final class OptimizationConfig {
     bool? pruneUnusedArtboards,
     EmbeddedImageFormat? embeddedImageFormat,
     int? embeddedImageQuality,
+    int? maxEmbeddedImageDimension,
+    double? maxEmbeddedImageScale,
     EmbeddedAudioFormat? embeddedAudioFormat,
     int? embeddedAudioBitrateKbps,
     bool? enableFontSubsetting,
+    String? fontSubsetCharset,
   }) =>
       OptimizationConfig(
         goal: goal ?? this.goal,
@@ -302,10 +317,15 @@ final class OptimizationConfig {
         pruneUnusedArtboards: pruneUnusedArtboards ?? this.pruneUnusedArtboards,
         embeddedImageFormat: embeddedImageFormat ?? this.embeddedImageFormat,
         embeddedImageQuality: embeddedImageQuality ?? this.embeddedImageQuality,
+        maxEmbeddedImageDimension:
+            maxEmbeddedImageDimension ?? this.maxEmbeddedImageDimension,
+        maxEmbeddedImageScale:
+            maxEmbeddedImageScale ?? this.maxEmbeddedImageScale,
         embeddedAudioFormat: embeddedAudioFormat ?? this.embeddedAudioFormat,
         embeddedAudioBitrateKbps:
             embeddedAudioBitrateKbps ?? this.embeddedAudioBitrateKbps,
         enableFontSubsetting: enableFontSubsetting ?? this.enableFontSubsetting,
+        fontSubsetCharset: fontSubsetCharset ?? this.fontSubsetCharset,
       );
 
   /// Error tolerance for keyframe reduction.
@@ -349,6 +369,15 @@ final class OptimizationConfig {
   /// re-encoding (JPEG and WebP).
   final int embeddedImageQuality;
 
+  /// Optional hard cap (in pixels) on the longest side of embedded raster
+  /// images. Images exceeding this dimension are downscaled proportionally
+  /// while preserving logical layout dimensions on referencing nodes.
+  final int? maxEmbeddedImageDimension;
+
+  /// Optional maximum pixel density scale factor relative to each image's
+  /// maximum rendered bounds across compositions (e.g. `2.0` for 2× DPR).
+  final double? maxEmbeddedImageScale;
+
   /// Optional target format for embedded audio re-encoding.
   final EmbeddedAudioFormat embeddedAudioFormat;
 
@@ -360,6 +389,11 @@ final class OptimizationConfig {
   /// referenced Unicode code points via `hb-subset` (falling back to
   /// `pyftsubset`).
   final bool enableFontSubsetting;
+
+  /// Optional explicit charset for subsetting dynamically bound fonts:
+  /// `'ascii'` (`U+0020..U+007E`), `'latin1'` (`U+0020..U+007E` +
+  /// `U+00A0..U+00FF`), or an explicit string of Unicode characters.
+  final String? fontSubsetCharset;
 }
 
 /// Statistics collected during an optimization run.
