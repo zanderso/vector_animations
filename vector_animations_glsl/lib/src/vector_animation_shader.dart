@@ -29,22 +29,45 @@ import 'package:vector_animations/vector_animations.dart';
 /// to deterministically release the native shader handle.
 final class VectorAnimationShaderPainter extends CustomPainter {
   /// Creates a [VectorAnimationShaderPainter].
+  ///
+  /// Supply either a static [frame] or a dynamic [frameProvider] (typically
+  /// paired with a [repaint] listenable so animation ticks repaint the
+  /// [CustomPaint] directly without rebuilding the widget tree).
   VectorAnimationShaderPainter({
     required this.program,
-    required this.frame,
+    double frame = 0.0,
+    this.frameProvider,
+    this.repaint,
     this.shader,
     this.devicePixelRatio = 1.0,
     this.fit = BoxFit.contain,
     this.alignment = Alignment.center,
     this.designSize,
     this.textDirection,
-  });
+  })  : _frame = frame,
+        super(repaint: repaint);
 
   /// Loaded Flutter fragment shader program.
   final ui.FragmentProgram program;
 
+  final double _frame;
+
+  /// Optional callback that computes the current animation frame on demand at
+  /// paint time (in `[inPoint, outPoint]`).
+  ///
+  /// When non-null, [frame] evaluates this callback so animation ticks driven
+  /// via [repaint] paint updated frames without rebuilding the widget tree.
+  final double Function()? frameProvider;
+
+  /// Optional [Listenable] forwarded to [CustomPainter] so animation ticks
+  /// schedule repaints directly on the render object without widget rebuilds.
+  final Listenable? repaint;
+
   /// Current animation frame (in `[inPoint, outPoint]`).
-  final double frame;
+  ///
+  /// Evaluates [frameProvider] if supplied; otherwise returns the static frame
+  /// passed to the constructor.
+  double get frame => frameProvider?.call() ?? _frame;
 
   /// Optional pre-allocated [ui.FragmentShader] instance owned by the caller.
   ///
@@ -69,6 +92,7 @@ final class VectorAnimationShaderPainter extends CustomPainter {
   /// Optional text direction for resolving directional [alignment] values.
   final TextDirection? textDirection;
 
+  final Paint _paint = Paint();
   ui.FragmentShader? _ownedShader;
   bool _disposed = false;
 
@@ -87,6 +111,7 @@ final class VectorAnimationShaderPainter extends CustomPainter {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _paint.shader = null;
     _ownedShader?.dispose();
     _ownedShader = null;
   }
@@ -96,6 +121,8 @@ final class VectorAnimationShaderPainter extends CustomPainter {
     if (size.isEmpty || _disposed) return;
     final ui.FragmentShader s =
         shader ?? (_ownedShader ??= program.fragmentShader());
+    final double currentFrame = frame;
+    _paint.shader = s;
 
     final bool defaultLayout = designSize == null &&
         fit == BoxFit.contain &&
@@ -109,13 +136,10 @@ final class VectorAnimationShaderPainter extends CustomPainter {
         // ignore: deprecated_member_use
         ..setFloat(1, size.height)
         // ignore: deprecated_member_use
-        ..setFloat(2, frame)
+        ..setFloat(2, currentFrame)
         // ignore: deprecated_member_use
         ..setFloat(3, devicePixelRatio);
-      canvas.drawRect(
-        Offset.zero & size,
-        Paint()..shader = s,
-      );
+      canvas.drawRect(Offset.zero & size, _paint);
       return;
     }
 
@@ -145,7 +169,7 @@ final class VectorAnimationShaderPainter extends CustomPainter {
       // ignore: deprecated_member_use
       ..setFloat(1, sourceSize.height)
       // ignore: deprecated_member_use
-      ..setFloat(2, frame)
+      ..setFloat(2, currentFrame)
       // ignore: deprecated_member_use
       ..setFloat(3, scaleDpr);
 
@@ -153,16 +177,15 @@ final class VectorAnimationShaderPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     canvas.translate(dst.left - src.left * scaleX, dst.top - src.top * scaleY);
     canvas.scale(scaleX, scaleY);
-    canvas.drawRect(
-      Offset.zero & sourceSize,
-      Paint()..shader = s,
-    );
+    canvas.drawRect(Offset.zero & sourceSize, _paint);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant VectorAnimationShaderPainter oldDelegate) =>
-      oldDelegate.frame != frame ||
+      oldDelegate._frame != _frame ||
+      oldDelegate.frameProvider != frameProvider ||
+      oldDelegate.repaint != repaint ||
       oldDelegate.program != program ||
       oldDelegate.shader != shader ||
       oldDelegate.devicePixelRatio != devicePixelRatio ||
@@ -309,6 +332,7 @@ class _VectorAnimationShaderState extends State<VectorAnimationShader>
   StackTrace? _stackTrace;
   int _loadGeneration = 0;
   late final AnimationController _internalController;
+  double Function()? _frameProvider;
 
   bool get _usesInternalController =>
       widget.controller == null && widget.progress == null;
@@ -321,11 +345,38 @@ class _VectorAnimationShaderState extends State<VectorAnimationShader>
       duration: widget.duration,
     );
     _syncInternalController();
+    _updateFrameProvider();
     if (widget.program != null) {
       _program = widget.program;
       _shader = widget.program!.fragmentShader();
     } else {
       unawaited(_loadProgram());
+    }
+  }
+
+  void _updateFrameProvider() {
+    if (widget.progress != null) {
+      _frameProvider = null;
+      return;
+    }
+    final double inPoint = widget.inPoint;
+    final double range = widget.outPoint - inPoint;
+    final VectorAnimationController? externalCtrl = widget.controller;
+    if (externalCtrl != null) {
+      _frameProvider =
+          () => inPoint + range * externalCtrl.progress.clamp(0.0, 1.0);
+    } else {
+      _frameProvider =
+          () => inPoint + range * _internalController.value.clamp(0.0, 1.0);
+    }
+  }
+
+  void _syncFrameProvider(VectorAnimationShader oldWidget) {
+    if (oldWidget.inPoint != widget.inPoint ||
+        oldWidget.outPoint != widget.outPoint ||
+        oldWidget.controller != widget.controller ||
+        oldWidget.progress != widget.progress) {
+      _updateFrameProvider();
     }
   }
 
@@ -416,6 +467,7 @@ class _VectorAnimationShaderState extends State<VectorAnimationShader>
         repeatChanged) {
       _syncInternalController(repeatChanged: repeatChanged);
     }
+    _syncFrameProvider(oldWidget);
   }
 
   @override
@@ -430,23 +482,30 @@ class _VectorAnimationShaderState extends State<VectorAnimationShader>
   double _frameForProgress(double p) =>
       widget.inPoint + (widget.outPoint - widget.inPoint) * p.clamp(0.0, 1.0);
 
-  Widget _buildCanvas(
-    BuildContext context,
-    ui.FragmentProgram prog,
-    double frame,
-  ) {
+  Widget _buildCanvas(BuildContext context, ui.FragmentProgram prog) {
     final double dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
     final TextDirection? textDirection = Directionality.maybeOf(context);
+    final double? fixedProgress = widget.progress;
+    final Listenable? repaint = fixedProgress != null
+        ? null
+        : (widget.controller ?? _internalController);
+    final double staticFrame =
+        fixedProgress != null ? _frameForProgress(fixedProgress) : 0.0;
     return SizedBox(
       width: widget.width,
       height: widget.height,
       child: RepaintBoundary(
         child: CustomPaint(
           size: widget.designSize ?? Size.zero,
+          isComplex: true,
+          willChange: widget.progress == null &&
+              (widget.controller != null || widget.autoPlay),
           painter: VectorAnimationShaderPainter(
             program: prog,
             shader: _shader,
-            frame: frame,
+            frame: staticFrame,
+            frameProvider: _frameProvider,
+            repaint: repaint,
             devicePixelRatio: dpr,
             fit: widget.fit,
             alignment: widget.alignment,
@@ -477,22 +536,6 @@ class _VectorAnimationShaderState extends State<VectorAnimationShader>
       }
       return SizedBox(width: widget.width, height: widget.height);
     }
-    final double? fixedProgress = widget.progress;
-    if (fixedProgress != null) {
-      return _buildCanvas(context, prog, _frameForProgress(fixedProgress));
-    }
-    final VectorAnimationController? externalCtrl = widget.controller;
-    if (externalCtrl != null) {
-      return ListenableBuilder(
-        listenable: externalCtrl,
-        builder: (BuildContext ctx, _) =>
-            _buildCanvas(ctx, prog, _frameForProgress(externalCtrl.progress)),
-      );
-    }
-    return AnimatedBuilder(
-      animation: _internalController,
-      builder: (BuildContext ctx, _) =>
-          _buildCanvas(ctx, prog, _frameForProgress(_internalController.value)),
-    );
+    return _buildCanvas(context, prog);
   }
 }

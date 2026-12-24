@@ -857,4 +857,471 @@ void main() {
       expect(capturedStack, isNotNull);
     });
   });
+
+  group('Zero-rebuild animation ticks & CustomPaint flags', () {
+    testWidgets(
+        'internal controller ticks paint updated frames with zero widget rebuilds',
+        (WidgetTester tester) async {
+      final GlobalKey boundaryKey = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundaryKey,
+          child: Center(
+            child: VectorAnimationShader.program(
+              progA,
+              duration: const Duration(milliseconds: 1000),
+              outPoint: 60.0,
+              autoPlay: true,
+              repeat: false,
+              width: 32,
+              height: 32,
+            ),
+          ),
+        ),
+      );
+
+      final CustomPaint cpInitial =
+          tester.widget<CustomPaint>(find.byType(CustomPaint));
+      final VectorAnimationShaderPainter painterInitial =
+          cpInitial.painter! as VectorAnimationShaderPainter;
+      expect(cpInitial.isComplex, isTrue);
+      expect(cpInitial.willChange, isTrue);
+      expect(painterInitial.repaint, isNotNull);
+      expect(painterInitial.frameProvider, isNotNull);
+
+      Future<int> sampleCenterRed() async {
+        final Uint8List rgba = await tester.runAsync(() async {
+              final RenderRepaintBoundary boundary = boundaryKey.currentContext!
+                  .findRenderObject()! as RenderRepaintBoundary;
+              final ui.Image img = await boundary.toImage(pixelRatio: 1.0);
+              final ByteData? bd =
+                  await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+              img.dispose();
+              return bd!.buffer.asUint8List();
+            }) ??
+            Uint8List(0);
+        // Center of 800x600 viewport contains the 32x32 centered widget.
+        final RenderRepaintBoundary boundary = boundaryKey.currentContext!
+            .findRenderObject()! as RenderRepaintBoundary;
+        final int w = boundary.size.width.round();
+        final int h = boundary.size.height.round();
+        return _px(rgba, w, w ~/ 2, h ~/ 2).$1;
+      }
+
+      final int redAtStart = await sampleCenterRed();
+      expect(redAtStart, lessThan(10));
+
+      int rebuildCount = 0;
+      final RebuildDirtyWidgetCallback? prevCallback =
+          debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (Element e, bool builtOnce) {
+        rebuildCount++;
+        prevCallback?.call(e, builtOnce);
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = prevCallback);
+
+      for (int i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(rebuildCount, equals(0));
+      final CustomPaint cpAfter =
+          tester.widget<CustomPaint>(find.byType(CustomPaint));
+      expect(cpAfter, same(cpInitial));
+      expect(cpAfter.painter, same(painterInitial));
+      expect(painterInitial.frame, closeTo(60.0, 1e-3));
+
+      final int redAtEnd = await sampleCenterRed();
+      expect(redAtEnd, greaterThan(240));
+    });
+
+    testWidgets(
+        'external VectorAnimationController ticks paint updated frames with zero widget rebuilds',
+        (WidgetTester tester) async {
+      final CompiledAnimation compiled =
+          (await tester.runAsync(_buildDummyCompiledAnimation))!;
+      final VectorAnimationController ctrl = VectorAnimationController()
+        ..attach(compiled);
+      addTearDown(() {
+        ctrl.dispose();
+        compiled.dispose();
+      });
+
+      ctrl.seek(0.0);
+      final GlobalKey boundaryKey = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundaryKey,
+          child: Center(
+            child: VectorAnimationShader.program(
+              progA,
+              duration: const Duration(seconds: 1),
+              inPoint: 0.0,
+              outPoint: 60.0,
+              controller: ctrl,
+              autoPlay: false,
+              width: 32,
+              height: 32,
+            ),
+          ),
+        ),
+      );
+
+      final CustomPaint cpInitial =
+          tester.widget<CustomPaint>(find.byType(CustomPaint));
+      final VectorAnimationShaderPainter painterInitial =
+          cpInitial.painter! as VectorAnimationShaderPainter;
+      expect(cpInitial.isComplex, isTrue);
+      expect(cpInitial.willChange, isTrue);
+      expect(painterInitial.repaint, same(ctrl));
+      expect(painterInitial.frameProvider, isNotNull);
+
+      Future<int> sampleCenterRed() async {
+        final Uint8List rgba = await tester.runAsync(() async {
+              final RenderRepaintBoundary boundary = boundaryKey.currentContext!
+                  .findRenderObject()! as RenderRepaintBoundary;
+              final ui.Image img = await boundary.toImage(pixelRatio: 1.0);
+              final ByteData? bd =
+                  await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+              img.dispose();
+              return bd!.buffer.asUint8List();
+            }) ??
+            Uint8List(0);
+        final RenderRepaintBoundary boundary = boundaryKey.currentContext!
+            .findRenderObject()! as RenderRepaintBoundary;
+        final int w = boundary.size.width.round();
+        final int h = boundary.size.height.round();
+        return _px(rgba, w, w ~/ 2, h ~/ 2).$1;
+      }
+
+      expect(await sampleCenterRed(), lessThan(10));
+
+      int rebuildCount = 0;
+      final RebuildDirtyWidgetCallback? prevCallback =
+          debugOnRebuildDirtyWidget;
+      debugOnRebuildDirtyWidget = (Element e, bool builtOnce) {
+        rebuildCount++;
+        prevCallback?.call(e, builtOnce);
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = prevCallback);
+
+      ctrl.seek(0.5);
+      await tester.pump();
+      expect(rebuildCount, equals(0));
+      expect(painterInitial.frame, closeTo(30.0, 1e-4));
+
+      ctrl.seek(1.0);
+      await tester.pump();
+      expect(rebuildCount, equals(0));
+      expect(
+        tester.widget<CustomPaint>(find.byType(CustomPaint)),
+        same(cpInitial),
+      );
+      expect(painterInitial.frame, closeTo(60.0, 1e-4));
+      expect(await sampleCenterRed(), greaterThan(240));
+
+      // Updating inPoint/outPoint refreshes the frameProvider and repaints.
+      debugOnRebuildDirtyWidget = prevCallback;
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundaryKey,
+          child: Center(
+            child: VectorAnimationShader.program(
+              progA,
+              duration: const Duration(seconds: 1),
+              inPoint: 0.0,
+              outPoint: 30.0,
+              controller: ctrl,
+              autoPlay: false,
+              width: 32,
+              height: 32,
+            ),
+          ),
+        ),
+      );
+      final VectorAnimationShaderPainter painterUpdated = tester
+          .widget<CustomPaint>(find.byType(CustomPaint))
+          .painter! as VectorAnimationShaderPainter;
+      expect(painterUpdated.frame, closeTo(30.0, 1e-4));
+      expect(painterUpdated.shouldRepaint(painterInitial), isTrue);
+    });
+
+    testWidgets(
+        'sets isComplex and willChange accurately across playback modes',
+        (WidgetTester tester) async {
+      // Static progress -> isComplex: true, willChange: false.
+      await tester.pumpWidget(
+        VectorAnimationShader.program(
+          progA,
+          duration: const Duration(seconds: 1),
+          outPoint: 60.0,
+          progress: 0.5,
+          autoPlay: true,
+          width: 32,
+          height: 32,
+        ),
+      );
+      CustomPaint cp = tester.widget<CustomPaint>(find.byType(CustomPaint));
+      expect(cp.isComplex, isTrue);
+      expect(cp.willChange, isFalse);
+
+      // Paused internal controller (autoPlay: false) -> willChange: false.
+      await tester.pumpWidget(
+        VectorAnimationShader.program(
+          progA,
+          duration: const Duration(seconds: 1),
+          outPoint: 60.0,
+          autoPlay: false,
+          width: 32,
+          height: 32,
+        ),
+      );
+      cp = tester.widget<CustomPaint>(find.byType(CustomPaint));
+      expect(cp.isComplex, isTrue);
+      expect(cp.willChange, isFalse);
+
+      // Playing internal controller (autoPlay: true) -> willChange: true.
+      await tester.pumpWidget(
+        VectorAnimationShader.program(
+          progA,
+          duration: const Duration(seconds: 1),
+          outPoint: 60.0,
+          autoPlay: true,
+          width: 32,
+          height: 32,
+        ),
+      );
+      cp = tester.widget<CustomPaint>(find.byType(CustomPaint));
+      expect(cp.isComplex, isTrue);
+      expect(cp.willChange, isTrue);
+    });
+  });
+
+  group('VectorAnimationShaderPainter API, shouldRepaint & dispose', () {
+    test(
+        'supports static frame and dynamic frameProvider + repaint with cached Paint',
+        () async {
+      // Backwards-compatible static frame usage.
+      final VectorAnimationShaderPainter staticPainter =
+          VectorAnimationShaderPainter(program: progA, frame: 30.0);
+      expect(staticPainter.frame, equals(30.0));
+      expect(staticPainter.frameProvider, isNull);
+      expect(staticPainter.repaint, isNull);
+      staticPainter.dispose();
+
+      // Dynamic frameProvider + repaint listenable.
+      final ValueNotifier<double> frameNotifier = ValueNotifier<double>(0.0);
+      addTearDown(frameNotifier.dispose);
+      final VectorAnimationShaderPainter dynamicPainter =
+          VectorAnimationShaderPainter(
+        program: progA,
+        repaint: frameNotifier,
+        frameProvider: () => frameNotifier.value,
+      );
+      expect(dynamicPainter.repaint, same(frameNotifier));
+      expect(dynamicPainter.frame, equals(0.0));
+
+      final Uint8List rgba0 =
+          await _renderPainterToRgba(dynamicPainter, width: 16, height: 16);
+      expect(_px(rgba0, 16, 4, 8).$1, lessThan(10));
+
+      frameNotifier.value = 60.0;
+      expect(dynamicPainter.frame, equals(60.0));
+      final Uint8List rgba60 =
+          await _renderPainterToRgba(dynamicPainter, width: 16, height: 16);
+      expect(_px(rgba60, 16, 4, 8).$1, greaterThan(245));
+
+      // Dispose is idempotent and prevents subsequent paints.
+      dynamicPainter.dispose();
+      expect(dynamicPainter.isDisposed, isTrue);
+      expect(dynamicPainter.ownedShader, isNull);
+      dynamicPainter.dispose();
+      final Uint8List rgbaDisposed =
+          await _renderPainterToRgba(dynamicPainter, width: 16, height: 16);
+      expect(_px(rgbaDisposed, 16, 4, 8).$4, equals(0));
+    });
+
+    test('shouldRepaint compares all painter configuration fields accurately',
+        () {
+      final ChangeNotifier repaintA = ChangeNotifier();
+      final ChangeNotifier repaintB = ChangeNotifier();
+      addTearDown(() {
+        repaintA.dispose();
+        repaintB.dispose();
+      });
+      double providerA() => 10.0;
+      double providerB() => 20.0;
+      final ui.FragmentShader shaderA = progA.fragmentShader();
+      final ui.FragmentShader shaderB = progA.fragmentShader();
+      addTearDown(() {
+        shaderA.dispose();
+        shaderB.dispose();
+      });
+
+      final VectorAnimationShaderPainter baseStatic =
+          VectorAnimationShaderPainter(
+        program: progA,
+        frame: 10.0,
+        shader: shaderA,
+        devicePixelRatio: 2.0,
+        fit: BoxFit.contain,
+        alignment: Alignment.center,
+        designSize: const Size(64, 64),
+        textDirection: TextDirection.ltr,
+      );
+
+      // Identical static configuration -> false.
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          frame: 10.0,
+          shader: shaderA,
+          devicePixelRatio: 2.0,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          designSize: const Size(64, 64),
+          textDirection: TextDirection.ltr,
+        ).shouldRepaint(baseStatic),
+        isFalse,
+      );
+
+      // Each changed field triggers shouldRepaint == true.
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          frame: 15.0,
+          shader: shaderA,
+          devicePixelRatio: 2.0,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          designSize: const Size(64, 64),
+          textDirection: TextDirection.ltr,
+        ).shouldRepaint(baseStatic),
+        isTrue,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progB,
+          frame: 10.0,
+          shader: shaderA,
+          devicePixelRatio: 2.0,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          designSize: const Size(64, 64),
+          textDirection: TextDirection.ltr,
+        ).shouldRepaint(baseStatic),
+        isTrue,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          frame: 10.0,
+          shader: shaderB,
+          devicePixelRatio: 2.0,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          designSize: const Size(64, 64),
+          textDirection: TextDirection.ltr,
+        ).shouldRepaint(baseStatic),
+        isTrue,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          frame: 10.0,
+          shader: shaderA,
+          devicePixelRatio: 3.0,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          designSize: const Size(64, 64),
+          textDirection: TextDirection.ltr,
+        ).shouldRepaint(baseStatic),
+        isTrue,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          frame: 10.0,
+          shader: shaderA,
+          devicePixelRatio: 2.0,
+          fit: BoxFit.cover,
+          alignment: Alignment.center,
+          designSize: const Size(64, 64),
+          textDirection: TextDirection.ltr,
+        ).shouldRepaint(baseStatic),
+        isTrue,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          frame: 10.0,
+          shader: shaderA,
+          devicePixelRatio: 2.0,
+          fit: BoxFit.contain,
+          alignment: Alignment.topLeft,
+          designSize: const Size(64, 64),
+          textDirection: TextDirection.ltr,
+        ).shouldRepaint(baseStatic),
+        isTrue,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          frame: 10.0,
+          shader: shaderA,
+          devicePixelRatio: 2.0,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          designSize: const Size(128, 128),
+          textDirection: TextDirection.ltr,
+        ).shouldRepaint(baseStatic),
+        isTrue,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          frame: 10.0,
+          shader: shaderA,
+          devicePixelRatio: 2.0,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          designSize: const Size(64, 64),
+          textDirection: TextDirection.rtl,
+        ).shouldRepaint(baseStatic),
+        isTrue,
+      );
+
+      // Dynamic frameProvider + repaint comparison.
+      final VectorAnimationShaderPainter baseDynamic =
+          VectorAnimationShaderPainter(
+        program: progA,
+        repaint: repaintA,
+        frameProvider: providerA,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          repaint: repaintA,
+          frameProvider: providerA,
+        ).shouldRepaint(baseDynamic),
+        isFalse,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          repaint: repaintB,
+          frameProvider: providerA,
+        ).shouldRepaint(baseDynamic),
+        isTrue,
+      );
+      expect(
+        VectorAnimationShaderPainter(
+          program: progA,
+          repaint: repaintA,
+          frameProvider: providerB,
+        ).shouldRepaint(baseDynamic),
+        isTrue,
+      );
+    });
+  });
 }
