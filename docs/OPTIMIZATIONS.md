@@ -2,14 +2,14 @@
 
 ## 1. Research Background & Motivation
 
-Rendering raw animated vector assets (XML SVGs, JSON Lottie trees, dense per-frame SVGA streams, or unoptimized scene graphs) at 60–120 FPS in Flutter incurs four primary performance bottlenecks documented across Flutter's `vector_graphics_compiler`, Skia/Impeller graphics pipelines, and vector animation research:
+Rendering raw animated vector assets at 60–120 FPS in Flutter incurs four primary performance bottlenecks. These bottlenecks appear in XML SVGs, JSON Lottie trees, dense per-frame SVGA streams, and unoptimized scene graphs. Flutter's `vector_graphics_compiler`, Skia/Impeller pipelines, and vector animation research document these four issues:
 
-1. **Runtime Parsing & Allocation Overhead**: Parsing JSON/XML/path strings on the UI thread stalls frame budgets during asset cold-start.
+1. **Runtime Parsing & Allocation Overhead**: Parsing JSON, XML, or path strings on the UI thread stalls frame budgets during asset cold-start.
 2. **Expensive Offscreen Render Targets (`Canvas.saveLayer`)**: Every group with `opacity < 1.0`, non-trivial blend mode, or unnecessary container triggers GPU offscreen render-target allocation and resolve passes.
 3. **Redundant Per-Frame Tessellation & Matrix Evaluation**: Re-constructing static paths (`Path`), re-evaluating parametric primitives, and multiplying static transforms every frame wastes CPU and GPU tessellation bandwidth.
-4. **Dense Keyframe & Coordinate Redundancy**: Exports from After Effects, SVGA converters, and design tools emit redundant intermediate keyframes, collinear path vertices, degenerate cubic curves, duplicate styles, and unreferenced hidden layers.
+4. **Dense Keyframe & Coordinate Redundancy**: Exports from After Effects, SVGA converters, and design tools emit redundant intermediate keyframes and collinear path vertices. They also emit degenerate cubic curves, duplicate styles, and unreferenced hidden layers.
 
-`vector_animations_compiler` addresses all four bottlenecks via a multi-pass optimization pipeline with user-selectable goals (`OptimizationGoal.size`, `OptimizationGoal.speed`, `OptimizationGoal.balanced`, and `OptimizationGoal.none`), selectable via either the CLI (`--optimize=...`) or Flutter's build-time asset transformer (`args: ['--optimize=size']`).
+`vector_animations_compiler` addresses all four bottlenecks through a multi-pass optimization pipeline. Users choose an optimization goal (`OptimizationGoal.size`, `OptimizationGoal.speed`, `OptimizationGoal.balanced`, or `OptimizationGoal.none`) via the CLI (`--optimize=...`) or Flutter's build-time asset transformer (`args: ['--optimize=size']`).
 
 ---
 
@@ -43,56 +43,56 @@ Rendering raw animated vector assets (XML SVGs, JSON Lottie trees, dense per-fra
 ## 3. Detailed Pass Descriptions
 
 ### Pass 0: Stable Keyframe Sorting (`_runKeyframeSorting`)
-Runs an explicit stable merge sort on every track's keyframes by timestamp *before* Passes 1–2 so out-of-order inputs simplify accurately and equal-timestamp step pairs preserve author ordering.
+This pass runs an explicit stable merge sort on every track's keyframes by timestamp *before* Passes 1–2. Out-of-order inputs then simplify accurately, and equal-timestamp step pairs preserve author ordering.
 
 ### Pass 1: Constant Folding (`ConstantFoldingPass`)
-Inspects every `IrTrack` in single-timeline animations. If all keyframes hold identical values (including `stringValue` and scaled magnitude-aware epsilon) with no spatial tangents, the track is folded directly into the target node/paint/effect's static field and deleted. This eliminates runtime track evaluation and enables downstream static subtree caching.
+This pass inspects every `IrTrack` in single-timeline animations. It finds tracks with no spatial tangents whose keyframes hold identical values (including `stringValue` within a magnitude-aware epsilon). It folds each matching track into the target node, paint, or effect's static field and removes the track. This eliminates runtime track evaluation and enables downstream static subtree caching.
 
 ### Pass 2: Keyframe Reduction (`KeyframeReductionPass`)
-Applies two stages to every track:
-1. **Duplicate Triple & Tail Pruning**: Removes interior keyframes where `prev ≈ curr ≈ next` across hold/flat spans, and trims redundant trailing duplicate keyframes while preserving cubic overshoot curves and original endpoint timing.
-2. **Error-Bounded Ramer-Douglas-Peucker (RDP)**: Recursively simplifies linear scalar, `vec2`, and `floatList` tracks (using `keyframeEpsilon` for transforms/scalars and `vertexKeyframeEpsilon` for `morphPath` vertex coordinate lists, with tighter sensitivity for `opacity` and `gradientStops`). Particularly effective on frame-baked formats like SVGA (often eliminating 70–95% of keyframes).
+This pass applies two stages to every track:
+1. **Duplicate Triple & Tail Pruning**: Removes interior keyframes where `prev ≈ curr ≈ next` across hold or flat spans. It also trims redundant trailing duplicate keyframes while preserving cubic overshoot curves and original endpoint timing.
+2. **Error-Bounded Ramer-Douglas-Peucker (RDP)**: Recursively simplifies linear scalar, `vec2`, and `floatList` tracks. It uses `keyframeEpsilon` for transforms and scalars, `vertexKeyframeEpsilon` for `morphPath` vertex coordinate lists, and tighter sensitivity for `opacity` and `gradientStops`. This pass often eliminates 70–95% of keyframes on frame-baked formats like SVGA.
 
 ### Pass 3: Opacity Peephole / `saveLayer` Elimination (`OpacityPeepholePass`)
 Inspired by `vector_graphics_compiler`, this pass eliminates expensive GPU `Canvas.saveLayer` calls:
-- If a static group has `opacity < 1.0`, no blend mode/effects/mattes/masks/`ArtboardList` host, and a single un-animated child, its opacity is multiplied directly into the child.
-- If a leaf `shape` node has static `opacity < 1.0`, no `nodeOpacity` DataBind, and a single un-animated paint (counting references from `IrTextConfig` and `IrTextRun` as well as nodes), the node opacity is folded into the paint's alpha (cloning shared paints if needed) and node opacity resets to `1.0`.
+- When a static group has `opacity < 1.0`, no blend mode/effects/mattes/masks/`ArtboardList` host, and a single un-animated child, the pass multiplies its opacity directly into the child.
+- Consider a leaf `shape` node with static `opacity < 1.0`, no `nodeOpacity` DataBind, and a single un-animated paint (counting references from `IrTextConfig`, `IrTextRun`, and nodes). The pass folds node opacity into the paint's alpha (cloning shared paints if needed) and resets node opacity to `1.0`.
 
 ### Pass 4: Static Parametric Baking (`StaticParametricBakingPass`)
-Available as an opt-in pass (`enableStaticParametricBaking`, disabled by default across all presets because Flutter Canvas already draws native `RRect`/`Oval` primitives quickly and parametric descriptors stay compact). When enabled, converts non-animated parametric primitives (`rect`, `ellipse`, `polystar`, skipping `layoutWidth` DataBind and `liveFlexNodes.rectGeometryIndex` targets as well as non-positive rects) into explicit `staticPath` commands at compile time.
+This opt-in pass (`enableStaticParametricBaking`) stays disabled by default across all presets. Flutter Canvas already draws native `RRect` and `Oval` primitives quickly, and parametric descriptors stay compact. When enabled, the pass converts non-animated parametric primitives (`rect`, `ellipse`, `polystar`) into explicit `staticPath` commands at compile time. It skips `layoutWidth` DataBind targets, `liveFlexNodes.rectGeometryIndex` targets, and non-positive rects.
 
 ### Pass 5: Transform Flattening (`TransformFlatteningPass`)
-For static leaf shape nodes whose geometries are unshared `staticPath`s (and without local-space gradient shaders, masks, effects, `motionPathGeometryId`, `liveFlexNodes`, or non-uniform stroke scaling), multiplies the node's 2D affine matrix directly into the path coordinates and resets the node transform to identity—saving `Canvas.save()`, `Canvas.transform()`, and `Canvas.restore()` on every frame.
+This pass targets static leaf shape nodes whose `staticPath` geometries belong to a single node. It skips nodes with local-space gradient shaders, masks, effects, `motionPathGeometryId`, `liveFlexNodes`, or non-uniform stroke scaling. The pass multiplies the node's 2D affine matrix directly into the path coordinates and resets the node transform to identity. This saves `Canvas.save()`, `Canvas.transform()`, and `Canvas.restore()` on every frame.
 
 ### Pass 6: Group Collapsing (`GroupCollapsingPass`)
-Finds static `NodeKind.group` containers with identity transform, opacity `1.0`, `srcOver` blend mode, no masks/mattes/effects/listeners/`liveConstraints`/`liveFlexNodes`/`ArtboardLists`, and full frame coverage (`<= minInPoint` and `>= outPoint`). Re-parents all children directly to the group's parent and compacts node IDs across tracks, listeners, constraints, live flex nodes, skins, and ViewModel DataBinds.
+This pass finds static `NodeKind.group` containers with identity transform, opacity `1.0`, `srcOver` blend mode, full frame coverage (`<= minInPoint` and `>= outPoint`), and no masks, mattes, effects, listeners, `liveConstraints`, `liveFlexNodes`, or `ArtboardLists`. It re-parents all children directly to the group's parent. It then compacts node IDs across tracks, listeners, constraints, live flex nodes, skins, and ViewModel DataBinds.
 
 ### Pass 7: Path Simplification (`PathSimplificationPass`)
-Processes every un-animated `staticPath` (excluding `motionPathGeometryId` paths):
+This pass processes every un-animated `staticPath` (excluding `motionPathGeometryId` paths):
 - Drops duplicate consecutive `moveTo` commands and microscopic zero-length `lineTo` segments (preserving round/square-cap dot subpaths).
 - Collapses collinear consecutive `lineTo` chains using true point-to-segment distance without chained drift.
-- Demotes degenerate straight `cubicTo` and `quadTo` curves (whose control points lie within `pathSimplifyTolerance` of the chord) into `lineTo`, saving 4 floats per cubic and reducing GPU curve tessellation cost.
+- Demotes degenerate straight `cubicTo` and `quadTo` curves (whose control points lie within `pathSimplifyTolerance` of the chord) into `lineTo`. This saves 4 floats per cubic and reduces GPU curve tessellation cost.
 
 ### Pass 8: Dead Code & Unused Resource Elimination (`DeadCodeEliminationPass`)
-Removes statically invisible (`visible == false`) or zero-opacity (`opacity <= 1e-4`) nodes and their unreferenced subtrees (preserving matte sources, `NodeKind.solo` children, `NodeKind.bone` skeletons, `liveConstraints`, `liveFlexNodes`, listeners, DataBind targets, and animated nodes), then performs reference-graph tree-shaking over `geometries`, `paints`, `shaders`, `effects`, and orphaned `textConfigs`, remapping all IDs densely.
+This pass removes statically invisible (`visible == false`) or zero-opacity (`opacity <= 1e-4`) nodes and their unreferenced subtrees. It preserves matte sources, `NodeKind.solo` children, `NodeKind.bone` skeletons, `liveConstraints`, `liveFlexNodes`, listeners, DataBind targets, and animated nodes. It then tree-shakes the reference graph over `geometries`, `paints`, `shaders`, `effects`, and orphaned `textConfigs`, remapping all IDs densely.
 
 ### Pass 9: Resource Deduplication (`ResourceDeduplicationPass`)
-Content-hashes un-animated `IrPaint` and `IrGeometry` entries (excluding `paintColor`/`layoutWidth` DataBind and `liveFlexNodes.rectGeometryIndex` targets) and interns duplicates to shared table indices, cutting both binary size and runtime `ui.Path`/`ui.Paint` allocations.
+This pass content-hashes un-animated `IrPaint` and `IrGeometry` entries (excluding `paintColor`/`layoutWidth` DataBind and `liveFlexNodes.rectGeometryIndex` targets). It interns duplicates to shared table indices, cutting binary size and runtime `ui.Path`/`ui.Paint` allocations.
 
 ### Pass 9b: Static Sibling Coalescing (`StaticSiblingCoalescingPass`)
-Opt-in VANIM-specific pass (`enableStaticSiblingCoalescing`) that merges consecutive static sibling leaf shapes sharing identical paint lists, frame lifespans (`inFrame`/`outFrame`), blend modes, and non-`solo` parent into a single compound `IrNode` (guarding against `uvMesh`, `skins`, `followPaths`, `liveFlexNodes`, and `DataBind` targets) to cut `Canvas.drawPath` calls. Kept disabled for GLSL and Flutter GPU backends where per-shape bounds and ear-clipping are preferred.
+This opt-in VANIM-specific pass (`enableStaticSiblingCoalescing`) merges consecutive static sibling leaf shapes into a single compound `IrNode` to cut `Canvas.drawPath` calls. Eligible siblings share identical paint lists, frame lifespans (`inFrame`/`outFrame`), blend modes, and a non-`solo` parent. The pass skips `uvMesh`, `skins`, `followPaths`, `liveFlexNodes`, and `DataBind` targets. The compiler keeps this pass disabled for GLSL and Flutter GPU backends, where those backends prefer per-shape bounds and ear-clipping.
 
 ### Pass 10: Static Subtree Analysis (`StaticSubtreeAnalysisPass`)
-Performs a bottom-up dataflow analysis across each composition's scene graph (checking tracks across *all* clips in `doc.animations`, not just the first clip, as well as live flex / constraint / ViewModel targets). Any maximal `group` or `shape` subtree with zero dynamic properties, zero animated descendant paints/shaders/geometries/effects, and full active frame coverage is tagged `isStaticSubtree = true`. At runtime, `vector_animations` records each tagged subtree once into a `ui.Picture` and replays it via `canvas.drawPicture()` in $O(1)$ per frame.
+This pass runs a bottom-up dataflow analysis across each composition's scene graph. It checks tracks across *all* clips in `doc.animations` (not only the first clip) plus live flex, constraint, and ViewModel targets. The pass tags each maximal `group` or `shape` subtree with `isStaticSubtree = true` when it has zero dynamic properties, zero animated descendant paints/shaders/geometries/effects, and full active frame coverage. At runtime, `vector_animations` records each tagged subtree once into a `ui.Picture` and replays it via `canvas.drawPicture()` in $O(1)$ per frame.
 
 ### Pass 11: Track Timeline Sorting (`TrackTimelineSortingPass`)
-Sorts tracks by `(targetKind, compositionIndex, targetId, property)` for sequential memory access and $O(1)$ cursor-cached playback evaluation.
+This pass sorts tracks by `(targetKind, compositionIndex, targetId, property)` for sequential memory access and $O(1)$ cursor-cached playback evaluation.
 
 ### Pass 12: Encoding, Compression & Asset Configuration (`EncodingConfigurationPass`)
-Sets VANIM header flags and post-IR asset transforms according to the optimization configuration:
-- **Size mode**: `compressed | fp16Paths | fp16Keyframes | deltaPaths | deltaFloatLists` + `pruneUnusedArtboards: true`. `VectorAnimationsCodec.encode` automatically falls back to `float32` if any path or keyframe coordinate exceeds safe IEEE 754 half-precision range (`>= 65504`).
-- **Speed mode**: `staticSubtreeHints | fastEasingHints` (uncompressed `float32` for instant zero-inflate decode; `fastEasingHints` instructs `AnimationEvaluator` to maintain a bounded 256-entry 65-sample cubic-Bézier LUT cache for $O(1)$ easing lookups).
-- **Balanced mode**: `compressed | deltaPaths | deltaFloatLists | staticSubtreeHints | fastEasingHints`.
-- **WebP re-encoding (`--image-format=webp`)**: Opt-in lossless/lossy re-encoding of embedded PNG/JPEG rasters via `cwebp` (or ImageMagick `magick`) for VANIM and Flutter GPU outputs, replacing payloads only when strictly smaller and emitting an explicit compiler warning when neither external binary is installed on `PATH`.
+This pass sets VANIM header flags and post-IR asset transforms from the optimization configuration:
+- **Size mode**: Sets `compressed | fp16Paths | fp16Keyframes | deltaPaths | deltaFloatLists` and `pruneUnusedArtboards: true`. `VectorAnimationsCodec.encode` falls back to `float32` if any path or keyframe coordinate exceeds safe IEEE 754 half-precision range (`>= 65504`).
+- **Speed mode**: Sets `staticSubtreeHints | fastEasingHints` with uncompressed `float32` for instant zero-inflate decode. `fastEasingHints` instructs `AnimationEvaluator` to maintain a bounded 256-entry 65-sample cubic-Bézier LUT cache for $O(1)$ easing lookups.
+- **Balanced mode**: Sets `compressed | deltaPaths | deltaFloatLists | staticSubtreeHints | fastEasingHints`.
+- **WebP re-encoding (`--image-format=webp`)**: Opt-in lossless or lossy re-encoding of embedded PNG/JPEG rasters via `cwebp` (or ImageMagick `magick`) for VANIM and Flutter GPU outputs. The compiler replaces payloads only when the WebP output is strictly smaller, and emits a compiler warning when neither external binary exists on `PATH`.
 
-> Note: On very small vector files (<1 KB compressed), `balanced` mode can occasionally beat `size` mode by a few bytes because `fp16` bit-patterns carry slightly higher zlib entropy than exact `float32` constants.
+> Note: On very small vector files (<1 KB compressed), `balanced` mode can occasionally beat `size` mode by a few bytes. This happens because `fp16` bit-patterns carry slightly higher zlib entropy than exact `float32` constants.

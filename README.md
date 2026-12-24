@@ -2,7 +2,37 @@
 
 [![CI](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml/badge.svg)](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml)
 
-A unified ahead-of-time compiler, compact binary codec, and Flutter runtime suite for playing **Animated SVG (SMIL & CSS)**, **Lottie JSON**, **dotLottie (`.lottie` / `.tgs`)**, **SVGA 1.x/2.0**, and **Rive (`.riv` v7+)** animations across mobile, desktop, and Web.
+`vector_animations` compiles **Animated SVG (SMIL and CSS)**, **Lottie JSON**, **dotLottie (`.lottie` and `.tgs`)**, **SVGA 1.x/2.0**, and **Rive (`.riv` v7+)** assets ahead of time. The suite provides a compact binary codec and Flutter runtimes for mobile, desktop, and Web.
+
+## When to Use vector_animations
+
+Choose `vector_animations` when your Flutter app matches one or more of these needs:
+
+- Your app mixes multiple formats (Animated SVG, Lottie, dotLottie, SVGA, or Rive) and benefits from one shared renderer.
+- Your app wants to avoid native C++ or Rust engine SDK binaries and PlatformView compositing limits.
+- Your app targets Flutter Web alongside Android, iOS, macOS, Linux, and Windows.
+- Your app wants ahead-of-time compilation with zero runtime XML, JSON, CSS, Protobuf, or ZIP parsing.
+- Your app wants optional GPU compute (`.vgpu`) or single-draw-call GLSL (`.frag`) rendering from the same source assets.
+
+Using this suite offers these measured benefits across our Android arm64 benchmarks and 134-file gallery corpus:
+
+- **Smaller release binaries (up to 58% smaller APKs)**: Replacing `rive` removes `librive_native.so` (7.68 MB on `arm64-v8a`, or 22.5 MB across 3 ABIs). The Dart runtime adds 0.72 MB to `libapp.so`. Replacing `dotlottie_flutter` removes 3.96 MB of `arm64-v8a` native libraries (11.2 MB across 3 ABIs). In our benchmark APKs, Rive drops from 37.7 MB to 15.9 MB (-58%). Lottie and dotLottie drop from 26.9 MB to 15.9 MB (-41%).
+- **Faster cold asset loading (2.6× to 18× faster)**: Ahead-of-time compilation removes runtime XML, JSON, CSS, Protobuf, and ZIP parsing plus native engine init. In our Android arm64 benchmarks (6 assets per app), SVG load time drops from 310 ms to 17 ms (18× faster). Lottie drops from 560 ms to 29–91 ms, and dotLottie drops from 535 ms to 112 ms (4.8× faster). Rive drops from 145–153 ms plus native init to 25–29 ms (~5× faster). SVGA drops from 260 ms to 98 ms (2.6× faster).
+- **Smaller compiled assets (up to 94% smaller than raw source)**: Across the 134-file gallery corpus (`--optimize=size`), Lottie JSON shrinks from 2.61 MB to 163 KB (-94%). Animated SVG shrinks from 323 KB to 57 KB (-82%). Rive `.riv` shrinks from 31.3 MB to 19.8 MB (-37%), and `.tgs` shrinks by 30%. In the Lottie benchmark APK, compiled VANIM assets are also 42% smaller than zip-deflated JSON (77 KB vs. 133 KB).
+- **Zero runtime compiler code**: Keep `vector_animations_compiler` in `dev_dependencies` as a Flutter build-time asset transformer. Release builds contain only compiled binary assets and zero source parser or compiler code.
+- **Direct Flutter `Canvas` compositing**: Render directly onto Flutter's `Canvas` (Impeller or Skia) without native `.so` or `.xcframework` engine wrappers. Flutter widgets clip, mask, transform, and composite animations directly without PlatformView overhead, including on Flutter Web.
+- **Interactive features and optional audio**: Run Rive State Machines, ViewModels, DataBindings, converter chains, skeletal skinning, live IK/FollowPath constraints, and dynamic Flexbox text reflow. Support dotLottie v2 themes and state machines. Play embedded audio assets and timed or event cues in Rive, Lottie, and SVGA through `VectorAnimationAudioDelegate`. Supply an audio backend such as `flutter_soloud` or `just_audio` without adding mandatory audio plugin dependencies.
+- **Opt-in GPU and GLSL backends**: Compile the same source assets to `.vgpu` (`vector_animations_gpu`) or `.frag` (`vector_animations_glsl`). You can also let `BackendSelector` (`--output-format=auto`) select a backend per asset.
+
+| Format (Android arm64 benchmark, 6 assets) | Canonical APK | VANIM APK | Canonical Load | VANIM Load | Gallery Size (`--optimize=size`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Rive (`.riv`)** | 37.7 MB | 15.9 MB (-58%) | 145–153 ms | 25–29 ms | -37% (37 files) |
+| **Lottie JSON** | 26.9 MB | 15.9 MB (-41%) | 560 ms | 29–91 ms | -94% (52 files) |
+| **dotLottie (`.lottie`)** | 26.9 MB | 15.9 MB (-41%) | 535 ms | 112 ms | ~0% raster / -30% `.tgs` |
+| **SVGA** | 16.4 MB | 15.9 MB (-3%) | 260 ms | 98 ms | +12% (17 raster-heavy files) |
+| **Animated SVG** | 15.5 MB | 15.8 MB (+2%) | 310 ms | 17 ms | -82% (24 files) |
+
+> Benchmark APK numbers compare single-format apps in [`vector_animations/benchmarks/`](vector_animations/benchmarks/README.md) (median of 3 Android arm64 runs). Actual savings depend on target ABI splitting and embedded raster or audio content.
 
 ## Screenshots
 
@@ -14,44 +44,33 @@ A unified ahead-of-time compiler, compact binary codec, and Flutter runtime suit
 
 | Package | Role |
 | :--- | :--- |
-| [`vector_animations`](vector_animations/README.md) | Unified Flutter Canvas/Impeller runtime, `VectorAnimation` widget, controller, state machine & ViewModel engine, skeletal skinning, live constraints, and dynamic Flexbox layout. |
+| [`vector_animations`](vector_animations/README.md) | Unified Flutter Canvas/Impeller runtime, `VectorAnimation` widget, controller, state machine and ViewModel engine, skeletal skinning, live constraints, and dynamic Flexbox layout. |
 | [`vector_animations_compiler`](vector_animations_compiler/README.md) | Pure-Dart AOT compiler, multi-pass optimizer, automatic `BackendSelector`, CLI, and **Flutter build-time asset transformer** (`dev_dependencies`). |
-| [`vector_animations_codec`](vector_animations_codec/README.md) | Pure-Dart hardened binary encoder/decoder and immutable data model for `.vanim` and `.vgpu` streams. |
+| [`vector_animations_codec`](vector_animations_codec/README.md) | Pure-Dart binary encoder, decoder, and immutable data model for `.vanim` and `.vgpu` streams. |
 | [`vector_animations_gpu`](vector_animations_gpu/README.md) | Opt-in Flutter GPU (`package:flutter_gpu`) compute + 4× MSAA runtime for `.vgpu` animations. |
 | [`vector_animations_glsl`](vector_animations_glsl/README.md) | Opt-in Flutter `ui.FragmentProgram` runtime for single-draw-call `.frag` GLSL animations. |
 
-## Why `vector_animations`?
-
-Compared to bundling separate format-specific Flutter animation packages (`dotlottie_flutter`, `rive`, `flutter_svga`, `lottie`, `vector_graphics`), `vector_animations` offers several structural advantages:
-
-- **One lightweight runtime for five formats**: Replace multiple per-format parsers and runtimes with a single unified Canvas/Impeller renderer—dramatically reducing app binary size and maintenance surface when an app mixes SVG, Lottie, dotLottie, SVGA, and Rive assets.
-- **Zero runtime parsing & zero compiler bloat**: `vector_animations_compiler` integrates directly as a Flutter build-time asset transformer under `dev_dependencies`. XML, JSON, CSS, Protobuf, ZIP, and SVG path strings are lowered and optimized during `flutter build`, so release APKs, IPAs, and desktop bundles contain only compact binary assets and zero parser/compiler code.
-- **No native SDK or PlatformView overhead**: Unlike native C++/Rust engine wrappers or PlatformView-based players, `vector_animations` renders directly onto Flutter's `Canvas` (Impeller/Skia). Animations clip, mask, transform, and composite seamlessly with Flutter widgets, avoid native `.so`/`.xcframework` binary bloat, and run out of the box on **Flutter Web**.
-- **Configurable size vs. speed optimization**: Choose `size`, `balanced`, or `speed` optimization profiles to trade off `fp16`/delta/zlib compression against zero-inflate cold start, `saveLayer` elimination, static-subtree `ui.Picture` caching, and fast cubic-easing LUTs.
-- **Opt-in GPU acceleration when you need it**: For scenes that benefit from GPU compute evaluation or single-draw-call fragment shaders, compile the exact same source assets to `.vgpu` (`vector_animations_gpu`) or `.frag` (`vector_animations_glsl`), or let `BackendSelector` (`--output-format=auto`) pick the best backend automatically.
-- **Deep interactive fidelity**: First-class support for Rive State Machines, ViewModels, DataBindings, converter chains, skeletal skinning, live IK/FollowPath constraints, dynamic Flexbox text reflow, and dotLottie v2 themes and state machines.
-
 ## Limitations
 
-While `vector_animations` covers the vast majority of real-world vector animations, there are several intentional and current limitations across the pipeline and backends:
+`vector_animations` covers most real-world vector animations, but the pipeline and backends include several limits:
 
-- **Ahead-of-time compilation required**: The runtime (`vector_animations`) decodes compiled `.vanim` binaries rather than raw `.svg`/`.json`/`.lottie`/`.svga`/`.riv` files. Dynamic loading of arbitrary user-supplied source animations at runtime requires compiling them beforehand (or explicitly bundling `vector_animations_compiler`).
-- **Format-specific gaps (VANIM / all backends)**:
-  - **Rive**: Requires `.riv` v7+; embedded **Luau scripts** and **audio** assets are not supported, and Rive-specific vector feathering is not natively reproduced.
-  - **Lottie / dotLottie**: After Effects JavaScript **expressions**, full **3D camera/projection layers** (only 2D + Z-rotation fallback), and **audio** layers are not supported.
-  - **SVGA**: Embedded **audio** tracks (`AudioEntity`) are ignored; only visual bitmap and vector layers are played.
-  - **Animated SVG**: No embedded JavaScript, `<foreignObject>`, interactive CSS pseudo-classes (e.g., `:hover`), or arbitrary SVG `<filter>` chains beyond standard blur, drop-shadow, and color-matrix effects.
+- **Ahead-of-time compilation**: `vector_animations` decodes compiled `.vanim` binaries rather than raw `.svg`, `.json`, `.lottie`, `.svga`, or `.riv` files. To load arbitrary user-supplied source animations at runtime, compile them beforehand or bundle `vector_animations_compiler`.
+- **Format-specific limits (VANIM and all backends)**:
+  - **Rive**: Requires `.riv` v7 or newer. Does not support embedded Luau scripts or Rive vector feathering.
+  - **Lottie and dotLottie**: Does not support After Effects JavaScript expressions or full 3D camera projection layers (uses a 2D + Z-rotation fallback).
+  - **Animated SVG**: Does not support embedded JavaScript, `<foreignObject>`, or interactive CSS pseudo-classes such as `:hover`. Supports blur, drop-shadow, and color-matrix effects rather than arbitrary `<filter>` chains.
+  - **Audio playback**: Playing embedded audio assets and timed or event cues in Rive, Lottie, and SVGA requires an app-supplied `VectorAnimationAudioDelegate`. Without a delegate, the runtime skips audio playback.
 - **Flutter GPU backend (`vector_animations_gpu` / `.vgpu`)**:
-  - Relies on Flutter's experimental `package:flutter_gpu` and Impeller (unavailable on Flutter Web or Skia) and requires platform manifest opt-in (`FLTEnableFlutterGPU` / `EnableFlutterGPU`).
-  - Does not support text nodes, pointer hit-test listeners, Rive ViewModels/`DataBindings`/`ArtboardLists`, live nested StateMachines, live runtime constraints (IK/`FollowPath`/Joystick), or nested/clipped/non-W3C blend modes (`BackendSelector` automatically falls back to VANIM for these).
+  - Requires Flutter `>=3.51.0-0.1.pre`, experimental `package:flutter_gpu`, and Impeller on native platforms. Does not run on Flutter Web or Skia, and requires platform manifest flags (`FLTEnableFlutterGPU` or `EnableFlutterGPU`).
+  - Does not support text nodes, pointer hit-test listeners, or Rive ViewModels, `DataBindings`, and `ArtboardLists`. Also omits live nested StateMachines, live runtime constraints (IK, `FollowPath`, Joystick), and nested, clipped, or non-W3C blend modes. `BackendSelector` selects VANIM instead for animations that use these features.
 - **GLSL fragment shader backend (`vector_animations_glsl` / `.frag`)**:
-  - Best suited only to **small, simple, non-interactive vector animations** (icons, loaders, lightweight loops); large shaders cause long `impellerc` build times and high per-pixel fragment cost.
-  - Requires **Impeller** (generated shaders use GLSL 460 array initializers incompatible with Skia's SkSL) and must be compiled via the CLI and declared under `flutter: shaders:` (Flutter does not support asset transformers on `flutter: shaders:`).
-  - Does not support interactivity (StateMachines, listeners, ViewModels), text, embedded raster images, skeletal skinning/bones/solos, track mattes, offscreen effects (blur/drop-shadow/tint/color matrix), dynamic precomp `timeRemap`, animated `roundCorners`/`repeater.copies`, or sweep gradients.
+  - Fits small, simple, non-interactive vector animations such as icons, loaders, and short loops. Large shaders can increase `impellerc` build time and per-pixel fragment cost.
+  - Requires Impeller because generated shaders use GLSL 460 array initializers that Skia SkSL does not support. Compile `.frag` files with the CLI and list them under `flutter: shaders:` because Flutter does not support asset transformers there.
+  - Does not support interactivity (StateMachines, listeners, ViewModels), text, embedded raster images, or skeletal skinning, bones, and solos. Also omits track mattes, offscreen effects (blur, drop-shadow, tint, color matrix), dynamic precomp `timeRemap`, animated `roundCorners` or `repeater.copies`, and sweep gradients.
 
 ## Typical Usage
 
-Add `vector_animations` to `dependencies` and `vector_animations_compiler` to `dev_dependencies`, then configure the asset transformer in `pubspec.yaml`:
+Add `vector_animations` to `dependencies` and `vector_animations_compiler` to `dev_dependencies`. Configure the asset transformer in `pubspec.yaml`:
 
 ```yaml
 dependencies:
@@ -72,7 +91,7 @@ flutter:
           args: ['--optimize=size']
 ```
 
-Load any transformed animation using its original source path:
+Load any transformed animation with its original source path:
 
 ```dart
 import 'package:flutter/material.dart';
@@ -93,7 +112,7 @@ class HeroAnimation extends StatelessWidget {
 }
 ```
 
-See [`vector_animations/examples/basic`](vector_animations/examples/basic/README.md) for a complete minimal example covering all five source formats.
+See [`vector_animations/examples/basic`](vector_animations/examples/basic/README.md) for a minimal example covering all five source formats.
 
 ## Repository Layout
 
@@ -104,11 +123,11 @@ See [`vector_animations/examples/basic`](vector_animations/examples/basic/README
 - [`vector_animations_gpu/`](vector_animations_gpu/README.md) — Opt-in Flutter GPU compute + MSAA runtime.
 - [`vector_animations_glsl/`](vector_animations_glsl/README.md) — Opt-in GLSL `FragmentProgram` runtime.
 - [`test_corpus/`](test_corpus/README.md) & [`rive_marketplace/`](rive_marketplace/README.md) — Multi-format regression and visual parity test fixtures.
-- [`pubspec.yaml`](pubspec.yaml) — Root Dart Pub Workspace & [Melos](https://pub.dev/packages/melos) configuration linking all 34 packages, examples, the benchmark CLI driver, and standalone benchmark apps.
+- [`pubspec.yaml`](pubspec.yaml) — Root Dart Pub Workspace and [Melos](https://pub.dev/packages/melos) config linking all 34 packages, examples, and benchmarks.
 
 ## Monorepo Development (Melos)
 
-This repository uses Dart Pub Workspaces managed with **Melos** (configured under `melos:` in root [`pubspec.yaml`](pubspec.yaml)):
+This repository uses Dart Pub Workspaces with **Melos** (configured under `melos:` in root [`pubspec.yaml`](pubspec.yaml)):
 
 ```sh
 # Resolve dependencies and bootstrap all 34 workspace packages

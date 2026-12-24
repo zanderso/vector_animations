@@ -1,10 +1,10 @@
 # `vector_animations` Basic Example (Flutter Asset Transformer)
 
-Minimal Flutter app demonstrating the recommended end-user setup: raw `.svg`, `.json` (Lottie), `.lottie` (dotLottie), `.svga`, and `.riv` (Rive) source files are compiled automatically at build time into `.vanim` (and `.vgpu`) binaries via `vector_animations_compiler` configured under `dev_dependencies` and `flutter: assets: transformers:`.
+This minimal Flutter app demonstrates the recommended setup for end users. At build time, `vector_animations_compiler` compiles raw `.svg`, `.json` (Lottie), `.lottie` (dotLottie), `.svga`, and `.riv` (Rive) source files into `.vanim` (and `.vgpu`) binaries. The app configures `vector_animations_compiler` under `dev_dependencies` and `flutter: assets: transformers:`.
 
-Because `vector_animations_compiler` is only a `dev_dependency`, zero compiler or parser code is linked into release builds.
+Because `vector_animations_compiler` is only a `dev_dependency`, the build links zero compiler or parser code into release builds.
 
-## Running & Testing
+## Run and Test
 
 ```sh
 cd vector_animations/examples/basic
