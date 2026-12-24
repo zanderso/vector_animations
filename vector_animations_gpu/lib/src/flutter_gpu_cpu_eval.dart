@@ -733,7 +733,17 @@ extension _FlutterGpuCpuEvalExt on FlutterGpuRenderer {
     final Uint32List groups = d.morphGroups;
     final Uint32List vmap = d.morphVertMap;
     final Float32List poses = d.morphPoses;
+    final Uint32List? posesHalf = d.morphPosesHalf;
     final Uint32List mclips = d.morphClipEntries;
+
+    (double, double) loadPose(int idx) {
+      if (posesHalf != null) {
+        final int w = posesHalf[idx];
+        return (halfToFloat(w & 0xFFFF), halfToFloat(w >>> 16));
+      }
+      final int o = idx * 2;
+      return (poses[o], poses[o + 1]);
+    }
 
     (double, double) evalMorphPose(
       int trackIdx,
@@ -744,12 +754,12 @@ extension _FlutterGpuCpuEvalExt on FlutterGpuRenderer {
     ) {
       final (int idx0, int idx1, double u) =
           _findMorphKeySpanCpu(d, trackIdx, f);
-      final int p0 = (poseBase + idx0 * poseVertCount + localV) * 2;
-      final int p1 = (poseBase + idx1 * poseVertCount + localV) * 2;
-      return (
-        poses[p0] + (poses[p1] - poses[p0]) * u,
-        poses[p0 + 1] + (poses[p1 + 1] - poses[p0 + 1]) * u,
-      );
+      final (double x0, double y0) =
+          loadPose(poseBase + idx0 * poseVertCount + localV);
+      if (idx0 == idx1 || u == 0.0) return (x0, y0);
+      final (double x1, double y1) =
+          loadPose(poseBase + idx1 * poseVertCount + localV);
+      return (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u);
     }
 
     final bool hasMultiClips = d.clipCount > 1 && _activeClips.isNotEmpty;
@@ -777,12 +787,10 @@ extension _FlutterGpuCpuEvalExt on FlutterGpuRenderer {
           restPoseOrClipBase > 0 &&
           (hasMultiClips || ownerClip > 0);
       if (isMultiTable || isOwnedRest) {
-        final int rp = (isMultiTable
-                ? (poseBase + localV)
-                : (poseBase + restPoseOrClipBase * poseVertCount + localV)) *
-            2;
-        vx = poses[rp];
-        vy = poses[rp + 1];
+        final int rpIdx = isMultiTable
+            ? (poseBase + localV)
+            : (poseBase + restPoseOrClipBase * poseVertCount + localV);
+        (vx, vy) = loadPose(rpIdx);
         if (hasMultiClips) {
           for (int ci = 0; ci < nClips; ci++) {
             final (int cid, double cFrame, double cw) = _activeClips[ci];

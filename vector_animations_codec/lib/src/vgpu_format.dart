@@ -12,6 +12,7 @@ library;
 import 'dart:typed_data';
 
 import 'constants.dart';
+import 'fp16.dart';
 import 'zlib_platform.dart';
 
 /// Magic bytes `"VGPU"` (`0x56475055`).
@@ -36,12 +37,23 @@ const int kVgpuFlagHasMultiClipMorphs = 1 << 3;
 /// (e.g., Rive `Artboard.clip == false`).
 const int kVgpuFlagUnclipped = 1 << 4;
 
+/// Flag indicating `morphPoses` are packed as IEEE 754 `fp16` `vec2` pairs
+/// (`1 uint32` = `lo16(x) | (hi16(y) << 16)`, matching GLSL `unpackHalf2x16`).
+const int kVgpuFlagHalfMorphPoses = 1 << 5;
+
+/// Flag indicating pre-compressed embedded raster images (PNG/JPEG/WebP) are
+/// stored verbatim in an uncompressed trailing byte section after the
+/// zlib-compressed payload body.
+const int kVgpuFlagRawImageTrailer = 1 << 6;
+
 /// Bitmask of all defined `.vgpu` header flags.
 const int kVgpuKnownFlags = kVgpuFlagCompressed |
     kVgpuFlagHasStateMachine |
     kVgpuFlagHasSkins |
     kVgpuFlagHasMultiClipMorphs |
-    kVgpuFlagUnclipped;
+    kVgpuFlagUnclipped |
+    kVgpuFlagHalfMorphPoses |
+    kVgpuFlagRawImageTrailer;
 
 /// Upper bound on uncompressed `.vgpu` body size accepted by [VgpuCodec.decode]
 /// (256 MiB) to defend against malformed decompression bombs.
@@ -156,6 +168,7 @@ final class VgpuData {
     Float32List? skinVertices,
     Uint32List? skinVertMap,
     Uint32List? morphClipEntries,
+    this.morphPosesHalf,
     this.clipToBounds = true,
   })  : skinGroups = skinGroups ?? _emptyU32,
         skinTendons = skinTendons ?? _emptyF32,
@@ -221,8 +234,16 @@ final class VgpuData {
   /// `uvec2` per morphed vertex: `(groupIdx, localVertIdx)`.
   final Uint32List morphVertMap;
 
-  /// Packed `vec2` morph vertex poses.
+  /// Packed `vec2` morph vertex poses (`float32`).
   final Float32List morphPoses;
+
+  /// Optional IEEE 754 `fp16`-packed `vec2` morph vertex poses (`1 uint32` per
+  /// vertex: `lo16 = floatToHalf(x)`, `hi16 = floatToHalf(y)`, matching GLSL
+  /// `unpackHalf2x16`).
+  ///
+  /// When non-null, [morphPoses] is empty and both GPU `MorphEval` and CPU
+  /// fallback read directly from [morphPosesHalf].
+  final Uint32List? morphPosesHalf;
 
   /// Static `vec2 position` vertices for `FillPipeline` / `StencilPipeline`.
   final Float32List fillVertices;
@@ -301,7 +322,13 @@ final class VgpuData {
 /// Binary encoder and decoder for `.vgpu` streams.
 abstract final class VgpuCodec {
   /// Encodes [data] into a compact (optionally zlib-compressed) `.vgpu` stream.
-  static Uint8List encode(VgpuData data, {bool compress = true}) {
+  static Uint8List encode(
+    VgpuData data, {
+    bool compress = true,
+    bool maxCompression = false,
+    bool halfMorphPoses = false,
+    bool rawImageTrailer = true,
+  }) {
     final BytesBuilder body = BytesBuilder();
     final ByteData scratch = ByteData(4);
     final Uint8List scratchBytes = scratch.buffer.asUint8List();
@@ -325,6 +352,18 @@ abstract final class VgpuCodec {
       body.add(raw);
     }
 
+    final Uint32List? packedHalfMorph = _tryPackHalfMorphPoses(
+      data,
+      halfMorphPoses: halfMorphPoses,
+    );
+    final bool useHalfMorph = packedHalfMorph != null;
+    final bool useRawImageTrailer = _shouldUseRawImageTrailer(
+      data,
+      compress: compress,
+      rawImageTrailer: rawImageTrailer,
+    );
+    final BytesBuilder trailerBuilder = BytesBuilder(copy: false);
+
     writeF32(data.width);
     writeF32(data.height);
     writeF32(data.fps);
@@ -345,7 +384,7 @@ abstract final class VgpuCodec {
     writeTypedBytes(data.repeaterDefs);
     writeTypedBytes(data.morphGroups);
     writeTypedBytes(data.morphVertMap);
-    writeTypedBytes(data.morphPoses);
+    writeTypedBytes(packedHalfMorph ?? data.morphPoses);
     writeTypedBytes(data.fillVertices);
     writeTypedBytes(data.fillIndices);
     writeTypedBytes(data.staticFillVertices);
@@ -357,14 +396,12 @@ abstract final class VgpuCodec {
     writeTypedBytes(data.gradLutRgba);
     writeTypedBytes(data.commands);
 
-    writeU32(data.images.length);
-    for (final VgpuImageAsset img in data.images) {
-      writeU32(img.format.index);
-      writeU32(img.width);
-      writeU32(img.height);
-      writeU32(img.bytes.length);
-      body.add(img.bytes);
-    }
+    _writeVgpuImages(
+      data.images,
+      writeU32: writeU32,
+      body: body,
+      trailerBuilder: useRawImageTrailer ? trailerBuilder : null,
+    );
 
     final bool hasSm =
         data.stateMachineBytes != null && data.stateMachineBytes!.isNotEmpty;
@@ -390,27 +427,29 @@ abstract final class VgpuCodec {
     }
 
     final Uint8List rawBody = body.takeBytes();
-    final Uint8List payload =
-        compress ? zlibCompress(rawBody, maxCompression: false) : rawBody;
-    final int flags = (compress ? kVgpuFlagCompressed : 0) |
-        (hasSm ? kVgpuFlagHasStateMachine : 0) |
-        (hasSkins ? kVgpuFlagHasSkins : 0) |
-        (hasMultiClipMorphs ? kVgpuFlagHasMultiClipMorphs : 0) |
-        (data.clipToBounds ? 0 : kVgpuFlagUnclipped);
+    final int flags = _packVgpuHeaderFlags(
+      compress: compress,
+      hasSm: hasSm,
+      hasSkins: hasSkins,
+      hasMultiClipMorphs: hasMultiClipMorphs,
+      clipToBounds: data.clipToBounds,
+      useHalfMorph: useHalfMorph,
+      useRawImageTrailer: useRawImageTrailer,
+    );
 
-    final Uint8List out = Uint8List(12 + payload.length);
-    final ByteData hdr = ByteData.sublistView(out, 0, 12);
-    hdr.setUint32(0, kVgpuMagicNumber, Endian.big);
-    hdr.setUint16(4, kVgpuVersion, Endian.little);
-    hdr.setUint16(6, flags, Endian.little);
-    hdr.setUint32(8, rawBody.length, Endian.little);
-    out.setRange(12, 12 + payload.length, payload);
-    return out;
+    return _encodeVgpuEnvelope(
+      rawBody: rawBody,
+      flags: flags,
+      compress: compress,
+      maxCompression: maxCompression,
+      trailerBytes: useRawImageTrailer ? trailerBuilder.takeBytes() : null,
+    );
   }
 
   /// Decodes a `.vgpu` binary stream into [VgpuData].
   static VgpuData decode(Uint8List bytes) {
-    final (:int flags, :Uint8List bodyBytes) = _decodeVgpuHeader(bytes);
+    final (:int flags, :Uint8List bodyBytes, :Uint8List? trailerBytes) =
+        _decodeVgpuHeader(bytes);
 
     final ByteData bd = ByteData.sublistView(bodyBytes);
     final int totalLen = bodyBytes.length;
@@ -439,8 +478,12 @@ abstract final class VgpuCodec {
     Uint8List readBytesAligned() {
       final int len = readU32();
       requireBytes(len);
-      final Uint8List slice = Uint8List(len);
-      slice.setRange(0, len, bodyBytes, off);
+      final Uint8List slice;
+      if (((bodyBytes.offsetInBytes + off) & 3) == 0) {
+        slice = Uint8List.sublistView(bodyBytes, off, off + len);
+      } else {
+        slice = Uint8List(len)..setRange(0, len, bodyBytes, off);
+      }
       off += len;
       return slice;
     }
@@ -482,6 +525,7 @@ abstract final class VgpuCodec {
     final int morphVertCount = readU32();
     final int gradLutRows = readU32();
 
+    final bool hasHalfMorph = (flags & kVgpuFlagHalfMorphPoses) != 0;
     final Uint32List trackHeaders = readU32List();
     final Float32List keyframeFloats = readF32List();
     final Float32List motionSamples = readF32List();
@@ -490,7 +534,9 @@ abstract final class VgpuCodec {
     final Float32List repeaterDefs = readF32List();
     final Uint32List morphGroups = readU32List();
     final Uint32List morphVertMap = readU32List();
-    final Float32List morphPoses = readF32List();
+    final Float32List morphPoses =
+        hasHalfMorph ? VgpuData._emptyF32 : readF32List();
+    final Uint32List? morphPosesHalf = hasHalfMorph ? readU32List() : null;
     final Float32List fillVertices = readF32List();
     final Uint32List fillIndices = readU32List();
     final Float32List staticFillVertices = readF32List();
@@ -514,35 +560,18 @@ abstract final class VgpuCodec {
       repeaterDefs: repeaterDefs,
       morphGroups: morphGroups,
       morphPoses: morphPoses,
+      morphPosesHalf: morphPosesHalf,
       gradLutRgba: gradLutRgba,
       commands: commands,
     );
 
-    final int imageCount = readU32();
-    if (imageCount > (totalLen - off) ~/ 16) {
-      throw FormatException(
-        'VGPU imageCount $imageCount exceeds remaining ${totalLen - off} bytes.',
-      );
-    }
-    final List<VgpuImageAsset> images = List<VgpuImageAsset>.generate(
-      imageCount,
-      (_) {
-        final int fmtIdx = readU32();
-        if (fmtIdx >= CodecImageFormat.values.length) {
-          throw FormatException('Invalid VGPU image format index: $fmtIdx');
-        }
-        final CodecImageFormat fmt = CodecImageFormat.values[fmtIdx];
-        final int w = readU32();
-        final int h = readU32();
-        final int len = readU32();
-        requireBytes(len);
-        final Uint8List imgBytes = bodyBytes.sublist(off, off + len);
-        off += len;
-        return VgpuImageAsset(
-            format: fmt, width: w, height: h, bytes: imgBytes);
-      },
-      growable: false,
+    final (:List<VgpuImageAsset> images, :int nextOff) = _readVgpuImages(
+      bodyBytes: bodyBytes,
+      bd: bd,
+      startOff: off,
+      trailerBytes: trailerBytes,
     );
+    off = nextOff;
 
     int clipCount = 1;
     int clipTrackStride = 0;
@@ -608,6 +637,7 @@ abstract final class VgpuCodec {
       morphGroups: morphGroups,
       morphVertMap: morphVertMap,
       morphPoses: morphPoses,
+      morphPosesHalf: morphPosesHalf,
       fillVertices: fillVertices,
       fillIndices: fillIndices,
       staticFillVertices: staticFillVertices,
@@ -633,7 +663,152 @@ abstract final class VgpuCodec {
   }
 }
 
-({int flags, Uint8List bodyBytes}) _decodeVgpuHeader(Uint8List bytes) {
+bool _isPrecompressedVgpuImageFormat(CodecImageFormat format) =>
+    format == CodecImageFormat.png ||
+    format == CodecImageFormat.jpeg ||
+    format == CodecImageFormat.webp;
+
+bool _shouldUseRawImageTrailer(
+  VgpuData data, {
+  required bool compress,
+  required bool rawImageTrailer,
+}) =>
+    compress &&
+    rawImageTrailer &&
+    data.images.any(
+      (VgpuImageAsset img) =>
+          _isPrecompressedVgpuImageFormat(img.format) &&
+          img.bytes.length >= 256,
+    );
+
+void _writeVgpuImages(
+  List<VgpuImageAsset> images, {
+  required void Function(int) writeU32,
+  required BytesBuilder body,
+  required BytesBuilder? trailerBuilder,
+}) {
+  writeU32(images.length);
+  for (final VgpuImageAsset img in images) {
+    writeU32(img.format.index);
+    writeU32(img.width);
+    writeU32(img.height);
+    writeU32(img.bytes.length);
+    if (trailerBuilder != null && _isPrecompressedVgpuImageFormat(img.format)) {
+      trailerBuilder.add(img.bytes);
+    } else {
+      body.add(img.bytes);
+    }
+  }
+}
+
+int _packVgpuHeaderFlags({
+  required bool compress,
+  required bool hasSm,
+  required bool hasSkins,
+  required bool hasMultiClipMorphs,
+  required bool clipToBounds,
+  required bool useHalfMorph,
+  required bool useRawImageTrailer,
+}) {
+  int flags = 0;
+  if (compress) flags |= kVgpuFlagCompressed;
+  if (hasSm) flags |= kVgpuFlagHasStateMachine;
+  if (hasSkins) flags |= kVgpuFlagHasSkins;
+  if (hasMultiClipMorphs) flags |= kVgpuFlagHasMultiClipMorphs;
+  if (!clipToBounds) flags |= kVgpuFlagUnclipped;
+  if (useHalfMorph) flags |= kVgpuFlagHalfMorphPoses;
+  if (useRawImageTrailer) flags |= kVgpuFlagRawImageTrailer;
+  return flags;
+}
+
+Uint32List? _tryPackHalfMorphPoses(
+  VgpuData data, {
+  required bool halfMorphPoses,
+}) {
+  final Uint32List? existing = data.morphPosesHalf;
+  if (existing != null && existing.isNotEmpty) {
+    return existing;
+  }
+  if (!halfMorphPoses ||
+      data.morphPoses.isEmpty ||
+      data.morphPoses.length.isOdd) {
+    return null;
+  }
+  final Float32List src = data.morphPoses;
+  for (int i = 0; i < src.length; i++) {
+    if (!fitsInFp16Range(src[i])) {
+      return null;
+    }
+  }
+  final int pairCount = src.length ~/ 2;
+  final Uint32List packed = Uint32List(pairCount);
+  for (int i = 0; i < pairCount; i++) {
+    final int lo = floatToHalf(src[i * 2]);
+    final int hi = floatToHalf(src[i * 2 + 1]);
+    packed[i] = lo | (hi << 16);
+  }
+  return packed;
+}
+
+Uint8List _encodeVgpuEnvelope({
+  required Uint8List rawBody,
+  required int flags,
+  required bool compress,
+  required bool maxCompression,
+  required Uint8List? trailerBytes,
+}) {
+  final Uint8List payload = compress
+      ? zlibCompress(rawBody, maxCompression: maxCompression)
+      : rawBody;
+  final bool hasTrailer = trailerBytes != null;
+  final int headerLen = hasTrailer ? 16 : 12;
+  final int trailerLen = hasTrailer ? trailerBytes.length : 0;
+  final Uint8List out = Uint8List(headerLen + payload.length + trailerLen);
+  final ByteData hdr = ByteData.sublistView(out, 0, headerLen);
+  hdr.setUint32(0, kVgpuMagicNumber, Endian.big);
+  hdr.setUint16(4, kVgpuVersion, Endian.little);
+  hdr.setUint16(6, flags, Endian.little);
+  hdr.setUint32(8, rawBody.length, Endian.little);
+  if (hasTrailer) {
+    hdr.setUint32(12, payload.length, Endian.little);
+  }
+  out.setRange(headerLen, headerLen + payload.length, payload);
+  if (hasTrailer) {
+    out.setRange(
+      headerLen + payload.length,
+      headerLen + payload.length + trailerLen,
+      trailerBytes,
+    );
+  }
+  return out;
+}
+
+({Uint8List payloadSlice, Uint8List? trailerBytes}) _sliceVgpuPayload(
+  Uint8List bytes,
+  int flags,
+) {
+  if ((flags & kVgpuFlagRawImageTrailer) == 0) {
+    return (payloadSlice: Uint8List.sublistView(bytes, 12), trailerBytes: null);
+  }
+  if (bytes.length < 16) {
+    throw const FormatException('Truncated VGPU trailer header.');
+  }
+  final int compressedLen =
+      ByteData.sublistView(bytes, 12, 16).getUint32(0, Endian.little);
+  if (compressedLen > bytes.length - 16) {
+    throw const FormatException(
+      'VGPU trailer payload length exceeds stream bounds.',
+    );
+  }
+  return (
+    payloadSlice: Uint8List.sublistView(bytes, 16, 16 + compressedLen),
+    trailerBytes: Uint8List.sublistView(bytes, 16 + compressedLen),
+  );
+}
+
+({int flags, Uint8List bodyBytes, Uint8List? trailerBytes}) _decodeVgpuHeader(
+  Uint8List bytes,
+) {
   if (bytes.length < 12) {
     throw const FormatException('VGPU stream too short.');
   }
@@ -661,15 +836,20 @@ abstract final class VgpuCodec {
       '$kVgpuMaxBodyBytes bytes.',
     );
   }
+  final (:Uint8List payloadSlice, :Uint8List? trailerBytes) =
+      _sliceVgpuPayload(bytes, flags);
+
   final Uint8List bodyBytes;
   if ((flags & kVgpuFlagCompressed) != 0) {
     try {
-      bodyBytes = zlibDecompress(Uint8List.sublistView(bytes, 12));
+      bodyBytes = zlibDecompress(payloadSlice);
     } on Object catch (e) {
       throw FormatException('Invalid compressed VGPU payload: $e');
     }
   } else {
-    bodyBytes = Uint8List.sublistView(bytes, 12);
+    // Copy uncompressed body once so zero-copy typed views inside decode()
+    // stay 4-byte aligned and isolated from subsequent caller buffer mutations.
+    bodyBytes = payloadSlice.sublist(0);
   }
   if (bodyBytes.length != expectedRawBodyLen) {
     throw FormatException(
@@ -677,7 +857,88 @@ abstract final class VgpuCodec {
       'got ${bodyBytes.length}.',
     );
   }
-  return (flags: flags, bodyBytes: bodyBytes);
+  return (flags: flags, bodyBytes: bodyBytes, trailerBytes: trailerBytes);
+}
+
+int _readVgpuU32(ByteData bd, int off, int totalLen) {
+  if (4 > totalLen - off) {
+    throw const FormatException('Truncated VGPU stream.');
+  }
+  return bd.getUint32(off, Endian.little);
+}
+
+({VgpuImageAsset asset, int nextOff, int nextTrailerOff}) _readSingleVgpuImage({
+  required Uint8List bodyBytes,
+  required ByteData bd,
+  required int startOff,
+  required Uint8List? trailerBytes,
+  required int trailerOff,
+}) {
+  final int totalLen = bodyBytes.length;
+  final int fmtIdx = _readVgpuU32(bd, startOff, totalLen);
+  if (fmtIdx >= CodecImageFormat.values.length) {
+    throw FormatException('Invalid VGPU image format index: $fmtIdx');
+  }
+  final CodecImageFormat fmt = CodecImageFormat.values[fmtIdx];
+  final int w = _readVgpuU32(bd, startOff + 4, totalLen);
+  final int h = _readVgpuU32(bd, startOff + 8, totalLen);
+  final int len = _readVgpuU32(bd, startOff + 12, totalLen);
+  int off = startOff + 16;
+  int nextTrailerOff = trailerOff;
+  final Uint8List imgBytes;
+  if (trailerBytes != null && _isPrecompressedVgpuImageFormat(fmt)) {
+    if (len < 0 || len > trailerBytes.length - trailerOff) {
+      throw const FormatException('Truncated VGPU image trailer.');
+    }
+    imgBytes = trailerBytes.sublist(trailerOff, trailerOff + len);
+    nextTrailerOff += len;
+  } else {
+    if (len < 0 || len > totalLen - off) {
+      throw const FormatException('Truncated VGPU stream.');
+    }
+    imgBytes = bodyBytes.sublist(off, off + len);
+    off += len;
+  }
+  return (
+    asset: VgpuImageAsset(format: fmt, width: w, height: h, bytes: imgBytes),
+    nextOff: off,
+    nextTrailerOff: nextTrailerOff,
+  );
+}
+
+({List<VgpuImageAsset> images, int nextOff}) _readVgpuImages({
+  required Uint8List bodyBytes,
+  required ByteData bd,
+  required int startOff,
+  required Uint8List? trailerBytes,
+}) {
+  final int totalLen = bodyBytes.length;
+  final int imageCount = _readVgpuU32(bd, startOff, totalLen);
+  int off = startOff + 4;
+  if (imageCount > (totalLen - off) ~/ 16) {
+    throw FormatException(
+      'VGPU imageCount $imageCount exceeds remaining ${totalLen - off} bytes.',
+    );
+  }
+  int trailerOff = 0;
+  final List<VgpuImageAsset> images = List<VgpuImageAsset>.generate(
+    imageCount,
+    (_) {
+      final (:VgpuImageAsset asset, :int nextOff, :int nextTrailerOff) =
+          _readSingleVgpuImage(
+        bodyBytes: bodyBytes,
+        bd: bd,
+        startOff: off,
+        trailerBytes: trailerBytes,
+        trailerOff: trailerOff,
+      );
+      off = nextOff;
+      trailerOff = nextTrailerOff;
+      return asset;
+    },
+    growable: false,
+  );
+  return (images: images, nextOff: off);
 }
 
 void _requireExactLength(int actual, int expected, String name) {
@@ -708,6 +969,7 @@ void _validateVgpuCoreSections({
   required Float32List repeaterDefs,
   required Uint32List morphGroups,
   required Float32List morphPoses,
+  required Uint32List? morphPosesHalf,
   required Uint8List gradLutRgba,
   required Int32List commands,
 }) {
@@ -717,7 +979,9 @@ void _validateVgpuCoreSections({
   _requireExactLength(drawDefs.length, instanceCount * 36, 'drawDefs');
   _requireExactLength(repeaterDefs.length, repeaterCount * 16, 'repeaterDefs');
   _requireStrideMultiple(morphGroups.length, 8, 'morphGroups');
-  _requireStrideMultiple(morphPoses.length, 2, 'morphPoses');
+  if (morphPosesHalf == null) {
+    _requireStrideMultiple(morphPoses.length, 2, 'morphPoses');
+  }
   _requireExactLength(gradLutRgba.length, gradLutRows * 256 * 4, 'gradLutRgba');
   _requireStrideMultiple(commands.length, kVgpuCommandStride, 'commands');
 }
