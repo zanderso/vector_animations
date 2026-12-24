@@ -19,6 +19,81 @@ import 'package:vector_animations/vector_animations.dart';
 import 'flutter_gpu_animation.dart';
 import 'gpu_shader_cache.dart';
 
+typedef _GpuPoolKey = (
+  AssetBundle bundle,
+  String assetKey,
+  FlutterGpuPipelineCache? pipelines,
+);
+
+final class _SharedGpuEntry {
+  _SharedGpuEntry(this.animation, {required this.refCount});
+
+  final FlutterGpuAnimation animation;
+  int refCount;
+}
+
+final class _InFlightGpuLoad {
+  _InFlightGpuLoad(this.future);
+
+  final Future<FlutterGpuAnimation> future;
+  int waiters = 1;
+}
+
+/// Ref-counted active cache of [FlutterGpuAnimation] instances keyed by
+/// `(bundle, assetKey, pipelines)` so multiple identical
+/// [FlutterGpuAnimationWidget.asset] widgets share GPU buffers and textures
+/// while disposing them as soon as the last consumer unmounts.
+final class _GpuAnimationPool {
+  static final Map<Object, _SharedGpuEntry> _entries =
+      <Object, _SharedGpuEntry>{};
+  static final Map<Object, _InFlightGpuLoad> _inFlight =
+      <Object, _InFlightGpuLoad>{};
+
+  static Future<FlutterGpuAnimation> acquire(
+    Object key,
+    Future<FlutterGpuAnimation> Function() loadAnimation,
+  ) async {
+    final _SharedGpuEntry? existing = _entries[key];
+    if (existing != null && !existing.animation.isDisposed) {
+      existing.refCount++;
+      return existing.animation;
+    }
+    final _InFlightGpuLoad? pending = _inFlight[key];
+    if (pending != null) {
+      pending.waiters++;
+      return pending.future;
+    }
+    final Future<FlutterGpuAnimation> future = loadAnimation();
+    final _InFlightGpuLoad load = _InFlightGpuLoad(future);
+    _inFlight[key] = load;
+    try {
+      final FlutterGpuAnimation anim = await future;
+      _entries[key] = _SharedGpuEntry(anim, refCount: load.waiters);
+      return anim;
+    } finally {
+      if (identical(_inFlight[key], load)) {
+        _inFlight.remove(key);
+      }
+    }
+  }
+
+  static void release(Object? key, FlutterGpuAnimation? anim) {
+    if (anim == null) return;
+    if (key != null) {
+      final _SharedGpuEntry? entry = _entries[key];
+      if (entry != null && identical(entry.animation, anim)) {
+        entry.refCount--;
+        if (entry.refCount <= 0) {
+          _entries.remove(key);
+          anim.dispose();
+        }
+        return;
+      }
+    }
+    anim.dispose();
+  }
+}
+
 /// Builder invoked when loading or decoding a `.vgpu` animation fails.
 typedef FlutterGpuErrorBuilder = Widget Function(
   BuildContext context,
@@ -187,8 +262,10 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
   /// `vector_animations_compiler` (`args: ['--output-format=flutter_gpu']`) in
   /// `pubspec.yaml`.
   ///
-  /// The widget owns the decoded [FlutterGpuAnimation] and disposes it when
-  /// unmounted or when [assetName] changes.
+  /// Multiple [FlutterGpuAnimationWidget.asset] widgets loading the same
+  /// `(bundle, assetName, package, pipelines)` share one ref-counted
+  /// [FlutterGpuAnimation] and dispose it once the last consumer unmounts or
+  /// switches sources.
   const FlutterGpuAnimationWidget.asset(
     String this.assetName, {
     this.bundle,
@@ -309,6 +386,11 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
   /// Optional callback invoked when `stateMachineBytes` fails to decode.
   final VgpuStateMachineDecodeErrorCallback? onStateMachineDecodeError;
 
+  /// Number of active entries currently retained in the shared
+  /// [FlutterGpuAnimation] asset pool.
+  @visibleForTesting
+  static int get debugPoolEntryCount => _GpuAnimationPool._entries.length;
+
   @override
   State<FlutterGpuAnimationWidget> createState() =>
       _FlutterGpuAnimationWidgetState();
@@ -318,10 +400,13 @@ final class _FlutterGpuAnimationWidgetState
     extends State<FlutterGpuAnimationWidget>
     with SingleTickerProviderStateMixin {
   FlutterGpuAnimation? _ownedAnimation;
+  Object? _ownedPoolKey;
   FlutterGpuAnimation? _activeAnimation;
   FlutterGpuRenderer? _renderer;
   late final ValueNotifier<double> _frameNotifier;
   late final ValueNotifier<int> _repaintNotifier;
+  late final Listenable _mergedRepaint =
+      Listenable.merge(<Listenable>[_frameNotifier, _repaintNotifier]);
   Ticker? _ticker;
   Duration _lastElapsed = Duration.zero;
   int _pingPongDir = 1;
@@ -343,6 +428,19 @@ final class _FlutterGpuAnimationWidgetState
     _initSource();
   }
 
+  void _releaseOwnedAnimation() {
+    final FlutterGpuAnimation? anim = _ownedAnimation;
+    final Object? poolKey = _ownedPoolKey;
+    _ownedAnimation = null;
+    _ownedPoolKey = null;
+    if (anim == null) return;
+    if (poolKey != null) {
+      _GpuAnimationPool.release(poolKey, anim);
+    } else {
+      anim.dispose();
+    }
+  }
+
   void _initSource() {
     _loadGeneration++;
     _error = null;
@@ -355,25 +453,15 @@ final class _FlutterGpuAnimationWidgetState
     if (anim != null) {
       _attachAnimation(anim, owned: false);
     } else if (bytes != null) {
-      _loadSource(() async => bytes);
+      _loadMemory(bytes);
     } else if (assetName != null) {
-      _loadSource(() => _loadAssetBytes(assetName));
+      _loadAsset(assetName);
     }
   }
 
-  Future<Uint8List> _loadAssetBytes(String assetName) async {
-    final String key = widget.package != null
-        ? 'packages/${widget.package}/$assetName'
-        : assetName;
-    final AssetBundle effectiveBundle = widget.bundle ?? rootBundle;
-    final ByteData bd = await effectiveBundle.load(key);
-    return bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
-  }
-
-  Future<void> _loadSource(Future<Uint8List> Function() readBytes) async {
+  Future<void> _loadMemory(Uint8List raw) async {
     final int gen = _loadGeneration;
     try {
-      final Uint8List raw = await readBytes();
       final FlutterGpuAnimation anim = await FlutterGpuAnimation.fromBytes(
         raw,
         pipelines: widget.pipelines,
@@ -392,12 +480,49 @@ final class _FlutterGpuAnimationWidgetState
     }
   }
 
+  Future<void> _loadAsset(String assetName) async {
+    final int gen = _loadGeneration;
+    final String resolvedKey = widget.package != null
+        ? 'packages/${widget.package}/$assetName'
+        : assetName;
+    final AssetBundle effectiveBundle = widget.bundle ?? rootBundle;
+    final FlutterGpuPipelineCache? pipelines = widget.pipelines;
+    final VgpuImageDecodeErrorCallback? onImageDecodeError =
+        widget.onImageDecodeError;
+    final _GpuPoolKey poolKey = (effectiveBundle, resolvedKey, pipelines);
+
+    try {
+      final FlutterGpuAnimation anim = await _GpuAnimationPool.acquire(
+        poolKey,
+        () async {
+          final ByteData bd = await effectiveBundle.load(resolvedKey);
+          final Uint8List raw =
+              bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+          return FlutterGpuAnimation.fromBytes(
+            raw,
+            pipelines: pipelines,
+            onImageDecodeError: onImageDecodeError,
+          );
+        },
+      );
+      if (!mounted || gen != _loadGeneration) {
+        _GpuAnimationPool.release(poolKey, anim);
+        return;
+      }
+      setState(() {
+        _attachAnimation(anim, owned: true, poolKey: poolKey);
+      });
+    } catch (error, stackTrace) {
+      if (!mounted || gen != _loadGeneration) return;
+      _handleLoadError(error, stackTrace);
+    }
+  }
+
   void _handleLoadError(Object error, StackTrace stackTrace) {
     _stopTicker();
     _renderer?.dispose();
     _renderer = null;
-    _ownedAnimation?.dispose();
-    _ownedAnimation = null;
+    _releaseOwnedAnimation();
     _activeAnimation = null;
     if (widget.errorBuilder == null) {
       dev.log(
@@ -413,12 +538,17 @@ final class _FlutterGpuAnimationWidgetState
     });
   }
 
-  void _attachAnimation(FlutterGpuAnimation anim, {required bool owned}) {
+  void _attachAnimation(
+    FlutterGpuAnimation anim, {
+    required bool owned,
+    Object? poolKey,
+  }) {
     _renderer?.dispose();
     if (_ownedAnimation != null && !identical(_ownedAnimation, anim)) {
-      _ownedAnimation!.dispose();
+      _releaseOwnedAnimation();
     }
     _ownedAnimation = owned ? anim : null;
+    _ownedPoolKey = owned ? poolKey : null;
     _activeAnimation = anim;
     _error = null;
     _stackTrace = null;
@@ -476,8 +606,7 @@ final class _FlutterGpuAnimationWidgetState
       _stopTicker();
       _renderer?.dispose();
       _renderer = null;
-      _ownedAnimation?.dispose();
-      _ownedAnimation = null;
+      _releaseOwnedAnimation();
       _activeAnimation = null;
       _initSource();
       return;
@@ -488,6 +617,7 @@ final class _FlutterGpuAnimationWidgetState
       _attachAnimation(
         _activeAnimation!,
         owned: identical(_ownedAnimation, _activeAnimation),
+        poolKey: _ownedPoolKey,
       );
       return;
     }
@@ -496,7 +626,10 @@ final class _FlutterGpuAnimationWidgetState
       _frameNotifier.value = widget.fixedFrame!;
     }
     if (oldWidget.fixedFrame != widget.fixedFrame ||
-        oldWidget.autoplay != widget.autoplay) {
+        oldWidget.autoplay != widget.autoplay ||
+        oldWidget.loop != widget.loop ||
+        oldWidget.loopMode != widget.loopMode ||
+        oldWidget.speed != widget.speed) {
       _syncTicker();
     }
   }
@@ -506,32 +639,51 @@ final class _FlutterGpuAnimationWidgetState
     final FlutterGpuRenderer? renderer = _renderer;
     if (anim == null || renderer == null || renderer.isDisposed) return;
 
+    final StateMachineRunner? sm = renderer.stateMachine;
+    if (sm == null && anim.outPoint - anim.inPoint <= 0.0) {
+      _stopTicker();
+      return;
+    }
+
     final double dt = (elapsed - _lastElapsed).inMicroseconds /
         Duration.microsecondsPerSecond;
     _lastElapsed = elapsed;
     if (dt <= 0.0) return;
 
-    final StateMachineRunner? sm = renderer.stateMachine;
     if (sm != null) {
       renderer.advanceStateMachine(dt * widget.speed);
       _repaintNotifier.value = _repaintNotifier.value + 1;
       return;
     }
 
+    final (double next, bool reachedEnd) = _stepTimelineFrame(anim, dt);
+    // Notify CustomPainter directly without triggering widget tree rebuilds!
+    _frameNotifier.value = next;
+    if (reachedEnd) {
+      _stopTicker();
+    }
+  }
+
+  (double frame, bool reachedEnd) _stepTimelineFrame(
+    FlutterGpuAnimation anim,
+    double dt,
+  ) {
     final double span = anim.outPoint - anim.inPoint;
-    if (span <= 0.0) return;
-    final AnimationLoopMode mode = _effectiveLoopMode;
     final double delta = dt * anim.fps * widget.speed;
     double next = _frameNotifier.value + delta;
-    switch (mode) {
+    switch (_effectiveLoopMode) {
       case AnimationLoopMode.loop:
         if (next >= anim.outPoint) {
           next = anim.inPoint + ((next - anim.inPoint) % span);
         } else if (next < anim.inPoint) {
           next = anim.outPoint - ((anim.inPoint - next) % span);
         }
+        return (next, false);
       case AnimationLoopMode.oneShot:
         next = next.clamp(anim.inPoint, anim.outPoint);
+        final bool done =
+            widget.speed >= 0.0 ? next >= anim.outPoint : next <= anim.inPoint;
+        return (next, done);
       case AnimationLoopMode.pingPong:
         final (double bounced, int nextDir) = _stepPingPong(
           _frameNotifier.value + delta * _pingPongDir,
@@ -539,11 +691,9 @@ final class _FlutterGpuAnimationWidgetState
           anim.outPoint,
           _pingPongDir,
         );
-        next = bounced;
         _pingPongDir = nextDir;
+        return (bounced, false);
     }
-    // Notify CustomPainter directly without triggering widget tree rebuilds!
-    _frameNotifier.value = next;
   }
 
   @override
@@ -552,8 +702,7 @@ final class _FlutterGpuAnimationWidgetState
     _ticker?.dispose();
     _renderer?.dispose();
     _renderer = null;
-    _ownedAnimation?.dispose();
-    _ownedAnimation = null;
+    _releaseOwnedAnimation();
     _activeAnimation = null;
     _frameNotifier.dispose();
     _repaintNotifier.dispose();
@@ -589,9 +738,8 @@ final class _FlutterGpuAnimationWidgetState
       widget.height ?? anim.size.height,
     );
 
-    final Listenable? repaint = widget.fixedFrame == null
-        ? Listenable.merge(<Listenable>[_frameNotifier, _repaintNotifier])
-        : null;
+    final Listenable? repaint =
+        widget.fixedFrame == null ? _mergedRepaint : null;
 
     Widget child = RepaintBoundary(
       child: CustomPaint(

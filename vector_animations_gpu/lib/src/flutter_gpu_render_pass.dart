@@ -101,23 +101,6 @@ bool _closesOffscreenBlock(
           cmds[ci * kVgpuCommandStride + 3],
         ));
 
-bool _hasTopLevelProgBlend(VgpuData d) {
-  final Int32List cmds = d.commands;
-  final int cmdCount = d.commandCount;
-  int scanDepth = 0;
-  for (int ci = 0; ci < cmdCount; ci++) {
-    final int off = ci * kVgpuCommandStride;
-    switch (cmds[off]) {
-      case VgpuCmdOp.beginOffscreen:
-        if (cmds[off + 1] == 0) scanDepth++;
-      case VgpuCmdOp.compositeOffscreen:
-        if (scanDepth == 1 && _isProgCompositeCmd(cmds, off)) return true;
-        if (_closesOffscreenBlock(cmds, ci, cmdCount, scanDepth)) scanDepth--;
-    }
-  }
-  return false;
-}
-
 ({
   List<(int slot, int start, int end)> subPasses,
   List<int> compIndices,

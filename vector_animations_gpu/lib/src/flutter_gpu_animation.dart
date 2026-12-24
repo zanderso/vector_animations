@@ -68,6 +68,7 @@ final class FlutterGpuAnimation {
     required List<gpu.BindingSet> imageBindingSets,
     required this.hasOffscreenCommands,
     required this.topLevelOffscreenCount,
+    required this.hasTopLevelProgBlend,
     required gpu.DeviceBuffer fullscreenCoverVertsBuf,
     required List<String> loadWarnings,
   })  : _trackHeadersBuf = trackHeadersBuf,
@@ -183,6 +184,10 @@ final class FlutterGpuAnimation {
   /// Number of top-level `beginOffscreen(slot=0)` blocks in the command tape.
   final int topLevelOffscreenCount;
 
+  /// Whether any top-level `compositeOffscreen` requires programmable W3C
+  /// blend-mode compositing (precomputed once at load time).
+  final bool hasTopLevelProgBlend;
+
   /// Design canvas size.
   ui.Size get size => ui.Size(data.width, data.height);
 
@@ -244,9 +249,16 @@ final class FlutterGpuAnimation {
     FlutterGpuPipelineCache? pipelines,
     VgpuImageDecodeErrorCallback? onImageDecodeError,
   }) async {
-    final FlutterGpuPipelineCache cache =
-        pipelines ?? await FlutterGpuPipelineCache.load();
-    final VgpuData data = VgpuCodec.decode(bytes);
+    final Future<FlutterGpuPipelineCache>? cacheFuture =
+        pipelines == null ? FlutterGpuPipelineCache.load() : null;
+    final VgpuData data;
+    try {
+      data = VgpuCodec.decode(bytes);
+    } catch (_) {
+      cacheFuture?.ignore();
+      rethrow;
+    }
+    final FlutterGpuPipelineCache cache = pipelines ?? await cacheFuture!;
     return fromVgpuData(
       data,
       pipelines: cache,
@@ -285,8 +297,11 @@ final class FlutterGpuAnimation {
       onImageDecodeError,
     );
 
-    final (bool hasOffscreen, int topLevelOffscreens) =
-        _scanOffscreenCommands(data);
+    final (
+      bool hasOffscreen,
+      int topLevelOffscreens,
+      bool hasTopLevelProgBlend,
+    ) = _scanOffscreenCommands(data);
 
     // Fullscreen cover quad in design space with generous margin for inverted clips & stencil clear
     final double pad = math.max(data.width, data.height) * 4.0 + 1024.0;
@@ -339,6 +354,7 @@ final class FlutterGpuAnimation {
       imageBindingSets: decodedImages.bindingSets,
       hasOffscreenCommands: hasOffscreen,
       topLevelOffscreenCount: topLevelOffscreens,
+      hasTopLevelProgBlend: hasTopLevelProgBlend,
       fullscreenCoverVertsBuf: fsCoverBuf,
       loadWarnings: decodedImages.warnings,
     );
@@ -384,6 +400,99 @@ final class FlutterGpuAnimation {
   return (gradLutTex, fillLutSet, strokeLutSet);
 }
 
+typedef _DecodedEmbeddedImage = ({
+  gpu.Texture texture,
+  gpu.BindingSet bindingSet,
+  String? warning,
+  Object? error,
+  StackTrace? stackTrace,
+});
+
+Future<_DecodedEmbeddedImage> _decodeSingleEmbeddedImage(
+  int imgIdx,
+  VgpuImageAsset asset,
+  gpu.GpuContext ctx,
+  FlutterGpuPipelineCache pipelines,
+  gpu.UniformSlot imgSlot,
+) async {
+  gpu.Texture tex = pipelines.dummyTexture;
+  String? warning;
+  Object? capturedError;
+  StackTrace? capturedStack;
+  try {
+    if (asset.format == CodecImageFormat.rgba8888 &&
+        asset.width > 0 &&
+        asset.height > 0 &&
+        asset.bytes.length >= asset.width * asset.height * 4) {
+      tex = ctx.createTexture(
+        gpu.StorageMode.hostVisible,
+        asset.width,
+        asset.height,
+        format: gpu.PixelFormat.r8g8b8a8UNormInt,
+        enableShaderReadUsage: true,
+      )..overwrite(
+          ByteData.sublistView(
+            asset.bytes,
+            0,
+            asset.width * asset.height * 4,
+          ),
+        );
+    } else if (asset.bytes.isNotEmpty) {
+      final ui.Codec codec = await ui.instantiateImageCodec(asset.bytes);
+      try {
+        final ui.FrameInfo frameInfo = await codec.getNextFrame();
+        final ui.Image uiImg = frameInfo.image;
+        try {
+          final ByteData? rgba =
+              await uiImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+          if (rgba != null) {
+            tex = ctx.createTexture(
+              gpu.StorageMode.hostVisible,
+              uiImg.width,
+              uiImg.height,
+              format: gpu.PixelFormat.r8g8b8a8UNormInt,
+              enableShaderReadUsage: true,
+            )..overwrite(rgba);
+          } else {
+            final StateError err = StateError(
+              'Embedded VGPU image #$imgIdx produced null rawRgba ByteData.',
+            );
+            warning = err.message;
+            capturedError = err;
+            capturedStack = StackTrace.current;
+          }
+        } finally {
+          uiImg.dispose();
+        }
+      } finally {
+        codec.dispose();
+      }
+    }
+  } catch (error, stackTrace) {
+    warning =
+        'Failed to decode embedded VGPU image #$imgIdx (${asset.format.name}): $error';
+    capturedError = error;
+    capturedStack = stackTrace;
+    tex = pipelines.dummyTexture;
+  }
+
+  final gpu.BindingSet bindingSet = ctx.createBindingSet(
+    textures: <gpu.UniformSlot, gpu.TextureBinding>{
+      imgSlot: gpu.TextureBinding(
+        tex,
+        sampler: FlutterGpuPipelineCache.linearClampSampler,
+      ),
+    },
+  );
+  return (
+    texture: tex,
+    bindingSet: bindingSet,
+    warning: warning,
+    error: capturedError,
+    stackTrace: capturedStack,
+  );
+}
+
 Future<
     ({
       List<gpu.Texture> textures,
@@ -394,98 +503,73 @@ Future<
   FlutterGpuPipelineCache pipelines,
   VgpuImageDecodeErrorCallback? onImageDecodeError,
 ) async {
+  if (data.images.isEmpty) {
+    return (
+      textures: <gpu.Texture>[],
+      bindingSets: <gpu.BindingSet>[],
+      warnings: <String>[],
+    );
+  }
   final gpu.GpuContext ctx = pipelines.gpuContext;
-  final List<gpu.Texture> textures = <gpu.Texture>[];
-  final List<gpu.BindingSet> bindingSets = <gpu.BindingSet>[];
-  final List<String> warnings = <String>[];
   final gpu.UniformSlot imgSlot =
       pipelines.imagePipeline.fragmentShader.getUniformSlot('img_tex');
 
-  for (int imgIdx = 0; imgIdx < data.images.length; imgIdx++) {
-    final VgpuImageAsset asset = data.images[imgIdx];
-    gpu.Texture tex = pipelines.dummyTexture;
-    try {
-      if (asset.format == CodecImageFormat.rgba8888 &&
-          asset.width > 0 &&
-          asset.height > 0 &&
-          asset.bytes.length >= asset.width * asset.height * 4) {
-        tex = ctx.createTexture(
-          gpu.StorageMode.hostVisible,
-          asset.width,
-          asset.height,
-          format: gpu.PixelFormat.r8g8b8a8UNormInt,
-          enableShaderReadUsage: true,
-        )..overwrite(
-            ByteData.sublistView(
-              asset.bytes,
-              0,
-              asset.width * asset.height * 4,
-            ),
-          );
-      } else if (asset.bytes.isNotEmpty) {
-        final ui.Codec codec = await ui.instantiateImageCodec(asset.bytes);
-        try {
-          final ui.FrameInfo frameInfo = await codec.getNextFrame();
-          final ui.Image uiImg = frameInfo.image;
-          try {
-            final ByteData? rgba =
-                await uiImg.toByteData(format: ui.ImageByteFormat.rawRgba);
-            if (rgba != null) {
-              tex = ctx.createTexture(
-                gpu.StorageMode.hostVisible,
-                uiImg.width,
-                uiImg.height,
-                format: gpu.PixelFormat.r8g8b8a8UNormInt,
-                enableShaderReadUsage: true,
-              )..overwrite(rgba);
-            } else {
-              final StateError err = StateError(
-                'Embedded VGPU image #$imgIdx produced null rawRgba ByteData.',
-              );
-              warnings.add(err.message);
-              dev.log(err.message, name: 'vector_animations_gpu', error: err);
-              onImageDecodeError?.call(imgIdx, err, StackTrace.current);
-            }
-          } finally {
-            uiImg.dispose();
-          }
-        } finally {
-          codec.dispose();
-        }
-      }
-    } catch (error, stackTrace) {
-      final String msg =
-          'Failed to decode embedded VGPU image #$imgIdx (${asset.format.name}): $error';
-      warnings.add(msg);
-      dev.log(
-        msg,
-        name: 'vector_animations_gpu',
-        error: error,
-        stackTrace: stackTrace,
-      );
-      onImageDecodeError?.call(imgIdx, error, stackTrace);
-      tex = pipelines.dummyTexture;
-    }
-    textures.add(tex);
-    bindingSets.add(
-      ctx.createBindingSet(
-        textures: <gpu.UniformSlot, gpu.TextureBinding>{
-          imgSlot: gpu.TextureBinding(
-            tex,
-            sampler: FlutterGpuPipelineCache.linearClampSampler,
-          ),
-        },
+  final List<_DecodedEmbeddedImage> decoded = await Future.wait(
+    List<Future<_DecodedEmbeddedImage>>.generate(
+      data.images.length,
+      (int imgIdx) => _decodeSingleEmbeddedImage(
+        imgIdx,
+        data.images[imgIdx],
+        ctx,
+        pipelines,
+        imgSlot,
       ),
-    );
+    ),
+  );
+
+  final List<gpu.Texture> textures = <gpu.Texture>[];
+  final List<gpu.BindingSet> bindingSets = <gpu.BindingSet>[];
+  final List<String> warnings = <String>[];
+  for (int imgIdx = 0; imgIdx < decoded.length; imgIdx++) {
+    final _DecodedEmbeddedImage item = decoded[imgIdx];
+    textures.add(item.texture);
+    bindingSets.add(item.bindingSet);
+    final String? warning = item.warning;
+    if (warning != null) {
+      warnings.add(warning);
+      dev.log(
+        warning,
+        name: 'vector_animations_gpu',
+        error: item.error,
+        stackTrace: item.stackTrace,
+      );
+      onImageDecodeError?.call(
+        imgIdx,
+        item.error!,
+        item.stackTrace ?? StackTrace.empty,
+      );
+    }
   }
   return (textures: textures, bindingSets: bindingSets, warnings: warnings);
 }
 
-(bool hasOffscreen, int topLevelOffscreens) _scanOffscreenCommands(
-  VgpuData data,
+(int offDepth, int topLevelOffscreens) _enterOffscreenScan(
+  int slot,
+  int offDepth,
+  int topLevelOffscreens,
 ) {
+  if (slot != 0) return (offDepth, topLevelOffscreens);
+  return (
+    offDepth + 1,
+    offDepth == 0 ? topLevelOffscreens + 1 : topLevelOffscreens,
+  );
+}
+
+(bool hasOffscreen, int topLevelOffscreens, bool hasTopLevelProgBlend)
+    _scanOffscreenCommands(VgpuData data) {
   bool hasOffscreen = false;
   int topLevelOffscreens = 0;
+  bool hasTopLevelProgBlend = false;
   int offDepth = 0;
   final Int32List cmds = data.commands;
   for (int i = 0; i < data.commandCount; i++) {
@@ -493,18 +577,22 @@ Future<
     final int op = cmds[off];
     if (op == VgpuCmdOp.beginOffscreen) {
       hasOffscreen = true;
-      if (cmds[off + 1] != 0) continue;
-      if (offDepth == 0) topLevelOffscreens++;
-      offDepth++;
-      continue;
-    }
-    if (op != VgpuCmdOp.compositeOffscreen) continue;
-    hasOffscreen = true;
-    if (_closesOffscreenBlock(cmds, i, data.commandCount, offDepth)) {
-      offDepth--;
+      (offDepth, topLevelOffscreens) = _enterOffscreenScan(
+        cmds[off + 1],
+        offDepth,
+        topLevelOffscreens,
+      );
+    } else if (op == VgpuCmdOp.compositeOffscreen) {
+      hasOffscreen = true;
+      if (offDepth == 1 && _isProgCompositeCmd(cmds, off)) {
+        hasTopLevelProgBlend = true;
+      }
+      if (_closesOffscreenBlock(cmds, i, data.commandCount, offDepth)) {
+        offDepth--;
+      }
     }
   }
-  return (hasOffscreen, topLevelOffscreens);
+  return (hasOffscreen, topLevelOffscreens, hasTopLevelProgBlend);
 }
 
 /// Stateful per-instance Flutter GPU renderer driving compute evaluation +
@@ -731,6 +819,11 @@ final class FlutterGpuRenderer {
   gpu.Texture? _offscreenDs;
   int _surfaceW = 0;
   int _surfaceH = 0;
+  double _lastRenderedFrame = double.nan;
+  int _lastRenderedWidth = 0;
+  int _lastRenderedHeight = 0;
+  int _lastRenderedRevision = -1;
+  int _stateRevision = 0;
 
   // Per-pass binding dedup & offscreen pool cursor (reset each pass/frame).
   int _boundPipelineTag = 0;
@@ -762,6 +855,10 @@ final class FlutterGpuRenderer {
     _surface = null;
     _surfaceW = 0;
     _surfaceH = 0;
+    _lastRenderedFrame = double.nan;
+    _lastRenderedWidth = 0;
+    _lastRenderedHeight = 0;
+    _lastRenderedRevision = -1;
     _msaaColorTex = null;
     _depthStencilTex = null;
     _offscreenPool.clear();
@@ -865,6 +962,7 @@ final class FlutterGpuRenderer {
     if (sm == null) return const <(int, double, double)>[];
     _activeClips = sm.advance(dtSeconds);
     _viewModelRuntime?.consumeTriggers();
+    _stateRevision++;
     return _activeClips;
   }
 
@@ -872,6 +970,7 @@ final class FlutterGpuRenderer {
   /// for GPU multi-clip evaluation (`H-GPU-6`). Pass empty to revert to single-clip.
   void setActiveClips(List<(int clipIdx, double frame, double weight)> clips) {
     _activeClips = clips;
+    _stateRevision++;
   }
 
   final Float32List _blitUniformScratch = Float32List(12);
@@ -908,6 +1007,7 @@ final class FlutterGpuRenderer {
         },
       );
     }
+    _stateRevision++;
   }
 
   /// Dynamically hides or shows embedded image sprites by [imageIndex].
@@ -917,12 +1017,14 @@ final class FlutterGpuRenderer {
     } else {
       _hiddenImageIndices.remove(imageIndex);
     }
+    _stateRevision++;
   }
 
   /// Clears all runtime image and visibility overrides.
   void clearOverrides() {
     _imageOverrideSets.clear();
     _hiddenImageIndices.clear();
+    _stateRevision++;
   }
 
   final ByteData _bitsScratch = ByteData(4);
@@ -1240,6 +1342,7 @@ final class FlutterGpuRenderer {
     }
     _surfaceW = width;
     _surfaceH = height;
+    _stateRevision++;
 
     final bool msaa = sampleCount == 4;
 
@@ -1350,6 +1453,17 @@ final class FlutterGpuRenderer {
     return tex;
   }
 
+  ui.Image? _tryCachedFrame(double frame, int w, int h) {
+    if (_surface == null ||
+        _lastRenderedWidth != w ||
+        _lastRenderedHeight != h ||
+        _lastRenderedFrame != frame ||
+        _lastRenderedRevision != _stateRevision) {
+      return null;
+    }
+    return _surface!.currentImage;
+  }
+
   /// Records GPU compute + render passes for [frame] into a `(width × height)`
   /// surface, submits the [gpu.CommandBuffer], and returns the presented
   /// [ui.Image] (ready for `canvas.drawImage`).
@@ -1365,9 +1479,13 @@ final class FlutterGpuRenderer {
       onComplete?.call(false);
       return null;
     }
-    dev.Timeline.startSync('VGPU.renderFrame');
     final int w = math.max(1, width);
     final int h = math.max(1, height);
+    final ui.Image? cached =
+        onComplete == null ? _tryCachedFrame(frame, w, h) : null;
+    if (cached != null) return cached;
+
+    dev.Timeline.startSync('VGPU.renderFrame');
     _ensureSurface(w, h);
     _hostBuffer!.reset();
 
@@ -1407,7 +1525,7 @@ final class FlutterGpuRenderer {
     if (!animation.hasOffscreenCommands) {
       _renderSingleMainPass(rc, surfaceFrame);
     } else if (animation.topLevelOffscreenCount > _kMaxSinglePassOffscreens ||
-        _hasTopLevelProgBlend(d)) {
+        animation.hasTopLevelProgBlend) {
       _renderChunkedOffscreens(rc, surfaceFrame);
     } else {
       _offscreenPoolCursor = 0;
@@ -1420,6 +1538,10 @@ final class FlutterGpuRenderer {
     cb.submit(completionCallback: onComplete);
     dev.Timeline.finishSync();
     dev.Timeline.finishSync();
+    _lastRenderedFrame = frame;
+    _lastRenderedWidth = w;
+    _lastRenderedHeight = h;
+    _lastRenderedRevision = _stateRevision;
     return _surface!.currentImage;
   }
 
@@ -1441,6 +1563,7 @@ final class FlutterGpuRenderer {
       height,
       onComplete: (bool ok) {
         if (!completer.isCompleted) {
+          if (!ok) img?.dispose();
           completer.complete(ok ? img : null);
         }
       },
