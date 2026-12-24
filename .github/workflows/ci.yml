@@ -16,8 +16,8 @@ jobs:
           channel: beta
           cache: true
 
-      - name: Install WebP Tools
-        run: sudo apt-get update && sudo apt-get install -y webp
+      - name: Install Media Optimization Tools
+        run: sudo apt-get update && sudo apt-get install -y webp ffmpeg libharfbuzz-bin
 
       - name: Resolve Workspace Dependencies
         run: flutter pub get
@@ -200,14 +200,17 @@ jobs:
           channel: beta
           cache: true
 
-      - name: Install Linux Vulkan, Graphics & Font Dependencies
+      - name: Install Linux Vulkan, Graphics, Media & Font Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libvulkan1 \
             mesa-vulkan-drivers \
             libglu1-mesa \
-            fonts-dejavu-core
+            fonts-dejavu-core \
+            webp \
+            ffmpeg \
+            libharfbuzz-bin
 
       - name: Resolve Workspace Dependencies & Setup Rive Native
         run: |

@@ -19,5 +19,6 @@ export 'src/frontends/svg_frontend.dart';
 export 'src/frontends/svga_frontend.dart';
 export 'src/ir/ir.dart';
 export 'src/ir/path_math.dart';
+export 'src/optimizer/media_optimizer.dart';
 export 'src/optimizer/optimization_config.dart';
 export 'src/optimizer/optimizer.dart';

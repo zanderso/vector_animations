@@ -184,6 +184,9 @@ void main() {
       expect(out, contains('--concurrent-instances'));
       expect(out, contains('--[no-]using-flutter-gpu'));
       expect(out, contains('--[no-]prune-unused-artboards'));
+      expect(out, contains('--audio-format'));
+      expect(out, contains('--audio-bitrate'));
+      expect(out, contains('--[no-]subset-fonts'));
     });
 
     test('missing -i exits 64 with diagnostic on stderr', () {
@@ -206,6 +209,8 @@ void main() {
         <String>['-i', tinySvgFile.path, '--image-quality=abc'],
         <String>['-i', tinySvgFile.path, '--image-quality=-1'],
         <String>['-i', tinySvgFile.path, '--image-quality=101'],
+        <String>['-i', tinySvgFile.path, '--audio-bitrate=16'],
+        <String>['-i', tinySvgFile.path, '--audio-format=invalid'],
         <String>['-i', tinySvgFile.path, '--output-format=invalid'],
         <String>['-i', tinySvgFile.path, '--priority=invalid'],
         <String>['-i', tinySvgFile.path, '--platform=invalid'],
@@ -376,6 +381,22 @@ void main() {
       // With --optimize=none, both circles must remain separate shapes!
       expect(noneShapeCount, equals(2));
       expect(noneRes.stdout as String, contains('goal=none'));
+
+      // Media optimization flags (--image-format, --audio-format, --audio-bitrate,
+      // --no-subset-fonts) are accepted and wired through cleanly.
+      final String mediaOut = '${tmpDir.path}/two_media.vanim';
+      final ProcessResult mediaRes = runCli(<String>[
+        '-i',
+        twoCircleSvgFile.path,
+        '-o',
+        mediaOut,
+        '--image-format=png',
+        '--audio-format=mp3',
+        '--audio-bitrate=96',
+        '--no-subset-fonts',
+      ]);
+      expect(mediaRes.exitCode, equals(0), reason: '${mediaRes.stderr}');
+      expect(File(mediaOut).existsSync(), isTrue);
     });
 
     test('--list-animations, --animation-id, --theme-id, and --input-format',

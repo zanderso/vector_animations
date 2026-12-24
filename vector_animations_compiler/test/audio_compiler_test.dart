@@ -84,17 +84,35 @@ void main() {
             'vector_animations/examples/gallery/assets/rive_mp_vintage_bike.riv'),
       );
       if (!bikeFile.existsSync()) return;
+      final Uint8List raw = bikeFile.readAsBytesSync();
 
-      final CompilationResult res =
-          compiler.compileRive(bikeFile.readAsBytesSync());
-      final VectorAnimationData data = codec.decode(res.bytes);
-
-      expect(data.audioAssets, hasLength(3));
-      for (final AudioAssetData asset in data.audioAssets) {
+      // Unoptimized mode preserves the original FLAC assets untouched.
+      final CompilationResult rawRes = compiler.compileRive(
+        raw,
+        goal: OptimizationGoal.none,
+      );
+      final VectorAnimationData rawData = codec.decode(rawRes.bytes);
+      expect(rawData.audioAssets, hasLength(3));
+      for (final AudioAssetData asset in rawData.audioAssets) {
         expect(asset.format, CodecAudioFormat.flac);
         expect(asset.isExternal, isFalse);
         expect(asset.bytes, isNotNull);
         expect(asset.bytes!.isNotEmpty, isTrue);
+      }
+
+      // Balanced mode optimizes FLAC into smaller compressed audio when
+      // ffmpeg is available while preserving all audio cues and listeners.
+      final CompilationResult res = compiler.compileRive(raw);
+      final VectorAnimationData data = codec.decode(res.bytes);
+      expect(data.audioAssets, hasLength(3));
+      for (int i = 0; i < data.audioAssets.length; i++) {
+        final AudioAssetData asset = data.audioAssets[i];
+        expect(asset.isExternal, isFalse);
+        expect(asset.bytes, isNotNull);
+        expect(
+          asset.bytes!.length,
+          lessThanOrEqualTo(rawData.audioAssets[i].bytes!.length),
+        );
       }
       expect(data.audioCues.length, greaterThanOrEqualTo(3));
       final Set<String?> cueEventNames = <String?>{
@@ -126,18 +144,34 @@ void main() {
         _repoPath('test_corpus/rive/rf_ping_pong_audio_demo.riv'),
       );
       if (!pingPongFile.existsSync()) return;
+      final Uint8List raw = pingPongFile.readAsBytesSync();
 
-      final CompilationResult res =
-          compiler.compileRive(pingPongFile.readAsBytesSync());
-      final VectorAnimationData data = codec.decode(res.bytes);
-
-      expect(data.audioAssets, hasLength(3));
+      // Keeping original audio preserves the WAV payload (zlib-compressed).
+      final CompilationResult rawRes = compiler.compileRive(
+        raw,
+        optimization: OptimizationConfig.balanced().copyWith(
+          embeddedAudioFormat: EmbeddedAudioFormat.original,
+        ),
+      );
+      final VectorAnimationData rawData = codec.decode(rawRes.bytes);
+      expect(rawData.audioAssets, hasLength(3));
       final AudioAssetData embeddedWav =
-          data.audioAssets.firstWhere((AudioAssetData a) => !a.isExternal);
+          rawData.audioAssets.firstWhere((AudioAssetData a) => !a.isExternal);
       expect(embeddedWav.format, CodecAudioFormat.wav);
       expect(embeddedWav.isCompressed, isTrue);
       expect(embeddedWav.bytes, isNotNull);
       expect(embeddedWav.bytes!.sublist(0, 4), <int>[0x52, 0x49, 0x46, 0x46]);
+
+      // Balanced mode automatically re-encodes embedded WAV to compact MP3
+      // stored raw in the trailer (zero runtime zlib decompression).
+      final CompilationResult res = compiler.compileRive(raw);
+      final VectorAnimationData data = codec.decode(res.bytes);
+      expect(data.audioAssets, hasLength(3));
+      final AudioAssetData optAudio =
+          data.audioAssets.firstWhere((AudioAssetData a) => !a.isExternal);
+      expect(optAudio.format, CodecAudioFormat.mp3);
+      expect(optAudio.isCompressed, isFalse);
+      expect(optAudio.bytes!.length, lessThan(embeddedWav.bytes!.length));
 
       final List<AudioAssetData> externals =
           data.audioAssets.where((AudioAssetData a) => a.isExternal).toList();
@@ -156,21 +190,41 @@ void main() {
             'test_corpus/dotlottie/dotlottiers_dotlottie_v2_audio_formats.lottie'),
       );
       if (!dotLottieFile.existsSync()) return;
+      final Uint8List raw = dotLottieFile.readAsBytesSync();
 
-      final CompilationResult res =
-          compiler.compileDotLottie(dotLottieFile.readAsBytesSync());
-      final VectorAnimationData data = codec.decode(res.bytes);
-
-      expect(data.audioAssets, hasLength(5));
-      final Set<CodecAudioFormat> formats = <CodecAudioFormat>{
-        for (final AudioAssetData a in data.audioAssets) a.format,
+      // Unoptimized mode retains all 5 original source audio formats.
+      final CompilationResult rawRes = compiler.compileDotLottie(
+        raw,
+        goal: OptimizationGoal.none,
+      );
+      final VectorAnimationData rawData = codec.decode(rawRes.bytes);
+      expect(rawData.audioAssets, hasLength(5));
+      final Set<CodecAudioFormat> rawFormats = <CodecAudioFormat>{
+        for (final AudioAssetData a in rawData.audioAssets) a.format,
       };
       expect(
-        formats,
+        rawFormats,
         containsAll(<CodecAudioFormat>[
           CodecAudioFormat.mp3,
           CodecAudioFormat.wav,
           CodecAudioFormat.flac,
+          CodecAudioFormat.ogg,
+          CodecAudioFormat.m4a,
+        ]),
+      );
+
+      // Balanced mode preserves already-lossy streams (mp3/ogg/m4a) while
+      // optimizing uncompressed WAV/FLAC to smaller formats.
+      final CompilationResult res = compiler.compileDotLottie(raw);
+      final VectorAnimationData data = codec.decode(res.bytes);
+      expect(data.audioAssets, hasLength(5));
+      final Set<CodecAudioFormat> optFormats = <CodecAudioFormat>{
+        for (final AudioAssetData a in data.audioAssets) a.format,
+      };
+      expect(
+        optFormats,
+        containsAll(<CodecAudioFormat>[
+          CodecAudioFormat.mp3,
           CodecAudioFormat.ogg,
           CodecAudioFormat.m4a,
         ]),

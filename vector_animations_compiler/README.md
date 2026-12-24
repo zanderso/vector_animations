@@ -10,11 +10,12 @@ Add `vector_animations_compiler` to `dev_dependencies` whenever a Flutter app pl
 
 Using `vector_animations_compiler` offers these measured benefits across our 134-file gallery corpus and Android arm64 benchmarks:
 
-- **Smaller compiled assets**: In `--optimize=size` mode across the gallery corpus, `.vanim` files shrink Lottie JSON by 94% (2.61 MB to 163 KB). Animated SVG shrinks by 82% (323 KB to 57 KB), and Rive `.riv` shrinks by 37% (31.3 MB to 19.8 MB). In the 6-asset Lottie benchmark APK, compiled assets are also 42% smaller than zip-deflated JSON (77 KB vs. 133 KB).
+- **Smaller compiled assets**: In `--optimize=size` mode across the gallery corpus, `.vanim` files shrink Lottie JSON by 94% (2.61 MB to 148 KB). dotLottie shrinks by 92% (699 KB to 55 KB), and Animated SVG shrinks by 82% (323 KB to 57 KB). Rive `.riv` shrinks by 65% (31.3 MB to 10.9 MB), and SVGA shrinks by 15% (852 KB to 724 KB). In the 6-asset Lottie benchmark APK, compiled assets are also 42% smaller than zip-deflated JSON (77 KB vs. 133 KB).
 - **Faster cold asset loading (2.6× to 18× faster)**: Lowering XML, JSON, CSS, Protobuf, ZIP, and SVG path strings during `flutter build` removes runtime parsing. In our Android arm64 benchmarks (6 assets per app), SVG load drops from 310 ms to 17 ms (18× faster). Lottie drops from 560 ms to 29–91 ms, and dotLottie drops from 535 ms to 112 ms (4.8× faster). Rive drops from 145–153 ms to 25–29 ms (~5× faster), and SVGA drops from 260 ms to 98 ms (2.6× faster).
 - **No compiler code in release builds**: Keep the compiler and all format parsers in `dev_dependencies`. Release binaries contain only compiled assets and avoid 3.96–7.68 MB per ABI of native canonical engine libraries.
 - **Configurable optimization passes**: Choose `size`, `balanced`, `speed`, or `none` profiles to trade compression ratio against cold-start and frame-render speed.
 - **One pipeline for three backends**: Target `.vanim`, `.vgpu`, or `.frag` from the same source files, or let `BackendSelector` (`--output-format=auto`) choose a backend per asset.
+- **Embedded media optimization**: Re-encode embedded PNG, JPEG, and raw RGBA sprites into the smallest safe format (PNG, opaque JPEG, or WebP via `cwebp`/`magick`). Compress WAV and FLAC audio to MP3 (`package:wav` + `package:glint_audio_pure` with `ffmpeg` fallback) and subset static TTF/OTF fonts via `hb-subset` or `pyftsubset`.
 - **Audio asset preservation**: Package embedded audio assets and timed or event cues from Rive, Lottie, and SVGA into `.vanim` binaries for `VectorAnimationAudioDelegate`.
 
 ## Screenshots
@@ -85,8 +86,10 @@ dart run vector_animations_compiler -i <input> [-o <output>] \
   [--optimize=size|balanced|speed|none] \
   [--output-format=vanim|flutter_gpu|vgpu|glsl|auto] \
   [--input-format=auto|svg|svga|lottie|dotlottie|tgs|rive] \
-  [--artboard=<name>] [--[no-]prune-unused-artboards] \
-  [--image-format=original|webp] [--image-quality=85] \
+  [--artboard=<name>] [--[no-]prune-unused-artboards] [--strip-audio] \
+  [--image-format=auto|original|webp|png|jpeg] [--image-quality=85] \
+  [--audio-format=auto|original|mp3|ogg] [--audio-bitrate=128] \
+  [--[no-]subset-fonts] \
   [--animation-id=<id>] [--theme-id=<id>] [--list-animations] \
   [--dump-ir] [--stats]
 ```
@@ -94,7 +97,7 @@ dart run vector_animations_compiler -i <input> [-o <output>] \
 ## Architecture
 
 1. **Frontends**: `SvgFrontend`, `LottieFrontend`, `SvgaFrontend`, and `RiveFrontend` lower source assets into a shared Intermediate Representation (`IrDocument`).
-2. **Optimizer**: Runs a configurable pass pipeline (`OptimizationGoal.{size, balanced, speed, none}`). Passes fold constants, reduce keyframes, simplify paths, coalesce static siblings, simplify opacity, deduplicate resources, eliminate dead code, and tag static subtrees.
+2. **Optimizer and media optimizer**: Runs `IrOptimizer` (`OptimizationGoal.{size, balanced, speed, none}`) and `MediaOptimizer`. IR passes fold constants, reduce keyframes, simplify paths, coalesce static siblings, simplify opacity, deduplicate resources, eliminate dead code, and tag static subtrees. `MediaOptimizer` optimizes embedded images, audio, and fonts.
 3. **Backends and selector**: `CodecEmitter` (`.vanim`), `FlutterGpuBackend` (`.vgpu`), and `GlslShaderBackend` (`.frag`) emit target files, while `BackendSelector` chooses targets automatically.
 
 ## Related packages & Limitations

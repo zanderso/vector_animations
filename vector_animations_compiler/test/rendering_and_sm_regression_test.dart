@@ -605,6 +605,7 @@ void main() {
               .compileBytes(
                 embFile.readAsBytesSync(),
                 format: InputAnimationFormat.rive,
+                goal: OptimizationGoal.none,
               )
               .bytes,
         );
@@ -826,10 +827,14 @@ void main() {
       final CompilationResult orig = compiler.compileBytes(
         raw,
         format: InputAnimationFormat.rive,
+        optimization: OptimizationConfig.balanced().copyWith(
+          embeddedImageFormat: EmbeddedImageFormat.original,
+        ),
       );
       final VectorAnimationData dOrig = codec.decode(orig.bytes);
       expect(dOrig.flags & CodecFlags.rawImageTrailer, isNonZero);
       expect(dOrig.images, hasLength(1));
+      expect(dOrig.images.single.format, CodecImageFormat.png);
 
       final CompilationResult webp = compiler.compileBytes(
         raw,

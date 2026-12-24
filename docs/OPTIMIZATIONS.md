@@ -36,7 +36,9 @@ Rendering raw animated vector assets at 60–120 FPS in Flutter incurs four prim
 | 12d. Float-List Delta Encoding (`deltaFloatLists`) | **Enabled** | **Disabled** | Enabled |
 | 12e. Fast Cubic Easing Hints (`fastEasingHints`) | Disabled | **Enabled** | Enabled |
 | 12f. Unused Artboard Pruning (`pruneUnusedArtboards`) | **Enabled** | Disabled | Disabled |
-| 12g. WebP Image Re-Encoding (`embeddedImageFormat`) | Opt-in (`--image-format=webp`) | Opt-in (`--image-format=webp`) | Opt-in (`--image-format=webp`) |
+| 12g. Image Optimization (`embeddedImageFormat`) | **Auto** (`q = 80`) | **Auto** (`q = 85`) | **Auto** (`q = 85`) |
+| 12h. Audio Optimization (`embeddedAudioFormat`) | **Auto** (`96 kbps`) | **Auto** (`128 kbps`) | **Auto** (`128 kbps`) |
+| 12i. Font Subsetting (`enableFontSubsetting`) | **Enabled** | **Enabled** | **Enabled** |
 
 ---
 
@@ -88,11 +90,13 @@ This pass runs a bottom-up dataflow analysis across each composition's scene gra
 ### Pass 11: Track Timeline Sorting (`TrackTimelineSortingPass`)
 This pass sorts tracks by `(targetKind, compositionIndex, targetId, property)` for sequential memory access and $O(1)$ cursor-cached playback evaluation.
 
-### Pass 12: Encoding, Compression & Asset Configuration (`EncodingConfigurationPass`)
-This pass sets VANIM header flags and post-IR asset transforms from the optimization configuration:
-- **Size mode**: Sets `compressed | fp16Paths | fp16Keyframes | deltaPaths | deltaFloatLists` and `pruneUnusedArtboards: true`. `VectorAnimationsCodec.encode` falls back to `float32` if any path or keyframe coordinate exceeds safe IEEE 754 half-precision range (`>= 65504`).
-- **Speed mode**: Sets `staticSubtreeHints | fastEasingHints` with uncompressed `float32` for instant zero-inflate decode. `fastEasingHints` instructs `AnimationEvaluator` to maintain a bounded 256-entry 65-sample cubic-Bézier LUT cache for $O(1)$ easing lookups.
-- **Balanced mode**: Sets `compressed | deltaPaths | deltaFloatLists | staticSubtreeHints | fastEasingHints`.
-- **WebP re-encoding (`--image-format=webp`)**: Opt-in lossless or lossy re-encoding of embedded PNG/JPEG rasters via `cwebp` (or ImageMagick `magick`) for VANIM and Flutter GPU outputs. The compiler replaces payloads only when the WebP output is strictly smaller, and emits a compiler warning when neither external binary exists on `PATH`.
+### Pass 12: Encoding, Compression & Media Optimization (`EncodingConfigurationPass` & `MediaOptimizer`)
+This pass sets VANIM header flags and runs post-IR media optimization from the optimization configuration (all disabled in `OptimizationGoal.none`):
+- **Size mode**: Sets `compressed | fp16Paths | fp16Keyframes | deltaPaths | deltaFloatLists` and `pruneUnusedArtboards: true`. `VectorAnimationsCodec.encode` falls back to `float32` if any path or keyframe coordinate exceeds safe IEEE 754 half-precision range (`>= 65504`). Enables automatic image (`q = 80`), audio (`96 kbps`), and font optimization.
+- **Speed mode**: Sets `staticSubtreeHints | fastEasingHints` with uncompressed `float32` for instant zero-inflate decode. `fastEasingHints` instructs `AnimationEvaluator` to maintain a bounded 256-entry 65-sample cubic-Bézier LUT cache for $O(1)$ easing lookups. Enables automatic image (`q = 85`), audio (`128 kbps`), and font optimization for faster asset loading.
+- **Balanced mode**: Sets `compressed | deltaPaths | deltaFloatLists | staticSubtreeHints | fastEasingHints` with automatic image (`q = 85`), audio (`128 kbps`), and font optimization.
+- **Image optimization (`--image-format=auto|original|webp|png|jpeg`, `--image-quality`)**: Decodes PNG, JPEG, and raw `rgba8888` sprites with `package:image` to inspect real pixel transparency. Strips unused alpha channels on opaque RGBA images, evaluates JPEG only on opaque images, and tries WebP via `cwebp` or `magick` when installed. Replaces an image payload only when a candidate is strictly smaller.
+- **Audio optimization (`--audio-format=auto|original|mp3|ogg`, `--audio-bitrate`)**: Re-encodes uncompressed `wav` clips to MP3 in pure Dart using `package:wav` and `package:glint_audio_pure`. Falls back to `ffmpeg` for `flac`, non-MPEG-1 WAV sample rates, and Ogg Vorbis. Keeps already-lossy streams (`mp3`, `ogg`, `m4a`) untouched in `auto` mode and replaces payloads only when strictly smaller. Converting `wav` to `mp3` also stores audio raw in `CodecFlags.rawAudioTrailer` with zero runtime zlib decompression.
+- **Font subsetting (`--[no-]subset-fonts`)**: Collects statically referenced Unicode code points from `IrTextConfig`, `IrTextRun`, `AnimatedProperty.textValue` keyframes, and ellipsis (`U+2026`) when `overflow == 3`. Subsets TTF and OTF assets with `hb-subset` (falling back to `pyftsubset`) and skips any font family targeted by a dynamic ViewModel `DataBindTargetKind.textRun` binding. Keeps original fonts when no subsetter binary exists on `PATH` or when output is not smaller.
 
 > Note: On very small vector files (<1 KB compressed), `balanced` mode can occasionally beat `size` mode by a few bytes. This happens because `fp16` bit-patterns carry slightly higher zlib entropy than exact `float32` constants.
