@@ -53,16 +53,19 @@ final class AssetAnimationLoader extends AnimationBytesLoader {
   String get _resolvedKey =>
       packageName != null ? 'packages/$packageName/$assetName' : assetName;
 
+  AssetBundle _resolveBundle(BuildContext? context) =>
+      assetBundle ??
+      (context != null ? DefaultAssetBundle.of(context) : rootBundle);
+
   @override
   Future<Uint8List> loadBytes(BuildContext? context) async {
-    final AssetBundle bundle = assetBundle ??
-        (context != null ? DefaultAssetBundle.of(context) : rootBundle);
-    final ByteData data = await bundle.load(_resolvedKey);
+    final ByteData data = await _resolveBundle(context).load(_resolvedKey);
     return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 
   @override
-  Object cacheKey(BuildContext? context) => _resolvedKey;
+  Object cacheKey(BuildContext? context) =>
+      (_resolveBundle(context), _resolvedKey);
 
   @override
   bool operator ==(Object other) =>
@@ -91,12 +94,14 @@ final class MemoryAnimationLoader extends AnimationBytesLoader {
   Future<Uint8List> loadBytes(BuildContext? context) async => bytes;
 
   @override
-  Object cacheKey(BuildContext? context) => key ?? identityHashCode(bytes);
+  Object cacheKey(BuildContext? context) => key ?? this;
 
   @override
   bool operator ==(Object other) =>
       other is MemoryAnimationLoader &&
-      (key != null ? key == other.key : identical(bytes, other.bytes));
+      (key != null || other.key != null
+          ? key == other.key
+          : identical(bytes, other.bytes));
 
   @override
   int get hashCode => key?.hashCode ?? identityHashCode(bytes);

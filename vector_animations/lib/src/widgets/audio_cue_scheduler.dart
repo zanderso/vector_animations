@@ -8,6 +8,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 import '../runtime/audio_delegate.dart';
@@ -113,20 +114,35 @@ final class AudioCueScheduler {
     final VectorAnimationAudioDelegate? d = _delegate;
     if (d == null) return;
     final int gen = ++_loadGeneration;
-    final FutureOr<void> result = d.loadAssets(
-      compiled.audioAssets,
-      compiled.data,
-    );
+    final FutureOr<void> result;
+    try {
+      result = d.loadAssets(
+        compiled.audioAssets,
+        compiled.data,
+      );
+    } catch (error, stackTrace) {
+      _onLoadError(error, stackTrace);
+      return;
+    }
     if (result is Future<void>) {
       unawaited(
         result.then<void>(
           (_) => _onAssetsLoaded(gen, readState),
-          onError: (Object _) {},
+          onError: _onLoadError,
         ),
       );
     } else {
       _onAssetsLoaded(gen, readState);
     }
+  }
+
+  void _onLoadError(Object error, StackTrace stackTrace) {
+    assert(() {
+      debugPrint(
+        'AudioCueScheduler failed to load audio assets: $error\n$stackTrace',
+      );
+      return true;
+    }());
   }
 
   void _onAssetsLoaded(int gen, AudioPlaybackState Function() readState) {

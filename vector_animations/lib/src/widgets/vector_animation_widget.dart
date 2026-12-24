@@ -28,6 +28,11 @@ final class _SharedCompiledEntry {
   int refCount = 0;
 }
 
+final class _InFlightEntry {
+  late final Future<CompiledAnimation> future;
+  int waiters = 1;
+}
+
 /// Ref-counted active cache of [CompiledAnimation] instances keyed by
 /// [AnimationBytesLoader.cacheKey] so multiple identical [VectorAnimation]
 /// widgets share decoded `ui.Path`/`ui.Image`/`ui.Shader` assets while
@@ -35,47 +40,40 @@ final class _SharedCompiledEntry {
 final class _CompiledAnimationPool {
   static final Map<Object, _SharedCompiledEntry> _entries =
       <Object, _SharedCompiledEntry>{};
-  static final Map<Object, Future<CompiledAnimation>> _inFlight =
-      <Object, Future<CompiledAnimation>>{};
+  static final Map<Object, _InFlightEntry> _inFlight =
+      <Object, _InFlightEntry>{};
 
   static Future<CompiledAnimation> acquire(
     Object key,
     Future<Uint8List> Function() loadBytes,
-  ) async {
+  ) {
     final _SharedCompiledEntry? existing = _entries[key];
     if (existing != null && !existing.animation.isDisposed) {
       existing.refCount++;
-      return existing.animation;
+      return Future<CompiledAnimation>.value(existing.animation);
     }
-    Future<CompiledAnimation>? pending = _inFlight[key];
-    if (pending == null) {
-      pending = () async {
-        final Uint8List bytes = await loadBytes();
-        return CompiledAnimation.fromBytes(bytes);
-      }();
-      _inFlight[key] = pending;
+    final _InFlightEntry? pending = _inFlight[key];
+    if (pending != null) {
+      pending.waiters++;
+      return pending.future;
+    }
+    final _InFlightEntry inFlight = _InFlightEntry();
+    _inFlight[key] = inFlight;
+    inFlight.future = () async {
       try {
-        final CompiledAnimation compiled = await pending;
-        final _SharedCompiledEntry entry = _SharedCompiledEntry(compiled)
-          ..refCount = 1;
-        _entries[key] = entry;
+        final Uint8List bytes = await loadBytes();
+        final CompiledAnimation compiled =
+            await CompiledAnimation.fromBytes(bytes);
+        _entries[key] = _SharedCompiledEntry(compiled)
+          ..refCount = inFlight.waiters;
         return compiled;
       } finally {
-        if (identical(_inFlight[key], pending)) {
+        if (identical(_inFlight[key], inFlight)) {
           _inFlight.remove(key);
         }
       }
-    }
-    final CompiledAnimation compiled = await pending;
-    final _SharedCompiledEntry? nowExisting = _entries[key];
-    if (nowExisting != null && identical(nowExisting.animation, compiled)) {
-      nowExisting.refCount++;
-      return compiled;
-    }
-    final _SharedCompiledEntry entry = _SharedCompiledEntry(compiled)
-      ..refCount = 1;
-    _entries[key] = entry;
-    return compiled;
+    }();
+    return inFlight.future;
   }
 
   static void release(Object? key, CompiledAnimation? anim) {
@@ -365,11 +363,20 @@ class _VectorAnimationState extends State<VectorAnimation>
   Object? _error;
   StackTrace? _stackTrace;
   int _loadGeneration = 0;
+  bool _isLoading = false;
+  Object? _loadingCacheKey;
   bool _lastStateMachineActive = false;
   int _lastCompositionIndex = 0;
+  bool _lastWillChange = false;
 
   VectorAnimationController get _controller =>
       widget.controller ?? _internalController!;
+
+  bool get _needsActiveTicker =>
+      _compiled != null &&
+      _controller.isPlaying &&
+      (_controller.isStateMachineActive ||
+          _controller.outPoint > _controller.inPoint + 1e-6);
 
   VectorAnimationController _createInternalController() =>
       VectorAnimationController(
@@ -403,7 +410,16 @@ class _VectorAnimationState extends State<VectorAnimation>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_compiled == null && _error == null) {
+    final Object cacheKey = widget.loader.cacheKey(context);
+    if (_isLoading) {
+      if (cacheKey != _loadingCacheKey) {
+        unawaited(_load());
+      }
+      return;
+    }
+    final bool needsInitialLoad = _compiled == null && _error == null;
+    final bool keyChanged = _compiled != null && cacheKey != _compiledCacheKey;
+    if (needsInitialLoad || keyChanged) {
       unawaited(_load());
     }
   }
@@ -443,6 +459,8 @@ class _VectorAnimationState extends State<VectorAnimation>
       _rebuildRenderer();
     }
     _lastStateMachineActive = _controller.isStateMachineActive;
+    _lastCompositionIndex = _controller.activeCompositionIndex;
+    _lastWillChange = _needsActiveTicker;
     _syncTicker();
   }
 
@@ -480,6 +498,8 @@ class _VectorAnimationState extends State<VectorAnimation>
   @override
   void dispose() {
     _loadGeneration++;
+    _isLoading = false;
+    _loadingCacheKey = null;
     _ticker?.dispose();
     _controller.removeListener(_onControllerChanged);
     if (widget.controller != null) {
@@ -497,6 +517,8 @@ class _VectorAnimationState extends State<VectorAnimation>
   Future<void> _load() async {
     final int gen = ++_loadGeneration;
     final Object cacheKey = widget.loader.cacheKey(context);
+    _isLoading = true;
+    _loadingCacheKey = cacheKey;
     try {
       final CompiledAnimation compiled = await _CompiledAnimationPool.acquire(
         cacheKey,
@@ -506,6 +528,8 @@ class _VectorAnimationState extends State<VectorAnimation>
         _CompiledAnimationPool.release(cacheKey, compiled);
         return;
       }
+      _isLoading = false;
+      _loadingCacheKey = null;
       _CompiledAnimationPool.release(_compiledCacheKey, _compiled);
       _compiled = compiled;
       _compiledCacheKey = cacheKey;
@@ -514,16 +538,22 @@ class _VectorAnimationState extends State<VectorAnimation>
       _controller.attach(compiled);
       _rebuildRenderer();
       widget.onLoaded?.call(compiled, _controller);
+      _lastStateMachineActive = _controller.isStateMachineActive;
+      _lastCompositionIndex = _controller.activeCompositionIndex;
+      _lastWillChange = _needsActiveTicker;
       _syncTicker();
       setState(() {});
     } catch (e, st) {
       if (!mounted || gen != _loadGeneration) return;
+      _isLoading = false;
+      _loadingCacheKey = null;
       _renderer?.dispose();
       _renderer = null;
       _controller.detach();
       _CompiledAnimationPool.release(_compiledCacheKey, _compiled);
       _compiled = null;
       _compiledCacheKey = null;
+      _lastWillChange = false;
       _syncTicker();
       assert(() {
         if (widget.errorBuilder == null) {
@@ -544,11 +574,14 @@ class _VectorAnimationState extends State<VectorAnimation>
     _syncTicker();
     final bool smActive = _controller.isStateMachineActive;
     final int compIdx = _controller.activeCompositionIndex;
+    final bool willChange = _needsActiveTicker;
     if ((smActive != _lastStateMachineActive ||
-            compIdx != _lastCompositionIndex) &&
+            compIdx != _lastCompositionIndex ||
+            willChange != _lastWillChange) &&
         mounted) {
       _lastStateMachineActive = smActive;
       _lastCompositionIndex = compIdx;
+      _lastWillChange = willChange;
       setState(() {});
     }
   }
@@ -556,7 +589,7 @@ class _VectorAnimationState extends State<VectorAnimation>
   void _syncTicker() {
     final Ticker? ticker = _ticker;
     if (ticker == null) return;
-    if (_compiled != null && _controller.isPlaying) {
+    if (_needsActiveTicker) {
       if (!ticker.isActive) {
         _lastTick = null;
         ticker.start();
@@ -636,7 +669,7 @@ class _VectorAnimationState extends State<VectorAnimation>
       Widget painted = CustomPaint(
         size: intrinsic,
         isComplex: true,
-        willChange: true,
+        willChange: _needsActiveTicker,
         painter: _VectorAnimationPainter(
           renderer: _renderer!,
           controller: _controller,

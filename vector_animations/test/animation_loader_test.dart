@@ -118,10 +118,10 @@ void main() {
         assetBundle: bundle,
       );
 
-      expect(plainLoader.cacheKey(null), equals('assets/hero.vanim'));
+      expect(plainLoader.cacheKey(null), equals((bundle, 'assets/hero.vanim')));
       expect(
         pkgLoader.cacheKey(null),
-        equals('packages/my_pkg/assets/icon.vanim'),
+        equals((bundle, 'packages/my_pkg/assets/icon.vanim')),
       );
       expect(await plainLoader.loadBytes(null), equals(plainBytes));
       expect(await pkgLoader.loadBytes(null), equals(pkgBytes));
@@ -212,6 +212,67 @@ void main() {
       expect(a, isNot(equals(diffBundle)));
       expect(a == Object(), isFalse);
     });
+
+    testWidgets(
+        'cacheKey differs for distinct AssetBundles and matches for identical bundle+path',
+        (WidgetTester tester) async {
+      final _FakeAssetBundle bundle1 =
+          _FakeAssetBundle(const <String, Uint8List>{});
+      final _FakeAssetBundle bundle2 =
+          _FakeAssetBundle(const <String, Uint8List>{});
+
+      final AssetAnimationLoader explicit1a =
+          AssetAnimationLoader('assets/same.vanim', assetBundle: bundle1);
+      final AssetAnimationLoader explicit1b =
+          AssetAnimationLoader('assets/same.vanim', assetBundle: bundle1);
+      final AssetAnimationLoader explicit2 =
+          AssetAnimationLoader('assets/same.vanim', assetBundle: bundle2);
+
+      expect(explicit1a.cacheKey(null), equals(explicit1b.cacheKey(null)));
+      expect(
+        explicit1a.cacheKey(null).hashCode,
+        equals(explicit1b.cacheKey(null).hashCode),
+      );
+      expect(
+          explicit1a.cacheKey(null), isNot(equals(explicit2.cacheKey(null))));
+
+      late BuildContext ctx1;
+      late BuildContext ctx2;
+      await tester.pumpWidget(
+        Column(
+          children: <Widget>[
+            DefaultAssetBundle(
+              bundle: bundle1,
+              child: Builder(
+                builder: (BuildContext context) {
+                  ctx1 = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+            DefaultAssetBundle(
+              bundle: bundle2,
+              child: Builder(
+                builder: (BuildContext context) {
+                  ctx2 = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+
+      const AssetAnimationLoader contextual =
+          AssetAnimationLoader('assets/same.vanim');
+      expect(contextual.cacheKey(ctx1), equals(explicit1a.cacheKey(null)));
+      expect(
+          contextual.cacheKey(ctx1), isNot(equals(contextual.cacheKey(ctx2))));
+      expect(
+        contextual.cacheKey(null),
+        equals((rootBundle, 'assets/same.vanim')),
+      );
+    });
   });
 
   group('MemoryAnimationLoader', () {
@@ -225,11 +286,34 @@ void main() {
       final MemoryAnimationLoader noKeyB = MemoryAnimationLoader(bytes2);
 
       expect(await noKeyA.loadBytes(null), same(bytes1));
-      expect(noKeyA.cacheKey(null), equals(identityHashCode(bytes1)));
+      expect(noKeyA.cacheKey(null), same(noKeyA));
+      expect(noKeyA.cacheKey(null), equals(noKeyASame.cacheKey(null)));
+      expect(
+        noKeyA.cacheKey(null).hashCode,
+        equals(noKeyASame.cacheKey(null).hashCode),
+      );
+      expect(noKeyA.cacheKey(null), isNot(equals(noKeyB.cacheKey(null))));
       expect(noKeyA, equals(noKeyASame));
       expect(noKeyA.hashCode, equals(noKeyASame.hashCode));
       expect(noKeyA, isNot(equals(noKeyB)));
       expect(noKeyA == Object(), isFalse);
+
+      // Unkeyed loader cacheKey must never collide with an explicit int key,
+      // even when the int equals identityHashCode(bytes).
+      final MemoryAnimationLoader explicitIntKey =
+          MemoryAnimationLoader(bytes1, key: identityHashCode(bytes1));
+      expect(
+          noKeyA.cacheKey(null), isNot(equals(explicitIntKey.cacheKey(null))));
+      expect(noKeyA, isNot(equals(explicitIntKey)));
+      expect(explicitIntKey, isNot(equals(noKeyA)));
+
+      final Map<Object, String> cache = <Object, String>{
+        noKeyA.cacheKey(null): 'unkeyed',
+        explicitIntKey.cacheKey(null): 'explicit-int',
+      };
+      expect(cache, hasLength(2));
+      expect(cache[noKeyASame.cacheKey(null)], equals('unkeyed'));
+      expect(cache[identityHashCode(bytes1)], equals('explicit-int'));
 
       final MemoryAnimationLoader keyedA =
           MemoryAnimationLoader(bytes1, key: 'cache-id-1');

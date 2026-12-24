@@ -4,8 +4,8 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_animations/vector_animations.dart';
@@ -22,9 +22,13 @@ File? _findGalleryAsset(String name) {
 }
 
 final class _RecordingAudioDelegate implements VectorAnimationAudioDelegate {
-  _RecordingAudioDelegate({this.asyncLoad});
+  _RecordingAudioDelegate({
+    this.asyncLoad,
+    this.syncLoadError,
+  });
 
   Completer<void>? asyncLoad;
+  Object? syncLoadError;
   int loadCount = 0;
   int unloadCount = 0;
   int nextHandleId = 1;
@@ -39,6 +43,9 @@ final class _RecordingAudioDelegate implements VectorAnimationAudioDelegate {
     loadCount++;
     loadedAssets = assets;
     log.add('load(${assets.length})');
+    if (syncLoadError != null) {
+      throw syncLoadError!;
+    }
     final Completer<void>? c = asyncLoad;
     if (c != null) return c.future;
     return null;
@@ -304,6 +311,72 @@ void main() {
         contains(
           'play(h1, asset=0, off=200ms, vol=1.00, spd=1.00, loop=false)',
         ),
+      );
+
+      ctrl.dispose();
+      compiled.dispose();
+    });
+
+    test(
+        'loadAssets async and sync errors are handled safely and logged in debug mode',
+        () async {
+      final DebugPrintCallback originalDebugPrint = debugPrint;
+      final List<String> diagnostics = <String>[];
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) diagnostics.add(message);
+      };
+      addTearDown(() => debugPrint = originalDebugPrint);
+
+      final Uint8List bytes = _encodeTestAnimation(
+        audioCues: const <AudioCueData>[
+          AudioCueData(
+            assetId: 0,
+            kind: AudioCueKind.ranged,
+            animationIndex: 0,
+            startFrame: 0.0,
+            endFrame: 60.0,
+          ),
+        ],
+      );
+      final CompiledAnimation compiled = CompiledAnimation.fromBytesSync(bytes);
+
+      // 1. Async loadAssets failure does not crash and logs a diagnostic.
+      final Completer<void> failingAsync = Completer<void>();
+      final _RecordingAudioDelegate asyncDelegate =
+          _RecordingAudioDelegate(asyncLoad: failingAsync);
+      final VectorAnimationController ctrl = VectorAnimationController(
+        audioDelegate: asyncDelegate,
+      )..attach(compiled);
+
+      failingAsync.completeError(StateError('async audio decode failed'));
+      await Future<void>.delayed(Duration.zero);
+
+      ctrl.advance(0.2);
+      expect(asyncDelegate.log, equals(<String>['load(2)']));
+      expect(
+        diagnostics.any(
+          (String m) =>
+              m.contains('AudioCueScheduler') &&
+              m.contains('async audio decode failed'),
+        ),
+        isTrue,
+      );
+
+      // 2. Synchronous loadAssets throw is caught safely and logged.
+      diagnostics.clear();
+      final _RecordingAudioDelegate syncDelegate = _RecordingAudioDelegate(
+        syncLoadError: StateError('sync audio init failed'),
+      );
+      ctrl.audioDelegate = syncDelegate;
+      ctrl.advance(0.2);
+      expect(syncDelegate.log, equals(<String>['load(2)']));
+      expect(
+        diagnostics.any(
+          (String m) =>
+              m.contains('AudioCueScheduler') &&
+              m.contains('sync audio init failed'),
+        ),
+        isTrue,
       );
 
       ctrl.dispose();
