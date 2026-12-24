@@ -291,7 +291,7 @@ jobs:
       - name: Install Linux Desktop, Graphics & Audio Dependencies
         uses: awalsh128/cache-apt-pkgs-action@v2
         with:
-          packages: libgtk-3-dev liblzma-dev libgl1-mesa-dev libegl1-mesa-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri libglu1-mesa
+          packages: libgtk-3-dev liblzma-dev libgl1-mesa-dev libegl1-mesa-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri libglu1-mesa
           version: 1.0-${{ env.ImageVersion }}
 
       - name: Resolve Workspace Dependencies
