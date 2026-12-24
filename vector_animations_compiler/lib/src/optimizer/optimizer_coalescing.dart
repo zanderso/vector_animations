@@ -44,7 +44,47 @@ typedef _StaticSubtreeEnv = ({
 // ---------------------------------------------------------------------------
 // Pass 9: Resource Deduplication (Content-Hash Interning)
 // ---------------------------------------------------------------------------
+const Set<DataBindTargetKind> _kShaderDataBindKinds = <DataBindTargetKind>{
+  DataBindTargetKind.shaderGradStartX,
+  DataBindTargetKind.shaderGradStartY,
+  DataBindTargetKind.shaderGradEndX,
+  DataBindTargetKind.shaderGradEndY,
+  DataBindTargetKind.gradientStopColor,
+  DataBindTargetKind.gradientStopPos,
+};
+
+const Set<DataBindTargetKind> _kEffectDataBindKinds = <DataBindTargetKind>{
+  DataBindTargetKind.trimStart,
+  DataBindTargetKind.trimEnd,
+  DataBindTargetKind.trimOffset,
+};
+
 void _runResourceDeduplication(IrDocument doc) {
+  // Deduplicate shaders BEFORE paints so identical paints referencing
+  // deduplicated shaders collapse in the paint pass.
+  _dedupeStaticShaders(doc);
+  _dedupeStaticPaintsAndGeometries(doc);
+  _dedupeStaticEffects(doc);
+  _dedupeImages(doc);
+  _dedupeFonts(doc);
+  _dedupeAudioAssets(doc);
+}
+
+void _dedupeStaticShaders(IrDocument doc) {
+  final Set<int> protected = _collectProtectedTargetIds(
+    doc,
+    TrackTargetKind.shader,
+    _kShaderDataBindKinds,
+  );
+  final Map<int, int>? shaderMap = _dedupeResources<IrShader>(
+    doc.shaders,
+    (int i, IrShader _) => protected.contains(i),
+    _shaderContentSignature,
+  );
+  if (shaderMap != null) _remapShaderIds(doc, shaderMap);
+}
+
+void _dedupeStaticPaintsAndGeometries(IrDocument doc) {
   final Set<int> animatedGeoms =
       _collectProtectedGeometries(doc, includeLayoutWidth: true);
   final Set<int> animatedPaints = _collectAnimatedPaints(doc);
@@ -66,6 +106,75 @@ void _runResourceDeduplication(IrDocument doc) {
   );
   if (geomMap != null) _remapGeometryIds(doc, geomMap);
 }
+
+void _dedupeStaticEffects(IrDocument doc) {
+  final Set<int> protected = _collectProtectedTargetIds(
+    doc,
+    TrackTargetKind.effect,
+    _kEffectDataBindKinds,
+  );
+  final Map<int, int>? effectMap = _dedupeResources<IrEffect>(
+    doc.effects,
+    (int i, IrEffect _) => protected.contains(i),
+    _effectContentSignature,
+  );
+  if (effectMap != null) {
+    _remapEffectIds(doc, effectMap);
+    _remapDataBindingsByKind(doc, _kEffectDataBindKinds, effectMap);
+  }
+}
+
+void _dedupeImages(IrDocument doc) {
+  final Map<int, int>? imageMap = _dedupeByBucket<IrImageAsset>(
+    doc.images,
+    _imageBucketKey,
+    _imagesEqual,
+  );
+  if (imageMap != null) _remapImageIds(doc, imageMap);
+}
+
+void _dedupeFonts(IrDocument doc) {
+  if (doc.fonts.length < 2) return;
+  final Set<String> multiFaceNames = _findMultiFaceFontNames(doc.fonts);
+  final List<String> origNames = <String>[
+    for (final IrFontAsset f in doc.fonts) f.name,
+  ];
+  final Map<int, int>? fontMap = _dedupeByBucket<IrFontAsset>(
+    doc.fonts,
+    (IrFontAsset f) => '${f.bytes.length}|${_fnv1aBytes(f.bytes)}',
+    (IrFontAsset canon, IrFontAsset cand) =>
+        _bytesEqual(canon.bytes, cand.bytes) &&
+        (canon.name == cand.name || !multiFaceNames.contains(cand.name)),
+  );
+  if (fontMap == null) return;
+  final Map<String, String> familyRemap = <String, String>{};
+  for (final MapEntry<int, int> entry in fontMap.entries) {
+    final String oldName = origNames[entry.key];
+    final String newName = doc.fonts[entry.value].name;
+    if (oldName != newName) familyRemap[oldName] = newName;
+  }
+  if (familyRemap.isNotEmpty) _remapFontFamilies(doc, familyRemap);
+}
+
+void _dedupeAudioAssets(IrDocument doc) {
+  final Map<int, int>? audioMap = _dedupeByBucket<IrAudioAsset>(
+    doc.audioAssets,
+    _audioBucketKey,
+    _audioAssetsEqual,
+  );
+  if (audioMap != null) _remapAudioAssetIds(doc, audioMap);
+}
+
+Set<int> _collectProtectedTargetIds(
+  IrDocument doc,
+  TrackTargetKind trackKind,
+  Set<DataBindTargetKind> dataBindKinds,
+) =>
+    <int>{
+      ..._findAnimatedTargetIds(doc, trackKind),
+      for (final IrDataBind db in doc.dataBindings)
+        if (dataBindKinds.contains(db.targetKind)) db.targetId,
+    };
 
 Map<int, int>? _dedupeResources<T>(
   List<T> items,
@@ -99,6 +208,159 @@ Map<int, int>? _dedupeResources<T>(
     ..addAll(unique);
   return idMap;
 }
+
+Map<int, int>? _dedupeByBucket<T>(
+  List<T> items,
+  String Function(T item) bucketKey,
+  bool Function(T a, T b) equals,
+) {
+  if (items.length < 2) return null;
+  final Map<String, List<int>> buckets = <String, List<int>>{};
+  final Map<int, int> idMap = <int, int>{};
+  final List<T> unique = <T>[];
+  for (int i = 0; i < items.length; i++) {
+    final T item = items[i];
+    final List<int> bucket =
+        buckets.putIfAbsent(bucketKey(item), () => <int>[]);
+    final int? matchId = _findMatchingBucketId(unique, bucket, item, equals);
+    if (matchId != null) {
+      idMap[i] = matchId;
+    } else {
+      final int newId = unique.length;
+      bucket.add(newId);
+      idMap[i] = newId;
+      unique.add(item);
+    }
+  }
+  if (unique.length >= items.length) return null;
+  items
+    ..clear()
+    ..addAll(unique);
+  return idMap;
+}
+
+int? _findMatchingBucketId<T>(
+  List<T> unique,
+  List<int> bucket,
+  T item,
+  bool Function(T a, T b) equals,
+) {
+  for (final int candidateId in bucket) {
+    if (equals(unique[candidateId], item)) return candidateId;
+  }
+  return null;
+}
+
+Set<String> _findMultiFaceFontNames(List<IrFontAsset> fonts) {
+  final Map<String, IrFontAsset> firstByName = <String, IrFontAsset>{};
+  final Set<String> multiFace = <String>{};
+  for (final IrFontAsset f in fonts) {
+    final IrFontAsset? prev = firstByName[f.name];
+    if (prev == null) {
+      firstByName[f.name] = f;
+    } else if (!_bytesEqual(prev.bytes, f.bytes)) {
+      multiFace.add(f.name);
+    }
+  }
+  return multiFace;
+}
+
+void _remapFontFamilies(IrDocument doc, Map<String, String> remap) {
+  for (final IrTextConfig tc in doc.textConfigs) {
+    if (tc.fontFamily != null) {
+      tc.fontFamily = remap[tc.fontFamily!] ?? tc.fontFamily;
+    }
+    for (final IrTextRun run in tc.runs) {
+      if (run.fontFamily != null) {
+        run.fontFamily = remap[run.fontFamily!] ?? run.fontFamily;
+      }
+    }
+  }
+}
+
+void _remapAudioAssetIds(IrDocument doc, Map<int, int> map) {
+  for (final IrAudioCue cue in doc.audioCues) {
+    final int? mapped = map[cue.assetId];
+    if (mapped != null) cue.assetId = mapped;
+  }
+}
+
+String _imageBucketKey(IrImageAsset img) =>
+    '${img.format.index}|${img.width}|${img.height}|'
+    '${img.name ?? ''}|${img.bytes.length}|${_fnv1aBytes(img.bytes)}';
+
+bool _imagesEqual(IrImageAsset a, IrImageAsset b) =>
+    a.format == b.format &&
+    a.width == b.width &&
+    a.height == b.height &&
+    (a.name ?? '') == (b.name ?? '') &&
+    _bytesEqual(a.bytes, b.bytes);
+
+String _audioBucketKey(IrAudioAsset a) {
+  final List<int>? bytes = a.bytes;
+  final String payload =
+      bytes == null ? 'ext' : '${bytes.length}|${_fnv1aBytes(bytes)}';
+  return '${a.format.index}|${a.durationMs}|${a.name ?? ''}|$payload';
+}
+
+bool _audioAssetsEqual(IrAudioAsset a, IrAudioAsset b) =>
+    a.format == b.format &&
+    a.durationMs == b.durationMs &&
+    (a.name ?? '') == (b.name ?? '') &&
+    _nullableBytesEqual(a.bytes, b.bytes);
+
+int _fnv1aBytes(List<int> bytes) {
+  int hash = 0x811c9dc5;
+  for (int i = 0; i < bytes.length; i++) {
+    hash ^= bytes[i];
+    hash = (hash +
+            (hash << 1) +
+            (hash << 4) +
+            (hash << 7) +
+            (hash << 8) +
+            (hash << 24)) &
+        0xFFFFFFFF;
+  }
+  return hash;
+}
+
+bool _bytesEqual(List<int> a, List<int> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (int i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+bool _nullableBytesEqual(List<int>? a, List<int>? b) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null) return false;
+  return _bytesEqual(a, b);
+}
+
+String _fmtDouble(double v, [int digits = 4]) =>
+    v.isFinite ? (v == 0.0 ? 0.0 : v).toStringAsFixed(digits) : '$v';
+
+String _fmtNullableDouble(double? v, [int digits = 4]) =>
+    v == null ? 'n' : _fmtDouble(v, digits);
+
+String _fmtDoubleList(List<double> values, [int digits = 4]) =>
+    values.map((double v) => _fmtDouble(v, digits)).join(',');
+
+String _shaderContentSignature(IrShader s) =>
+    '${s.kind.index}|${s.tileMode.index}|'
+    '${_fmtDouble(s.startX)}|${_fmtDouble(s.startY)}|'
+    '${_fmtDouble(s.endX)}|${_fmtDouble(s.endY)}|'
+    '${_fmtDouble(s.radius)}|${_fmtNullableDouble(s.focalX)}|'
+    '${_fmtNullableDouble(s.focalY)}|${_fmtDouble(s.focalRadius)}|'
+    '${s.colors.join(',')}|${_fmtDoubleList(s.stops)}|'
+    '${s.transform == null ? 'n' : _fmtDoubleList(s.transform!, 6)}|'
+    '${s.customShaderName == null ? 'n' : '${s.customShaderName!.length}:${s.customShaderName}'}|'
+    '${_fmtDoubleList(s.customUniforms)}';
+
+String _effectContentSignature(IrEffect e) =>
+    '${e.kind.index}|${_fmtDoubleList(e.params, 5)}|${e.intParams.join(',')}';
 
 String _paintContentSignature(IrPaint p) =>
     '${p.style.index}|${p.color}|${p.opacity.toStringAsFixed(4)}|'
