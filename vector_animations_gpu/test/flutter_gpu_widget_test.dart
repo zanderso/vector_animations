@@ -635,4 +635,339 @@ void main() {
       anim.dispose();
     });
   });
+
+  testWidgets(
+      'FlutterGpuAnimationWidget stops runaway ticker on static 0-frame and completed oneShot',
+      (WidgetTester tester) async {
+    final (FlutterGpuAnimation staticAnim, FlutterGpuAnimation anim) =
+        await tester.runAsync(() async {
+      final FlutterGpuPipelineCache pipelines =
+          await FlutterGpuPipelineCache.load();
+      final IrDocument staticDoc = IrDocument(
+        width: 64,
+        height: 64,
+        fps: 30,
+        inPoint: 0,
+        outPoint: 0,
+        sourceFormat: 'test',
+        geometries: <IrGeometry>[
+          IrGeometry(
+            kind: GeometryKind.rect,
+            params: <double>[0.0, 0.0, 64.0, 64.0, 0.0],
+          ),
+        ],
+        paints: <IrPaint>[
+          IrPaint(style: CodecPaintStyle.fill, color: 0xFF2563EB),
+        ],
+        compositions: <IrComposition>[
+          IrComposition(
+            name: 'main',
+            width: 64,
+            height: 64,
+            nodes: <IrNode>[
+              IrNode(
+                id: 0,
+                name: 'box',
+                kind: NodeKind.shape,
+                geometryIds: <int>[0],
+                paintIds: <int>[0],
+              ),
+            ],
+          ),
+        ],
+        animations: <IrAnimation>[
+          IrAnimation(name: 'default', fps: 30, inPoint: 0, outPoint: 0),
+        ],
+      );
+      final FlutterGpuOutput staticOut =
+          const FlutterGpuBackend().emit(staticDoc);
+      final FlutterGpuAnimation aStatic = await FlutterGpuAnimation.fromBytes(
+        staticOut.bytes,
+        pipelines: pipelines,
+      );
+      final FlutterGpuAnimation aAnim = await FlutterGpuAnimation.fromBytes(
+        vgpuBytesA,
+        pipelines: pipelines,
+      );
+      return (aStatic, aAnim);
+    }) as (FlutterGpuAnimation, FlutterGpuAnimation);
+
+    // 1. Static 0-frame animation stops its ticker immediately so pumpAndSettle succeeds.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: FlutterGpuAnimationWidget(
+          animation: staticAnim,
+          autoplay: true,
+          loop: true,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.binding.transientCallbackCount, equals(0));
+    await tester.pumpAndSettle();
+
+    // 2. Forward oneShot stops its ticker upon reaching outPoint.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: FlutterGpuAnimationWidget(
+          animation: anim,
+          autoplay: true,
+          loopMode: AnimationLoopMode.oneShot,
+          speed: 2.0,
+        ),
+      ),
+    );
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(tester.binding.transientCallbackCount, equals(0));
+    await tester.pumpAndSettle();
+
+    // 3. Reversing speed restarts the stopped ticker and stops again at inPoint.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: FlutterGpuAnimationWidget(
+          animation: anim,
+          autoplay: true,
+          loopMode: AnimationLoopMode.oneShot,
+          speed: -2.0,
+        ),
+      ),
+    );
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(tester.binding.transientCallbackCount, equals(0));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      staticAnim.dispose();
+      anim.dispose();
+    });
+  });
+
+  testWidgets(
+      'FlutterGpuAnimationWidget.asset pools shared FlutterGpuAnimation, deduplicates in-flight loads, and recovers from errors',
+      (WidgetTester tester) async {
+    expect(FlutterGpuAnimationWidget.debugPoolEntryCount, equals(0));
+
+    final Completer<ByteData> sharedPending = Completer<ByteData>();
+    final _FakeAssetBundle bundle = _FakeAssetBundle(
+      assets: <String, Uint8List>{'assets/shared.vgpu': vgpuBytesA},
+      pending: <String, Completer<ByteData>>{
+        'assets/inflight.vgpu': sharedPending,
+      },
+    );
+
+    // 1. Two widgets mount simultaneously for the same in-flight asset:
+    //    only ONE bundle.load() occurs and both share the same animation instance.
+    FlutterGpuRenderer? r1;
+    FlutterGpuRenderer? r2;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(
+          children: <Widget>[
+            FlutterGpuAnimationWidget.asset(
+              'assets/inflight.vgpu',
+              key: const ValueKey<String>('w1'),
+              bundle: bundle,
+              width: 64,
+              height: 64,
+              fixedFrame: 0.0,
+              onRendererReady: (FlutterGpuRenderer r) => r1 = r,
+            ),
+            FlutterGpuAnimationWidget.asset(
+              'assets/inflight.vgpu',
+              key: const ValueKey<String>('w2'),
+              bundle: bundle,
+              width: 64,
+              height: 64,
+              fixedFrame: 0.0,
+              onRendererReady: (FlutterGpuRenderer r) => r2 = r,
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(
+      bundle.requestedKeys.where((String k) => k == 'assets/inflight.vgpu'),
+      hasLength(1),
+    );
+
+    await tester.runAsync(() async {
+      sharedPending.complete(ByteData.sublistView(vgpuBytesA));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+
+    expect(r1, isNotNull);
+    expect(r2, isNotNull);
+    expect(identical(r1!.animation, r2!.animation), isTrue);
+    expect(FlutterGpuAnimationWidget.debugPoolEntryCount, equals(1));
+    final FlutterGpuAnimation sharedAnim = r1!.animation;
+
+    // 2. Unmounting w1 keeps the shared animation alive, and a newly mounted
+    //    w3 hits the live pool without calling bundle.load again.
+    FlutterGpuRenderer? r3;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(
+          children: <Widget>[
+            FlutterGpuAnimationWidget.asset(
+              'assets/inflight.vgpu',
+              key: const ValueKey<String>('w2'),
+              bundle: bundle,
+              width: 64,
+              height: 64,
+              fixedFrame: 0.0,
+            ),
+            FlutterGpuAnimationWidget.asset(
+              'assets/inflight.vgpu',
+              key: const ValueKey<String>('w3'),
+              bundle: bundle,
+              width: 64,
+              height: 64,
+              fixedFrame: 5.0,
+              onRendererReady: (FlutterGpuRenderer r) => r3 = r,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(sharedAnim.isDisposed, isFalse);
+    expect(r3, isNotNull);
+    expect(identical(r3!.animation, sharedAnim), isTrue);
+    expect(
+      bundle.requestedKeys.where((String k) => k == 'assets/inflight.vgpu'),
+      hasLength(1),
+    );
+
+    // 3. Unmounting all consumers disposes the shared animation and clears pool.
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(sharedAnim.isDisposed, isTrue);
+    expect(FlutterGpuAnimationWidget.debugPoolEntryCount, equals(0));
+
+    // 4. In-flight race: widget A unmounts while load is pending, widget B stays
+    //    mounted -> widget B still receives a live, non-disposed animation.
+    final Completer<ByteData> racePending = Completer<ByteData>();
+    final _FakeAssetBundle raceBundle = _FakeAssetBundle(
+      pending: <String, Completer<ByteData>>{'assets/race.vgpu': racePending},
+    );
+    FlutterGpuRenderer? raceRendererB;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(
+          children: <Widget>[
+            FlutterGpuAnimationWidget.asset(
+              'assets/race.vgpu',
+              key: const ValueKey<String>('A'),
+              bundle: raceBundle,
+              fixedFrame: 0.0,
+            ),
+            FlutterGpuAnimationWidget.asset(
+              'assets/race.vgpu',
+              key: const ValueKey<String>('B'),
+              bundle: raceBundle,
+              fixedFrame: 0.0,
+              onRendererReady: (FlutterGpuRenderer r) => raceRendererB = r,
+            ),
+          ],
+        ),
+      ),
+    );
+    // Unmount widget A before racePending completes.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(
+          children: <Widget>[
+            FlutterGpuAnimationWidget.asset(
+              'assets/race.vgpu',
+              key: const ValueKey<String>('B'),
+              bundle: raceBundle,
+              fixedFrame: 0.0,
+              onRendererReady: (FlutterGpuRenderer r) => raceRendererB = r,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      racePending.complete(ByteData.sublistView(vgpuBytesA));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    expect(raceRendererB, isNotNull);
+    expect(raceRendererB!.animation.isDisposed, isFalse);
+    expect(FlutterGpuAnimationWidget.debugPoolEntryCount, equals(1));
+    final FlutterGpuAnimation raceAnim = raceRendererB!.animation;
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(raceAnim.isDisposed, isTrue);
+    expect(FlutterGpuAnimationWidget.debugPoolEntryCount, equals(0));
+
+    // 5. Load error does not poison the pool; a retry after asset becomes
+    //    available succeeds cleanly.
+    final Map<String, Uint8List> mutableAssets = <String, Uint8List>{};
+    final _FakeAssetBundle flakyBundle =
+        _FakeAssetBundle(assets: mutableAssets);
+    Object? capturedError;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: FlutterGpuAnimationWidget.asset(
+          'assets/flaky.vgpu',
+          key: const ValueKey<String>('fail'),
+          bundle: flakyBundle,
+          fixedFrame: 0.0,
+          errorBuilder: (_, Object err, __) {
+            capturedError = err;
+            return const Text('load-failed');
+          },
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(capturedError, isNotNull);
+    expect(find.text('load-failed'), findsOneWidget);
+    expect(FlutterGpuAnimationWidget.debugPoolEntryCount, equals(0));
+
+    mutableAssets['assets/flaky.vgpu'] = vgpuBytesB;
+    FlutterGpuRenderer? recovered;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: FlutterGpuAnimationWidget.asset(
+          'assets/flaky.vgpu',
+          key: const ValueKey<String>('ok'),
+          bundle: flakyBundle,
+          fixedFrame: 0.0,
+          onRendererReady: (FlutterGpuRenderer r) => recovered = r,
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+    expect(recovered, isNotNull);
+    expect(recovered!.animation.isDisposed, isFalse);
+    expect(FlutterGpuAnimationWidget.debugPoolEntryCount, equals(1));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(FlutterGpuAnimationWidget.debugPoolEntryCount, equals(0));
+  });
 }
