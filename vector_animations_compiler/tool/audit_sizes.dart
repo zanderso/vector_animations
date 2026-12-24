@@ -20,8 +20,57 @@ import 'dart:typed_data';
 import 'package:args/args.dart';
 import 'package:vector_animations_compiler/vector_animations_compiler.dart';
 
+const int _vanimTrailerFlagMask = CodecFlags.rawImageTrailer |
+    CodecFlags.compressedFontTrailer |
+    CodecFlags.rawAudioTrailer;
+
+const List<String> _allFormatExtensions = <String>[
+  '.riv',
+  '.json',
+  '.lottie',
+  '.tgs',
+  '.svga',
+  '.svg',
+];
+
 void main(List<String> arguments) {
-  final ArgParser parser = ArgParser()
+  final ArgParser parser = _buildArgParser();
+  final ArgResults args = parser.parse(arguments);
+  if (args.flag('help')) {
+    stdout.writeln(parser.usage);
+    return;
+  }
+
+  final Directory assetsDir = Directory(args.option('assets-dir')!);
+  if (!assetsDir.existsSync()) {
+    stderr.writeln('Assets directory not found: ${assetsDir.path}');
+    exitCode = 66;
+    return;
+  }
+
+  final ({Map<String, dynamic>? data, bool missing}) baselineResult =
+      _loadBaseline(args.option('baseline'));
+  if (baselineResult.missing) {
+    exitCode = 66;
+    return;
+  }
+
+  final bool allFormats = args.flag('all-formats');
+  final bool includeVgpu = args.flag('include-vgpu');
+  final List<File> sourceFiles =
+      _collectSourceFiles(assetsDir, allFormats: allFormats);
+  final Map<String, dynamic>? baseline = baselineResult.data;
+
+  _runAudit(
+    sourceFiles,
+    includeVgpu: includeVgpu,
+    baseline: baseline,
+    saveBaselinePath: args.option('save-baseline'),
+  );
+}
+
+ArgParser _buildArgParser() {
+  return ArgParser()
     ..addOption(
       'assets-dir',
       defaultsTo: 'vector_animations/examples/gallery/assets',
@@ -43,61 +92,94 @@ void main(List<String> arguments) {
     ..addFlag(
       'all-formats',
       negatable: false,
-      help:
-          'Audit all .riv, .json, .lottie, .svga, and .svg assets (default: .riv only).',
+      help: 'Audit all .riv, .json, .lottie, .tgs, .svga, and .svg assets '
+          '(default: .riv only).',
     )
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show usage.');
+}
 
-  final ArgResults args = parser.parse(arguments);
-  if (args.flag('help')) {
-    stdout.writeln(parser.usage);
-    return;
+({Map<String, dynamic>? data, bool missing}) _loadBaseline(
+  String? baselinePath,
+) {
+  if (baselinePath == null) {
+    return (data: null, missing: false);
   }
-
-  final Directory assetsDir = Directory(args.option('assets-dir')!);
-  if (!assetsDir.existsSync()) {
-    stderr.writeln('Assets directory not found: ${assetsDir.path}');
-    exitCode = 66;
-    return;
+  final File file = File(baselinePath);
+  if (!file.existsSync()) {
+    stderr.writeln('Baseline file not found: $baselinePath');
+    return (data: null, missing: true);
   }
+  return (
+    data: jsonDecode(file.readAsStringSync()) as Map<String, dynamic>,
+    missing: false,
+  );
+}
 
-  final bool allFormats = args.flag('all-formats');
-  final bool includeVgpu = args.flag('include-vgpu');
-  final List<File> sourceFiles =
-      assetsDir.listSync().whereType<File>().where((File f) {
-    final String p = f.path;
-    if (p.endsWith('.riv')) return true;
-    if (!allFormats) return false;
-    return p.endsWith('.json') ||
-        p.endsWith('.lottie') ||
-        p.endsWith('.svga') ||
-        p.endsWith('.svg');
+List<File> _collectSourceFiles(
+  Directory assetsDir, {
+  required bool allFormats,
+}) {
+  return assetsDir.listSync().whereType<File>().where((File file) {
+    final String lower = file.path.toLowerCase();
+    return allFormats
+        ? _allFormatExtensions.any(lower.endsWith)
+        : lower.endsWith('.riv');
   }).toList()
-        ..sort((File a, File b) => a.path.compareTo(b.path));
+    ..sort((File a, File b) => a.path.compareTo(b.path));
+}
 
-  Map<String, dynamic>? baseline;
-  final String? baselinePath = args.option('baseline');
-  if (baselinePath != null) {
-    final File bf = File(baselinePath);
-    if (!bf.existsSync()) {
-      stderr.writeln('Baseline file not found: $baselinePath');
-      exitCode = 66;
-      return;
-    }
-    baseline = jsonDecode(bf.readAsStringSync()) as Map<String, dynamic>;
-  }
-
+void _runAudit(
+  List<File> sourceFiles, {
+  required bool includeVgpu,
+  required Map<String, dynamic>? baseline,
+  required String? saveBaselinePath,
+}) {
   const VectorAnimationCompiler compiler = VectorAnimationCompiler();
   const VectorAnimationsCodec codec = VectorAnimationsCodec();
 
-  final Map<String, dynamic> report = <String, dynamic>{};
-  int totalSrc = 0;
-  int totalBal = 0;
-  int totalSize = 0;
-  int totalSpeed = 0;
-  int totalVgpu = 0;
-  int largerCount = 0;
+  stdout.writeln(
+    _formatHeader(includeVgpu: includeVgpu, hasBaseline: baseline != null),
+  );
+  stdout.writeln('-' * 130);
 
+  final Map<String, dynamic> report = <String, dynamic>{};
+  final _AuditTotals totals = _AuditTotals();
+
+  for (final File file in sourceFiles) {
+    final _AssetAuditResult result = _auditAsset(
+      file,
+      compiler: compiler,
+      codec: codec,
+      includeVgpu: includeVgpu,
+    );
+    totals.add(result);
+    report[result.name] = result.toJson();
+    stdout.writeln(
+      _formatAssetLine(
+        result,
+        includeVgpu: includeVgpu,
+        baseline: baseline,
+      ),
+    );
+  }
+
+  stdout.writeln('-' * 130);
+  stdout.writeln(
+    _formatTotalsLine(
+      totals,
+      fileCount: sourceFiles.length,
+      includeVgpu: includeVgpu,
+      baseline: baseline,
+      reportKeys: report.keys,
+    ),
+  );
+
+  if (saveBaselinePath != null) {
+    _saveBaseline(saveBaselinePath, report);
+  }
+}
+
+String _formatHeader({required bool includeVgpu, required bool hasBaseline}) {
   final StringBuffer header = StringBuffer()
     ..write('Asset'.padRight(34))
     ..write('Source'.padLeft(10))
@@ -108,193 +190,375 @@ void main(List<String> arguments) {
   if (includeVgpu) {
     header.write('VGPU'.padLeft(10));
   }
-  if (baseline != null) {
+  if (hasBaseline) {
     header.write('Δ Bal'.padLeft(11));
   }
   header.write(' | Breakdown (balanced)');
-  stdout.writeln(header.toString());
-  stdout.writeln('-' * 130);
+  return header.toString();
+}
 
-  for (final File file in sourceFiles) {
-    final String name = file.path.split(Platform.pathSeparator).last;
-    final Uint8List srcBytes = file.readAsBytesSync();
-    final CompilationResult bal = compiler.compileBytes(
+_AssetAuditResult _auditAsset(
+  File file, {
+  required VectorAnimationCompiler compiler,
+  required VectorAnimationsCodec codec,
+  required bool includeVgpu,
+}) {
+  final String name = file.path.split(Platform.pathSeparator).last;
+  final Uint8List srcBytes = file.readAsBytesSync();
+  final CompilationResult bal = compiler.compileBytes(
+    srcBytes,
+    filenameHint: file.path,
+    goal: OptimizationGoal.balanced,
+  );
+  final CompilationResult size = compiler.compileBytes(
+    srcBytes,
+    filenameHint: file.path,
+    goal: OptimizationGoal.size,
+  );
+  final CompilationResult speed = compiler.compileBytes(
+    srcBytes,
+    filenameHint: file.path,
+    goal: OptimizationGoal.speed,
+  );
+
+  int? vgpuBytes;
+  if (includeVgpu) {
+    final FlutterGpuCompilationResult vgpu = compiler.compileBytesToFlutterGpu(
       srcBytes,
       filenameHint: file.path,
       goal: OptimizationGoal.balanced,
     );
-    final CompilationResult size = compiler.compileBytes(
-      srcBytes,
-      filenameHint: file.path,
-      goal: OptimizationGoal.size,
-    );
-    final CompilationResult speed = compiler.compileBytes(
-      srcBytes,
-      filenameHint: file.path,
-      goal: OptimizationGoal.speed,
-    );
-
-    int? vgpuBytes;
-    if (includeVgpu) {
-      final FlutterGpuCompilationResult vgpu =
-          compiler.compileBytesToFlutterGpu(
-        srcBytes,
-        filenameHint: file.path,
-        goal: OptimizationGoal.balanced,
-      );
-      vgpuBytes = vgpu.bytes.length;
-      totalVgpu += vgpuBytes;
-    }
-
-    final VectorAnimationData decoded = codec.decode(bal.bytes);
-    final Uint8List rawPayload = _extractRawPayload(bal.bytes);
-    final Map<String, int> sections = _measureSections(rawPayload);
-
-    int totalTracks = 0;
-    int morphTracks = 0;
-    int morphKfs = 0;
-    int morphFloats = 0;
-    int scalarKfs = 0;
-    int skinnedNodes = decoded.skins.length;
-    for (final CompositionData c in decoded.compositions) {
-      for (final NodeData n in c.nodes) {
-        if (n.skinBinding != null) skinnedNodes++;
-      }
-    }
-    for (final AnimationClipData a in decoded.animations) {
-      totalTracks += a.tracks.length;
-      for (final TrackData t in a.tracks) {
-        if (t.valueType == KeyframeValueType.floatList) {
-          morphTracks++;
-          morphKfs += t.keyframes.length;
-          for (final KeyframeData k in t.keyframes) {
-            morphFloats += k.floatListValue?.length ?? 0;
-          }
-        } else {
-          scalarKfs += t.keyframes.length;
-        }
-      }
-    }
-    final int imgBytes = decoded.images.fold<int>(
-      0,
-      (int s, ImageAssetData i) => s + i.bytes.length,
-    );
-
-    totalSrc += srcBytes.length;
-    totalBal += bal.bytes.length;
-    totalSize += size.bytes.length;
-    totalSpeed += speed.bytes.length;
-    if (bal.bytes.length > srcBytes.length) largerCount++;
-
-    final Map<String, dynamic> entry = <String, dynamic>{
-      'source': srcBytes.length,
-      'balanced': bal.bytes.length,
-      'size': size.bytes.length,
-      'speed': speed.bytes.length,
-      if (vgpuBytes != null) 'vgpu': vgpuBytes,
-      'rawUncompressed': rawPayload.length,
-      'sections': sections,
-      'compositions': decoded.compositions.length,
-      'nodes': decoded.compositions.fold<int>(
-        0,
-        (int s, CompositionData c) => s + c.nodes.length,
-      ),
-      'skinnedNodes': skinnedNodes,
-      'geometries': decoded.geometries.length,
-      'animations': decoded.animations.length,
-      'tracks': totalTracks,
-      'morphTracks': morphTracks,
-      'morphKfs': morphKfs,
-      'morphFloats': morphFloats,
-      'scalarKfs': scalarKfs,
-      'images': decoded.images.length,
-      'imageBytes': imgBytes,
-    };
-    report[name] = entry;
-
-    final double ratio = bal.bytes.length / srcBytes.length;
-    final StringBuffer line = StringBuffer()
-      ..write(name.padRight(34))
-      ..write(srcBytes.length.toString().padLeft(10))
-      ..write(bal.bytes.length.toString().padLeft(10))
-      ..write('${ratio.toStringAsFixed(2)}x'.padLeft(8))
-      ..write(size.bytes.length.toString().padLeft(10))
-      ..write(speed.bytes.length.toString().padLeft(10));
-    if (includeVgpu) {
-      line.write((vgpuBytes ?? 0).toString().padLeft(10));
-    }
-    if (baseline != null) {
-      final Map<String, dynamic>? prev =
-          baseline[name] as Map<String, dynamic>?;
-      if (prev != null) {
-        final int prevBal = prev['balanced'] as int;
-        final int delta = bal.bytes.length - prevBal;
-        final String sign = delta > 0 ? '+' : '';
-        line.write('$sign$delta'.padLeft(11));
-      } else {
-        line.write('new'.padLeft(11));
-      }
-    }
-    line.write(
-      ' | raw=${rawPayload.length}B morph=${morphTracks}t/${morphKfs}kf/${morphFloats}f '
-      'skin=$skinnedNodes imgs=${decoded.images.length}(${imgBytes}B)',
-    );
-    stdout.writeln(line.toString());
+    vgpuBytes = vgpu.bytes.length;
   }
 
-  stdout.writeln('-' * 130);
-  final StringBuffer totals = StringBuffer()
-    ..write(
-        'TOTAL (${sourceFiles.length} files, $largerCount > src)'.padRight(34))
-    ..write(totalSrc.toString().padLeft(10))
-    ..write(totalBal.toString().padLeft(10))
-    ..write('${(totalBal / totalSrc).toStringAsFixed(2)}x'.padLeft(8))
-    ..write(totalSize.toString().padLeft(10))
-    ..write(totalSpeed.toString().padLeft(10));
-  if (includeVgpu) {
-    totals.write(totalVgpu.toString().padLeft(10));
-  }
-  if (baseline != null) {
-    int prevTotal = 0;
-    for (final String k in report.keys) {
-      final Map<String, dynamic>? prev = baseline[k] as Map<String, dynamic>?;
-      if (prev != null) prevTotal += prev['balanced'] as int;
-    }
-    final int delta = totalBal - prevTotal;
-    final String sign = delta > 0 ? '+' : '';
-    totals.write('$sign$delta'.padLeft(11));
-  }
-  stdout.writeln(totals.toString());
+  final VectorAnimationData decoded = codec.decode(bal.bytes);
+  final Uint8List rawPayload = extractRawVanimPayload(bal.bytes);
+  final Map<String, int> sections = _measureSections(rawPayload);
+  final _TrackStats trackStats = _collectTrackStats(decoded.animations);
+  final int skinnedNodes = _countSkinnedNodes(decoded);
+  final int imgBytes = decoded.images.fold<int>(
+    0,
+    (int sum, ImageAssetData img) => sum + img.bytes.length,
+  );
+  final int totalNodes = decoded.compositions.fold<int>(
+    0,
+    (int sum, CompositionData c) => sum + c.nodes.length,
+  );
 
-  final String? savePath = args.option('save-baseline');
-  if (savePath != null) {
-    File(savePath)
-      ..parent.createSync(recursive: true)
-      ..writeAsStringSync(const JsonEncoder.withIndent('  ').convert(report));
-    stdout.writeln('Saved baseline JSON to $savePath');
-  }
+  return _AssetAuditResult(
+    name: name,
+    sourceBytes: srcBytes.length,
+    balancedBytes: bal.bytes.length,
+    sizeBytes: size.bytes.length,
+    speedBytes: speed.bytes.length,
+    vgpuBytes: vgpuBytes,
+    rawUncompressedBytes: rawPayload.length,
+    sections: sections,
+    compositions: decoded.compositions.length,
+    nodes: totalNodes,
+    skinnedNodes: skinnedNodes,
+    geometries: decoded.geometries.length,
+    animations: decoded.animations.length,
+    trackStats: trackStats,
+    images: decoded.images.length,
+    imageBytes: imgBytes,
+  );
 }
 
-Uint8List _extractRawPayload(Uint8List vanimBytes) {
+int _countSkinnedNodes(VectorAnimationData decoded) {
+  int skinnedNodes = decoded.skins.length;
+  for (final CompositionData comp in decoded.compositions) {
+    for (final NodeData node in comp.nodes) {
+      if (node.skinBinding != null) {
+        skinnedNodes++;
+      }
+    }
+  }
+  return skinnedNodes;
+}
+
+_TrackStats _collectTrackStats(List<AnimationClipData> animations) {
+  int totalTracks = 0;
+  int morphTracks = 0;
+  int morphKfs = 0;
+  int morphFloats = 0;
+  int scalarKfs = 0;
+  for (final AnimationClipData clip in animations) {
+    totalTracks += clip.tracks.length;
+    for (final TrackData track in clip.tracks) {
+      if (track.valueType == KeyframeValueType.floatList) {
+        morphTracks++;
+        morphKfs += track.keyframes.length;
+        morphFloats += _countKeyframeFloats(track.keyframes);
+      } else {
+        scalarKfs += track.keyframes.length;
+      }
+    }
+  }
+  return _TrackStats(
+    totalTracks: totalTracks,
+    morphTracks: morphTracks,
+    morphKfs: morphKfs,
+    morphFloats: morphFloats,
+    scalarKfs: scalarKfs,
+  );
+}
+
+int _countKeyframeFloats(List<KeyframeData> keyframes) {
+  int count = 0;
+  for (final KeyframeData kf in keyframes) {
+    count += kf.floatListValue?.length ?? 0;
+  }
+  return count;
+}
+
+String _formatAssetLine(
+  _AssetAuditResult result, {
+  required bool includeVgpu,
+  required Map<String, dynamic>? baseline,
+}) {
+  final double ratio =
+      result.sourceBytes > 0 ? result.balancedBytes / result.sourceBytes : 0.0;
+  final StringBuffer line = StringBuffer()
+    ..write(result.name.padRight(34))
+    ..write(result.sourceBytes.toString().padLeft(10))
+    ..write(result.balancedBytes.toString().padLeft(10))
+    ..write('${ratio.toStringAsFixed(2)}x'.padLeft(8))
+    ..write(result.sizeBytes.toString().padLeft(10))
+    ..write(result.speedBytes.toString().padLeft(10));
+  if (includeVgpu) {
+    line.write((result.vgpuBytes ?? 0).toString().padLeft(10));
+  }
+  if (baseline != null) {
+    line.write(
+        _formatBaselineDelta(result.name, result.balancedBytes, baseline));
+  }
+  line.write(
+    ' | raw=${result.rawUncompressedBytes}B '
+    'morph=${result.trackStats.morphTracks}t/'
+    '${result.trackStats.morphKfs}kf/'
+    '${result.trackStats.morphFloats}f '
+    'skin=${result.skinnedNodes} '
+    'imgs=${result.images}(${result.imageBytes}B)',
+  );
+  return line.toString();
+}
+
+String _formatBaselineDelta(
+  String name,
+  int balancedBytes,
+  Map<String, dynamic> baseline,
+) {
+  final Map<String, dynamic>? prev = baseline[name] as Map<String, dynamic>?;
+  if (prev == null) {
+    return 'new'.padLeft(11);
+  }
+  final int delta = balancedBytes - (prev['balanced'] as int);
+  return _formatSignedDelta(delta);
+}
+
+String _formatSignedDelta(int delta) {
+  final String sign = delta > 0 ? '+' : '';
+  return '$sign$delta'.padLeft(11);
+}
+
+String _formatTotalsLine(
+  _AuditTotals totals, {
+  required int fileCount,
+  required bool includeVgpu,
+  required Map<String, dynamic>? baseline,
+  required Iterable<String> reportKeys,
+}) {
+  final double ratio =
+      totals.source > 0 ? totals.balanced / totals.source : 0.0;
+  final StringBuffer line = StringBuffer()
+    ..write(
+      'TOTAL ($fileCount files, ${totals.largerCount} > src)'.padRight(34),
+    )
+    ..write(totals.source.toString().padLeft(10))
+    ..write(totals.balanced.toString().padLeft(10))
+    ..write('${ratio.toStringAsFixed(2)}x'.padLeft(8))
+    ..write(totals.size.toString().padLeft(10))
+    ..write(totals.speed.toString().padLeft(10));
+  if (includeVgpu) {
+    line.write(totals.vgpu.toString().padLeft(10));
+  }
+  if (baseline != null) {
+    final int prevTotal = _sumBaselineBalanced(baseline, reportKeys);
+    line.write(_formatSignedDelta(totals.balanced - prevTotal));
+  }
+  return line.toString();
+}
+
+int _sumBaselineBalanced(
+  Map<String, dynamic> baseline,
+  Iterable<String> keys,
+) {
+  int total = 0;
+  for (final String key in keys) {
+    final Map<String, dynamic>? prev = baseline[key] as Map<String, dynamic>?;
+    if (prev != null) {
+      total += prev['balanced'] as int;
+    }
+  }
+  return total;
+}
+
+void _saveBaseline(String savePath, Map<String, dynamic> report) {
+  File(savePath)
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(const JsonEncoder.withIndent('  ').convert(report));
+  stdout.writeln('Saved baseline JSON to $savePath');
+}
+
+/// Extracts and decompresses the raw inner VANIM payload from [vanimBytes].
+///
+/// Accounts for the optional 4-byte payload length prefix whenever any trailer
+/// flag ([CodecFlags.rawImageTrailer], [CodecFlags.compressedFontTrailer], or
+/// [CodecFlags.rawAudioTrailer]) is set in the VANIM header.
+Uint8List extractRawVanimPayload(Uint8List vanimBytes) {
+  if (vanimBytes.length < 12) {
+    throw FormatException(
+      'VANIM buffer too short (${vanimBytes.length} bytes).',
+    );
+  }
   final ByteData bd = ByteData.sublistView(vanimBytes);
   final int flags = bd.getUint16(5, Endian.little);
-  final bool hasTrailer = (flags &
-          (CodecFlags.rawImageTrailer | CodecFlags.compressedFontTrailer)) !=
-      0;
-  final Uint8List body = hasTrailer
-      ? Uint8List.sublistView(
-          vanimBytes,
-          16,
-          16 + bd.getUint32(12, Endian.little),
-        )
-      : Uint8List.sublistView(vanimBytes, 12);
+  final bool hasTrailer = (flags & _vanimTrailerFlagMask) != 0;
+  final Uint8List body = _sliceVanimPayloadBody(
+    vanimBytes,
+    bd,
+    hasTrailer: hasTrailer,
+  );
   if ((flags & CodecFlags.compressed) != 0) {
     return Uint8List.fromList(ZLibCodec().decode(body));
   }
   return body;
 }
 
+Uint8List _sliceVanimPayloadBody(
+  Uint8List vanimBytes,
+  ByteData bd, {
+  required bool hasTrailer,
+}) {
+  if (!hasTrailer) {
+    return Uint8List.sublistView(vanimBytes, 12);
+  }
+  if (vanimBytes.length < 16) {
+    throw FormatException(
+      'VANIM trailer header truncated (${vanimBytes.length} bytes).',
+    );
+  }
+  final int payloadLen = bd.getUint32(12, Endian.little);
+  final int payloadEnd = 16 + payloadLen;
+  if (payloadEnd > vanimBytes.length) {
+    throw FormatException(
+      'VANIM trailer payload length $payloadLen exceeds buffer bounds '
+      '(${vanimBytes.length} bytes).',
+    );
+  }
+  return Uint8List.sublistView(vanimBytes, 16, payloadEnd);
+}
+
 Map<String, int> _measureSections(Uint8List rawPayload) {
   // Simple lightweight tag presence & overall payload byte measurement.
   return <String, int>{'payloadBytes': rawPayload.length};
+}
+
+final class _TrackStats {
+  const _TrackStats({
+    required this.totalTracks,
+    required this.morphTracks,
+    required this.morphKfs,
+    required this.morphFloats,
+    required this.scalarKfs,
+  });
+
+  final int totalTracks;
+  final int morphTracks;
+  final int morphKfs;
+  final int morphFloats;
+  final int scalarKfs;
+}
+
+final class _AssetAuditResult {
+  const _AssetAuditResult({
+    required this.name,
+    required this.sourceBytes,
+    required this.balancedBytes,
+    required this.sizeBytes,
+    required this.speedBytes,
+    required this.vgpuBytes,
+    required this.rawUncompressedBytes,
+    required this.sections,
+    required this.compositions,
+    required this.nodes,
+    required this.skinnedNodes,
+    required this.geometries,
+    required this.animations,
+    required this.trackStats,
+    required this.images,
+    required this.imageBytes,
+  });
+
+  final String name;
+  final int sourceBytes;
+  final int balancedBytes;
+  final int sizeBytes;
+  final int speedBytes;
+  final int? vgpuBytes;
+  final int rawUncompressedBytes;
+  final Map<String, int> sections;
+  final int compositions;
+  final int nodes;
+  final int skinnedNodes;
+  final int geometries;
+  final int animations;
+  final _TrackStats trackStats;
+  final int images;
+  final int imageBytes;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'source': sourceBytes,
+        'balanced': balancedBytes,
+        'size': sizeBytes,
+        'speed': speedBytes,
+        if (vgpuBytes != null) 'vgpu': vgpuBytes,
+        'rawUncompressed': rawUncompressedBytes,
+        'sections': sections,
+        'compositions': compositions,
+        'nodes': nodes,
+        'skinnedNodes': skinnedNodes,
+        'geometries': geometries,
+        'animations': animations,
+        'tracks': trackStats.totalTracks,
+        'morphTracks': trackStats.morphTracks,
+        'morphKfs': trackStats.morphKfs,
+        'morphFloats': trackStats.morphFloats,
+        'scalarKfs': trackStats.scalarKfs,
+        'images': images,
+        'imageBytes': imageBytes,
+      };
+}
+
+final class _AuditTotals {
+  int source = 0;
+  int balanced = 0;
+  int size = 0;
+  int speed = 0;
+  int vgpu = 0;
+  int largerCount = 0;
+
+  void add(_AssetAuditResult result) {
+    source += result.sourceBytes;
+    balanced += result.balancedBytes;
+    size += result.sizeBytes;
+    speed += result.speedBytes;
+    if (result.vgpuBytes != null) {
+      vgpu += result.vgpuBytes!;
+    }
+    if (result.balancedBytes > result.sourceBytes) {
+      largerCount++;
+    }
+  }
 }
