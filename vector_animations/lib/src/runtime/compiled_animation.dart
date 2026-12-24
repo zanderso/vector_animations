@@ -13,7 +13,11 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart'
-    show FlutterMemoryAllocations, kFlutterMemoryAllocationsEnabled;
+    show
+        FlutterMemoryAllocations,
+        kFlutterMemoryAllocationsEnabled,
+        visibleForTesting;
+import 'package:meta/meta.dart' show internal;
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 /// Optional callback used to resolve [ShaderKind.customGlsl] shaders into a
@@ -121,6 +125,33 @@ final class CompiledAnimation {
       cachedBlurredShapes =
       <int, ({ui.Image image, ui.Rect dstRect, double rasterScale})>{};
 
+  ({
+    List<List<bool>> canFoldOpacityByComp,
+    List<List<bool>> canFoldBlendByComp,
+    List<List<bool>> canCacheBlurredShapeByComp,
+    List<List<bool>> staticSubtreeEligibleByComp,
+  })? _rendererAnalysis;
+
+  /// Returns cached immutable scene-graph analysis tables, computing them once
+  /// via [compute] on first access.
+  @internal
+  ({
+    List<List<bool>> canFoldOpacityByComp,
+    List<List<bool>> canFoldBlendByComp,
+    List<List<bool>> canCacheBlurredShapeByComp,
+    List<List<bool>> staticSubtreeEligibleByComp,
+  }) getOrComputeRendererAnalysis(
+    ({
+      List<List<bool>> canFoldOpacityByComp,
+      List<List<bool>> canFoldBlendByComp,
+      List<List<bool>> canCacheBlurredShapeByComp,
+      List<List<bool>> staticSubtreeEligibleByComp,
+    })
+            Function(CompiledAnimation)
+        compute,
+  ) =>
+      _rendererAnalysis ??= compute(this);
+
   bool _disposed = false;
 
   /// Whether [dispose] has been called.
@@ -162,14 +193,56 @@ final class CompiledAnimation {
     return _buildSync(data, customShaderResolver: customShaderResolver);
   }
 
-  static final Set<int> _loadedFontSignatures = <int>{};
+  static const String _kLuminanceMatteAsset =
+      'packages/vector_animations/shaders/luminance_matte.frag';
+  static const String _kTintEffectAsset =
+      'packages/vector_animations/shaders/tint_effect.frag';
 
-  /// Clears the deduplicated embedded-font registration set.
+  static final Set<int> _loadedFontSignatures = <int>{};
+  static final Map<int,
+          ({double? ascent, double? descent, bool isVariableWght})>
+      _fontMetricsCacheBySig =
+      <int, ({double? ascent, double? descent, bool isVariableWght})>{};
+  static final Map<String, Future<ui.FragmentProgram?>> _programFutures =
+      <String, Future<ui.FragmentProgram?>>{};
+
+  /// Number of cached parsed embedded font metric entries.
+  @visibleForTesting
+  static int get debugFontMetricsCacheSize => _fontMetricsCacheBySig.length;
+
+  /// Clears the deduplicated embedded-font registration and font-metrics caches.
   ///
   /// Intended for unit tests that reload identical font bytes across isolated
   /// test runs.
   static void resetLoadedFontRegistry() {
     _loadedFontSignatures.clear();
+    _fontMetricsCacheBySig.clear();
+  }
+
+  static bool _needsLuminanceMatteProgram(VectorAnimationData data) {
+    for (final CompositionData c in data.compositions) {
+      for (final NodeData n in c.nodes) {
+        if (n.matteMode == MatteMode.luma ||
+            n.matteMode == MatteMode.lumaInverted) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  static Future<ui.FragmentProgram?> _loadCachedProgram(String assetKey) {
+    final Future<ui.FragmentProgram?>? existing = _programFutures[assetKey];
+    if (existing != null) return existing;
+    late final Future<ui.FragmentProgram?> future;
+    future = _tryLoadProgram(assetKey).then((ui.FragmentProgram? prog) {
+      if (prog == null && identical(_programFutures[assetKey], future)) {
+        _programFutures.remove(assetKey);
+      }
+      return prog;
+    });
+    _programFutures[assetKey] = future;
+    return future;
   }
 
   /// Computes a deterministic 64-bit FNV-1a content hash for an embedded font
@@ -205,50 +278,39 @@ final class CompiledAnimation {
     const VectorAnimationsCodec codec = VectorAnimationsCodec();
     final VectorAnimationData data = codec.decode(bytes);
 
-    // Register embedded TrueType/OpenType fonts concurrently (deduplicated
-    // before lazy decompression via `signatureBytes` so already-registered
-    // fonts pay zero zlib inflation cost).
-    if (data.fonts.isNotEmpty) {
-      await Future.wait<void>(
-        List<Future<void>>.generate(
-          data.fonts.length,
-          (int i) => _registerEmbeddedFont(data, data.fonts[i]),
-        ),
-      );
-    }
-
-    // Decode embedded images concurrently
-    final List<ui.Image?> decodedImages = data.images.isEmpty
-        ? <ui.Image?>[]
-        : await Future.wait<ui.Image?>(
-            List<Future<ui.Image?>>.generate(
-              data.images.length,
-              (int i) => _decodeEmbeddedImage(data.images[i]),
-            ),
-          );
-
-    // Load custom GLSL fragment shaders only when the asset uses them
-    ui.FragmentProgram? lumaProg;
-    ui.FragmentProgram? tintProg;
-    final bool needsLuma = data.compositions.any(
-      (CompositionData c) => c.nodes.any(
-        (NodeData n) =>
-            n.matteMode == MatteMode.luma ||
-            n.matteMode == MatteMode.lumaInverted,
-      ),
-    );
+    final bool needsLuma = _needsLuminanceMatteProgram(data);
     final bool needsTint =
         data.effects.any((EffectData e) => e.kind == EffectKind.tint);
 
-    if (needsLuma) {
-      lumaProg = await _tryLoadProgram(
-        'packages/vector_animations/shaders/luminance_matte.frag',
-      );
-    }
-    if (needsTint) {
-      tintProg = await _tryLoadProgram(
-        'packages/vector_animations/shaders/tint_effect.frag',
-      );
+    List<ui.Image?> decodedImages = <ui.Image?>[];
+    ui.FragmentProgram? lumaProg;
+    ui.FragmentProgram? tintProg;
+
+    // Run embedded font registration, image decoding, and cached bundled GLSL
+    // fragment program loads concurrently in one `Future.wait`.
+    final List<Future<void>> tasks = <Future<void>>[
+      for (final FontAssetData font in data.fonts)
+        _registerEmbeddedFont(data, font),
+      if (data.images.isNotEmpty)
+        Future.wait<ui.Image?>(
+          List<Future<ui.Image?>>.generate(
+            data.images.length,
+            (int i) => _decodeEmbeddedImage(data.images[i]),
+          ),
+        ).then((List<ui.Image?> imgs) {
+          decodedImages = imgs;
+        }),
+      if (needsLuma)
+        _loadCachedProgram(_kLuminanceMatteAsset).then((ui.FragmentProgram? p) {
+          lumaProg = p;
+        }),
+      if (needsTint)
+        _loadCachedProgram(_kTintEffectAsset).then((ui.FragmentProgram? p) {
+          tintProg = p;
+        }),
+    ];
+    if (tasks.isNotEmpty) {
+      await Future.wait<void>(tasks);
     }
 
     return _buildSync(
@@ -360,6 +422,20 @@ final class CompiledAnimation {
     return (childrenByComp: childrenByComp, rootNodesByComp: rootNodesByComp);
   }
 
+  static ({double? ascent, double? descent, bool isVariableWght})
+      _resolveFontMetrics(FontAssetData fa, int? sig) {
+    if (sig != null) {
+      final ({double? ascent, double? descent, bool isVariableWght})? cached =
+          _fontMetricsCacheBySig[sig];
+      if (cached != null) return cached;
+      final ({double? ascent, double? descent, bool isVariableWght}) parsed =
+          _parseTtfFontMetrics(fa.bytes);
+      _fontMetricsCacheBySig[sig] = parsed;
+      return parsed;
+    }
+    return (ascent: null, descent: null, isVariableWght: false);
+  }
+
   static _EmbeddedFontMetadata _collectEmbeddedFontMetadata(
     VectorAnimationData data,
   ) {
@@ -373,11 +449,13 @@ final class CompiledAnimation {
       if (fam == null || fam.isEmpty) continue;
       families.add(fam);
       final Uint8List sigBytes = fa.signatureBytes;
+      int? sig;
       if (sigBytes.isNotEmpty) {
-        signatures[fam] = _computeFontSignature(fam, fa.isCompressed, sigBytes);
+        sig = _computeFontSignature(fam, fa.isCompressed, sigBytes);
+        signatures[fam] = sig;
       }
-      final ({double? ascent, double? descent}) metrics =
-          _parseTtfVerticalMetrics(fa.bytes);
+      final ({double? ascent, double? descent, bool isVariableWght}) metrics =
+          _resolveFontMetrics(fa, sig);
       final double? ascRatio = fa.ascentRatio ?? metrics.ascent;
       if (ascRatio != null && ascRatio > 0.0 && ascRatio < 2.5) {
         ascentByFamily[fam] = ascRatio;
@@ -386,7 +464,7 @@ final class CompiledAnimation {
       if (descRatio != null && descRatio > 0.0 && descRatio < 2.5) {
         descentByFamily[fam] = descRatio;
       }
-      if (fa.isVariableWght ?? _hasTtfVariableWght(fa.bytes)) {
+      if (fa.isVariableWght ?? metrics.isVariableWght) {
         variableWght.add(fam);
       }
     }
@@ -481,9 +559,23 @@ final class CompiledAnimation {
     return _TtfTables(bd: bd, head: head, hhea: hhea, os2: os2, fvar: fvar);
   }
 
-  static bool _hasTtfVariableWght(Uint8List bytes) {
+  static ({double? ascent, double? descent, bool isVariableWght})
+      _parseTtfFontMetrics(Uint8List bytes) {
     final _TtfTables? tables = _parseTtfTables(bytes);
-    if (tables == null || tables.fvar < 0 || tables.fvar + 16 > bytes.length) {
+    if (tables == null) {
+      return (ascent: null, descent: null, isVariableWght: false);
+    }
+    final (:double? ascent, :double? descent) =
+        _parseTtfVerticalMetricsFromTables(tables, bytes.length);
+    return (
+      ascent: ascent,
+      descent: descent,
+      isVariableWght: _hasTtfVariableWghtFromTables(tables, bytes.length),
+    );
+  }
+
+  static bool _hasTtfVariableWghtFromTables(_TtfTables tables, int byteLength) {
+    if (tables.fvar < 0 || tables.fvar + 16 > byteLength) {
       return false;
     }
     final ByteData bd = tables.bd;
@@ -494,36 +586,36 @@ final class CompiledAnimation {
     final int start = tables.fvar + axesOffset;
     for (int i = 0; i < axisCount; i++) {
       final int pos = start + i * axisSize;
-      if (pos + 4 > bytes.length) break;
+      if (pos + 4 > byteLength) break;
       if (bd.getUint32(pos) == 0x77676874) return true;
     }
     return false;
   }
 
-  static ({double? ascent, double? descent}) _parseTtfVerticalMetrics(
-    Uint8List bytes,
+  static ({double? ascent, double? descent}) _parseTtfVerticalMetricsFromTables(
+    _TtfTables tables,
+    int byteLength,
   ) {
-    final _TtfTables? tables = _parseTtfTables(bytes);
-    if (tables == null || tables.head < 0 || tables.head + 20 > bytes.length) {
+    if (tables.head < 0 || tables.head + 20 > byteLength) {
       return (ascent: null, descent: null);
     }
     final ByteData bd = tables.bd;
     final int upem = bd.getUint16(tables.head + 18);
     if (upem <= 0) return (ascent: null, descent: null);
     final bool useOs2 = tables.os2 >= 0 &&
-        tables.os2 + 72 <= bytes.length &&
+        tables.os2 + 72 <= byteLength &&
         (bd.getUint16(tables.os2 + 62) & 0x80) != 0;
     final int os2Asc = useOs2 ? bd.getInt16(tables.os2 + 68) : 0;
     final int os2Desc = useOs2 ? bd.getInt16(tables.os2 + 70) : 0;
     double? ascent = os2Asc > 0 ? os2Asc / upem : null;
     double? descent = os2Desc < 0 ? (-os2Desc) / upem : null;
     final int hheaAsc =
-        ascent == null && tables.hhea >= 0 && tables.hhea + 6 <= bytes.length
+        ascent == null && tables.hhea >= 0 && tables.hhea + 6 <= byteLength
             ? bd.getInt16(tables.hhea + 4)
             : 0;
     if (hheaAsc > 0) ascent = hheaAsc / upem;
     final int hheaDesc =
-        descent == null && tables.hhea >= 0 && tables.hhea + 8 <= bytes.length
+        descent == null && tables.hhea >= 0 && tables.hhea + 8 <= byteLength
             ? bd.getInt16(tables.hhea + 6)
             : 0;
     if (hheaDesc < 0) descent = (-hheaDesc) / upem;

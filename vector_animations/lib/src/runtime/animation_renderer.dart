@@ -87,6 +87,18 @@ final class _NodePaintPass {
   final CodecBlendMode inheritedBlendMode;
   final double? inheritedMaskBlurSigma;
 
+  bool matchesChild({
+    required double inheritedOpacity,
+    required CodecBlendMode inheritedBlendMode,
+    required double? inheritedMaskBlurSigma,
+  }) =>
+      !ignoreMatte &&
+      !ignorePostEffects &&
+      !ignoreBlendMode &&
+      this.inheritedOpacity == inheritedOpacity &&
+      this.inheritedBlendMode == inheritedBlendMode &&
+      this.inheritedMaskBlurSigma == inheritedMaskBlurSigma;
+
   _NodePaintPass copyWith({
     bool? ignoreMatte,
     bool? ignorePostEffects,
@@ -153,26 +165,21 @@ final class AnimationRenderer {
           animation: animation,
           evaluator: evaluator,
           enableStaticSubtreeCaching: enableStaticSubtreeCaching,
-          canFoldOpacityByComp: _computeOpacityFoldability(animation),
-          canFoldBlendByComp: _computeBlendFoldability(animation),
-          canCacheBlurredShapeByComp:
-              _computeBlurredShapeCacheability(animation),
-          staticSubtreeEligibleByComp:
-              _computeStaticSubtreeEligibility(animation),
+          analysis: animation.getOrComputeRendererAnalysis(
+            _computeRendererAnalysisTables,
+          ),
         );
 
   AnimationRenderer._shared({
     required this.animation,
     required this.evaluator,
     required this.enableStaticSubtreeCaching,
-    required List<List<bool>> canFoldOpacityByComp,
-    required List<List<bool>> canFoldBlendByComp,
-    required List<List<bool>> canCacheBlurredShapeByComp,
-    required List<List<bool>> staticSubtreeEligibleByComp,
-  })  : _canFoldOpacityByComp = canFoldOpacityByComp,
-        _canFoldBlendByComp = canFoldBlendByComp,
-        _canCacheBlurredShapeByComp = canCacheBlurredShapeByComp,
-        _staticSubtreeEligibleByComp = staticSubtreeEligibleByComp,
+    required _RendererAnalysisBundle analysis,
+  })  : _analysis = analysis,
+        _canFoldOpacityByComp = analysis.canFoldOpacityByComp,
+        _canFoldBlendByComp = analysis.canFoldBlendByComp,
+        _canCacheBlurredShapeByComp = analysis.canCacheBlurredShapeByComp,
+        _staticSubtreeEligibleByComp = analysis.staticSubtreeEligibleByComp,
         _dynamicGeomPaths =
             List<ui.Path?>.filled(animation.data.geometries.length, null) {
     if (kFlutterMemoryAllocationsEnabled) {
@@ -183,6 +190,17 @@ final class AnimationRenderer {
       );
     }
   }
+
+  final _RendererAnalysisBundle _analysis;
+
+  /// Shared immutable scene-graph analysis tables owned by [animation].
+  @visibleForTesting
+  ({
+    List<List<bool>> canFoldOpacityByComp,
+    List<List<bool>> canFoldBlendByComp,
+    List<List<bool>> canCacheBlurredShapeByComp,
+    List<List<bool>> staticSubtreeEligibleByComp,
+  }) get debugAnalysisTables => _analysis;
 
   /// Precomputed per-node flag: true when a node's dynamic opacity can be
   /// folded straight into a single single-paint leaf descendant (or leaf image)
@@ -221,6 +239,27 @@ final class AnimationRenderer {
   final Map<(int, int, int, int, bool, int), ui.Path> _trimmedPathCache =
       <(int, int, int, int, bool, int), ui.Path>{};
   static const int _kMaxTrimmedPathCacheEntries = 256;
+
+  /// Bounded cache of extracted dashed `ui.Path`s for static geometries keyed
+  /// by `(compNodeKey, paintId, dashPatternHash, qDashOffset, qRound)` to
+  /// eliminate per-frame `Path.computeMetrics` and `PathMetric.extractPath`
+  /// native handle allocations.
+  final Map<(int, int, int, int, int), ui.Path> _dashedPathCache =
+      <(int, int, int, int, int), ui.Path>{};
+  static const int _kMaxDashedPathCacheEntries = 256;
+
+  /// Cached `ui.ImageShader` instances for UV-mesh image nodes, keyed by
+  /// `(compIdx << 20) | nodeIdx` and invalidated whenever the resolved
+  /// `ui.Image` identity changes (e.g., via `imageOverrides`) or on [dispose].
+  final Map<int, ({ui.Image image, ui.ImageShader shader})>
+      _uvMeshImageShaders = <int, ({ui.Image image, ui.ImageShader shader})>{};
+  final Float64List _uvMeshMat4 = _createIdentityMat4();
+
+  int _lastNestedStateSig = 0;
+  bool _hasNestedStateSig = false;
+  int _lastNestedRendererCount = 0;
+  int _lastRunnerMapTotal = 0;
+  int _debugNestedPruneCount = 0;
 
   final ui.Paint _plainLayerPaint = ui.Paint();
   final ui.Paint _matteLayerPaint = ui.Paint();
@@ -273,6 +312,39 @@ final class AnimationRenderer {
   /// Whether [dispose] has been called.
   bool get isDisposed => _disposed;
 
+  int get _dynamicGeomPathCount {
+    int count = 0;
+    for (int i = 0; i < _dynamicGeomPaths.length; i++) {
+      if (_dynamicGeomPaths[i] != null) count++;
+    }
+    return count;
+  }
+
+  /// Number of non-null reusable dynamic geometry paths currently retained.
+  @visibleForTesting
+  int get debugDynamicGeomPathCount => _dynamicGeomPathCount;
+
+  /// Number of cached static-geometry dashed `ui.Path` entries.
+  @visibleForTesting
+  int get debugDashedPathCacheSize => _dashedPathCache.length;
+
+  /// Number of cached UV-mesh `ui.ImageShader` entries.
+  @visibleForTesting
+  int get debugUvMeshShaderCacheSize => _uvMeshImageShaders.length;
+
+  /// Cached UV-mesh `ui.ImageShader` for `(compIdx, nodeIdx)`, if any.
+  @visibleForTesting
+  ui.ImageShader? debugUvMeshShaderFor(int compIdx, int nodeIdx) =>
+      _uvMeshImageShaders[(compIdx << 20) | nodeIdx]?.shader;
+
+  /// Number of cached nested child renderers currently retained.
+  @visibleForTesting
+  int get debugNestedRendererCount => _nestedRenderers.length;
+
+  /// Number of full stale-nested-state prune passes executed by this renderer.
+  @visibleForTesting
+  int get debugNestedPruneCount => _debugNestedPruneCount;
+
   /// Number of cached GPU, paragraph, path, and nested-renderer entries
   /// currently retained by this renderer (expected to be `0` after [dispose]).
   @visibleForTesting
@@ -289,6 +361,9 @@ final class AnimationRenderer {
       _pressedNodesByRunner.length +
       _combinedStaticNodePaths.length +
       _trimmedPathCache.length +
+      _dashedPathCache.length +
+      _uvMeshImageShaders.length +
+      _dynamicGeomPathCount +
       _motionPathCache.length;
 
   /// Releases cached `ui.Paragraph`s, transient per-frame GPU resources, and
@@ -319,6 +394,11 @@ final class AnimationRenderer {
       s.dispose();
     }
     _currFrameShaders.clear();
+    for (final ({ui.Image image, ui.ImageShader shader}) entry
+        in _uvMeshImageShaders.values) {
+      entry.shader.dispose();
+    }
+    _uvMeshImageShaders.clear();
     for (final ui.Vertices v in _prevFrameVertices) {
       v.dispose();
     }
@@ -335,8 +415,13 @@ final class AnimationRenderer {
     _pressedNodesByRunner.clear();
     _draggedNodesByRunner.clear();
     _dragAlignedNodesByRunner.clear();
+    _hasNestedStateSig = false;
+    _lastNestedRendererCount = 0;
+    _lastRunnerMapTotal = 0;
+    _dynamicGeomPaths.fillRange(0, _dynamicGeomPaths.length, null);
     _combinedStaticNodePaths.clear();
     _trimmedPathCache.clear();
+    _dashedPathCache.clear();
     _motionPathCache.clear();
   }
 
@@ -373,33 +458,38 @@ final class AnimationRenderer {
           animation: animation,
           evaluator: subEval,
           enableStaticSubtreeCaching: enableStaticSubtreeCaching,
-          canFoldOpacityByComp: _canFoldOpacityByComp,
-          canFoldBlendByComp: _canFoldBlendByComp,
-          canCacheBlurredShapeByComp: _canCacheBlurredShapeByComp,
-          staticSubtreeEligibleByComp: _staticSubtreeEligibleByComp,
+          analysis: _analysis,
         ),
       );
 
+  int get _runnerMapEntryTotal =>
+      _hoveredNodesByRunner.length +
+      _pressedNodesByRunner.length +
+      _draggedNodesByRunner.length +
+      _dragAlignedNodesByRunner.length;
+
   void _pruneStaleNestedState() {
-    if (_nestedRenderers.isEmpty &&
-        _hoveredNodesByRunner.isEmpty &&
-        _pressedNodesByRunner.isEmpty) {
+    final int runnerMapTotal = _runnerMapEntryTotal;
+    if (_nestedRenderers.isEmpty && runnerMapTotal == 0) {
+      _hasNestedStateSig = false;
       return;
     }
+    final int liveSig = evaluator.computeNestedRuntimeSignature();
+    if (_hasNestedStateSig &&
+        liveSig == _lastNestedStateSig &&
+        _nestedRenderers.length == _lastNestedRendererCount &&
+        runnerMapTotal == _lastRunnerMapTotal) {
+      return;
+    }
+    _debugNestedPruneCount++;
     final Set<AnimationEvaluator> liveEvals = <AnimationEvaluator>{};
     final Set<StateMachineRunner> liveRunners = <StateMachineRunner>{
       if (evaluator.stateMachine != null) evaluator.stateMachine!,
     };
-    for (int ci = 0; ci < animation.data.compositions.length; ci++) {
-      final int nodeCount = animation.data.compositions[ci].nodes.length;
-      for (int ni = 0; ni < nodeCount; ni++) {
-        for (final NestedPrecompRuntime nested
-            in _nestedRuntimesAtNode(ci, ni)) {
-          liveEvals.add(nested.evaluator);
-          liveRunners.add(nested.runner);
-        }
-      }
-    }
+    evaluator.forEachLiveNestedRuntime((NestedPrecompRuntime nested) {
+      liveEvals.add(nested.evaluator);
+      liveRunners.add(nested.runner);
+    });
     final List<AnimationEvaluator> deadEvals = <AnimationEvaluator>[
       for (final AnimationEvaluator e in _nestedRenderers.keys)
         if (!liveEvals.contains(e)) e,
@@ -419,6 +509,10 @@ final class AnimationRenderer {
     _dragAlignedNodesByRunner.removeWhere(
       (StateMachineRunner r, _) => !liveRunners.contains(r),
     );
+    _lastNestedStateSig = liveSig;
+    _hasNestedStateSig = true;
+    _lastNestedRendererCount = _nestedRenderers.length;
+    _lastRunnerMapTotal = _runnerMapEntryTotal;
   }
 
   /// Dispatches a pointer [event] at composition-space [localPoint] to all
@@ -831,15 +925,22 @@ final class AnimationRenderer {
   ) {
     final NodeData node = animation.data.compositions[compIdx].nodes[nodeIdx];
     if (node.kind == NodeKind.solo) return;
-    final _NodePaintPass childPass = _NodePaintPass(
-      frame: pass.frame,
-      effectiveOutPoint: pass.effectiveOutPoint,
-      drawingAsMatte: pass.drawingAsMatte,
+    final List<int> kids = animation.childrenByComp[compIdx][nodeIdx];
+    if (kids.isEmpty) return;
+    final _NodePaintPass childPass = pass.matchesChild(
       inheritedOpacity: plan.childInheritedOpacity,
       inheritedBlendMode: plan.childInheritedBlendMode,
       inheritedMaskBlurSigma: plan.effectiveMaskBlurSigma,
-    );
-    final List<int> kids = animation.childrenByComp[compIdx][nodeIdx];
+    )
+        ? pass
+        : _NodePaintPass(
+            frame: pass.frame,
+            effectiveOutPoint: pass.effectiveOutPoint,
+            drawingAsMatte: pass.drawingAsMatte,
+            inheritedOpacity: plan.childInheritedOpacity,
+            inheritedBlendMode: plan.childInheritedBlendMode,
+            inheritedMaskBlurSigma: plan.effectiveMaskBlurSigma,
+          );
     for (int i = 0; i < kids.length; i++) {
       _paintNode(canvas, compIdx, kids[i], childPass);
     }
@@ -939,6 +1040,19 @@ final class AnimationRenderer {
         : null;
   }
 
+  _ShapeDrawStyle _resolveShapeDrawStyle(_NodeDrawPlan plan) {
+    if (plan.childInheritedOpacity == 1.0 &&
+        plan.childInheritedBlendMode == CodecBlendMode.srcOver &&
+        plan.effectiveMaskBlurSigma == null) {
+      return _ShapeDrawStyle.kDefault;
+    }
+    return _ShapeDrawStyle(
+      opacityScale: plan.childInheritedOpacity,
+      blendModeOverride: plan.childInheritedBlendMode,
+      maskBlurSigma: plan.effectiveMaskBlurSigma,
+    );
+  }
+
   void _paintNodePayload(
     ui.Canvas canvas,
     int compIdx,
@@ -947,11 +1061,6 @@ final class AnimationRenderer {
     _NodeDrawPlan plan,
   ) {
     final NodeData node = animation.data.compositions[compIdx].nodes[nodeIdx];
-    final _ShapeDrawStyle style = _ShapeDrawStyle(
-      opacityScale: plan.childInheritedOpacity,
-      blendModeOverride: plan.childInheritedBlendMode,
-      maskBlurSigma: plan.effectiveMaskBlurSigma,
-    );
     switch (node.kind) {
       case NodeKind.shape:
         if (plan.useCachedBlurredShape) {
@@ -962,10 +1071,21 @@ final class AnimationRenderer {
             plan.childInheritedOpacity,
           );
         } else {
-          _paintShapeNode(canvas, compIdx, nodeIdx, style);
+          _paintShapeNode(
+            canvas,
+            compIdx,
+            nodeIdx,
+            _resolveShapeDrawStyle(plan),
+          );
         }
       case NodeKind.image:
-        _paintImageNode(canvas, node, style);
+        _paintImageNode(
+          canvas,
+          compIdx,
+          nodeIdx,
+          node,
+          _resolveShapeDrawStyle(plan),
+        );
       case NodeKind.text:
         _paintTextNode(canvas, node, compIdx, nodeIdx);
       case NodeKind.precomp:
@@ -973,16 +1093,18 @@ final class AnimationRenderer {
       case NodeKind.solo:
         final int? activeChild = _activeSoloChild(compIdx, nodeIdx);
         if (activeChild != null) {
-          _paintNode(
-            canvas,
-            compIdx,
-            activeChild,
-            _NodePaintPass(
-              frame: pass.frame,
-              effectiveOutPoint: pass.effectiveOutPoint,
-              drawingAsMatte: pass.drawingAsMatte,
-            ),
-          );
+          final _NodePaintPass soloPass = pass.matchesChild(
+            inheritedOpacity: 1.0,
+            inheritedBlendMode: CodecBlendMode.srcOver,
+            inheritedMaskBlurSigma: null,
+          )
+              ? pass
+              : _NodePaintPass(
+                  frame: pass.frame,
+                  effectiveOutPoint: pass.effectiveOutPoint,
+                  drawingAsMatte: pass.drawingAsMatte,
+                );
+          _paintNode(canvas, compIdx, activeChild, soloPass);
         }
       case NodeKind.group:
         final List<NestedPrecompRuntime>? listItems =

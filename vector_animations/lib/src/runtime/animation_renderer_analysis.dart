@@ -4,6 +4,23 @@
 
 part of 'animation_renderer.dart';
 
+typedef _RendererAnalysisBundle = ({
+  List<List<bool>> canFoldOpacityByComp,
+  List<List<bool>> canFoldBlendByComp,
+  List<List<bool>> canCacheBlurredShapeByComp,
+  List<List<bool>> staticSubtreeEligibleByComp,
+});
+
+_RendererAnalysisBundle _computeRendererAnalysisTables(
+  CompiledAnimation anim,
+) =>
+    (
+      canFoldOpacityByComp: _computeOpacityFoldability(anim),
+      canFoldBlendByComp: _computeBlendFoldability(anim),
+      canCacheBlurredShapeByComp: _computeBlurredShapeCacheability(anim),
+      staticSubtreeEligibleByComp: _computeStaticSubtreeEligibility(anim),
+    );
+
 List<List<bool>> _computeStaticSubtreeEligibility(CompiledAnimation anim) {
   final VectorAnimationData data = anim.data;
   double minIn = data.inPoint;

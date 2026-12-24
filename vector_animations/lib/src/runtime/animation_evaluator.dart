@@ -10,6 +10,7 @@ import 'dart:developer' as dev;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart' show internal;
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 import 'compiled_animation.dart';
@@ -322,6 +323,47 @@ final class AnimationEvaluator {
   ) =>
       _artboardListItems[(compIdx, hostNodeIdx)];
 
+  /// Computes a zero-allocation identity/count signature of the currently
+  /// active nested runtimes and [stateMachine] so `AnimationRenderer` can skip
+  /// stale-nested-state pruning when nothing has changed.
+  @internal
+  int computeNestedRuntimeSignature() {
+    int hash = identityHashCode(stateMachine);
+    if (_nestedPrecomps.isNotEmpty) {
+      hash = Object.hash(hash, _nestedPrecomps.length);
+      for (final NestedPrecompRuntime nested in _nestedPrecomps.values) {
+        hash = Object.hash(hash, identityHashCode(nested));
+      }
+    }
+    if (_artboardListItems.isNotEmpty) {
+      hash = Object.hash(hash, _artboardListItems.length);
+      for (final List<NestedPrecompRuntime> items
+          in _artboardListItems.values) {
+        hash = Object.hash(hash, items.length);
+        for (int i = 0; i < items.length; i++) {
+          hash = Object.hash(hash, identityHashCode(items[i]));
+        }
+      }
+    }
+    return hash;
+  }
+
+  /// Visits every live [NestedPrecompRuntime] owned by this evaluator without
+  /// scanning non-host scene-graph nodes.
+  @internal
+  void forEachLiveNestedRuntime(
+    void Function(NestedPrecompRuntime runtime) visit,
+  ) {
+    for (final NestedPrecompRuntime nested in _nestedPrecomps.values) {
+      visit(nested);
+    }
+    for (final List<NestedPrecompRuntime> items in _artboardListItems.values) {
+      for (int i = 0; i < items.length; i++) {
+        visit(items[i]);
+      }
+    }
+  }
+
   /// Ensures per-instance nested state machines and `ArtboardList` items exist
   /// for [compIdx] and advances them by [dtSeconds].
   void advanceNestedForComposition(
@@ -375,8 +417,7 @@ final class AnimationEvaluator {
   /// Maximum number of cached cubic Bézier easing LUTs per evaluator.
   static const int maxEasingLutEntries = 256;
 
-  final Map<(int, int, int, int), Float32List> _easingLutCache =
-      <(int, int, int, int), Float32List>{};
+  final Map<int, Float32List> _easingLutCache = <int, Float32List>{};
 
   /// Number of entries currently stored in the cubic Bézier easing LUT cache.
   int get easingLutCacheSize => _easingLutCache.length;
@@ -770,16 +811,12 @@ final class AnimationEvaluator {
     final double by = 3.0 * (y2 - y1) - cy;
     final double ay = 1.0 - cy - by;
 
-    double sampleX(double t) => ((ax * t + bx) * t + cx) * t;
-    double sampleDX(double t) => (3.0 * ax * t + 2.0 * bx) * t + cx;
-    double sampleY(double t) => ((ay * t + by) * t + cy) * t;
-
     // Fast Newton-Raphson iterations
     double t = x;
     for (int i = 0; i < 6; i++) {
-      final double err = sampleX(t) - x;
-      if (err.abs() < 1e-5) return sampleY(t);
-      final double d = sampleDX(t);
+      final double err = ((ax * t + bx) * t + cx) * t - x;
+      if (err.abs() < 1e-5) return ((ay * t + by) * t + cy) * t;
+      final double d = (3.0 * ax * t + 2.0 * bx) * t + cx;
       if (d.abs() < 1e-6) break;
       t = (t - err / d).clamp(0.0, 1.0);
     }
@@ -788,7 +825,7 @@ final class AnimationEvaluator {
     double lo = 0.0, hi = 1.0;
     t = x;
     for (int i = 0; i < 12; i++) {
-      final double cur = sampleX(t);
+      final double cur = ((ax * t + bx) * t + cx) * t;
       if ((cur - x).abs() < 1e-5) break;
       if (cur < x) {
         lo = t;
@@ -797,6 +834,6 @@ final class AnimationEvaluator {
       }
       t = (lo + hi) * 0.5;
     }
-    return sampleY(t);
+    return ((ay * t + by) * t + cy) * t;
   }
 }

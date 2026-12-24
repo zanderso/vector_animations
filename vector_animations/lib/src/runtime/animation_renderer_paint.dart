@@ -11,6 +11,8 @@ final class _ShapeDrawStyle {
     this.maskBlurSigma,
   });
 
+  static const _ShapeDrawStyle kDefault = _ShapeDrawStyle();
+
   final double opacityScale;
   final CodecBlendMode blendModeOverride;
   final double? maskBlurSigma;
@@ -21,6 +23,8 @@ final class _ShapeDrawStyle {
         maskBlurSigma: maskBlurSigma,
       );
 }
+
+const _ShapePathModifiers _kNoShapeModifiers = _ShapePathModifiers();
 
 ui.BlendMode _toUiBlendMode(CodecBlendMode m) => switch (m) {
       CodecBlendMode.srcOver => ui.BlendMode.srcOver,
@@ -140,33 +144,56 @@ extension _AnimationRendererPaint on AnimationRenderer {
     return (a << 24) | (ps.color & 0x00FFFFFF);
   }
 
-  (ui.Shader? shader, int shaderId, bool isDynamic) _resolvePaintShader(
-    int paintId,
-  ) {
+  int _validShaderIdForPaint(int paintId) {
     if (paintId == kNoResourceId || paintId >= animation.data.paints.length) {
-      return (null, kNoResourceId, false);
+      return kNoResourceId;
     }
-    final PaintData pd = animation.data.paints[paintId];
-    if (pd.shaderId == kNoResourceId ||
-        pd.shaderId >= animation.staticShaders.length) {
-      return (null, kNoResourceId, false);
+    final int shaderId = animation.data.paints[paintId].shaderId;
+    if (shaderId == kNoResourceId ||
+        shaderId >= animation.staticShaders.length) {
+      return kNoResourceId;
     }
-    final EvaluatedShaderState ss = evaluator.shaderStates[pd.shaderId];
+    return shaderId;
+  }
+
+  ui.Shader? _shaderForId(int shaderId) {
+    final EvaluatedShaderState ss = evaluator.shaderStates[shaderId];
     if (!ss.dirty) {
-      return (animation.staticShaders[pd.shaderId], pd.shaderId, false);
+      return animation.staticShaders[shaderId];
     }
     final ui.Shader? dyn = buildShaderFromData(
-      _buildDynamicShaderData(animation.data.shaders[pd.shaderId], ss),
+      _buildDynamicShaderData(animation.data.shaders[shaderId], ss),
       data: animation.data,
       customShaderResolver: animation.customShaderResolver,
     );
     if (dyn != null) {
       _currFrameShaders.add(dyn);
     }
-    return (dyn, pd.shaderId, true);
+    return dyn;
+  }
+
+  ui.Shader? _resolvePaintShaderOnly(int paintId) {
+    final int shaderId = _validShaderIdForPaint(paintId);
+    if (shaderId == kNoResourceId) return null;
+    return _shaderForId(shaderId);
+  }
+
+  (ui.Shader? shader, int shaderId, bool isDynamic) _resolvePaintShader(
+    int paintId,
+  ) {
+    final int shaderId = _validShaderIdForPaint(paintId);
+    if (shaderId == kNoResourceId) {
+      return (null, kNoResourceId, false);
+    }
+    return (
+      _shaderForId(shaderId),
+      shaderId,
+      evaluator.shaderStates[shaderId].dirty,
+    );
   }
 
   _ShapePathModifiers _extractShapeModifiers(NodeData node) {
+    if (node.effectIds.isEmpty) return _kNoShapeModifiers;
     int? trimFxId;
     int? roundFxId;
     List<int>? repeaterFxIds;
@@ -182,6 +209,9 @@ extension _AnimationRendererPaint on AnimationRenderer {
         default:
           break;
       }
+    }
+    if (trimFxId == null && roundFxId == null && repeaterFxIds == null) {
+      return _kNoShapeModifiers;
     }
     final double roundRadius =
         roundFxId != null && evaluator.effectStates[roundFxId].params.isNotEmpty
@@ -201,7 +231,14 @@ extension _AnimationRendererPaint on AnimationRenderer {
     int depth,
   ) {
     if (depth < 0) {
-      _drawPathWithPaints(canvas, drawPath, ctx.paintIds, ctx.style);
+      _drawPathWithPaints(
+        canvas,
+        drawPath,
+        ctx.paintIds,
+        ctx.style,
+        staticDashCacheKey: ctx.staticDashCacheKey,
+        qRound: ctx.qRound,
+      );
       return;
     }
     final Float32List rp = evaluator.effectStates[ctx.repeaters[depth]].params;
@@ -238,6 +275,14 @@ extension _AnimationRendererPaint on AnimationRenderer {
     final _ShapePathModifiers mods = _extractShapeModifiers(node);
     final ui.Path drawPath =
         _buildNodeCombinedShapePath(compIdx, nodeIdx, node, mods);
+    final int? staticDashKey = mods.trimFxId == null &&
+            _areAllStaticGeometries(
+              node.geometryIds,
+              checkCoordOverrides: true,
+            )
+        ? ((compIdx << 20) | nodeIdx)
+        : null;
+    final int qRound = (mods.roundRadius * 100.0).round();
 
     // Apply one or more stacked Repeater modifiers with proper anchor pivot
     // `(t -> a -> rot -> scale -> -a)`. Outer repeaters wrap inner repeaters
@@ -251,13 +296,22 @@ extension _AnimationRendererPaint on AnimationRenderer {
           repeaters: repeaters,
           paintIds: node.paintIds,
           style: style,
+          staticDashCacheKey: staticDashKey,
+          qRound: qRound,
         ),
         repeaters.length - 1,
       );
       return;
     }
 
-    _drawPathWithPaints(canvas, drawPath, node.paintIds, style);
+    _drawPathWithPaints(
+      canvas,
+      drawPath,
+      node.paintIds,
+      style,
+      staticDashCacheKey: staticDashKey,
+      qRound: qRound,
+    );
   }
 
   void _drawStyledPath(
@@ -280,12 +334,53 @@ extension _AnimationRendererPaint on AnimationRenderer {
     canvas.restore();
   }
 
+  ui.Path _resolveDashedPath(
+    ui.Path path,
+    Float32List dashArr,
+    double dashOffset,
+    int pid,
+    int? staticDashCacheKey,
+    int qRound,
+  ) {
+    if (staticDashCacheKey == null || !dashOffset.isFinite) {
+      return _applyDashPath(path, dashArr, dashOffset);
+    }
+    double totalPattern = 0.0;
+    int dashHash = dashArr.length;
+    for (int i = 0; i < dashArr.length; i++) {
+      final double seg = math.max(0.5, dashArr[i]);
+      totalPattern += seg;
+      dashHash = Object.hash(dashHash, (seg * 100.0).round());
+    }
+    if (dashArr.length.isOdd) totalPattern *= 2.0;
+    if (totalPattern <= 1e-3) return path;
+    final int qOffset = ((dashOffset % totalPattern) * 100.0).round();
+    final (int, int, int, int, int) key = (
+      staticDashCacheKey,
+      pid,
+      dashHash,
+      qOffset,
+      qRound,
+    );
+    final ui.Path? cached = _dashedPathCache[key];
+    if (cached != null) return cached;
+    final ui.Path dashed = _applyDashPath(path, dashArr, dashOffset);
+    if (_dashedPathCache.length >=
+        AnimationRenderer._kMaxDashedPathCacheEntries) {
+      _dashedPathCache.remove(_dashedPathCache.keys.first);
+    }
+    _dashedPathCache[key] = dashed;
+    return dashed;
+  }
+
   void _drawSinglePaintOnPath(
     ui.Canvas canvas,
     ui.Path path,
     int pid,
-    _ShapeDrawStyle style,
-  ) {
+    _ShapeDrawStyle style, {
+    int? staticDashCacheKey,
+    int qRound = 0,
+  }) {
     if (pid >= animation.data.paints.length) return;
     final PaintData pd = animation.data.paints[pid];
     final EvaluatedPaintState ps = evaluator.paintStates[pid];
@@ -296,7 +391,7 @@ extension _AnimationRendererPaint on AnimationRenderer {
     final int baseAlpha = (ps.color >>> 24) & 0xFF;
     final int finalAlpha = (baseAlpha * effOpacity).round().clamp(0, 255);
     final int argb = (finalAlpha << 24) | (ps.color & 0x00FFFFFF);
-    final (ui.Shader? resolvedShader, _, _) = _resolvePaintShader(pid);
+    final ui.Shader? resolvedShader = _resolvePaintShaderOnly(pid);
 
     final CodecBlendMode effectivePaintBlend =
         style.blendModeOverride != CodecBlendMode.srcOver
@@ -326,7 +421,14 @@ extension _AnimationRendererPaint on AnimationRenderer {
       _applyStrokeGeometry(_scratchPaint, pd, ps.strokeWidth);
       final Float32List? dashArr = ps.dashArray ?? pd.dashArray;
       if (dashArr != null && dashArr.isNotEmpty) {
-        targetPath = _applyDashPath(path, dashArr, ps.dashOffset);
+        targetPath = _resolveDashedPath(
+          path,
+          dashArr,
+          ps.dashOffset,
+          pid,
+          staticDashCacheKey,
+          qRound,
+        );
       }
     }
     _drawStyledPath(canvas, targetPath, effectivePaintBlend, maskBlurSigma);
@@ -336,10 +438,19 @@ extension _AnimationRendererPaint on AnimationRenderer {
     ui.Canvas canvas,
     ui.Path path,
     List<int> paintIds,
-    _ShapeDrawStyle style,
-  ) {
+    _ShapeDrawStyle style, {
+    int? staticDashCacheKey,
+    int qRound = 0,
+  }) {
     for (int i = 0; i < paintIds.length; i++) {
-      _drawSinglePaintOnPath(canvas, path, paintIds[i], style);
+      _drawSinglePaintOnPath(
+        canvas,
+        path,
+        paintIds[i],
+        style,
+        staticDashCacheKey: staticDashCacheKey,
+        qRound: qRound,
+      );
     }
   }
 
@@ -378,8 +489,33 @@ extension _AnimationRendererPaint on AnimationRenderer {
     return animation.decodedImages[node.imageId];
   }
 
+  ui.ImageShader _resolveUvMeshImageShader(int cacheKey, ui.Image img) {
+    final ({ui.Image image, ui.ImageShader shader})? cached =
+        _uvMeshImageShaders[cacheKey];
+    if (cached != null) {
+      if (identical(cached.image, img)) {
+        return cached.shader;
+      }
+      _currFrameShaders.add(cached.shader);
+    }
+    final double invW = img.width > 0 ? 1.0 / img.width : 1.0;
+    final double invH = img.height > 0 ? 1.0 / img.height : 1.0;
+    _uvMeshMat4[0] = invW;
+    _uvMeshMat4[5] = invH;
+    final ui.ImageShader shader = ui.ImageShader(
+      img,
+      ui.TileMode.clamp,
+      ui.TileMode.clamp,
+      _uvMeshMat4,
+    );
+    _uvMeshImageShaders[cacheKey] = (image: img, shader: shader);
+    return shader;
+  }
+
   bool _tryPaintUvMeshImage(
     ui.Canvas canvas,
+    int compIdx,
+    int nodeIdx,
     NodeData node,
     ui.Image img,
     _ShapeDrawStyle style,
@@ -407,18 +543,9 @@ extension _AnimationRendererPaint on AnimationRenderer {
       textureCoordinates: uvs,
       indices: indices,
     );
-    final double invW = img.width > 0 ? 1.0 / img.width : 1.0;
-    final double invH = img.height > 0 ? 1.0 / img.height : 1.0;
-    final ui.ImageShader imgShader = ui.ImageShader(
-      img,
-      ui.TileMode.clamp,
-      ui.TileMode.clamp,
-      _createIdentityMat4()
-        ..[0] = invW
-        ..[5] = invH,
-    );
+    final ui.ImageShader imgShader =
+        _resolveUvMeshImageShader((compIdx << 20) | nodeIdx, img);
     _currFrameVertices.add(verts);
-    _currFrameShaders.add(imgShader);
     final int meshAlpha = (style.opacityScale * 255.0).round().clamp(0, 255);
     _scratchPaint
       ..color = ui.Color.fromARGB(meshAlpha, 255, 255, 255)
@@ -432,13 +559,17 @@ extension _AnimationRendererPaint on AnimationRenderer {
 
   void _paintImageNode(
     ui.Canvas canvas,
+    int compIdx,
+    int nodeIdx,
     NodeData node,
     _ShapeDrawStyle style,
   ) {
     final ui.Image? img = _resolveNodeImage(node);
     if (img == null) return;
     // Deformable UV triangle mesh (`GeometryKind.uvMesh`, e.g. Rive `Mesh`)
-    if (_tryPaintUvMeshImage(canvas, node, img, style)) return;
+    if (_tryPaintUvMeshImage(canvas, compIdx, nodeIdx, node, img, style)) {
+      return;
+    }
 
     final ui.Rect src =
         ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
@@ -458,15 +589,21 @@ final class _RepeaterContext {
     required this.repeaters,
     required this.paintIds,
     required this.style,
+    this.staticDashCacheKey,
+    this.qRound = 0,
   });
 
   final List<int> repeaters;
   final List<int> paintIds;
   final _ShapeDrawStyle style;
+  final int? staticDashCacheKey;
+  final int qRound;
 
   _RepeaterContext withOpacityScale(double opacity) => _RepeaterContext(
         repeaters: repeaters,
         paintIds: paintIds,
         style: style.withOpacityScale(opacity),
+        staticDashCacheKey: staticDashCacheKey,
+        qRound: qRound,
       );
 }
