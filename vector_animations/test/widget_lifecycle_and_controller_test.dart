@@ -16,6 +16,7 @@ import 'package:vector_animations/vector_animations.dart';
 Uint8List _encodeSimpleClip({
   double width = 100,
   double height = 50,
+  double outPoint = 10,
   double clipSpeed = 1.0,
   AnimationLoopMode loopMode = AnimationLoopMode.loop,
   String animName = 'clip0',
@@ -26,7 +27,7 @@ Uint8List _encodeSimpleClip({
     height: height,
     fps: 10,
     inPoint: 0,
-    outPoint: 10,
+    outPoint: outPoint,
     flags: CodecFlags.none,
     strings: <String>[
       animName,
@@ -63,7 +64,7 @@ Uint8List _encodeSimpleClip({
         nameId: 0,
         fps: 10,
         inPoint: 0,
-        outPoint: 10,
+        outPoint: outPoint,
         speed: clipSpeed,
         loopMode: loopMode,
         tracks: const <TrackData>[],
@@ -271,6 +272,52 @@ final class _FakeBundle extends CachingAssetBundle {
   }
 }
 
+final class _AsyncFakeBundle extends CachingAssetBundle {
+  _AsyncFakeBundle(this.completers);
+  final Map<String, Completer<Uint8List>> completers;
+  int loadCalls = 0;
+
+  @override
+  Future<ByteData> load(String key) async {
+    loadCalls++;
+    final Completer<Uint8List>? c = completers[key];
+    if (c == null) throw FlutterError('Asset not found: $key');
+    final Uint8List bytes = await c.future;
+    return ByteData.sublistView(bytes);
+  }
+}
+
+final class _DependencyTrackingLoader extends AnimationBytesLoader {
+  const _DependencyTrackingLoader(this.completer, this.id, this.onLoad);
+
+  final Completer<Uint8List> completer;
+  final String id;
+  final VoidCallback onLoad;
+
+  @override
+  Future<Uint8List> loadBytes(BuildContext? context) {
+    onLoad();
+    return completer.future;
+  }
+
+  @override
+  Object cacheKey(BuildContext? context) {
+    if (context != null) {
+      // Register a dependency on Directionality so flipping Directionality
+      // reliably triggers didChangeDependencies while keeping cacheKey stable.
+      Directionality.maybeOf(context);
+    }
+    return id;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DependencyTrackingLoader && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
 void main() {
   group('T3.4 — Loaders, ref-counted cache, lifecycle & disposal', () {
     testWidgets(
@@ -467,6 +514,304 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       c1.dispose();
       c2.dispose();
+    });
+
+    testWidgets(
+        'didChangeDependencies during in-flight load does not invoke loadBytes twice and preserves loaded animation',
+        (WidgetTester tester) async {
+      final Completer<Uint8List> completer = Completer<Uint8List>();
+      int loadCalls = 0;
+      CompiledAnimation? loaded;
+
+      final _DependencyTrackingLoader loader = _DependencyTrackingLoader(
+        completer,
+        'inflight_dep_change',
+        () => loadCalls++,
+      );
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: VectorAnimation(
+            loader: loader,
+            autoPlay: false,
+            onLoaded: (CompiledAnimation a, _) => loaded = a,
+          ),
+        ),
+      );
+      expect(loadCalls, equals(1));
+      expect(loaded, isNull);
+
+      // Flip Directionality while load is still in flight -> triggers
+      // didChangeDependencies with the same cacheKey; must NOT restart load.
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: VectorAnimation(
+            loader: loader,
+            autoPlay: false,
+            onLoaded: (CompiledAnimation a, _) => loaded = a,
+          ),
+        ),
+      );
+      expect(loadCalls, equals(1));
+
+      completer.complete(_encodeSimpleClip());
+      await tester.pump();
+      await tester.pump();
+
+      expect(loadCalls, equals(1));
+      expect(loaded, isNotNull);
+      expect(loaded!.isDisposed, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(loaded!.isDisposed, isTrue);
+    });
+
+    testWidgets(
+        'DefaultAssetBundle change mid-load and post-load reloads from new bundle without cache collision',
+        (WidgetTester tester) async {
+      final Completer<Uint8List> c1 = Completer<Uint8List>();
+      final _AsyncFakeBundle bundle1 = _AsyncFakeBundle(
+        <String, Completer<Uint8List>>{'assets/same.vanim': c1},
+      );
+      final _FakeBundle bundle2 = _FakeBundle(<String, Uint8List>{
+        'assets/same.vanim': _encodeSimpleClip(width: 240, height: 120),
+      });
+      final _FakeBundle bundle3 = _FakeBundle(<String, Uint8List>{
+        'assets/same.vanim': _encodeSimpleClip(width: 80, height: 40),
+      });
+
+      CompiledAnimation? latest;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DefaultAssetBundle(
+            bundle: bundle1,
+            child: VectorAnimation.asset(
+              'assets/same.vanim',
+              autoPlay: false,
+              onLoaded: (CompiledAnimation a, _) => latest = a,
+            ),
+          ),
+        ),
+      );
+      expect(bundle1.loadCalls, equals(1));
+
+      // Swap DefaultAssetBundle mid-load -> cacheKey changed -> loads bundle2!
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DefaultAssetBundle(
+            bundle: bundle2,
+            child: VectorAnimation.asset(
+              'assets/same.vanim',
+              autoPlay: false,
+              onLoaded: (CompiledAnimation a, _) => latest = a,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(latest, isNotNull);
+      expect(latest!.size, equals(const Size(240, 120)));
+      expect(latest!.isDisposed, isFalse);
+
+      // Complete stale bundle1 load -> must be discarded cleanly without
+      // overwriting bundle2's active animation.
+      c1.complete(_encodeSimpleClip(width: 100, height: 50));
+      await tester.pump();
+      expect(latest!.size, equals(const Size(240, 120)));
+      expect(latest!.isDisposed, isFalse);
+
+      // Swap DefaultAssetBundle post-load -> cacheKey changed -> loads bundle3!
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DefaultAssetBundle(
+            bundle: bundle3,
+            child: VectorAnimation.asset(
+              'assets/same.vanim',
+              autoPlay: false,
+              onLoaded: (CompiledAnimation a, _) => latest = a,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(latest!.size, equals(const Size(80, 40)));
+      expect(latest!.isDisposed, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets(
+        'shared in-flight load stays alive for remaining widget if first waiter unmounts early',
+        (WidgetTester tester) async {
+      final Completer<Uint8List> c = Completer<Uint8List>();
+      CompiledAnimation? secondLoaded;
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: <Widget>[
+              VectorAnimation(
+                key: const ValueKey<String>('w1'),
+                loader: _CompleterLoader(c, 'shared_inflight'),
+                autoPlay: false,
+              ),
+              VectorAnimation(
+                key: const ValueKey<String>('w2'),
+                loader: _CompleterLoader(c, 'shared_inflight'),
+                autoPlay: false,
+                onLoaded: (CompiledAnimation a, _) => secondLoaded = a,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // Unmount w1 while load is still in flight; keep w2 mounted.
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: <Widget>[
+              VectorAnimation(
+                key: const ValueKey<String>('w2'),
+                loader: _CompleterLoader(c, 'shared_inflight'),
+                autoPlay: false,
+                onLoaded: (CompiledAnimation a, _) => secondLoaded = a,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      c.complete(_encodeSimpleClip());
+      await tester.pump();
+      await tester.pump();
+
+      expect(secondLoaded, isNotNull);
+      expect(secondLoaded!.isDisposed, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(secondLoaded!.isDisposed, isTrue);
+    });
+
+    testWidgets(
+        'static 0-frame animation does not keep an active ticker spinning and starts ticker when switched to animated clip',
+        (WidgetTester tester) async {
+      final Uint8List bytes = _encodeSimpleClip(
+        outPoint: 0,
+        animName: 'static_clip',
+        secondAnimName: 'animated_clip',
+      );
+      final VectorAnimationController ctrl =
+          VectorAnimationController(autoPlay: true);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: VectorAnimation.memory(
+            bytes,
+            cacheKey: 'static_zero_frame_ticker',
+            controller: ctrl,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Static 0-frame clip with autoPlay: true must NOT spin a ticker.
+      expect(ctrl.isLoaded, isTrue);
+      expect(ctrl.isPlaying, isTrue);
+      expect(tester.binding.transientCallbackCount, equals(0));
+      CustomPaint customPaint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(VectorAnimation),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      expect(customPaint.willChange, isFalse);
+
+      // Switching to the animated 20-frame clip starts the ticker immediately
+      // and updates willChange to true.
+      ctrl.selectAnimation(1);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      customPaint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(VectorAnimation),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      expect(customPaint.willChange, isTrue);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(ctrl.currentFrame, greaterThan(0.0));
+
+      // Switching back to static 0-frame clip stops the ticker again.
+      ctrl.selectAnimation(0);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, equals(0));
+      customPaint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(VectorAnimation),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      expect(customPaint.willChange, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      ctrl.dispose();
+    });
+
+    testWidgets(
+        'CustomPaint willChange is false when paused and true when playing',
+        (WidgetTester tester) async {
+      final Uint8List bytes = _encodeSimpleClip(outPoint: 10);
+      final VectorAnimationController ctrl =
+          VectorAnimationController(autoPlay: false);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: VectorAnimation.memory(
+            bytes,
+            cacheKey: 'will_change_toggle',
+            controller: ctrl,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      CustomPaint findPaint() => tester.widget<CustomPaint>(
+            find.descendant(
+              of: find.byType(VectorAnimation),
+              matching: find.byType(CustomPaint),
+            ),
+          );
+
+      expect(findPaint().willChange, isFalse);
+      expect(tester.binding.transientCallbackCount, equals(0));
+
+      ctrl.play();
+      await tester.pump();
+      expect(findPaint().willChange, isTrue);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(ctrl.currentFrame, greaterThan(0.0));
+      expect(findPaint().willChange, isTrue);
+
+      ctrl.pause();
+      await tester.pump();
+      expect(findPaint().willChange, isFalse);
+      expect(tester.binding.transientCallbackCount, equals(0));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      ctrl.dispose();
     });
   });
 
