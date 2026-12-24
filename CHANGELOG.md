@@ -3,6 +3,58 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-24
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`vector_animations` - `v0.1.2`](#vector_animations---v012)
+ - [`vector_animations_codec` - `v0.1.2`](#vector_animations_codec---v012)
+ - [`vector_animations_compiler` - `v0.1.2`](#vector_animations_compiler---v012)
+ - [`vector_animations_glsl` - `v0.1.0+2`](#vector_animations_glsl---v0102)
+ - [`vector_animations_gpu` - `v0.1.1+2`](#vector_animations_gpu---v0112)
+
+---
+
+#### `vector_animations` - `v0.1.2`
+
+ - **FEAT**(compiler): optimize embedded images, audio, and fonts ([#23](https://github.com/zanderso/vector_animations/issues/23)). ([cd427fe6](https://github.com/zanderso/vector_animations/commit/cd427fe6ed1d506cdddfcdd053bc345136bd1165))
+ - **FEAT**: package and synchronize VANIM audio with pluggable delegate ([#20](https://github.com/zanderso/vector_animations/issues/20)). ([86342d14](https://github.com/zanderso/vector_animations/commit/86342d1483c0469decbe9eadd4ee2931c3785a3e))
+ - **DOCS**: tighten README 'When to Use' sections into executive summaries ([#26](https://github.com/zanderso/vector_animations/issues/26)). ([ad4bf8c0](https://github.com/zanderso/vector_animations/commit/ad4bf8c0c750ccbd896902963b8b9831496d493a))
+ - **DOCS**: rewrite READMEs and documentation in ASD-STE100 style ([#22](https://github.com/zanderso/vector_animations/issues/22)). ([c6de462c](https://github.com/zanderso/vector_animations/commit/c6de462c78adc23b5aabfeacae34094caf014447))
+
+#### `vector_animations_codec` - `v0.1.2`
+
+ - **FEAT**(compiler): optimize embedded images, audio, and fonts ([#23](https://github.com/zanderso/vector_animations/issues/23)). ([cd427fe6](https://github.com/zanderso/vector_animations/commit/cd427fe6ed1d506cdddfcdd053bc345136bd1165))
+ - **FEAT**: package and synchronize VANIM audio with pluggable delegate ([#20](https://github.com/zanderso/vector_animations/issues/20)). ([86342d14](https://github.com/zanderso/vector_animations/commit/86342d1483c0469decbe9eadd4ee2931c3785a3e))
+ - **DOCS**: tighten README 'When to Use' sections into executive summaries ([#26](https://github.com/zanderso/vector_animations/issues/26)). ([ad4bf8c0](https://github.com/zanderso/vector_animations/commit/ad4bf8c0c750ccbd896902963b8b9831496d493a))
+ - **DOCS**: rewrite READMEs and documentation in ASD-STE100 style ([#22](https://github.com/zanderso/vector_animations/issues/22)). ([c6de462c](https://github.com/zanderso/vector_animations/commit/c6de462c78adc23b5aabfeacae34094caf014447))
+
+#### `vector_animations_compiler` - `v0.1.2`
+
+ - **FEAT**(compiler): optimize embedded images, audio, and fonts ([#23](https://github.com/zanderso/vector_animations/issues/23)). ([cd427fe6](https://github.com/zanderso/vector_animations/commit/cd427fe6ed1d506cdddfcdd053bc345136bd1165))
+ - **FEAT**: package and synchronize VANIM audio with pluggable delegate ([#20](https://github.com/zanderso/vector_animations/issues/20)). ([86342d14](https://github.com/zanderso/vector_animations/commit/86342d1483c0469decbe9eadd4ee2931c3785a3e))
+ - **DOCS**: tighten README 'When to Use' sections into executive summaries ([#26](https://github.com/zanderso/vector_animations/issues/26)). ([ad4bf8c0](https://github.com/zanderso/vector_animations/commit/ad4bf8c0c750ccbd896902963b8b9831496d493a))
+ - **DOCS**: rewrite READMEs and documentation in ASD-STE100 style ([#22](https://github.com/zanderso/vector_animations/issues/22)). ([c6de462c](https://github.com/zanderso/vector_animations/commit/c6de462c78adc23b5aabfeacae34094caf014447))
+
+#### `vector_animations_glsl` - `v0.1.0+2`
+
+ - **DOCS**: tighten README 'When to Use' sections into executive summaries ([#26](https://github.com/zanderso/vector_animations/issues/26)). ([ad4bf8c0](https://github.com/zanderso/vector_animations/commit/ad4bf8c0c750ccbd896902963b8b9831496d493a))
+ - **DOCS**: rewrite READMEs and documentation in ASD-STE100 style ([#22](https://github.com/zanderso/vector_animations/issues/22)). ([c6de462c](https://github.com/zanderso/vector_animations/commit/c6de462c78adc23b5aabfeacae34094caf014447))
+
+#### `vector_animations_gpu` - `v0.1.1+2`
+
+ - **DOCS**: tighten README 'When to Use' sections into executive summaries ([#26](https://github.com/zanderso/vector_animations/issues/26)). ([ad4bf8c0](https://github.com/zanderso/vector_animations/commit/ad4bf8c0c750ccbd896902963b8b9831496d493a))
+ - **DOCS**: rewrite READMEs and documentation in ASD-STE100 style ([#22](https://github.com/zanderso/vector_animations/issues/22)). ([c6de462c](https://github.com/zanderso/vector_animations/commit/c6de462c78adc23b5aabfeacae34094caf014447))
+
+
 ## 2026-12-22
 
 ### Changes
