@@ -2,7 +2,25 @@
 
 [![CI](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml/badge.svg)](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml)
 
-Flutter runtime, renderer, controller, and widget package for playing compiled `.vanim` vector animations originating from Animated SVG (SMIL & CSS), Lottie, dotLottie, SVGA 1.x/2.0, and Rive v7 assets.
+`vector_animations` provides the Flutter Canvas and Impeller runtime, controller, and widget for compiled `.vanim` vector animations. It plays assets compiled from Animated SVG (SMIL and CSS), Lottie, dotLottie, SVGA 1.x/2.0, and Rive v7.
+
+## When to Use vector_animations
+
+Use `vector_animations` as the default runtime for most Flutter apps in this suite:
+
+- Your app mixes multiple formats (Animated SVG, Lottie, dotLottie, SVGA, or Rive) and needs one renderer.
+- Your app targets Flutter Web alongside Android, iOS, macOS, Linux, and Windows.
+- Your app wants to avoid native C++ or Rust engine SDK binaries and PlatformView compositing limits.
+- Your app needs interactive features such as Rive State Machines, ViewModels, text reflow, or audio cues.
+
+Using `vector_animations` offers these potential benefits:
+
+- **One Canvas and Impeller runtime**: Replace separate format-specific packages with one Flutter renderer. This can reduce release binary size and maintenance scope.
+- **Zero runtime parsing**: Keep `vector_animations_compiler` in `dev_dependencies` so release builds contain compiled `.vanim` binaries instead of source parsers.
+- **Direct widget compositing**: Clip, mask, transform, and composite animations directly on Flutter's `Canvas` without PlatformView overhead.
+- **Configurable optimization profiles**: Choose `size`, `balanced`, or `speed` profiles at build time to balance asset size against cold start and frame cost.
+- **Optional audio playback**: Play embedded audio assets and timed or event cues in Rive, Lottie, and SVGA through `VectorAnimationAudioDelegate`. Connect an app-supplied backend such as `flutter_soloud` or `just_audio` without adding mandatory audio plugin dependencies.
+- **Opt-in GPU and GLSL upgrade path**: Compile the same source assets to `.vgpu` or `.frag` later if specific scenes benefit from GPU compute or single-draw-call shaders.
 
 ## Screenshots
 
@@ -12,11 +30,12 @@ Flutter runtime, renderer, controller, and widget package for playing compiled `
 
 ## Features
 
-- **Canvas/Impeller runtime**: Supports transforms, paths, morphs, gradients, trim/dash/round-corners/repeater modifiers, alpha and luminance mattes (`luminance_matte.frag`), blurs, drop shadows, tint (`tint_effect.frag`), text runs, embedded fonts, skeletal skinning, live IK/constraints, and interactive Rive State Machines and ViewModels.
-- **Build-time asset transformation**: Add `vector_animations_compiler` to `dev_dependencies` and declare `transformers:` in `pubspec.yaml` to compile `.svg`, `.json`, `.lottie`, `.tgs`, `.svga`, and `.riv` files into `.vanim` binaries during `flutter build` and `flutter test` without bundling the compiler or source parsers into release apps.
-- **Flutter Web support**: Uses conditional imports for zlib decompression and file loading (`VectorAnimation.asset`, `VectorAnimation.memory`, and `VectorAnimation.file` on platforms with `dart:io`).
-- **Explicit resource management**: Reference-counted `CompiledAnimation` sharing keyed by `AnimationBytesLoader.cacheKey`, explicit `AnimationRenderer.dispose()` and `VectorAnimationController.dispose()`, and `RepaintBoundary` isolation.
-- **Separate GPU and GLSL packages**: Flutter GPU (`.vgpu`) and GLSL FragmentShader (`.frag`) runtimes live in `vector_animations_gpu` and `vector_animations_glsl` so VANIM-only apps do not bundle extra shader assets.
+- **Canvas and Impeller runtime**: Supports transforms, paths, morphs, gradients, trim, dash, round-corners, repeater modifiers, and alpha or luminance mattes (`luminance_matte.frag`). Also supports blurs, drop shadows, tint (`tint_effect.frag`), text runs, embedded fonts, skeletal skinning, live IK/constraints, and interactive Rive State Machines and ViewModels.
+- **Audio cue scheduling**: Passes embedded audio assets and timed or event cues from Rive, Lottie, and SVGA to an app-supplied `VectorAnimationAudioDelegate`.
+- **Build-time asset transformation**: Add `vector_animations_compiler` to `dev_dependencies` and declare `transformers:` in `pubspec.yaml`. Flutter compiles `.svg`, `.json`, `.lottie`, `.tgs`, `.svga`, and `.riv` files into `.vanim` binaries during `flutter build` and `flutter test` without bundling compiler code.
+- **Flutter Web support**: Uses conditional imports for zlib decompression and file loading. Supports `VectorAnimation.asset`, `VectorAnimation.memory`, and `VectorAnimation.file` on platforms with `dart:io`.
+- **Explicit resource management**: Shares `CompiledAnimation` instances by `AnimationBytesLoader.cacheKey` with reference counting. Provides explicit `AnimationRenderer.dispose()`, `VectorAnimationController.dispose()`, and `RepaintBoundary` isolation.
+- **Separate GPU and GLSL packages**: Keeps Flutter GPU (`.vgpu`) and GLSL FragmentShader (`.frag`) runtimes in `vector_animations_gpu` and `vector_animations_glsl` so VANIM-only apps omit extra shader assets.
 
 ## Quick Start
 
@@ -39,7 +58,7 @@ flutter:
           args: ['--optimize=size']
 ```
 
-Then play any transformed animation using its original asset path:
+Play any transformed animation with its original asset path:
 
 ```dart
 VectorAnimation.asset(
@@ -50,7 +69,7 @@ VectorAnimation.asset(
 )
 ```
 
-Pre-compiled `.vanim` files generated via the CLI can also be loaded directly with `VectorAnimation.asset('assets/hero_size.vanim')`.
+You can also load pre-compiled `.vanim` files from the CLI directly with `VectorAnimation.asset('assets/hero_size.vanim')`.
 
 ## Related packages & Limitations
 

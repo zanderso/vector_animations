@@ -1,17 +1,18 @@
-# `vector_animations` Gallery Showcase & Conformance Suite
+# `vector_animations` Gallery Showcase and Conformance Suite
 
-Comprehensive interactive Flutter application comparing `vector_animations` (VANIM `none`/`size`/`balanced`/`speed`), `vector_animations_gpu` (`.vgpu`), and `vector_animations_glsl` (`.frag`) side-by-side against canonical third-party implementations (`dotlottie_flutter`, `rive`, `flutter_svga`, and `vector_graphics`) across **Animated SVG (SMIL & CSS)**, **Lottie**, **dotLottie / `.tgs`**, **SVGA 1.x/2.0**, and **Rive v7+**.
+This interactive Flutter app compares `vector_animations` (VANIM `none`/`size`/`balanced`/`speed`), `vector_animations_gpu` (`.vgpu`), and `vector_animations_glsl` (`.frag`) against canonical third-party implementations side by side. The canonical implementations are `dotlottie_flutter`, `rive`, `flutter_svga`, and `vector_graphics`. The app covers **Animated SVG (SMIL & CSS)**, **Lottie**, **dotLottie / `.tgs`**, **SVGA 1.x/2.0**, and **Rive v7+**.
 
-> Looking for a minimal end-user example using `vector_animations_compiler` as a Flutter build-time asset transformer? See [`../basic/`](../basic/README.md).
+> For a minimal end-user example that uses `vector_animations_compiler` as a Flutter asset transformer at build time, see [`../basic/`](../basic/README.md).
 
 ## Features
 
-- **Showcase Tab**: Inspect the full catalog of test and Rive Marketplace animations, switch live between `none`/`size`/`balanced`/`speed` VANIM optimization outputs, scrub timelines, toggle multi-artboard/multi-clip/dotLottie-theme selectors, interact with Rive State Machines & ViewModels, and inspect `BackendSelector` recommendations.
-- **Compare Tab**: Side-by-side live playback comparing VANIM, Flutter GPU, GLSL, and Canonical renderers.
-- **Benchmarks Tab**: In-app asset-size, decode-latency, CPU overhead, sustained FPS, and memory profiling.
-- **Conformance & Parity Test Suite (`test/`)**: Visual pixel-parity tests, interactive Rive Marketplace tests, Lottie/SVG conformance tests, asset freshness guards, and stress/leak soak tests.
+- **Showcase Tab**: This tab displays the full catalog of test and Rive Marketplace animations. You can switch live between `none`/`size`/`balanced`/`speed` VANIM optimization outputs and scrub timelines. You can toggle multi-artboard, multi-clip, and dotLottie theme selectors. You can also interact with Rive State Machines and ViewModels and inspect `BackendSelector` recommendations.
+- **Optional VANIM Audio**: The gallery app also demonstrates optional VANIM audio playback via `VectorAnimationAudioDelegate` (backed by `flutter_soloud`) for examples with embedded audio.
+- **Compare Tab**: This tab compares live playback from VANIM, Flutter GPU, GLSL, and Canonical renderers side by side.
+- **Benchmarks Tab**: This tab profiles asset size, decode latency, CPU overhead, sustained FPS, and memory inside the app.
+- **Conformance and Parity Test Suite (`test/`)**: This suite includes visual pixel-parity tests, interactive Rive Marketplace tests, and Lottie/SVG conformance tests. It also runs asset freshness guards and stress/leak soak tests.
 
-## Running & Testing
+## Run and Test
 
 ```sh
 cd vector_animations/examples/gallery

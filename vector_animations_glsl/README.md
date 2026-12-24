@@ -2,7 +2,21 @@
 
 [![CI](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml/badge.svg)](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml)
 
-Opt-in Flutter `ui.FragmentProgram` runtime and widget package for rendering vector animations compiled to GLSL `.frag` shaders via `GlslShaderBackend`.
+`vector_animations_glsl` is an opt-in Flutter `ui.FragmentProgram` runtime and widget package. It renders vector animations that `GlslShaderBackend` compiles to GLSL `.frag` shaders.
+
+## When to Use vector_animations_glsl
+
+Choose `vector_animations_glsl` when your app meets these conditions:
+
+- Your app runs on Impeller and renders small, simple, non-interactive vector animations such as icons, spinners, loaders, or short loops.
+- Your animations do not need interactivity (StateMachines, listeners, ViewModels), text, embedded raster images, skeletal skinning, audio cues, or Skia support. (Use `vector_animations` for those assets.)
+
+Using `vector_animations_glsl` offers these potential benefits:
+
+- **Single draw call**: Render a compiled animation in one `canvas.drawRect` call with four uniforms (`uSize.xy`, `uFrame`, `uDpr`).
+- **Zero runtime binary decoding**: Evaluate vector shapes directly in the fragment shader without decoding `.vanim` streams or building CPU paths.
+- **Shared source assets**: Compile existing SVG, Lottie, dotLottie, SVGA, or Rive files into `.frag` shaders with `vector_animations_compiler`.
+- **Isolated opt-in package**: Keep GLSL shader code outside `vector_animations` so VANIM-only apps omit extra shader runtime code.
 
 ## Screenshots
 
@@ -12,9 +26,9 @@ Opt-in Flutter `ui.FragmentProgram` runtime and widget package for rendering vec
 
 ## Features
 
-- **Single draw call**: Renders a compiled animation in a single `canvas.drawRect` call with four uniforms (`uSize.xy`, `uFrame`, `uDpr`).
-- **Shader lifecycle management**: Caches and disposes a single `ui.FragmentShader` per painter or widget instance, with load-generation checks when switching assets.
-- **Widget API**: Supports `VectorAnimationShader.asset(...)` and `.program(...)`, external `VectorAnimationController` synchronization, `BoxFit`, `Alignment`, `designSize`, `placeholderBuilder`, and `errorBuilder`.
+- **Single draw call**: Renders a compiled animation in one `canvas.drawRect` call with four uniforms (`uSize.xy`, `uFrame`, `uDpr`).
+- **Shader lifecycle management**: Caches and disposes one `ui.FragmentShader` per painter or widget instance, with load-generation checks when switching assets.
+- **Widget API**: Supports `VectorAnimationShader.asset(...)`, `.program(...)`, external `VectorAnimationController` sync, `BoxFit`, `Alignment`, `designSize`, `placeholderBuilder`, and `errorBuilder`.
 
 ## Quick Start
 
@@ -40,7 +54,7 @@ flutter:
     - shaders/spinner.frag
 ```
 
-3. Display the shader with `VectorAnimationShader.asset`:
+3. Render the shader with `VectorAnimationShader.asset`:
 
 ```dart
 VectorAnimationShader.asset(
@@ -55,8 +69,10 @@ VectorAnimationShader.asset(
 
 ## Limitations
 
-- Flutter compiles `flutter: shaders:` directly via `impellerc` and does not support build-time asset transformers on shader entries; `.frag` files must be pre-compiled with the CLI.
-- Best suited for small, simple vector animations. Large or complex animations produce large shaders that can be slow to compile or exceed GPU driver limits. Features such as embedded raster images, text, skeletal skinning, and state machines are not supported by the GLSL backend; use [`vector_animations`](https://pub.dev/packages/vector_animations) for those.
+- Flutter compiles `flutter: shaders:` directly with `impellerc` and does not support build-time asset transformers on shader entries. Pre-compile `.frag` files with the CLI.
+- Fits small, simple vector animations. Large or complex animations produce large shaders that can compile slowly, increase per-pixel cost, or exceed GPU driver limits.
+- Requires Impeller because generated shaders use GLSL 460 array initializers that Skia SkSL does not support.
+- Does not support embedded raster images, text, skeletal skinning, audio cues, or state machines. Use [`vector_animations`](https://pub.dev/packages/vector_animations) for those features.
 - See the [repository Limitations](https://github.com/zanderso/vector_animations#limitations) for full details.
 
 ## Related packages

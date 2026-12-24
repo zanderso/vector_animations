@@ -2,7 +2,18 @@
 
 [![CI](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml/badge.svg)](https://github.com/zanderso/vector_animations/actions/workflows/ci.yml)
 
-Pure-Dart binary encoder, decoder, and immutable data model for the VANIM (`.vanim`) and Flutter GPU (`.vgpu`) vector animation formats.
+`vector_animations_codec` provides a pure-Dart binary encoder, decoder, and immutable data model for VANIM (`.vanim`) and Flutter GPU (`.vgpu`) animation streams.
+
+## When to Use vector_animations_codec
+
+Most Flutter apps do not import `vector_animations_codec` directly because `vector_animations`, `vector_animations_gpu`, and `vector_animations_compiler` depend on it automatically. Use this package directly when you build pure-Dart tools, servers, build scripts, or inspection utilities that read or write `.vanim` and `.vgpu` binaries without Flutter.
+
+Using `vector_animations_codec` offers these potential benefits:
+
+- **Zero Flutter dependency**: Run the codec in pure-Dart CLI tools, servers, build pipelines, and Flutter Web without importing `package:flutter`.
+- **Compact binary storage**: Support delta float lists, `fp16` quantization with `float32` overflow fallback, and embedded image, font, and audio trailers.
+- **Strict binary checks**: Protect decoders with bounds checks, enum range checks, allocation caps, RFC 1950 zlib checks, and section-order checks.
+- **Shared immutable model**: Inspect or transform the exact data model that `vector_animations_compiler` writes and the Flutter runtimes decode.
 
 ## Screenshots
 
@@ -12,9 +23,9 @@ Pure-Dart binary encoder, decoder, and immutable data model for the VANIM (`.van
 
 ## Features
 
-- **No Flutter dependency**: Runs in pure Dart CLI tools, servers, build tools, and Flutter Web (uses conditional imports for `dart:io` vs `package:archive` zlib decompression).
-- **Validated binary decoding**: Bounds-checked varuint, fp16, and float-list readers, enum range checks across tables, allocation caps, RFC 1950 zlib verification, and section-ordering validation.
-- **Compact encoding options**: Supports delta-encoded float lists, half-precision (`fp16`) path and keyframe quantization with float32 overflow fallback, and embedded image and compressed font binary trailers.
+- **No Flutter dependency**: Runs in pure-Dart CLI tools, servers, build tools, and Flutter Web. Uses conditional imports to switch between `dart:io` and `package:archive` for zlib decompression.
+- **Checked binary decoding**: Applies bounds checks on varuint, `fp16`, and float-list readers. Enforces enum range checks across tables, allocation caps, RFC 1950 zlib checks, and section-order checks.
+- **Compact encoding options**: Supports delta-encoded float lists and half-precision (`fp16`) path and keyframe quantization with `float32` overflow fallback. Supports embedded image, compressed font, and audio binary trailers.
 
 ## Usage
 
@@ -27,7 +38,7 @@ final VectorAnimationData animation = codec.decode(vanimBytes);
 final Uint8List reencoded = codec.encode(animation);
 ```
 
-Most applications do not construct `VectorAnimationData` manually; instead, source assets are compiled with `vector_animations_compiler` and played with `vector_animations` or `vector_animations_gpu`.
+Most apps do not construct `VectorAnimationData` manually. Instead, compile source assets with `vector_animations_compiler` and play them with `vector_animations` or `vector_animations_gpu`.
 
 ## Related packages
 
