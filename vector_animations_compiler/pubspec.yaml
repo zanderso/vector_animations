@@ -35,10 +35,13 @@ dependencies:
   archive: ^4.0.2
   args: ^2.6.0
   csslib: ^1.0.2
+  glint_audio_pure: ^0.7.0
+  image: ^4.14.0
   image_size_getter: ^2.4.1
   meta: ^1.15.0
   path_parsing: ^1.1.0
   vector_animations_codec: ^0.1.1
+  wav: ^1.5.0
   xml: '>=6.5.0 <8.0.0'
 
 dev_dependencies:

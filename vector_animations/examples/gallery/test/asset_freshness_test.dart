@@ -150,8 +150,29 @@ String? _diffVanimModels(VectorAnimationData a, VectorAnimationData b) {
     if (a.images[i].format != b.images[i].format ||
         a.images[i].width != b.images[i].width ||
         a.images[i].height != b.images[i].height ||
-        !_bytesEqual(a.images[i].bytes, b.images[i].bytes)) {
+        a.images[i].bytes.isEmpty != b.images[i].bytes.isEmpty) {
       return 'images[$i] mismatch';
+    }
+    if (a.images[i].format != CodecImageFormat.webp &&
+        !_bytesEqual(a.images[i].bytes, b.images[i].bytes)) {
+      return 'images[$i] bytes mismatch';
+    }
+  }
+  for (int i = 0; i < a.audioAssets.length; i++) {
+    final AudioAssetData aa = a.audioAssets[i];
+    final AudioAssetData ab = b.audioAssets[i];
+    if (aa.format != ab.format ||
+        aa.isExternal != ab.isExternal ||
+        aa.durationMs != ab.durationMs ||
+        (aa.bytes == null) != (ab.bytes == null) ||
+        (aa.bytes != null && aa.bytes!.isEmpty != ab.bytes!.isEmpty)) {
+      return 'audioAssets[$i] mismatch';
+    }
+  }
+  for (int i = 0; i < a.fonts.length; i++) {
+    if (a.fonts[i].nameId != b.fonts[i].nameId ||
+        a.fonts[i].bytes.isEmpty != b.fonts[i].bytes.isEmpty) {
+      return 'fonts[$i] mismatch';
     }
   }
   for (int i = 0; i < a.geometries.length; i++) {

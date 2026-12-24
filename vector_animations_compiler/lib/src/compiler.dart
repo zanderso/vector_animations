@@ -12,12 +12,8 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
-
-import 'package:vector_animations_codec/vector_animations_codec.dart'
-    show CodecImageFormat;
 
 import 'backend/codec_emitter.dart';
 import 'backend/flutter_gpu_backend.dart';
@@ -28,6 +24,7 @@ import 'frontends/rive_frontend.dart';
 import 'frontends/svg_frontend.dart';
 import 'frontends/svga_frontend.dart';
 import 'ir/ir.dart';
+import 'optimizer/media_optimizer.dart';
 import 'optimizer/optimization_config.dart';
 import 'optimizer/optimizer.dart';
 
@@ -525,17 +522,17 @@ final class VectorAnimationCompiler {
     OptimizationConfig cfg,
     FlutterGpuOptions? options,
   ) {
-    final List<String> webpWarnings = <String>[];
-    if (cfg.embeddedImageFormat == EmbeddedImageFormat.webp) {
-      reencodeEmbeddedImagesToWebp(
-        ir,
-        quality: cfg.embeddedImageQuality,
-        warnings: webpWarnings,
-      );
-    }
+    final List<String> mediaWarnings = <String>[];
+    MediaOptimizer.optimizeDocument(
+      ir,
+      cfg,
+      includeAudio: false,
+      includeFonts: false,
+      warnings: mediaWarnings,
+    );
     final FlutterGpuOutput gpu = _resolveFlutterGpuBackend(options).emit(ir);
-    if (webpWarnings.isNotEmpty) {
-      gpu.warnings.addAll(webpWarnings);
+    if (mediaWarnings.isNotEmpty) {
+      gpu.warnings.addAll(mediaWarnings);
     }
     return gpu;
   }
@@ -577,11 +574,12 @@ final class VectorAnimationCompiler {
     );
 
     final List<String> warnings = <String>[];
-    if (outputFormat != OutputFormat.glslShader &&
-        cfg.embeddedImageFormat == EmbeddedImageFormat.webp) {
-      reencodeEmbeddedImagesToWebp(
+    if (outputFormat != OutputFormat.glslShader) {
+      MediaOptimizer.optimizeDocument(
         ir,
-        quality: cfg.embeddedImageQuality,
+        cfg,
+        includeAudio: outputFormat == OutputFormat.vanim,
+        includeFonts: outputFormat == OutputFormat.vanim,
         warnings: warnings,
       );
     }
@@ -998,13 +996,13 @@ final class VectorAnimationCompiler {
           );
         }
         final List<String> warnings = <String>[];
-        if (preCfg.embeddedImageFormat == EmbeddedImageFormat.webp) {
-          reencodeEmbeddedImagesToWebp(
-            ir,
-            quality: preCfg.embeddedImageQuality,
-            warnings: warnings,
-          );
-        }
+        MediaOptimizer.optimizeDocument(
+          ir,
+          preCfg,
+          includeAudio: true,
+          includeFonts: true,
+          warnings: warnings,
+        );
         final Uint8List outBytes = emitter.emitBytes(ir);
         final CompilationResult r = CompilationResult(
           format: resolved,
@@ -1023,15 +1021,10 @@ final class VectorAnimationCompiler {
     }
   }
 
-  static const Map<CodecImageFormat, String> _kWebpSourceExts =
-      <CodecImageFormat, String>{
-    CodecImageFormat.png: 'png',
-    CodecImageFormat.jpeg: 'jpg',
-  };
-
-  /// Optionally re-encodes embedded PNG/JPEG raster assets in [doc] to WebP
-  /// using native `cwebp` (falling back to ImageMagick `magick` if unavailable).
-  /// Replaces an image's bytes ONLY when the WebP output is strictly smaller.
+  /// Optionally re-encodes embedded PNG/JPEG/RGBA8888 raster assets in [doc]
+  /// to WebP using native `cwebp` (falling back to ImageMagick `magick` if
+  /// unavailable). Replaces an image's bytes ONLY when the WebP output is
+  /// strictly smaller.
   ///
   /// Appends a diagnostic warning to [warnings] when neither `cwebp` nor
   /// `magick` is available on `PATH`.
@@ -1042,108 +1035,15 @@ final class VectorAnimationCompiler {
     String cwebpExecutable = 'cwebp',
     String magickExecutable = 'magick',
   }) {
-    if (doc.images.isEmpty) return;
-    final _WebpEncodeConfig cfg = _WebpEncodeConfig(
-      quality: quality.clamp(0, 100),
-      cwebpExecutable: cwebpExecutable,
-      magickExecutable: magickExecutable,
+    MediaOptimizer.optimizeImages(
+      doc,
+      format: EmbeddedImageFormat.webp,
+      quality: quality,
+      warnings: warnings,
+      tools: MediaOptimizerTools(
+        cwebpExecutable: cwebpExecutable,
+        magickExecutable: magickExecutable,
+      ),
     );
-    Directory? tmpDir;
-    try {
-      for (int i = 0; i < doc.images.length; i++) {
-        final IrImageAsset img = doc.images[i];
-        final String? ext = _kWebpSourceExts[img.format];
-        if (ext == null || img.bytes.length < 64) continue;
-        tmpDir ??= Directory.systemTemp.createTempSync('vanim_webp_');
-        final File inFile = File('${tmpDir.path}/in_$i.$ext')
-          ..writeAsBytesSync(img.bytes);
-        final File outFile = File('${tmpDir.path}/out_$i.webp');
-        final _WebpEncodeStatus status =
-            _encodeFileToWebp(inFile, outFile, cfg);
-        if (status == _WebpEncodeStatus.missingTools) {
-          warnings?.add(
-            'WebP re-encoding requested (--image-format=webp), but neither '
-            '"$cwebpExecutable" nor "$magickExecutable" was found on PATH; '
-            'keeping original embedded images.',
-          );
-          return; // Neither cwebp nor magick installed; keep originals safely.
-        }
-        if (status != _WebpEncodeStatus.encoded) continue;
-        final Uint8List webpBytes = outFile.readAsBytesSync();
-        if (webpBytes.isNotEmpty && webpBytes.length < img.bytes.length) {
-          doc.images[i] = IrImageAsset(
-            format: CodecImageFormat.webp,
-            width: img.width,
-            height: img.height,
-            bytes: webpBytes,
-            name: img.name,
-          );
-        }
-      }
-    } finally {
-      try {
-        tmpDir?.deleteSync(recursive: true);
-      } catch (_) {}
-    }
-  }
-}
-
-enum _WebpEncodeStatus { encoded, failed, missingTools }
-
-final class _WebpEncodeConfig {
-  const _WebpEncodeConfig({
-    required this.quality,
-    required this.cwebpExecutable,
-    required this.magickExecutable,
-  });
-
-  final int quality;
-  final String cwebpExecutable;
-  final String magickExecutable;
-}
-
-_WebpEncodeStatus _encodeFileToWebp(
-  File inFile,
-  File outFile,
-  _WebpEncodeConfig cfg,
-) {
-  final int q = cfg.quality;
-  final List<String> cwebpArgs = q >= 100
-      ? <String>[
-          '-quiet',
-          '-lossless',
-          '-z',
-          '9',
-          inFile.path,
-          '-o',
-          outFile.path
-        ]
-      : <String>[
-          '-quiet',
-          '-q',
-          '$q',
-          '-m',
-          '6',
-          inFile.path,
-          '-o',
-          outFile.path
-        ];
-  try {
-    final ProcessResult r = Process.runSync(cfg.cwebpExecutable, cwebpArgs);
-    return (r.exitCode == 0 && outFile.existsSync())
-        ? _WebpEncodeStatus.encoded
-        : _WebpEncodeStatus.failed;
-  } on ProcessException {
-    final List<String> magickArgs = q >= 100
-        ? <String>[inFile.path, '-define', 'webp:lossless=true', outFile.path]
-        : <String>[inFile.path, '-quality', '$q', outFile.path];
-    try {
-      final ProcessResult r = Process.runSync(cfg.magickExecutable, magickArgs);
-      return (r.exitCode == 0 && outFile.existsSync())
-          ? _WebpEncodeStatus.encoded
-          : _WebpEncodeStatus.failed;
-    } on ProcessException {
-      return _WebpEncodeStatus.missingTools;
-    }
   }
 }

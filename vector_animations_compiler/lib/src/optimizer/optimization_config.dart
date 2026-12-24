@@ -25,14 +25,46 @@ enum OptimizationGoal {
   balanced,
 }
 
-/// Target format for opt-in embedded raster image re-encoding (Task 4.2).
+/// Target format for embedded raster image optimization.
 enum EmbeddedImageFormat {
+  /// Automatically evaluate suitable compressed formats (optimized PNG, JPEG
+  /// for opaque images only, and WebP when `cwebp` or `magick` is installed)
+  /// and keep the strictly smallest output.
+  auto,
+
   /// Preserve original embedded PNG/JPEG/WebP/RGBA8888 bytes untouched.
   original,
 
-  /// Re-encode embedded PNG/JPEG assets to WebP (only replacing when strictly
-  /// smaller than the original payload).
+  /// Re-encode embedded PNG/JPEG/RGBA8888 assets to WebP (only replacing when
+  /// strictly smaller than the original payload).
   webp,
+
+  /// Re-encode embedded raster assets to optimized PNG (only replacing when
+  /// strictly smaller than the original payload).
+  png,
+
+  /// Re-encode opaque embedded raster assets to JPEG (preserving translucent
+  /// images untouched and only replacing when strictly smaller).
+  jpeg,
+}
+
+/// Target format for embedded audio asset optimization.
+enum EmbeddedAudioFormat {
+  /// Automatically compress lossless or uncompressed audio (`wav`, `flac`) to
+  /// MP3 while leaving already-lossy streams (`mp3`, `ogg`, `m4a`) untouched,
+  /// replacing payloads only when strictly smaller.
+  auto,
+
+  /// Preserve original embedded audio bytes untouched.
+  original,
+
+  /// Re-encode non-MP3 embedded audio assets to MP3 (only replacing when
+  /// strictly smaller than the original payload).
+  mp3,
+
+  /// Re-encode non-Ogg embedded audio assets to Ogg Vorbis via `ffmpeg` (only
+  /// replacing when strictly smaller than the original payload).
+  ogg,
 }
 
 /// Fine-grained compiler optimization configuration.
@@ -64,6 +96,9 @@ final class OptimizationConfig {
     this.pruneUnusedArtboards = false,
     this.embeddedImageFormat = EmbeddedImageFormat.original,
     this.embeddedImageQuality = 85,
+    this.embeddedAudioFormat = EmbeddedAudioFormat.original,
+    this.embeddedAudioBitrateKbps = 128,
+    this.enableFontSubsetting = false,
   });
 
   /// Preset configuration for [OptimizationGoal.none].
@@ -81,6 +116,9 @@ final class OptimizationConfig {
         enableStaticParametricBaking: false,
         enableTrackSorting: false,
         vertexKeyframeEpsilon: 0.0,
+        embeddedImageFormat: EmbeddedImageFormat.original,
+        embeddedAudioFormat: EmbeddedAudioFormat.original,
+        enableFontSubsetting: false,
       );
 
   /// Preset configuration prioritizing smallest binary size.
@@ -97,6 +135,11 @@ final class OptimizationConfig {
         useDeltaFloatLists: true,
         useFastEasingHints: false,
         pruneUnusedArtboards: true,
+        embeddedImageFormat: EmbeddedImageFormat.auto,
+        embeddedImageQuality: 80,
+        embeddedAudioFormat: EmbeddedAudioFormat.auto,
+        embeddedAudioBitrateKbps: 96,
+        enableFontSubsetting: true,
       );
 
   /// Preset configuration prioritizing fastest decode and highest FPS.
@@ -112,6 +155,11 @@ final class OptimizationConfig {
         useDeltaPaths: false,
         useDeltaFloatLists: false,
         useFastEasingHints: true,
+        embeddedImageFormat: EmbeddedImageFormat.auto,
+        embeddedImageQuality: 85,
+        embeddedAudioFormat: EmbeddedAudioFormat.auto,
+        embeddedAudioBitrateKbps: 128,
+        enableFontSubsetting: true,
       );
 
   /// Preset configuration balancing binary size and runtime performance.
@@ -127,6 +175,11 @@ final class OptimizationConfig {
         useDeltaPaths: true,
         useDeltaFloatLists: true,
         useFastEasingHints: true,
+        embeddedImageFormat: EmbeddedImageFormat.auto,
+        embeddedImageQuality: 85,
+        embeddedAudioFormat: EmbeddedAudioFormat.auto,
+        embeddedAudioBitrateKbps: 128,
+        enableFontSubsetting: true,
       );
 
   /// Resolves a preset from [goal].
@@ -206,6 +259,9 @@ final class OptimizationConfig {
     bool? pruneUnusedArtboards,
     EmbeddedImageFormat? embeddedImageFormat,
     int? embeddedImageQuality,
+    EmbeddedAudioFormat? embeddedAudioFormat,
+    int? embeddedAudioBitrateKbps,
+    bool? enableFontSubsetting,
   }) =>
       OptimizationConfig(
         goal: goal ?? this.goal,
@@ -246,6 +302,10 @@ final class OptimizationConfig {
         pruneUnusedArtboards: pruneUnusedArtboards ?? this.pruneUnusedArtboards,
         embeddedImageFormat: embeddedImageFormat ?? this.embeddedImageFormat,
         embeddedImageQuality: embeddedImageQuality ?? this.embeddedImageQuality,
+        embeddedAudioFormat: embeddedAudioFormat ?? this.embeddedAudioFormat,
+        embeddedAudioBitrateKbps:
+            embeddedAudioBitrateKbps ?? this.embeddedAudioBitrateKbps,
+        enableFontSubsetting: enableFontSubsetting ?? this.enableFontSubsetting,
       );
 
   /// Error tolerance for keyframe reduction.
@@ -282,12 +342,24 @@ final class OptimizationConfig {
   /// with any unreferenced embedded images they exclusively owned.
   final bool pruneUnusedArtboards;
 
-  /// Optional target format for embedded raster image re-encoding.
+  /// Optional target format for embedded raster image optimization.
   final EmbeddedImageFormat embeddedImageFormat;
 
-  /// Quality (`0..100`, where `100` uses lossless WebP) when
-  /// [embeddedImageFormat] is [EmbeddedImageFormat.webp].
+  /// Quality (`0..100`, where `100` uses lossless WebP) for lossy image
+  /// re-encoding (JPEG and WebP).
   final int embeddedImageQuality;
+
+  /// Optional target format for embedded audio re-encoding.
+  final EmbeddedAudioFormat embeddedAudioFormat;
+
+  /// Target bitrate in kilobits per second for lossy audio re-encoding
+  /// (snapped to the nearest supported MPEG-1 bitrate for pure-Dart MP3).
+  final int embeddedAudioBitrateKbps;
+
+  /// Whether to subset embedded TrueType/OpenType fonts to statically
+  /// referenced Unicode code points via `hb-subset` (falling back to
+  /// `pyftsubset`).
+  final bool enableFontSubsetting;
 }
 
 /// Statistics collected during an optimization run.

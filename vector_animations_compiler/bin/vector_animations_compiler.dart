@@ -61,6 +61,9 @@ final class _CliRequest {
     required this.stripAudio,
     required this.imageFormat,
     required this.imageQuality,
+    required this.audioFormat,
+    required this.audioBitrateKbps,
+    required this.subsetFonts,
     required this.renderedWidth,
     required this.renderedHeight,
     required this.dpr,
@@ -76,12 +79,31 @@ final class _CliRequest {
   final String? themeId;
   final bool? pruneUnusedArtboards;
   final bool stripAudio;
-  final EmbeddedImageFormat imageFormat;
-  final int imageQuality;
+  final EmbeddedImageFormat? imageFormat;
+  final int? imageQuality;
+  final EmbeddedAudioFormat? audioFormat;
+  final int? audioBitrateKbps;
+  final bool? subsetFonts;
   final double renderedWidth;
   final double renderedHeight;
   final double dpr;
   final int concurrentInstances;
+
+  bool get hasMediaOverrides =>
+      imageFormat != null ||
+      imageQuality != null ||
+      audioFormat != null ||
+      audioBitrateKbps != null ||
+      subsetFonts != null;
+
+  OptimizationConfig applyOverrides(OptimizationConfig base) => base.copyWith(
+        embeddedImageFormat: imageFormat,
+        embeddedImageQuality: imageQuality,
+        embeddedAudioFormat: audioFormat,
+        embeddedAudioBitrateKbps: audioBitrateKbps,
+        enableFontSubsetting: subsetFonts,
+        pruneUnusedArtboards: pruneUnusedArtboards,
+      );
 }
 
 ArgParser _buildArgParser() => ArgParser()
@@ -222,14 +244,33 @@ ArgParser _buildArgParser() => ArgParser()
   )
   ..addOption(
     'image-format',
-    defaultsTo: 'original',
-    allowed: const <String>['original', 'webp'],
-    help: 'Optional embedded raster image re-encoding format (original, webp).',
+    defaultsTo: 'auto',
+    allowed: const <String>['auto', 'original', 'webp', 'png', 'jpeg'],
+    help:
+        'Embedded raster image optimization format (auto, original, webp, png, jpeg).',
   )
   ..addOption(
     'image-quality',
     defaultsTo: '85',
-    help: 'Quality (0..100; 100 = lossless) when --image-format=webp.',
+    help: 'Quality (0..100; 100 = lossless WebP) for lossy image encoding.',
+  )
+  ..addOption(
+    'audio-format',
+    defaultsTo: 'auto',
+    allowed: const <String>['auto', 'original', 'mp3', 'ogg'],
+    help: 'Embedded audio optimization format (auto, original, mp3, ogg).',
+  )
+  ..addOption(
+    'audio-bitrate',
+    defaultsTo: '128',
+    help: 'Target bitrate in kbps (32..320) for lossy audio re-encoding.',
+  )
+  ..addFlag(
+    'subset-fonts',
+    negatable: true,
+    defaultsTo: true,
+    help:
+        'Subset embedded TTF/OTF fonts to statically used glyphs when hb-subset or pyftsubset is installed.',
   )
   ..addFlag(
     'dump-ir',
@@ -283,6 +324,13 @@ _CliRequest? _resolveCliRequest(ArgParser parser, ArgResults args) {
     max: 100,
     expectedDesc: 'integer in 0..100',
   );
+  final int? audioBitrate = _parseIntInRange(
+    args.option('audio-bitrate') ?? '128',
+    '--audio-bitrate',
+    min: 32,
+    max: 320,
+    expectedDesc: 'integer in 32..320',
+  );
   final double? renderedWidth = _parsePositiveDouble(
     args.option('rendered-width') ?? '300',
     '--rendered-width',
@@ -302,6 +350,7 @@ _CliRequest? _resolveCliRequest(ArgParser parser, ArgResults args) {
     expectedDesc: 'integer >= 1',
   );
   if (imageQuality == null ||
+      audioBitrate == null ||
       renderedWidth == null ||
       renderedHeight == null ||
       dpr == null ||
@@ -337,16 +386,37 @@ _CliRequest? _resolveCliRequest(ArgParser parser, ArgResults args) {
         ? args.flag('prune-unused-artboards')
         : null,
     stripAudio: args.flag('strip-audio'),
-    imageFormat: args.option('image-format') == 'webp'
-        ? EmbeddedImageFormat.webp
-        : EmbeddedImageFormat.original,
-    imageQuality: imageQuality,
+    imageFormat: args.wasParsed('image-format')
+        ? _parseImageFormat(args.option('image-format'))
+        : null,
+    imageQuality: args.wasParsed('image-quality') ? imageQuality : null,
+    audioFormat: args.wasParsed('audio-format')
+        ? _parseAudioFormat(args.option('audio-format'))
+        : null,
+    audioBitrateKbps: args.wasParsed('audio-bitrate') ? audioBitrate : null,
+    subsetFonts:
+        args.wasParsed('subset-fonts') ? args.flag('subset-fonts') : null,
     renderedWidth: renderedWidth,
     renderedHeight: renderedHeight,
     dpr: dpr,
     concurrentInstances: concurrentInstances,
   );
 }
+
+EmbeddedImageFormat _parseImageFormat(String? value) => switch (value) {
+      'original' => EmbeddedImageFormat.original,
+      'webp' => EmbeddedImageFormat.webp,
+      'png' => EmbeddedImageFormat.png,
+      'jpeg' => EmbeddedImageFormat.jpeg,
+      _ => EmbeddedImageFormat.auto,
+    };
+
+EmbeddedAudioFormat _parseAudioFormat(String? value) => switch (value) {
+      'original' => EmbeddedAudioFormat.original,
+      'mp3' => EmbeddedAudioFormat.mp3,
+      'ogg' => EmbeddedAudioFormat.ogg,
+      _ => EmbeddedAudioFormat.auto,
+    };
 
 Uint8List? _readInputFile(String inputPath) {
   final File inputFile = File(inputPath);
@@ -369,14 +439,9 @@ void _compileAuto(
   ArgResults args,
   _CliRequest req,
 ) {
-  final OptimizationConfig? autoOpt =
-      req.imageFormat == EmbeddedImageFormat.webp
-          ? OptimizationConfig.forGoal(req.goal).copyWith(
-              embeddedImageFormat: req.imageFormat,
-              embeddedImageQuality: req.imageQuality,
-              pruneUnusedArtboards: req.pruneUnusedArtboards,
-            )
-          : null;
+  final OptimizationConfig? autoOpt = req.hasMediaOverrides
+      ? req.applyOverrides(OptimizationConfig.forGoal(req.goal))
+      : null;
 
   final AutoCompilationResult result = compiler.compileBytesAuto(
     req.inputBytes,
@@ -444,12 +509,9 @@ void _compileSingleTarget(
     'flutter_gpu' || 'flutter-gpu' || 'vgpu' => OutputFormat.flutterGpu,
     _ => OutputFormat.vanim,
   };
-  final OptimizationConfig? customOpt = req.imageFormat ==
-          EmbeddedImageFormat.webp
-      ? VectorAnimationCompiler.resolveTargetConfig(req.goal, outFmt).copyWith(
-          embeddedImageFormat: req.imageFormat,
-          embeddedImageQuality: req.imageQuality,
-          pruneUnusedArtboards: req.pruneUnusedArtboards,
+  final OptimizationConfig? customOpt = req.hasMediaOverrides
+      ? req.applyOverrides(
+          VectorAnimationCompiler.resolveTargetConfig(req.goal, outFmt),
         )
       : null;
 
