@@ -86,12 +86,15 @@ coverage/
 
 # Linux & Windows
 **/linux/flutter/ephemeral/
+**/linux/flutter/generated_plugin_registrant.*
+**/linux/flutter/generated_plugins.cmake
 **/windows/flutter/ephemeral/
 
 # Working docs, scratch files, and local benchmark/test outputs
 /working_docs/
 /scratch/
 vector_animations/benchmarks/results/
+vector_animations/benchmarks/results_linux/
 vector_animations/benchmarks/results_macos/
 vector_animations/examples/gallery/test/comparison_screenshots/
 *.pftrace

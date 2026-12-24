@@ -267,12 +267,11 @@ jobs:
             flutter test --enable-impeller --enable-flutter-gpu "${tests[@]}"
           fi
 
-  benchmarks-macos:
-    name: Run macOS Benchmarks (${{ matrix.mode }})
-    runs-on: macos-latest
+  benchmarks-linux:
+    name: Run Linux Benchmarks (${{ matrix.mode }})
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
         mode: [canonical, vanim_size, vanim_speed, vgpu, glsl]
     steps:
@@ -282,18 +281,41 @@ jobs:
           channel: beta
           cache: true
 
-      - name: Bootstrap Melos Workspace
+      - name: Install Linux Desktop, Graphics, Audio & Media Dependencies
         run: |
-          flutter pub get
-          dart run melos bootstrap
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            liblzma-dev \
+            libgl1-mesa-dev \
+            libegl1-mesa-dev \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            libvulkan1 \
+            mesa-vulkan-drivers \
+            libgl1-mesa-dri \
+            libglu1-mesa \
+            xvfb \
+            zip \
+            webp \
+            ffmpeg \
+            libharfbuzz-bin
 
-      - name: Build & Run macOS Benchmarks (${{ matrix.mode }})
+      - name: Resolve Workspace Dependencies
+        run: flutter pub get
+
+      - name: Build & Run Linux Benchmarks (${{ matrix.mode }})
         timeout-minutes: 25
         run: |
-          dart run vector_animations_benchmarks:bench macos \
-            --mode=${{ matrix.mode }} \
-            --runs=1 \
-            --pf-runs=0
+          ulimit -s 65536
+          xvfb-run -a -s "-screen 0 1024x1280x24 +extension GLX +render -noreset" \
+            dart run vector_animations_benchmarks:bench linux \
+              --mode=${{ matrix.mode }} \
+              --runs=1
 
   android-build-gallery:
     name: Build Android Gallery APK

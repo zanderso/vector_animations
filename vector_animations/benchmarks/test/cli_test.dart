@@ -99,6 +99,7 @@ void main() {
         errSink: err,
       );
       expect(code, equals(0));
+      expect(out.toString(), contains('linux'));
       expect(out.toString(), contains('macos'));
       expect(out.toString(), contains('android'));
       expect(out.toString(), contains('list'));
@@ -132,6 +133,7 @@ void main() {
         () async {
       for (final List<String> badArgs in <List<String>>[
         <String>['list', '--mode=invalid'],
+        <String>['linux', '--runs=0'],
         <String>['macos', '--runs=0'],
         <String>['android', '--pf-runs=-1'],
         <String>['android', '--thermal-soak=abc'],
@@ -795,6 +797,8 @@ void main() {
         'command-specific UsageException includes custom invocation for all subcommands',
         () async {
       final Map<List<String>, String> cases = <List<String>, String>{
+        const <String>['linux', '--bogus-flag']:
+            'bench linux [options] [filter]',
         const <String>['macos', '--bogus-flag']:
             'bench macos [options] [filter]',
         const <String>['android', '--bogus-flag']:
@@ -903,6 +907,309 @@ void main() {
         out.toString(),
         contains('All requested macOS M1 benchmarks completed!'),
       );
+    });
+
+    test(
+        'linux runner executes build, bundle analysis, and cold launch via fake ProcessRunner',
+        () async {
+      final Directory tmp =
+          Directory.systemTemp.createTempSync('vanim_linux_cli_test_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      final String appDir = p.join(tmp.path, 'lottie_vanim_size');
+      Directory(appDir).createSync(recursive: true);
+
+      final _RecordingProcessRunner runner = _RecordingProcessRunner(
+        onRun: (
+          String exe,
+          List<String> args,
+          String? cwd,
+          Map<String, String>? env,
+        ) async {
+          if (exe == 'flutter' &&
+              args.length >= 2 &&
+              args[0] == 'build' &&
+              args[1] == 'linux') {
+            final Directory bundle = Directory(
+              p.join(appDir, 'build', 'linux', 'x64', 'release', 'bundle'),
+            );
+            File(p.join(bundle.path, 'bench_lottie_vanim_size'))
+              ..parent.createSync(recursive: true)
+              ..writeAsBytesSync(Uint8List(512));
+            File(p.join(bundle.path, 'lib', 'libapp.so'))
+              ..parent.createSync(recursive: true)
+              ..writeAsBytesSync(Uint8List(1024));
+            File(
+              p.join(
+                bundle.path,
+                'data',
+                'flutter_assets',
+                'assets',
+                'animations',
+                'complex_lottie.vanim',
+              ),
+            )
+              ..parent.createSync(recursive: true)
+              ..writeAsBytesSync(Uint8List(3614));
+            return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+          }
+          if (exe == 'zip' && args.length >= 4) {
+            File(args[3]).writeAsBytesSync(Uint8List(777));
+            return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+          }
+          if (exe.endsWith('bench_lottie_vanim_size')) {
+            expect(env?['A2A_AUTO_EXIT'], equals('1'));
+            return const ProcessRunResult(
+              exitCode: 0,
+              stdout: 'gtk noise line\n'
+                  'A2A_LOAD {"app":"Lottie"}\n'
+                  'A2A_LINUX_METRICS {"wallMs":5000.0,"cpuPct1Core":42.5}\n'
+                  'A2A_FRAMES {"fps":60.0}\n',
+              stderr: '',
+            );
+          }
+          return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+        },
+      );
+
+      final StringBuffer out = StringBuffer();
+      final StringBuffer err = StringBuffer();
+      final int code = await runBenchCli(
+        const <String>[
+          'linux',
+          '--mode=vanim_size',
+          '--runs=1',
+          'lottie_vanim_size',
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: runner,
+        outSink: out,
+        errSink: err,
+      );
+      expect(code, equals(0), reason: err.toString());
+      expect(err.toString(), isEmpty);
+      expect(
+        out.toString(),
+        contains('All requested Linux benchmarks completed!'),
+      );
+
+      final File runsFile = File(
+        p.join(tmp.path, 'results_linux', 'lottie_vanim_size_runs.txt'),
+      );
+      expect(runsFile.existsSync(), isTrue);
+      final String runsText = runsFile.readAsStringSync();
+      expect(runsText, contains('A2A_LOAD {"app":"Lottie"}'));
+      expect(runsText, contains('A2A_LINUX_METRICS {"wallMs":5000.0'));
+      expect(runsText, contains('A2A_FRAMES {"fps":60.0}'));
+      expect(runsText, isNot(contains('gtk noise line')));
+
+      final File bundleFile = File(
+        p.join(tmp.path, 'results_linux', 'lottie_vanim_size_bundle.txt'),
+      );
+      expect(bundleFile.existsSync(), isTrue);
+      expect(
+        bundleFile.readAsStringSync(),
+        contains('assets/animations/complex_lottie.vanim'),
+      );
+    });
+
+    test(
+        'linux runner supports --build-only, arm64 fallback, and reports errors cleanly',
+        () async {
+      final Directory tmp =
+          Directory.systemTemp.createTempSync('vanim_linux_err_test_');
+      addTearDown(() {
+        if (tmp.existsSync()) tmp.deleteSync(recursive: true);
+      });
+
+      final String appDir = p.join(tmp.path, 'lottie_vanim_size');
+      Directory(appDir).createSync(recursive: true);
+
+      // 1. No matching targets returns exit 64.
+      final StringBuffer errNoMatch = StringBuffer();
+      final int noMatchCode = await LinuxBenchmarkRunner(
+        benchmarksDir: tmp.path,
+        processRunner: _RecordingProcessRunner(
+          onRun: (exe, args, cwd, env) async =>
+              const ProcessRunResult(exitCode: 0, stdout: '', stderr: ''),
+        ),
+        outSink: StringBuffer(),
+        errSink: errNoMatch,
+      ).run(
+        const LinuxBenchmarkOptions(
+          modeFilter: 'vanim_size',
+          nameFilter: 'nonexistent_target_xyz',
+          betweenRunsDelay: Duration.zero,
+        ),
+      );
+      expect(noMatchCode, equals(64));
+      expect(errNoMatch.toString(), contains('No benchmark targets matched'));
+
+      // 2. Build failure propagates flutter's exit code.
+      final StringBuffer errBuildFail = StringBuffer();
+      final int buildFailCode = await runBenchCli(
+        const <String>[
+          'linux',
+          '--mode=vanim_size',
+          '--runs=1',
+          'lottie_vanim_size',
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: _RecordingProcessRunner(
+          onRun: (exe, args, cwd, env) async =>
+              const ProcessRunResult(exitCode: 4, stdout: '', stderr: 'cmake'),
+        ),
+        outSink: StringBuffer(),
+        errSink: errBuildFail,
+      );
+      expect(buildFailCode, equals(4));
+      expect(
+        errBuildFail.toString(),
+        contains('flutter build linux --release failed'),
+      );
+
+      // 3. Missing bundle directory after successful build returns exit 1.
+      final StringBuffer errMissingBundle = StringBuffer();
+      final int missingBundleCode = await LinuxBenchmarkRunner(
+        benchmarksDir: tmp.path,
+        processRunner: _RecordingProcessRunner(
+          onRun: (exe, args, cwd, env) async =>
+              const ProcessRunResult(exitCode: 0, stdout: '', stderr: ''),
+        ),
+        outSink: StringBuffer(),
+        errSink: errMissingBundle,
+      ).run(
+        const LinuxBenchmarkOptions(
+          modeFilter: 'vanim_size',
+          nameFilter: 'lottie_vanim_size',
+          buildOnly: true,
+          betweenRunsDelay: Duration.zero,
+        ),
+      );
+      expect(missingBundleCode, equals(1));
+      expect(
+        errMissingBundle.toString(),
+        contains('Built Linux release bundle not found'),
+      );
+
+      // 4. --build-only with arm64 bundle directory succeeds without launching binary.
+      final List<String> buildOnlyExes = <String>[];
+      final int buildOnlyCode = await runBenchCli(
+        const <String>[
+          'linux',
+          '--build-only',
+          '--mode=vanim_size',
+          'lottie_vanim_size',
+        ],
+        benchmarksDir: tmp.path,
+        processRunner: _RecordingProcessRunner(
+          onRun: (exe, args, cwd, env) async {
+            buildOnlyExes.add(exe);
+            if (exe == 'flutter') {
+              Directory(
+                p.join(appDir, 'build', 'linux', 'arm64', 'release', 'bundle'),
+              ).createSync(recursive: true);
+            }
+            if (exe == 'zip' && args.length >= 4) {
+              File(args[3]).writeAsBytesSync(Uint8List(64));
+            }
+            return const ProcessRunResult(exitCode: 0, stdout: '', stderr: '');
+          },
+        ),
+        outSink: StringBuffer(),
+        errSink: StringBuffer(),
+      );
+      expect(buildOnlyCode, equals(0));
+      expect(
+        buildOnlyExes.any((String e) => e.endsWith('bench_lottie_vanim_size')),
+        isFalse,
+      );
+
+      // 5. Validation failures: crash exit code with stderr, and A2A_ERROR.
+      Future<int> runWithBinaryResult(
+        ProcessRunResult result,
+        StringBuffer errSink,
+      ) async {
+        return LinuxBenchmarkRunner(
+          benchmarksDir: tmp.path,
+          processRunner: _RecordingProcessRunner(
+            onRun: (exe, args, cwd, env) async {
+              if (exe == 'flutter') {
+                File(
+                  p.join(
+                    appDir,
+                    'build',
+                    'linux',
+                    'arm64',
+                    'release',
+                    'bundle',
+                    'bench_lottie_vanim_size',
+                  ),
+                )
+                  ..parent.createSync(recursive: true)
+                  ..writeAsBytesSync(Uint8List(16));
+                return const ProcessRunResult(
+                  exitCode: 0,
+                  stdout: '',
+                  stderr: '',
+                );
+              }
+              if (exe == 'zip' && args.length >= 4) {
+                File(args[3]).writeAsBytesSync(Uint8List(32));
+                return const ProcessRunResult(
+                  exitCode: 0,
+                  stdout: '',
+                  stderr: '',
+                );
+              }
+              if (exe.endsWith('bench_lottie_vanim_size')) {
+                return result;
+              }
+              return const ProcessRunResult(
+                exitCode: 0,
+                stdout: '',
+                stderr: '',
+              );
+            },
+          ),
+          outSink: StringBuffer(),
+          errSink: errSink,
+        ).run(
+          const LinuxBenchmarkOptions(
+            modeFilter: 'vanim_size',
+            nameFilter: 'lottie_vanim_size',
+            totalRuns: 1,
+            betweenRunsDelay: Duration.zero,
+          ),
+        );
+      }
+
+      final StringBuffer errCrash = StringBuffer();
+      expect(
+        await runWithBinaryResult(
+          const ProcessRunResult(exitCode: 139, stdout: '', stderr: 'segfault'),
+          errCrash,
+        ),
+        equals(139),
+      );
+      expect(errCrash.toString(), contains('exited with code 139'));
+      expect(errCrash.toString(), contains('segfault'));
+
+      final StringBuffer errA2a = StringBuffer();
+      expect(
+        await runWithBinaryResult(
+          const ProcessRunResult(
+            exitCode: 0,
+            stdout: 'A2A_ERROR load failed\nA2A_LOAD {}\nA2A_FRAMES {}\n',
+            stderr: '',
+          ),
+          errA2a,
+        ),
+        equals(1),
+      );
+      expect(errA2a.toString(), contains('A2A_ERROR'));
     });
 
     test(

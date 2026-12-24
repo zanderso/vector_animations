@@ -2,7 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-/// macOS `.app` bundle and Android `.apk` size & asset breakdown analyzers.
+/// macOS `.app`, Linux desktop bundle, and Android `.apk` size & asset
+/// breakdown analyzers.
 library;
 
 import 'dart:io';
@@ -58,21 +59,70 @@ final class MacosBundleReport {
   final List<SizedAssetEntry> packageAssets;
 
   /// Formats this report in the standard `*_bundle.txt` layout.
-  String formatReport() {
-    final StringBuffer buf = StringBuffer()
-      ..writeln('APP_RAW_BYTES=$rawBytes')
-      ..writeln('APP_ZIP_BYTES=$zipBytes');
-    _writeSizedSection(
-        buf, '--- FRAMEWORKS & DYLIBS ---', frameworks, _formatBundleLine);
-    _writeSizedSection(
-        buf, '--- ANIM ASSETS ---', animAssets, _formatBundleLine);
-    _writeSizedSection(
-        buf, '--- PACKAGE ASSETS ---', packageAssets, _formatBundleLine);
-    return buf.toString();
-  }
+  String formatReport() => _formatDesktopBundleReport(
+        rawBytes: rawBytes,
+        zipBytes: zipBytes,
+        libsHeader: '--- FRAMEWORKS & DYLIBS ---',
+        libs: frameworks,
+        animAssets: animAssets,
+        packageAssets: packageAssets,
+      );
+}
 
-  static String _formatBundleLine(SizedAssetEntry e) =>
+/// Size breakdown of a built Linux desktop release `bundle/` directory.
+final class LinuxBundleReport {
+  /// Creates a [LinuxBundleReport].
+  const LinuxBundleReport({
+    required this.rawBytes,
+    required this.zipBytes,
+    required this.sharedLibs,
+    required this.animAssets,
+    required this.packageAssets,
+  });
+
+  /// Sum of all regular file sizes inside the Linux `bundle/` directory.
+  final int rawBytes;
+
+  /// Size of the symlink-preserving `.zip` archive of the Linux `bundle/`.
+  final int zipBytes;
+
+  /// Bundled shared libraries under `lib/`.
+  final List<SizedAssetEntry> sharedLibs;
+
+  /// Bundled animation assets under `data/flutter_assets/assets/`.
+  final List<SizedAssetEntry> animAssets;
+
+  /// Bundled package assets and shaders under `data/flutter_assets/{packages,shaders}/`.
+  final List<SizedAssetEntry> packageAssets;
+
+  /// Formats this report in the standard `*_bundle.txt` layout.
+  String formatReport() => _formatDesktopBundleReport(
+        rawBytes: rawBytes,
+        zipBytes: zipBytes,
+        libsHeader: '--- SHARED LIBS ---',
+        libs: sharedLibs,
+        animAssets: animAssets,
+        packageAssets: packageAssets,
+      );
+}
+
+String _formatDesktopBundleReport({
+  required int rawBytes,
+  required int zipBytes,
+  required String libsHeader,
+  required List<SizedAssetEntry> libs,
+  required List<SizedAssetEntry> animAssets,
+  required List<SizedAssetEntry> packageAssets,
+}) {
+  String formatLine(SizedAssetEntry e) =>
       '${e.sizeBytes.toString().padLeft(12)}  ${e.path}';
+  final StringBuffer buf = StringBuffer()
+    ..writeln('APP_RAW_BYTES=$rawBytes')
+    ..writeln('APP_ZIP_BYTES=$zipBytes');
+  _writeSizedSection(buf, libsHeader, libs, formatLine);
+  _writeSizedSection(buf, '--- ANIM ASSETS ---', animAssets, formatLine);
+  _writeSizedSection(buf, '--- PACKAGE ASSETS ---', packageAssets, formatLine);
+  return buf.toString();
 }
 
 /// Size breakdown of a built Android release `.apk`.
@@ -159,21 +209,21 @@ Future<MacosBundleReport> analyzeMacosBundle(
   Directory? tempDir,
 }) async {
   final int rawBytes = _sumDirectoryFileBytes(appBundle);
-  final int zipBytes = await _measureMacosZipBytes(
+  final int zipBytes = await _measureDirectoryZipBytes(
     appBundle,
     processRunner,
-    tag,
+    '${tag}_macos.zip',
     tempDir,
   );
   final Directory frameworksDir = Directory(
     p.join(appBundle.path, 'Contents', 'Frameworks'),
   );
   final List<SizedAssetEntry> frameworks =
-      _collectMacosFrameworks(frameworksDir);
+      _collectDirectoryEntries(frameworksDir);
   final (
     :List<SizedAssetEntry> animAssets,
     :List<SizedAssetEntry> packageAssets
-  ) = _collectMacosFlutterAssets(
+  ) = _collectFlutterAssetsDir(
     Directory(p.join(frameworksDir.path, 'App.framework')),
   );
 
@@ -186,22 +236,55 @@ Future<MacosBundleReport> analyzeMacosBundle(
   );
 }
 
-Future<int> _measureMacosZipBytes(
-  Directory appBundle,
+/// Computes the byte size breakdown of a built Linux desktop `bundle/` dir.
+Future<LinuxBundleReport> analyzeLinuxBundle(
+  Directory bundleDir, {
+  required ProcessRunner processRunner,
+  required String tag,
+  Directory? tempDir,
+}) async {
+  final int rawBytes = _sumDirectoryFileBytes(bundleDir);
+  final int zipBytes = await _measureDirectoryZipBytes(
+    bundleDir,
+    processRunner,
+    '${tag}_linux.zip',
+    tempDir,
+  );
+  final List<SizedAssetEntry> sharedLibs = _collectDirectoryEntries(
+    Directory(p.join(bundleDir.path, 'lib')),
+  );
+  final (
+    :List<SizedAssetEntry> animAssets,
+    :List<SizedAssetEntry> packageAssets
+  ) = _collectFlutterAssetsDir(
+    Directory(p.join(bundleDir.path, 'data')),
+  );
+
+  return LinuxBundleReport(
+    rawBytes: rawBytes,
+    zipBytes: zipBytes,
+    sharedLibs: sharedLibs,
+    animAssets: animAssets,
+    packageAssets: packageAssets,
+  );
+}
+
+Future<int> _measureDirectoryZipBytes(
+  Directory bundleDir,
   ProcessRunner processRunner,
-  String tag,
+  String zipFileName,
   Directory? tempDir,
 ) async {
   final Directory zipDir = tempDir ?? Directory.systemTemp;
-  final File tmpZip = File(p.join(zipDir.path, '${tag}_macos.zip'));
+  final File tmpZip = File(p.join(zipDir.path, zipFileName));
   if (tmpZip.existsSync()) {
     tmpZip.deleteSync();
   }
   try {
     final ProcessRunResult zipRes = await processRunner.run(
       'zip',
-      <String>['-q', '-r', '-y', tmpZip.path, p.basename(appBundle.path)],
-      workingDirectory: p.dirname(appBundle.path),
+      <String>['-q', '-r', '-y', tmpZip.path, p.basename(bundleDir.path)],
+      workingDirectory: p.dirname(bundleDir.path),
     );
     if (zipRes.exitCode == 0 && tmpZip.existsSync()) {
       return tmpZip.lengthSync();
@@ -214,11 +297,11 @@ Future<int> _measureMacosZipBytes(
   }
 }
 
-List<SizedAssetEntry> _collectMacosFrameworks(Directory frameworksDir) {
-  if (!frameworksDir.existsSync()) {
+List<SizedAssetEntry> _collectDirectoryEntries(Directory dir) {
+  if (!dir.existsSync()) {
     return <SizedAssetEntry>[];
   }
-  final List<FileSystemEntity> entries = frameworksDir.listSync()
+  final List<FileSystemEntity> entries = dir.listSync()
     ..sort(
       (FileSystemEntity a, FileSystemEntity b) => a.path.compareTo(b.path),
     );
@@ -236,17 +319,17 @@ List<SizedAssetEntry> _collectMacosFrameworks(Directory frameworksDir) {
 }
 
 ({List<SizedAssetEntry> animAssets, List<SizedAssetEntry> packageAssets})
-    _collectMacosFlutterAssets(Directory appFrameworkDir) {
+    _collectFlutterAssetsDir(Directory searchRoot) {
   final List<SizedAssetEntry> animAssets = <SizedAssetEntry>[];
   final List<SizedAssetEntry> packageAssets = <SizedAssetEntry>[];
-  if (!appFrameworkDir.existsSync()) {
+  if (!searchRoot.existsSync()) {
     return (animAssets: animAssets, packageAssets: packageAssets);
   }
   for (final FileSystemEntity entity
-      in appFrameworkDir.listSync(recursive: true, followLinks: false)) {
+      in searchRoot.listSync(recursive: true, followLinks: false)) {
     if (entity is! File) continue;
     final List<String> segments = p.split(
-      p.relative(entity.path, from: appFrameworkDir.path),
+      p.relative(entity.path, from: searchRoot.path),
     );
     final int faIdx = segments.indexOf('flutter_assets');
     if (faIdx < 0 || faIdx + 1 >= segments.length) continue;

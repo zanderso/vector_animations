@@ -25,6 +25,10 @@ Run these commands from the repository root or from `vector_animations/benchmark
 dart run vector_animations_benchmarks:bench list
 dart run vector_animations_benchmarks:bench list --mode=all
 
+# Run Linux release benchmarks (bundle size, cold load, FPS, CPU/RSS)
+dart run vector_animations_benchmarks:bench linux
+dart run vector_animations_benchmarks:bench linux --mode=vanim_speed --runs=1 lottie_vanim_speed
+
 # Run macOS release benchmarks (bundle size, cold load, FPS, CPU/RSS, M1 GPU)
 dart run vector_animations_benchmarks:bench macos
 dart run vector_animations_benchmarks:bench macos --mode=vanim_speed --runs=1 lottie_vanim_speed

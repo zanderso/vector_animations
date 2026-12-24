@@ -8,6 +8,7 @@ library;
 export 'src/android_runner.dart';
 export 'src/bundle_analyzer.dart';
 export 'src/cli.dart';
+export 'src/linux_runner.dart';
 export 'src/macos_runner.dart';
 export 'src/perfetto_analyzer.dart';
 export 'src/process_runner.dart';
