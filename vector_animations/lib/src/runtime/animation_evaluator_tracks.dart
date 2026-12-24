@@ -109,12 +109,10 @@ extension _AnimationEvaluatorTracks on AnimationEvaluator {
         !y2.isFinite) {
       return AnimationEvaluator.solveCubicBezierY(x, x1, y1, x2, y2);
     }
-    final (int, int, int, int) key = (
-      (x1 * 1000.0).round(),
-      (y1 * 1000.0).round(),
-      (x2 * 1000.0).round(),
-      (y2 * 1000.0).round(),
-    );
+    final int key = _packEasingLutKey(x1, y1, x2, y2);
+    if (key < 0) {
+      return AnimationEvaluator.solveCubicBezierY(x, x1, y1, x2, y2);
+    }
     Float32List? lut = _easingLutCache[key];
     if (lut == null) {
       if (_easingLutCache.length >= AnimationEvaluator.maxEasingLutEntries) {
@@ -172,14 +170,24 @@ extension _AnimationEvaluatorTracks on AnimationEvaluator {
     final double mix = s.mix;
     final bool additive = s.additive;
     final double scalar = a.scalarValue + (b.scalarValue - a.scalarValue) * t;
-    double blendProp(double cur, double target, double rest) =>
-        additive ? cur + (target - rest) * mix : _blendScalar(cur, target, mix);
 
     switch (track.property) {
       case AnimatedProperty.positionX:
-        st.posX = blendProp(st.posX, scalar, restNode.transform.posX);
+        st.posX = _blendNodeProp(
+          st.posX,
+          scalar,
+          restNode.transform.posX,
+          mix,
+          additive,
+        );
       case AnimatedProperty.positionY:
-        st.posY = blendProp(st.posY, scalar, restNode.transform.posY);
+        st.posY = _blendNodeProp(
+          st.posY,
+          scalar,
+          restNode.transform.posY,
+          mix,
+          additive,
+        );
       case AnimatedProperty.position:
         final (double x, double y) =
             (a.hasSpatialTangents && t > 0.0 && t < 1.0)
@@ -188,46 +196,98 @@ extension _AnimationEvaluatorTracks on AnimationEvaluator {
                     a.vec2X + (b.vec2X - a.vec2X) * t,
                     a.vec2Y + (b.vec2Y - a.vec2Y) * t
                   );
-        st.posX = blendProp(st.posX, x, restNode.transform.posX);
-        st.posY = blendProp(st.posY, y, restNode.transform.posY);
+        st.posX = _blendNodeProp(
+          st.posX,
+          x,
+          restNode.transform.posX,
+          mix,
+          additive,
+        );
+        st.posY = _blendNodeProp(
+          st.posY,
+          y,
+          restNode.transform.posY,
+          mix,
+          additive,
+        );
       case AnimatedProperty.anchor:
-        st.anchorX = blendProp(
+        st.anchorX = _blendNodeProp(
           st.anchorX,
           a.vec2X + (b.vec2X - a.vec2X) * t,
           restNode.transform.anchorX,
+          mix,
+          additive,
         );
-        st.anchorY = blendProp(
+        st.anchorY = _blendNodeProp(
           st.anchorY,
           a.vec2Y + (b.vec2Y - a.vec2Y) * t,
           restNode.transform.anchorY,
+          mix,
+          additive,
         );
       case AnimatedProperty.scale:
-        st.scaleX = blendProp(
+        st.scaleX = _blendNodeProp(
           st.scaleX,
           a.vec2X + (b.vec2X - a.vec2X) * t,
           restNode.transform.scaleX,
+          mix,
+          additive,
         );
-        st.scaleY = blendProp(
+        st.scaleY = _blendNodeProp(
           st.scaleY,
           a.vec2Y + (b.vec2Y - a.vec2Y) * t,
           restNode.transform.scaleY,
+          mix,
+          additive,
         );
       case AnimatedProperty.scaleX:
-        st.scaleX = blendProp(st.scaleX, scalar, restNode.transform.scaleX);
+        st.scaleX = _blendNodeProp(
+          st.scaleX,
+          scalar,
+          restNode.transform.scaleX,
+          mix,
+          additive,
+        );
       case AnimatedProperty.scaleY:
-        st.scaleY = blendProp(st.scaleY, scalar, restNode.transform.scaleY);
+        st.scaleY = _blendNodeProp(
+          st.scaleY,
+          scalar,
+          restNode.transform.scaleY,
+          mix,
+          additive,
+        );
       case AnimatedProperty.rotation:
-        st.rotation =
-            blendProp(st.rotation, scalar, restNode.transform.rotation);
+        st.rotation = _blendNodeProp(
+          st.rotation,
+          scalar,
+          restNode.transform.rotation,
+          mix,
+          additive,
+        );
       case AnimatedProperty.skew:
-        st.skew = blendProp(st.skew, scalar, restNode.transform.skew);
+        st.skew = _blendNodeProp(
+          st.skew,
+          scalar,
+          restNode.transform.skew,
+          mix,
+          additive,
+        );
       case AnimatedProperty.skewAxis:
-        st.skewAxis =
-            blendProp(st.skewAxis, scalar, restNode.transform.skewAxis);
+        st.skewAxis = _blendNodeProp(
+          st.skewAxis,
+          scalar,
+          restNode.transform.skewAxis,
+          mix,
+          additive,
+        );
       case AnimatedProperty.opacity:
-        st.opacity =
-            blendProp(st.opacity, scalar.clamp(0.0, 1.0), restNode.opacity)
-                .clamp(0.0, 1.0);
+        st.opacity = _blendNodeProp(
+          st.opacity,
+          scalar.clamp(0.0, 1.0),
+          restNode.opacity,
+          mix,
+          additive,
+        ).clamp(0.0, 1.0);
       case AnimatedProperty.visible:
         st.visible = t < 1.0 ? a.boolValue : b.boolValue;
       case AnimatedProperty.motionPathProgress:
@@ -647,6 +707,32 @@ extension _AnimationEvaluatorTracks on AnimationEvaluator {
         break;
     }
   }
+}
+
+double _blendNodeProp(
+  double cur,
+  double target,
+  double rest,
+  double mix,
+  bool additive,
+) =>
+    additive ? cur + (target - rest) * mix : _blendScalar(cur, target, mix);
+
+/// Packs 4 quantized cubic Bézier easing handle coordinates into a single
+/// web-safe 52-bit non-negative integer key (11-bit biased `x1`/`x2` covering
+/// `[-0.512, 1.535]` and 15-bit biased `y1`/`y2` covering `[-16.384, 16.383]`),
+/// returning `-1` for extreme out-of-range handles so callers fall back to
+/// exact [AnimationEvaluator.solveCubicBezierY] evaluation.
+int _packEasingLutKey(double x1, double y1, double x2, double y2) {
+  final int ux1 = (x1 * 1000.0).round() + 512;
+  final int ux2 = (x2 * 1000.0).round() + 512;
+  if (ux1 < 0 || ux1 >= 2048 || ux2 < 0 || ux2 >= 2048) return -1;
+  final int uy1 = (y1 * 1000.0).round() + 16384;
+  final int uy2 = (y2 * 1000.0).round() + 16384;
+  if (uy1 < 0 || uy1 >= 32768 || uy2 < 0 || uy2 >= 32768) return -1;
+  final int lo = (ux1 << 15) | uy1;
+  final int hi = (ux2 << 15) | uy2;
+  return hi * 0x4000000 + lo;
 }
 
 (double, double) _evalSpatialCubic(KeyframeData a, KeyframeData b, double t) {
