@@ -36,23 +36,7 @@ jobs:
             exit 0
           fi
 
-          # Dispatch in dependency order so upstream packages publish first.
-          ordered=""
-          for prefix in vector_animations_codec vector_animations_compiler vector_animations vector_animations_gpu vector_animations_glsl; do
-            for tag in $tags; do
-              case "$tag" in
-                "${prefix}-v"*) ordered="$ordered $tag" ;;
-              esac
-            done
-          done
           for tag in $tags; do
-            case " $ordered " in
-              *" $tag "*) ;;
-              *) ordered="$ordered $tag" ;;
-            esac
-          done
-
-          for tag in $ordered; do
             echo "Triggering release-publish.yml for $tag"
             gh workflow run release-publish.yml --ref "$tag"
           done

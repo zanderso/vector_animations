@@ -6,10 +6,10 @@ on:
       - 'vector_animations*-v*'
   workflow_dispatch:
 
-# Serialize package publishes so dependent packages publish after their
-# upstream workspace dependencies finish uploading to pub.dev.
+# Prevent duplicate concurrent publishes for the same tag while allowing
+# multiple package tags to publish in parallel.
 concurrency:
-  group: release-publish
+  group: release-publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
