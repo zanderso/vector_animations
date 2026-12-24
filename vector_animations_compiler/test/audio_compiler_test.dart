@@ -245,11 +245,28 @@ void main() {
       );
       if (!lottieFile.existsSync()) return;
 
-      final CompilationResult res =
-          compiler.compileLottieJson(lottieFile.readAsStringSync());
+      final String rawJson = lottieFile.readAsStringSync();
+
+      // Unoptimized mode extracts all 3 inline MP3 assets (including "Clap",
+      // whose precomp timing never overlaps the active timeline).
+      final CompilationResult rawRes = compiler.compileLottieJson(
+        rawJson,
+        goal: OptimizationGoal.none,
+      );
+      final VectorAnimationData rawData = codec.decode(rawRes.bytes);
+      expect(rawData.audioAssets, hasLength(3));
+      for (final AudioAssetData a in rawData.audioAssets) {
+        expect(a.format, CodecAudioFormat.mp3);
+        expect(a.bytes, isNotNull);
+        expect(a.bytes!.isNotEmpty, isTrue);
+      }
+
+      // Balanced mode prunes the unreferenced "Clap" asset via DCE while
+      // preserving both live cue-referenced MP3 assets.
+      final CompilationResult res = compiler.compileLottieJson(rawJson);
       final VectorAnimationData data = codec.decode(res.bytes);
 
-      expect(data.audioAssets, hasLength(3));
+      expect(data.audioAssets, hasLength(2));
       for (final AudioAssetData a in data.audioAssets) {
         expect(a.format, CodecAudioFormat.mp3);
         expect(a.bytes, isNotNull);

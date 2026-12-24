@@ -1451,13 +1451,33 @@ void main() {
         );
       }
 
-      // Task 4.4: All 3 embedded FontAssets extracted cleanly
+      // Task 4.4: All 3 embedded FontAssets extract cleanly with DCE disabled,
+      // while balanced/size DCE keeps the 2 referenced fonts and prunes unused
+      // 'Oxanium'.
+      final VectorAnimationData rawData = codec.decode(
+        compiler
+            .compileBytes(
+              raw,
+              format: InputAnimationFormat.rive,
+              goal: OptimizationGoal.none,
+            )
+            .bytes,
+      );
+      final Set<String> rawFontNames = <String>{
+        for (final FontAssetData fa in rawData.fonts)
+          rawData.stringAt(fa.nameId) ?? '',
+      };
+      expect(
+        rawFontNames,
+        containsAll(<String>['Mochiy Pop One', 'Oxanium', 'Do Hyeon']),
+      );
+
       final Set<String> fontNames = <String>{
         for (final FontAssetData fa in data.fonts)
           data.stringAt(fa.nameId) ?? '',
       };
-      expect(fontNames,
-          containsAll(<String>['Mochiy Pop One', 'Oxanium', 'Do Hyeon']));
+      expect(fontNames, containsAll(<String>['Mochiy Pop One', 'Do Hyeon']));
+      expect(fontNames, isNot(contains('Oxanium')));
 
       // Task 4.2 / Task 5.2: Button SM compiles real ViewModel pointer & event actions
       final StateMachineData buttonSm = data.stateMachines.firstWhere(
