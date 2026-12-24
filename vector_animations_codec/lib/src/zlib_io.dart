@@ -12,11 +12,14 @@ final ZLibCodec _zlibLevel9 = ZLibCodec(level: 9);
 final ZLibCodec _zlibDefault = ZLibCodec();
 
 /// Compresses [bytes] using zlib (level 9 when [maxCompression] is true).
-Uint8List zlibCompress(Uint8List bytes, {bool maxCompression = true}) =>
-    Uint8List.fromList(
-      (maxCompression ? _zlibLevel9 : _zlibDefault).encode(bytes),
-    );
+Uint8List zlibCompress(Uint8List bytes, {bool maxCompression = true}) {
+  final List<int> encoded =
+      (maxCompression ? _zlibLevel9 : _zlibDefault).encode(bytes);
+  return encoded is Uint8List ? encoded : Uint8List.fromList(encoded);
+}
 
 /// Decompresses zlib-encoded [bytes].
-Uint8List zlibDecompress(Uint8List bytes) =>
-    Uint8List.fromList(_zlibDefault.decode(bytes));
+Uint8List zlibDecompress(Uint8List bytes) {
+  final List<int> decoded = _zlibDefault.decode(bytes);
+  return decoded is Uint8List ? decoded : Uint8List.fromList(decoded);
+}

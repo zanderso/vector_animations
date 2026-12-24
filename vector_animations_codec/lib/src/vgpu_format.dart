@@ -214,7 +214,8 @@ final class VgpuData {
   /// `4 * vec4` (`16` floats) per repeater.
   final Float32List repeaterDefs;
 
-  /// `uvec4` per morph group: `(trackIdx, poseVertCount, poseBase, outVertOff)`.
+  /// `2 * uvec4` (`8` uint32s) per morph group:
+  /// `(trackIdx, poseVertCount, poseBase, outVertOff, timeRemapTrack, timeSlotBits, restPoseOrClipBase, ownerClip)`.
   final Uint32List morphGroups;
 
   /// `uvec2` per morphed vertex: `(groupIdx, localVertIdx)`.
@@ -301,16 +302,18 @@ final class VgpuData {
 abstract final class VgpuCodec {
   /// Encodes [data] into a compact (optionally zlib-compressed) `.vgpu` stream.
   static Uint8List encode(VgpuData data, {bool compress = true}) {
-    final BytesBuilder body = BytesBuilder(copy: false);
+    final BytesBuilder body = BytesBuilder();
+    final ByteData scratch = ByteData(4);
+    final Uint8List scratchBytes = scratch.buffer.asUint8List();
 
     void writeF32(double v) {
-      final ByteData bd = ByteData(4)..setFloat32(0, v, Endian.little);
-      body.add(bd.buffer.asUint8List());
+      scratch.setFloat32(0, v, Endian.little);
+      body.add(scratchBytes);
     }
 
     void writeU32(int v) {
-      final ByteData bd = ByteData(4)..setUint32(0, v, Endian.little);
-      body.add(bd.buffer.asUint8List());
+      scratch.setUint32(0, v, Endian.little);
+      body.add(scratchBytes);
     }
 
     void writeTypedBytes(TypedData list) {
@@ -499,30 +502,21 @@ abstract final class VgpuCodec {
     final Uint8List gradLutRgba = readBytesAligned();
     final Int32List commands = readI32List();
 
-    if (nodeStatics.length != nodeCount * 40) {
-      throw FormatException(
-        'VGPU nodeStatics length ${nodeStatics.length} does not match '
-        'nodeCount * 40 (${nodeCount * 40}).',
-      );
-    }
-    if (drawDefs.length != instanceCount * 36) {
-      throw FormatException(
-        'VGPU drawDefs length ${drawDefs.length} does not match '
-        'instanceCount * 36 (${instanceCount * 36}).',
-      );
-    }
-    if (gradLutRgba.length != gradLutRows * 256 * 4) {
-      throw FormatException(
-        'VGPU gradLutRgba length ${gradLutRgba.length} does not match '
-        'gradLutRows * 1024 (${gradLutRows * 256 * 4}).',
-      );
-    }
-    if (commands.length % kVgpuCommandStride != 0) {
-      throw FormatException(
-        'VGPU commands length ${commands.length} is not a multiple of '
-        'stride $kVgpuCommandStride.',
-      );
-    }
+    _validateVgpuCoreSections(
+      nodeCount: nodeCount,
+      instanceCount: instanceCount,
+      repeaterCount: repeaterCount,
+      gradLutRows: gradLutRows,
+      trackHeaders: trackHeaders,
+      motionSamples: motionSamples,
+      nodeStatics: nodeStatics,
+      drawDefs: drawDefs,
+      repeaterDefs: repeaterDefs,
+      morphGroups: morphGroups,
+      morphPoses: morphPoses,
+      gradLutRgba: gradLutRgba,
+      commands: commands,
+    );
 
     final int imageCount = readU32();
     if (imageCount > (totalLen - off) ~/ 16) {
@@ -542,9 +536,7 @@ abstract final class VgpuCodec {
         final int h = readU32();
         final int len = readU32();
         requireBytes(len);
-        final Uint8List imgBytes = Uint8List.fromList(
-          bodyBytes.sublist(off, off + len),
-        );
+        final Uint8List imgBytes = bodyBytes.sublist(off, off + len);
         off += len;
         return VgpuImageAsset(
             format: fmt, width: w, height: h, bytes: imgBytes);
@@ -560,9 +552,7 @@ abstract final class VgpuCodec {
       clipTrackStride = readU32();
       final int smLen = readU32();
       requireBytes(smLen);
-      stateMachineBytes = Uint8List.fromList(
-        bodyBytes.sublist(off, off + smLen),
-      );
+      stateMachineBytes = bodyBytes.sublist(off, off + smLen);
       off += smLen;
     }
 
@@ -571,7 +561,8 @@ abstract final class VgpuCodec {
     Float32List? skinTendons;
     Float32List? skinVertices;
     Uint32List? skinVertMap;
-    if ((flags & kVgpuFlagHasSkins) != 0) {
+    final bool hasSkins = (flags & kVgpuFlagHasSkins) != 0;
+    if (hasSkins) {
       skinVertCount = readU32();
       skinGroups = readU32List();
       skinTendons = readF32List();
@@ -583,6 +574,19 @@ abstract final class VgpuCodec {
     if ((flags & kVgpuFlagHasMultiClipMorphs) != 0) {
       morphClipEntries = readU32List();
     }
+
+    _validateVgpuDynamicSections(
+      morphVertCount: morphVertCount,
+      morphGroups: morphGroups,
+      morphVertMap: morphVertMap,
+      morphClipEntries: morphClipEntries,
+      hasSkins: hasSkins,
+      skinVertCount: skinVertCount,
+      skinGroups: skinGroups,
+      skinTendons: skinTendons,
+      skinVertices: skinVertices,
+      skinVertMap: skinVertMap,
+    );
 
     return VgpuData(
       width: width,
@@ -674,4 +678,88 @@ abstract final class VgpuCodec {
     );
   }
   return (flags: flags, bodyBytes: bodyBytes);
+}
+
+void _requireExactLength(int actual, int expected, String name) {
+  if (actual != expected) {
+    throw FormatException(
+      'VGPU $name length $actual does not match expected $expected.',
+    );
+  }
+}
+
+void _requireStrideMultiple(int length, int stride, String name) {
+  if (length % stride != 0) {
+    throw FormatException(
+      'VGPU $name length $length is not a multiple of stride $stride.',
+    );
+  }
+}
+
+void _validateVgpuCoreSections({
+  required int nodeCount,
+  required int instanceCount,
+  required int repeaterCount,
+  required int gradLutRows,
+  required Uint32List trackHeaders,
+  required Float32List motionSamples,
+  required Float32List nodeStatics,
+  required Float32List drawDefs,
+  required Float32List repeaterDefs,
+  required Uint32List morphGroups,
+  required Float32List morphPoses,
+  required Uint8List gradLutRgba,
+  required Int32List commands,
+}) {
+  _requireStrideMultiple(trackHeaders.length, 4, 'trackHeaders');
+  _requireStrideMultiple(motionSamples.length, 4, 'motionSamples');
+  _requireExactLength(nodeStatics.length, nodeCount * 40, 'nodeStatics');
+  _requireExactLength(drawDefs.length, instanceCount * 36, 'drawDefs');
+  _requireExactLength(repeaterDefs.length, repeaterCount * 16, 'repeaterDefs');
+  _requireStrideMultiple(morphGroups.length, 8, 'morphGroups');
+  _requireStrideMultiple(morphPoses.length, 2, 'morphPoses');
+  _requireExactLength(gradLutRgba.length, gradLutRows * 256 * 4, 'gradLutRgba');
+  _requireStrideMultiple(commands.length, kVgpuCommandStride, 'commands');
+}
+
+void _validateVgpuDynamicSections({
+  required int morphVertCount,
+  required Uint32List morphGroups,
+  required Uint32List morphVertMap,
+  required Uint32List? morphClipEntries,
+  required bool hasSkins,
+  required int skinVertCount,
+  required Uint32List? skinGroups,
+  required Float32List? skinTendons,
+  required Float32List? skinVertices,
+  required Uint32List? skinVertMap,
+}) {
+  if (hasSkins) {
+    if (skinVertCount > morphVertCount) {
+      throw FormatException(
+        'VGPU skinVertCount $skinVertCount exceeds morphVertCount '
+        '$morphVertCount.',
+      );
+    }
+    _requireStrideMultiple(skinGroups!.length, 4, 'skinGroups');
+    _requireStrideMultiple(skinTendons!.length, 8, 'skinTendons');
+    _requireExactLength(
+        skinVertices!.length, skinVertCount * 4, 'skinVertices');
+    _requireExactLength(skinVertMap!.length, skinVertCount * 2, 'skinVertMap');
+    if (skinVertCount > 0 && skinGroups.isEmpty) {
+      throw const FormatException(
+        'VGPU skinVertCount is non-zero but skinGroups is empty.',
+      );
+    }
+  }
+  final int expectedMorphMapLen = (morphVertCount - skinVertCount) * 2;
+  _requireExactLength(morphVertMap.length, expectedMorphMapLen, 'morphVertMap');
+  if (morphVertMap.isNotEmpty && morphGroups.isEmpty) {
+    throw const FormatException(
+      'VGPU morphVertMap is non-empty but morphGroups is empty.',
+    );
+  }
+  if (morphClipEntries != null) {
+    _requireStrideMultiple(morphClipEntries.length, 2, 'morphClipEntries');
+  }
 }
