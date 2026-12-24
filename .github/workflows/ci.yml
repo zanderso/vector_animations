@@ -16,8 +16,14 @@ jobs:
           channel: beta
           cache: true
 
+      - name: Disable APT Recommended & Suggested Packages
+        run: printf 'APT::Install-Recommends "false";\nAPT::Install-Suggests "false";\n' | sudo tee /etc/apt/apt.conf.d/99no-recommends > /dev/null
+
       - name: Install Media Optimization Tools
-        run: sudo apt-get update && sudo apt-get install -y webp ffmpeg libharfbuzz-bin
+        uses: awalsh128/cache-apt-pkgs-action@v2
+        with:
+          packages: webp ffmpeg libharfbuzz-bin
+          version: 1.0-${{ env.ImageVersion }}
 
       - name: Resolve Workspace Dependencies
         run: flutter pub get
@@ -88,13 +94,14 @@ jobs:
           channel: beta
           cache: true
 
+      - name: Disable APT Recommended & Suggested Packages
+        run: printf 'APT::Install-Recommends "false";\nAPT::Install-Suggests "false";\n' | sudo tee /etc/apt/apt.conf.d/99no-recommends > /dev/null
+
       - name: Install Linux Vulkan & Graphics Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libvulkan1 \
-            mesa-vulkan-drivers \
-            libglu1-mesa
+        uses: awalsh128/cache-apt-pkgs-action@v2
+        with:
+          packages: libvulkan1 mesa-vulkan-drivers libglu1-mesa
+          version: 1.0-${{ env.ImageVersion }}
 
       - name: Resolve Workspace Dependencies
         run: flutter pub get
@@ -200,17 +207,14 @@ jobs:
           channel: beta
           cache: true
 
+      - name: Disable APT Recommended & Suggested Packages
+        run: printf 'APT::Install-Recommends "false";\nAPT::Install-Suggests "false";\n' | sudo tee /etc/apt/apt.conf.d/99no-recommends > /dev/null
+
       - name: Install Linux Vulkan, Graphics, Media & Font Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libvulkan1 \
-            mesa-vulkan-drivers \
-            libglu1-mesa \
-            fonts-dejavu-core \
-            webp \
-            ffmpeg \
-            libharfbuzz-bin
+        uses: awalsh128/cache-apt-pkgs-action@v2
+        with:
+          packages: libvulkan1 mesa-vulkan-drivers libglu1-mesa fonts-dejavu-core webp ffmpeg libharfbuzz-bin
+          version: 1.0-${{ env.ImageVersion }}
 
       - name: Resolve Workspace Dependencies & Setup Rive Native
         run: |
@@ -281,29 +285,14 @@ jobs:
           channel: beta
           cache: true
 
-      - name: Install Linux Desktop, Graphics, Audio & Media Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            clang \
-            cmake \
-            ninja-build \
-            pkg-config \
-            libgtk-3-dev \
-            liblzma-dev \
-            libgl1-mesa-dev \
-            libegl1-mesa-dev \
-            libgstreamer1.0-dev \
-            libgstreamer-plugins-base1.0-dev \
-            libvulkan1 \
-            mesa-vulkan-drivers \
-            libgl1-mesa-dri \
-            libglu1-mesa \
-            xvfb \
-            zip \
-            webp \
-            ffmpeg \
-            libharfbuzz-bin
+      - name: Disable APT Recommended & Suggested Packages
+        run: printf 'APT::Install-Recommends "false";\nAPT::Install-Suggests "false";\n' | sudo tee /etc/apt/apt.conf.d/99no-recommends > /dev/null
+
+      - name: Install Linux Desktop, Graphics & Audio Dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v2
+        with:
+          packages: libgtk-3-dev liblzma-dev libgl1-mesa-dev libegl1-mesa-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri libglu1-mesa
+          version: 1.0-${{ env.ImageVersion }}
 
       - name: Resolve Workspace Dependencies
         run: flutter pub get
