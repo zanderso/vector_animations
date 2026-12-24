@@ -11,10 +11,10 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  vector_animations: ^0.1.1
+  vector_animations: ^0.1.2
 
 dev_dependencies:
-  vector_animations_compiler: ^0.1.1
+  vector_animations_compiler: ^0.1.2
 
 flutter:
   uses-material-design: true
