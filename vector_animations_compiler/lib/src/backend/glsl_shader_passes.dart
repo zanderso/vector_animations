@@ -178,8 +178,12 @@ void _emitDrawPassCase(
 
   final IrNode leaf = target.comp.nodes[pass.chain.last.nodeIdx];
   final IrPaint paint = st.doc.paints[pass.paintId];
-  final ({int? trimFxId, int? repeaterFxId, bool hasRepeater}) effects =
-      _findLeafEffects(leaf, st);
+  final ({
+    int? trimFxId,
+    int? repeaterFxId,
+    bool hasRepeater,
+    double roundRadius,
+  }) effects = _findLeafEffects(leaf, st);
 
   if (!_emitPassOpacity(target, pass, effects.hasRepeater, buf, st)) return;
 
@@ -218,7 +222,8 @@ void _emitDrawPassCase(
         uid: uid,
         maskPlan: maskPlan,
         trimFxId: effects.trimFxId,
-        repeaterFxId: effects.repeaterFxId!
+        repeaterFxId: effects.repeaterFxId!,
+        roundRadius: effects.roundRadius,
       ),
       buf,
       st,
@@ -226,7 +231,13 @@ void _emitDrawPassCase(
     return;
   }
 
-  _emitTiledPassSetup(target.comp, pass, effects.trimFxId, buf, st);
+  _emitTiledPassSetup(
+    target.comp,
+    pass,
+    (trimFxId: effects.trimFxId, roundRadius: effects.roundRadius),
+    buf,
+    st,
+  );
 }
 
 void _emitPassGuards(
@@ -779,7 +790,13 @@ bool _emitMatteChainTransform(
 void _emitTiledRepeaterFallback(
   IrNode leaf,
   _DrawPass pass,
-  ({int uid, _HoistedMaskPlan maskPlan, int? trimFxId, int repeaterFxId}) cfg,
+  ({
+    int uid,
+    _HoistedMaskPlan maskPlan,
+    int? trimFxId,
+    int repeaterFxId,
+    double roundRadius,
+  }) cfg,
   StringBuffer buf,
   _EmitState st,
 ) {
@@ -822,20 +839,24 @@ void _emitTiledRepeaterFallback(
   st.shapeCount++;
   String? covExpr;
   if (pass.isCompoundEvenOdd) {
-    final String fn =
-        _ensureCompoundFillFn(pass.geomIds, PathFillRule.evenOdd, st);
+    final String fn = _ensureCompoundFillFn(
+      pass.geomIds,
+      PathFillRule.evenOdd,
+      st,
+      roundRadius: cfg.roundRadius,
+    );
     covExpr = 'covFill($fn(${rep.effP}, evalAA), evalAA)';
   } else if (paint.style == CodecPaintStyle.fill) {
-    final String? sdExpr =
-        _emitGeometryFillSdf(pass.geomIds.first, rep.effP, 'evalAA', st);
+    final String? sdExpr = _emitGeometryFillSdf(
+      pass.geomIds.first,
+      rep.effP,
+      'evalAA',
+      st,
+      roundRadius: cfg.roundRadius,
+    );
     covExpr = sdExpr != null ? 'covFill($sdExpr, evalAA)' : null;
   } else {
-    final ({
-      bool hasDash,
-      String lenExpr,
-      String periodExpr,
-      String offExpr
-    }) dash = _resolvePaintDash(pass.paintId, paint, st);
+    final _DashPlan dash = _resolvePaintDash(pass.paintId, paint, st);
     final String swExpr = _paintScalarExpr(
       pass.paintId,
       AnimatedProperty.strokeWidth,
@@ -851,6 +872,7 @@ void _emitTiledRepeaterFallback(
         trimFxId: cfg.trimFxId,
         trim: trim,
         dash: dash,
+        roundRadius: cfg.roundRadius,
       ),
       st,
     );
@@ -869,7 +891,7 @@ void _emitTiledRepeaterFallback(
 void _emitTiledPassSetup(
   IrComposition comp,
   _DrawPass pass,
-  int? trimFxId,
+  ({int? trimFxId, double roundRadius}) fx,
   StringBuffer buf,
   _EmitState st,
 ) {
@@ -896,7 +918,12 @@ void _emitTiledPassSetup(
 
   if (pass.isCompoundEvenOdd) {
     _emitTiledFillSegsAssign(
-      _packCompoundFillPath(pass.geomIds, PathFillRule.evenOdd, st),
+      _packCompoundFillPath(
+        pass.geomIds,
+        PathFillRule.evenOdd,
+        st,
+        roundRadius: fx.roundRadius,
+      ),
       buf,
       st,
     );
@@ -905,12 +932,19 @@ void _emitTiledPassSetup(
 
   final int gid = pass.geomIds.first;
   if (paint.style == CodecPaintStyle.fill) {
-    _emitTiledGeomCase(gid, st.doc.geometries[gid], null, buf, st);
+    _emitTiledGeomCase(
+      gid,
+      st.doc.geometries[gid],
+      null,
+      buf,
+      st,
+      roundRadius: fx.roundRadius,
+    );
   } else {
     _emitTiledStrokeCase(
       pass.paintId,
       paint,
-      (gid: gid, trimFxId: trimFxId),
+      (gid: gid, trimFxId: fx.trimFxId, roundRadius: fx.roundRadius),
       buf,
       st,
     );
@@ -955,29 +989,46 @@ void _emitTiledGeomCase(
   IrGeometry g,
   ({IrPaint paint, String hwExpr})? strokeCfg,
   StringBuffer buf,
-  _EmitState st,
-) {
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) {
   switch (g.kind) {
     case GeometryKind.rect || GeometryKind.ellipse:
-      _emitTiledParametricGeomCase(gid, g, strokeCfg, buf, st);
+      _emitTiledParametricGeomCase(
+        gid,
+        g,
+        strokeCfg,
+        buf,
+        st,
+        roundRadius: roundRadius,
+      );
     case GeometryKind.polystar || GeometryKind.staticPath:
-      final IrGeometry pathG =
-          g.kind == GeometryKind.polystar ? bakeParametricToPath(g) : g;
       if (strokeCfg != null) {
         _emitTiledStrokePathAssign(
-          _packStrokePath(gid, pathG, st),
+          _packStrokePath(gid, g, st, roundRadius: roundRadius),
           _EvalKind.strokeSegs,
           strokeCfg,
           buf,
           st,
         );
       } else {
-        _emitTiledFillSegsAssign(_packFillPath(gid, pathG, st), buf, st);
+        _emitTiledFillSegsAssign(
+          _packFillPath(gid, g, st, roundRadius: roundRadius),
+          buf,
+          st,
+        );
       }
     case GeometryKind.uvMesh:
       break;
     case GeometryKind.morphPath:
-      _emitTiledMorphGeomCase(gid, g, strokeCfg, buf, st);
+      _emitTiledMorphGeomCase(
+        gid,
+        g,
+        strokeCfg,
+        buf,
+        st,
+        roundRadius: roundRadius,
+      );
   }
 }
 
@@ -986,8 +1037,9 @@ void _emitTiledParametricGeomCase(
   IrGeometry g,
   ({IrPaint paint, String hwExpr})? strokeCfg,
   StringBuffer buf,
-  _EmitState st,
-) {
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) {
   const String ind = '        ';
   final bool isRect = g.kind == GeometryKind.rect;
   final int k = switch ((isRect, strokeCfg != null)) {
@@ -999,7 +1051,8 @@ void _emitTiledParametricGeomCase(
   st.usedKinds.add(k);
   st.usesEvalA = true;
   if (isRect) {
-    final (String ctr, String hs, String rad) = _rectParamExprs(gid, g, st);
+    final (String ctr, String hs, String rad) =
+        _rectParamExprs(gid, g, st, extraRound: roundRadius);
     st.usesEvalB = true;
     buf
       ..writeln('${ind}evalA = vec4($ctr, $hs);')
@@ -1020,8 +1073,9 @@ void _emitTiledMorphGeomCase(
   IrGeometry g,
   ({IrPaint paint, String hwExpr})? strokeCfg,
   StringBuffer buf,
-  _EmitState st,
-) {
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) {
   final int? morphTr = st.lookup(
     TrackTargetKind.geometry,
     0,
@@ -1031,14 +1085,18 @@ void _emitTiledMorphGeomCase(
   if (morphTr == null) {
     if (strokeCfg != null) {
       _emitTiledStrokePathAssign(
-        _packStrokePath(gid, g, st),
+        _packStrokePath(gid, g, st, roundRadius: roundRadius),
         _EvalKind.strokeSegs,
         strokeCfg,
         buf,
         st,
       );
     } else {
-      _emitTiledFillSegsAssign(_packFillPath(gid, g, st), buf, st);
+      _emitTiledFillSegsAssign(
+        _packFillPath(gid, g, st, roundRadius: roundRadius),
+        buf,
+        st,
+      );
     }
     return;
   }
@@ -1057,7 +1115,7 @@ void _emitTiledMorphGeomCase(
 void _emitTiledStrokeCase(
   int paintId,
   IrPaint paint,
-  ({int gid, int? trimFxId}) target,
+  ({int gid, int? trimFxId, double roundRadius}) target,
   StringBuffer buf,
   _EmitState st,
 ) {
@@ -1072,17 +1130,17 @@ void _emitTiledStrokeCase(
       '0.5 * (${_paintScalarExpr(paintId, AnimatedProperty.strokeWidth, paint.strokeWidth, st)})';
   final IrGeometry g = st.doc.geometries[target.gid];
 
-  final ({
-    bool hasDash,
-    String lenExpr,
-    String periodExpr,
-    String offExpr,
-  }) dash = _resolvePaintDash(paintId, paint, st);
-  if (dash.hasDash) {
+  final _DashPlan dash = _resolvePaintDash(paintId, paint, st);
+  if (dash.mode != _DashMode.none) {
     _emitTiledDashStroke(
       target.gid,
       g,
-      (paint: paint, hwExpr: hwExpr, dash: dash),
+      (
+        paint: paint,
+        hwExpr: hwExpr,
+        dash: dash,
+        roundRadius: target.roundRadius,
+      ),
       buf,
       st,
     );
@@ -1092,13 +1150,24 @@ void _emitTiledStrokeCase(
     _emitTiledTrimStroke(
       target.gid,
       g,
-      (trimFxId: target.trimFxId!, hwExpr: hwExpr),
+      (
+        trimFxId: target.trimFxId!,
+        hwExpr: hwExpr,
+        roundRadius: target.roundRadius,
+      ),
       buf,
       st,
     );
     return;
   }
-  _emitTiledGeomCase(target.gid, g, (paint: paint, hwExpr: hwExpr), buf, st);
+  _emitTiledGeomCase(
+    target.gid,
+    g,
+    (paint: paint, hwExpr: hwExpr),
+    buf,
+    st,
+    roundRadius: target.roundRadius,
+  );
 }
 
 void _emitTiledDashStroke(
@@ -1107,33 +1176,65 @@ void _emitTiledDashStroke(
   ({
     IrPaint paint,
     String hwExpr,
-    ({bool hasDash, String lenExpr, String periodExpr, String offExpr}) dash,
+    _DashPlan dash,
+    double roundRadius,
   }) cfg,
   StringBuffer buf,
   _EmitState st,
 ) {
   const String ind = '        ';
-  final int pid = _packDashPath(gid, _asPathGeometry(g), st);
+  final int pid = _packDashPath(gid, g, st, roundRadius: cfg.roundRadius);
   if (pid < 0) return;
-  st.usedKinds.add(_EvalKind.dashSegs);
   st.usesPathTable = true;
   st.usesEvalA = true;
   st.usesEvalC = true;
-  st.needsEvalDashSegs = true;
   final bool isButtDash = cfg.paint.strokeCap == CodecStrokeCap.butt;
-  if (isButtDash) st.needsEvalDashSegsButt = true;
-  buf
-    ..writeln(
-      '${ind}evalA = vec4(${cfg.hwExpr}, ${cfg.dash.lenExpr}, ${cfg.dash.periodExpr}, ${cfg.dash.offExpr});',
-    )
-    ..writeln('${ind}evalC = ${isButtDash ? '0.0' : '1.0'};')
-    ..writeln('${ind}kind = ${_EvalKind.dashSegs}; pathId = $pid;');
+  final _DashPlan d = cfg.dash;
+  switch (d.mode) {
+    case _DashMode.none:
+      return;
+    case _DashMode.singlePair:
+      st.usedKinds.add(_EvalKind.dashSegs);
+      st.needsEvalDashSegs = true;
+      if (isButtDash) st.needsEvalDashSegsButt = true;
+      buf
+        ..writeln(
+          '${ind}evalA = vec4(${cfg.hwExpr}, ${d.lenExpr}, ${d.periodExpr}, ${d.offExpr});',
+        )
+        ..writeln('${ind}evalC = ${isButtDash ? '0.0' : '1.0'};')
+        ..writeln('${ind}kind = ${_EvalKind.dashSegs}; pathId = $pid;');
+    case _DashMode.staticMulti:
+      st.usedKinds.add(_EvalKind.dashMultiSegs);
+      st.usesEvalB = true;
+      st.needsEvalDashMultiSegs = true;
+      if (isButtDash) st.needsEvalDashMultiSegsButt = true;
+      buf
+        ..writeln(
+          '${ind}evalA = vec4(${cfg.hwExpr}, ${_f(d.spanStart.toDouble())}, ${_f(d.spanCount.toDouble())}, ${d.periodExpr});',
+        )
+        ..writeln('${ind}evalB = ${d.offExpr};')
+        ..writeln('${ind}evalC = ${isButtDash ? '0.0' : '1.0'};')
+        ..writeln('${ind}kind = ${_EvalKind.dashMultiSegs}; pathId = $pid;');
+    case _DashMode.animMulti:
+      st.usedKinds.add(_EvalKind.dashAnimSegs);
+      st.usesDashAnim = true;
+      st.needsEvalDashAnimSegs = true;
+      if (isButtDash) st.needsEvalDashAnimSegsButt = true;
+      buf
+        ..writeln('${ind}evalS01 = ${d.s01Expr};')
+        ..writeln('${ind}evalS23 = ${d.s23Expr};')
+        ..writeln(
+          '${ind}evalA = vec4(${cfg.hwExpr}, ${_f(d.spanCount.toDouble())}, ${d.periodExpr}, ${d.offExpr});',
+        )
+        ..writeln('${ind}evalC = ${isButtDash ? '0.0' : '1.0'};')
+        ..writeln('${ind}kind = ${_EvalKind.dashAnimSegs}; pathId = $pid;');
+  }
 }
 
 void _emitTiledTrimStroke(
   int gid,
   IrGeometry g,
-  ({int trimFxId, String hwExpr}) cfg,
+  ({int trimFxId, String hwExpr, double roundRadius}) cfg,
   StringBuffer buf,
   _EmitState st,
 ) {
@@ -1155,7 +1256,7 @@ void _emitTiledTrimStroke(
       return;
     }
   }
-  final int pid = _packTrimPath(gid, _asPathGeometry(g), st);
+  final int pid = _packTrimPath(gid, g, st, roundRadius: cfg.roundRadius);
   if (pid < 0) return;
   st.usedKinds.add(_EvalKind.trimSegs);
   st.usesPathTable = true;

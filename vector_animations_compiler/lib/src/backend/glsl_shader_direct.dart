@@ -11,7 +11,8 @@ typedef _StrokeDistArgs = ({
   String halfWidthExpr,
   int? trimFxId,
   ({String start, String end, String off}) trim,
-  ({bool hasDash, String lenExpr, String periodExpr, String offExpr}) dash,
+  _DashPlan dash,
+  double roundRadius,
 });
 
 typedef _NodeEmitCtx = ({
@@ -373,8 +374,12 @@ void _emitShapeDraw(
   StringBuffer buf,
   _EmitState st,
 ) {
-  final ({int? trimFxId, int? repeaterFxId, bool hasRepeater}) effects =
-      _findLeafEffects(node, st);
+  final ({
+    int? trimFxId,
+    int? repeaterFxId,
+    bool hasRepeater,
+    double roundRadius,
+  }) effects = _findLeafEffects(node, st);
   final ({String start, String end, String off}) trim =
       _trimEffectExprs(effects.trimFxId, st);
 
@@ -409,6 +414,7 @@ void _emitShapeDraw(
         bodyIndent: bodyIndent,
         trimFxId: effects.trimFxId,
         trim: trim,
+        roundRadius: effects.roundRadius,
       ),
       buf,
       st,
@@ -428,6 +434,7 @@ void _emitShapePaintPass(
     String bodyIndent,
     int? trimFxId,
     ({String start, String end, String off}) trim,
+    double roundRadius,
   }) ctx,
   StringBuffer buf,
   _EmitState st,
@@ -453,6 +460,7 @@ void _emitShapePaintPass(
         blendFn: blendFn,
         colorExpr: colorExpr,
         tailOp: tailOp,
+        roundRadius: ctx.roundRadius,
       ),
       buf,
       st,
@@ -460,12 +468,7 @@ void _emitShapePaintPass(
     return;
   }
 
-  final ({
-    bool hasDash,
-    String lenExpr,
-    String periodExpr,
-    String offExpr
-  }) dash = _resolvePaintDash(pid, paint, st);
+  final _DashPlan dash = _resolvePaintDash(pid, paint, st);
   for (final int gid in node.geometryIds) {
     if (gid >= st.doc.geometries.length) continue;
     st.shapeCount++;
@@ -481,6 +484,7 @@ void _emitShapePaintPass(
         trimFxId: ctx.trimFxId,
         trim: ctx.trim,
         dash: dash,
+        roundRadius: ctx.roundRadius,
       ),
       buf,
       st,
@@ -497,13 +501,19 @@ void _emitDirectFillGeoms(
     String blendFn,
     String colorExpr,
     String tailOp,
+    double roundRadius,
   }) ctx,
   StringBuffer buf,
   _EmitState st,
 ) {
   if (_isCompoundEvenOddGeoms(geomIds, st)) {
     st.shapeCount++;
-    final String fn = _ensureCompoundFillFn(geomIds, PathFillRule.evenOdd, st);
+    final String fn = _ensureCompoundFillFn(
+      geomIds,
+      PathFillRule.evenOdd,
+      st,
+      roundRadius: ctx.roundRadius,
+    );
     buf.writeln(
       '${ctx.bodyIndent}acc = ${ctx.blendFn}(acc, ${ctx.colorExpr}, '
       'covFill($fn(${ctx.effP}, ${ctx.aaVar}), ${ctx.aaVar}) * ${ctx.tailOp});',
@@ -515,7 +525,13 @@ void _emitDirectFillGeoms(
   for (final int gid in geomIds) {
     if (gid >= st.doc.geometries.length) continue;
     st.shapeCount++;
-    final String? sdExpr = _emitGeometryFillSdf(gid, ctx.effP, ctx.aaVar, st);
+    final String? sdExpr = _emitGeometryFillSdf(
+      gid,
+      ctx.effP,
+      ctx.aaVar,
+      st,
+      roundRadius: ctx.roundRadius,
+    );
     if (sdExpr != null) sds.add(sdExpr);
   }
   if (sds.isEmpty) return;
@@ -529,6 +545,54 @@ void _emitDirectFillGeoms(
   );
 }
 
+String _directDashCallExpr(
+  ({
+    int gid,
+    IrGeometry g,
+    String pVar,
+    String hwExpr,
+    String padExpr,
+    _DashPlan dash,
+    double roundRadius,
+    bool buttCap,
+  }) args,
+  _EmitState st,
+) {
+  final _DashPlan d = args.dash;
+  final String hwArg = args.buttCap ? ', ${args.hwExpr}' : '';
+  switch (d.mode) {
+    case _DashMode.none:
+      return '1e5';
+    case _DashMode.singlePair:
+      final String fn = _ensureDashStrokeFn(
+        args.gid,
+        args.g,
+        st,
+        buttCap: args.buttCap,
+        roundRadius: args.roundRadius,
+      );
+      return '$fn(${args.pVar}, ${d.lenExpr}, ${d.periodExpr}, ${d.offExpr}$hwArg, ${args.padExpr})';
+    case _DashMode.staticMulti:
+      final String fn = _ensureMultiDashStrokeFn(
+        args.gid,
+        args.g,
+        st,
+        buttCap: args.buttCap,
+        roundRadius: args.roundRadius,
+      );
+      return '$fn(${args.pVar}, ${d.spanStart}, ${d.spanCount}, ${d.periodExpr}, ${d.offExpr}$hwArg, ${args.padExpr})';
+    case _DashMode.animMulti:
+      final String fn = _ensureAnimDashStrokeFn(
+        args.gid,
+        args.g,
+        st,
+        buttCap: args.buttCap,
+        roundRadius: args.roundRadius,
+      );
+      return '$fn(${args.pVar}, ${d.s01Expr}, ${d.s23Expr}, ${d.spanCount}, ${d.periodExpr}, ${d.offExpr}$hwArg, ${args.padExpr})';
+  }
+}
+
 void _emitDirectStrokeGeom(
   ({int gid, int pid, IrPaint paint}) target,
   ({
@@ -540,7 +604,8 @@ void _emitDirectStrokeGeom(
     String tailOp,
     int? trimFxId,
     ({String start, String end, String off}) trim,
-    ({bool hasDash, String lenExpr, String periodExpr, String offExpr}) dash,
+    _DashPlan dash,
+    double roundRadius,
   }) ctx,
   StringBuffer buf,
   _EmitState st,
@@ -561,38 +626,55 @@ void _emitDirectStrokeGeom(
   final String hwExpr = '(0.5 * ($swExpr))';
   final IrGeometry g = st.doc.geometries[target.gid];
   final int capCode = _strokeCapCode(target.paint.strokeCap);
+  final bool hasDash = ctx.dash.mode != _DashMode.none;
 
-  if (ctx.dash.hasDash && target.paint.strokeCap == CodecStrokeCap.butt) {
-    final String fn = _ensureDashStrokeFn(
-      target.gid,
-      _asPathGeometry(g),
+  if (hasDash && target.paint.strokeCap == CodecStrokeCap.butt) {
+    final String call = _directDashCallExpr(
+      (
+        gid: target.gid,
+        g: g,
+        pVar: ctx.effP,
+        hwExpr: hwExpr,
+        padExpr: '$hwExpr + 1.5 * ${ctx.aaVar}',
+        dash: ctx.dash,
+        roundRadius: ctx.roundRadius,
+        buttCap: true,
+      ),
       st,
-      buttCap: true,
     );
     buf.writeln(
       '${ctx.bodyIndent}acc = ${ctx.blendFn}(acc, ${ctx.colorExpr}, '
-      'covFill($fn(${ctx.effP}, ${ctx.dash.lenExpr}, ${ctx.dash.periodExpr}, '
-      '${ctx.dash.offExpr}, $hwExpr, $hwExpr + 1.5 * ${ctx.aaVar}), ${ctx.aaVar}) * ${ctx.tailOp});',
+      'covFill($call, ${ctx.aaVar}) * ${ctx.tailOp});',
     );
     return;
   }
 
   String? cov;
-  if (!ctx.dash.hasDash &&
+  if (!hasDash &&
       ctx.trimFxId == null &&
       g.kind == GeometryKind.staticPath &&
       target.paint.strokeJoin == CodecStrokeJoin.miter) {
-    final String fn =
-        _ensureStaticStrokeVariantFn(target.gid, g, st, miter: true);
+    final String fn = _ensureStaticStrokeVariantFn(
+      target.gid,
+      g,
+      st,
+      miter: true,
+      roundRadius: ctx.roundRadius,
+    );
     final String ml = _f(target.paint.miterLimit);
     cov = 'covFill($fn(${ctx.effP}, $hwExpr, $capCode, $ml, '
         '$hwExpr * $ml + 1.5 * ${ctx.aaVar}), ${ctx.aaVar})';
-  } else if (!ctx.dash.hasDash &&
+  } else if (!hasDash &&
       ctx.trimFxId == null &&
       g.kind == GeometryKind.staticPath &&
       capCode != 1) {
-    final String fn =
-        _ensureStaticStrokeVariantFn(target.gid, g, st, miter: false);
+    final String fn = _ensureStaticStrokeVariantFn(
+      target.gid,
+      g,
+      st,
+      miter: false,
+      roundRadius: ctx.roundRadius,
+    );
     cov = 'covFill($fn(${ctx.effP}, $hwExpr, $capCode, '
         '$hwExpr + 1.5 * ${ctx.aaVar}), ${ctx.aaVar})';
   } else {
@@ -605,6 +687,7 @@ void _emitDirectStrokeGeom(
         trimFxId: ctx.trimFxId,
         trim: ctx.trim,
         dash: ctx.dash,
+        roundRadius: ctx.roundRadius,
       ),
       st,
     );
@@ -625,12 +708,14 @@ String? _emitGeometryFillSdf(
   int gid,
   String pVar,
   String aaVar,
-  _EmitState st,
-) {
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) {
   final IrGeometry g = st.doc.geometries[gid];
   switch (g.kind) {
     case GeometryKind.rect:
-      final (String ctr, String hs, String rad) = _rectParamExprs(gid, g, st);
+      final (String ctr, String hs, String rad) =
+          _rectParamExprs(gid, g, st, extraRound: roundRadius);
       return 'sdRRect($pVar, $ctr, $hs, $rad)';
 
     case GeometryKind.ellipse:
@@ -639,6 +724,9 @@ String? _emitGeometryFillSdf(
       return 'sdEllipse($pVar - ($ctr), vec2($rx, $ry))';
 
     case GeometryKind.polystar:
+      if (roundRadius > 0.05) {
+        return '${_ensureStaticPathFn(gid, g, st, roundRadius: roundRadius)}($pVar, $aaVar)';
+      }
       final (
         String ctr,
         String pts,
@@ -650,7 +738,7 @@ String? _emitGeometryFillSdf(
       return 'sdPolystar($pVar, $ctr, $pts, $outerR, $innerR, $rotRad, $isStar)';
 
     case GeometryKind.staticPath:
-      return '${_ensureStaticPathFn(gid, g, st)}($pVar, $aaVar)';
+      return '${_ensureStaticPathFn(gid, g, st, roundRadius: roundRadius)}($pVar, $aaVar)';
 
     case GeometryKind.uvMesh:
       return '1e5';
@@ -663,7 +751,7 @@ String? _emitGeometryFillSdf(
         AnimatedProperty.pathVertices,
       );
       if (morphTr == null) {
-        return '${_ensureStaticPathFn(gid, g, st)}($pVar, $aaVar)';
+        return '${_ensureStaticPathFn(gid, g, st, roundRadius: roundRadius)}($pVar, $aaVar)';
       }
       final String fn = _ensureMorphPathFn(gid, g, st.tracks[morphTr], st);
       return '$fn($pVar, uFrame, $aaVar)';
@@ -672,10 +760,20 @@ String? _emitGeometryFillSdf(
 
 String? _emitGeometryStrokeDist(_StrokeDistArgs args, _EmitState st) {
   final IrGeometry g = st.doc.geometries[args.gid];
-  if (args.dash.hasDash) {
-    final String fn = _ensureDashStrokeFn(args.gid, _asPathGeometry(g), st);
-    return '$fn(${args.pVar}, ${args.dash.lenExpr}, ${args.dash.periodExpr}, '
-        '${args.dash.offExpr}, ${args.halfWidthExpr} + 1.5 * ${args.aaVar})';
+  if (args.dash.mode != _DashMode.none) {
+    return _directDashCallExpr(
+      (
+        gid: args.gid,
+        g: g,
+        pVar: args.pVar,
+        hwExpr: args.halfWidthExpr,
+        padExpr: '${args.halfWidthExpr} + 1.5 * ${args.aaVar}',
+        dash: args.dash,
+        roundRadius: args.roundRadius,
+        buttCap: false,
+      ),
+      st,
+    );
   }
   if (args.trimFxId == null && g.kind != GeometryKind.uvMesh) {
     return _emitUntrimmedStrokeDist(args, g, st);
@@ -688,7 +786,12 @@ String? _emitGeometryStrokeDist(_StrokeDistArgs args, _EmitState st) {
           '${args.trim.start}, ${args.trim.end}, ${args.trim.off})';
     }
   }
-  final String fn = _ensureTrimStrokeFn(args.gid, _asPathGeometry(g), st);
+  final String fn = _ensureTrimStrokeFn(
+    args.gid,
+    g,
+    st,
+    roundRadius: args.roundRadius,
+  );
   return '$fn(${args.pVar}, ${args.trim.start}, ${args.trim.end}, '
       '${args.trim.off}, ${args.halfWidthExpr} + 1.5 * ${args.aaVar})';
 }
@@ -700,11 +803,21 @@ String? _emitUntrimmedStrokeDist(
 ) {
   switch (g.kind) {
     case GeometryKind.rect || GeometryKind.ellipse || GeometryKind.polystar:
-      final String? fillSdf =
-          _emitGeometryFillSdf(args.gid, args.pVar, args.aaVar, st);
+      final String? fillSdf = _emitGeometryFillSdf(
+        args.gid,
+        args.pVar,
+        args.aaVar,
+        st,
+        roundRadius: args.roundRadius,
+      );
       return fillSdf != null ? 'abs($fillSdf)' : null;
     case GeometryKind.staticPath:
-      final String fn = _ensureStaticStrokeFn(args.gid, g, st);
+      final String fn = _ensureStaticStrokeFn(
+        args.gid,
+        g,
+        st,
+        roundRadius: args.roundRadius,
+      );
       return '$fn(${args.pVar}, ${args.halfWidthExpr} + 1.5 * ${args.aaVar})';
     case GeometryKind.morphPath:
       final int? morphTr = st.lookup(
@@ -714,7 +827,12 @@ String? _emitUntrimmedStrokeDist(
         AnimatedProperty.pathVertices,
       );
       if (morphTr == null) {
-        final String fn = _ensureStaticStrokeFn(args.gid, g, st);
+        final String fn = _ensureStaticStrokeFn(
+          args.gid,
+          g,
+          st,
+          roundRadius: args.roundRadius,
+        );
         return '$fn(${args.pVar}, ${args.halfWidthExpr} + 1.5 * ${args.aaVar})';
       }
       final String fn = _ensureMorphPathFn(args.gid, g, st.tracks[morphTr], st);
@@ -757,10 +875,19 @@ String _fillSegsReturnExpr((int, int, int, int) m, _EmitState st) {
   return 'evalFillSegs(p, ${m.$1}, ${m.$2}, ${m.$3 != 0})';
 }
 
-String _ensureStaticPathFn(int gid, IrGeometry g, _EmitState st) =>
+String _ensureStaticPathFn(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) =>
     _emitPackedPathWrapperFn(
-      (name: 'sdPath_$gid', params: 'vec2 p, float aa', padExpr: '1.5 * aa'),
-      () => _packFillPath(gid, g, st),
+      (
+        name: 'sdPath_$gid${_roundFnSuffix(roundRadius)}',
+        params: 'vec2 p, float aa',
+        padExpr: '1.5 * aa',
+      ),
+      () => _packFillPath(gid, g, st, roundRadius: roundRadius),
       ((int, int, int, int) m) => _fillSegsReturnExpr(m, st),
       st,
     );
@@ -768,24 +895,39 @@ String _ensureStaticPathFn(int gid, IrGeometry g, _EmitState st) =>
 String _ensureCompoundFillFn(
   List<int> geomIds,
   PathFillRule fillRule,
-  _EmitState st,
-) =>
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) =>
     _emitPackedPathWrapperFn(
       (
         name:
-            'sdComp_${geomIds.join('_')}_${fillRule == PathFillRule.evenOdd ? 1 : 0}',
+            'sdComp_${geomIds.join('_')}_${fillRule == PathFillRule.evenOdd ? 1 : 0}${_roundFnSuffix(roundRadius)}',
         params: 'vec2 p, float aa',
         padExpr: '1.5 * aa',
       ),
-      () => _packCompoundFillPath(geomIds, fillRule, st),
+      () => _packCompoundFillPath(
+        geomIds,
+        fillRule,
+        st,
+        roundRadius: roundRadius,
+      ),
       ((int, int, int, int) m) => _fillSegsReturnExpr(m, st),
       st,
     );
 
-String _ensureStaticStrokeFn(int gid, IrGeometry g, _EmitState st) =>
+String _ensureStaticStrokeFn(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) =>
     _emitPackedPathWrapperFn(
-      (name: 'stPath_$gid', params: 'vec2 p, float pad', padExpr: 'pad'),
-      () => _packStrokePath(gid, g, st),
+      (
+        name: 'stPath_$gid${_roundFnSuffix(roundRadius)}',
+        params: 'vec2 p, float pad',
+        padExpr: 'pad',
+      ),
+      () => _packStrokePath(gid, g, st, roundRadius: roundRadius),
       ((int, int, int, int) m) {
         st.needsEvalStrokeSegs = true;
         return 'evalStrokeSegs(p, ${m.$1}, ${m.$2})';
@@ -798,16 +940,18 @@ String _ensureStaticStrokeVariantFn(
   IrGeometry g,
   _EmitState st, {
   required bool miter,
+  double roundRadius = 0.0,
 }) =>
     _emitPackedPathWrapperFn(
       (
-        name: miter ? 'stPathMiter_$gid' : 'stPathCap_$gid',
+        name:
+            '${miter ? 'stPathMiter_$gid' : 'stPathCap_$gid'}${_roundFnSuffix(roundRadius)}',
         params: miter
             ? 'vec2 p, float hw, int cap, float miterLim, float pad'
             : 'vec2 p, float hw, int cap, float pad',
         padExpr: 'pad',
       ),
-      () => _packStrokePath(gid, g, st),
+      () => _packStrokePath(gid, g, st, roundRadius: roundRadius),
       ((int, int, int, int) m) {
         if (miter) {
           st.needsEvalStrokeSegsMiter = true;
@@ -819,14 +963,19 @@ String _ensureStaticStrokeVariantFn(
       st,
     );
 
-String _ensureTrimStrokeFn(int gid, IrGeometry g, _EmitState st) =>
+String _ensureTrimStrokeFn(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) =>
     _emitPackedPathWrapperFn(
       (
-        name: 'trPath_$gid',
+        name: 'trPath_$gid${_roundFnSuffix(roundRadius)}',
         params: 'vec2 p, float ts, float te, float toff, float pad',
         padExpr: 'pad',
       ),
-      () => _packTrimPath(gid, g, st),
+      () => _packTrimPath(gid, g, st, roundRadius: roundRadius),
       ((int, int, int, int) m) {
         st.needsEvalTrimSegs = true;
         return 'evalTrimSegs(p, ${m.$1}, ${m.$2}, ${m.$3}, ts, te, toff)';
@@ -839,16 +988,18 @@ String _ensureDashStrokeFn(
   IrGeometry g,
   _EmitState st, {
   bool buttCap = false,
+  double roundRadius = 0.0,
 }) =>
     _emitPackedPathWrapperFn(
       (
-        name: buttCap ? 'dsPathButt_$gid' : 'dsPath_$gid',
+        name:
+            '${buttCap ? 'dsPathButt_$gid' : 'dsPath_$gid'}${_roundFnSuffix(roundRadius)}',
         params: buttCap
             ? 'vec2 p, float dashLen, float period, float offset, float hw, float pad'
             : 'vec2 p, float dashLen, float period, float offset, float pad',
         padExpr: 'pad',
       ),
-      () => _packDashPath(gid, g, st),
+      () => _packDashPath(gid, g, st, roundRadius: roundRadius),
       ((int, int, int, int) m) {
         if (buttCap) {
           st.needsEvalDashSegsButt = true;
@@ -856,6 +1007,62 @@ String _ensureDashStrokeFn(
         }
         st.needsEvalDashSegs = true;
         return 'evalDashSegs(p, ${m.$1}, ${m.$2}, ${m.$3}, dashLen, period, offset)';
+      },
+      st,
+    );
+
+String _ensureMultiDashStrokeFn(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  bool buttCap = false,
+  double roundRadius = 0.0,
+}) =>
+    _emitPackedPathWrapperFn(
+      (
+        name:
+            '${buttCap ? 'dsMPathButt_$gid' : 'dsMPath_$gid'}${_roundFnSuffix(roundRadius)}',
+        params: buttCap
+            ? 'vec2 p, int dStart, int dCount, float period, float offset, float hw, float pad'
+            : 'vec2 p, int dStart, int dCount, float period, float offset, float pad',
+        padExpr: 'pad',
+      ),
+      () => _packDashPath(gid, g, st, roundRadius: roundRadius),
+      ((int, int, int, int) m) {
+        if (buttCap) {
+          st.needsEvalDashMultiSegsButt = true;
+          return 'evalDashMultiSegsButt(p, ${m.$1}, ${m.$2}, ${m.$3}, dStart, dCount, period, offset, hw)';
+        }
+        st.needsEvalDashMultiSegs = true;
+        return 'evalDashMultiSegs(p, ${m.$1}, ${m.$2}, ${m.$3}, dStart, dCount, period, offset)';
+      },
+      st,
+    );
+
+String _ensureAnimDashStrokeFn(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  bool buttCap = false,
+  double roundRadius = 0.0,
+}) =>
+    _emitPackedPathWrapperFn(
+      (
+        name:
+            '${buttCap ? 'dsAPathButt_$gid' : 'dsAPath_$gid'}${_roundFnSuffix(roundRadius)}',
+        params: buttCap
+            ? 'vec2 p, vec4 s01, vec4 s23, int nSpans, float period, float offset, float hw, float pad'
+            : 'vec2 p, vec4 s01, vec4 s23, int nSpans, float period, float offset, float pad',
+        padExpr: 'pad',
+      ),
+      () => _packDashPath(gid, g, st, roundRadius: roundRadius),
+      ((int, int, int, int) m) {
+        if (buttCap) {
+          st.needsEvalDashAnimSegsButt = true;
+          return 'evalDashAnimSegsButt(p, ${m.$1}, ${m.$2}, ${m.$3}, s01, s23, nSpans, period, offset, hw)';
+        }
+        st.needsEvalDashAnimSegs = true;
+        return 'evalDashAnimSegs(p, ${m.$1}, ${m.$2}, ${m.$3}, s01, s23, nSpans, period, offset)';
       },
       st,
     );

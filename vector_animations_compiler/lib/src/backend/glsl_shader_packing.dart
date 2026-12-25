@@ -69,10 +69,222 @@ List<List<(double, double)>> _flattenGeometry(IrGeometry g, _EmitState st) =>
       st.options.maxSubdivisionsPerCurve,
     );
 
-int _packFillPath(int gid, IrGeometry g, _EmitState st) =>
-    _packCachedPath('fill:$gid', st, () {
+String _roundKeySuffix(double roundRadius) =>
+    roundRadius > 0.05 ? ':r${(roundRadius * 100.0).round()}' : '';
+
+String _roundFnSuffix(double roundRadius) =>
+    roundRadius > 0.05 ? '_r${(roundRadius * 100.0).round()}' : '';
+
+IrGeometry _preparePathGeometry(IrGeometry g, {double roundRadius = 0.0}) {
+  if (roundRadius <= 0.05) return _asPathGeometry(g);
+  switch (g.kind) {
+    case GeometryKind.rect:
+      final List<double> p = List<double>.of(g.params);
+      while (p.length < 6) {
+        p.add(0.0);
+      }
+      final double rx = math.max(p[4], roundRadius);
+      final double ry = math.max(p[5] > 0.0 ? p[5] : p[4], roundRadius);
+      p[4] = rx;
+      p[5] = ry;
+      return bakeParametricToPath(
+        IrGeometry(kind: GeometryKind.rect, fillRule: g.fillRule, params: p),
+      );
+    case GeometryKind.polystar:
+      return _roundPolygonalPathGeometry(bakeParametricToPath(g), roundRadius);
+    case GeometryKind.staticPath || GeometryKind.morphPath:
+      return _roundPolygonalPathGeometry(g, roundRadius);
+    case GeometryKind.ellipse || GeometryKind.uvMesh:
+      return _asPathGeometry(g);
+  }
+}
+
+(double, double)? _tryStraightCubicEndpoint(
+  List<(double, double)> pts,
+  List<double> coords,
+  int ci,
+) {
+  if (ci + 6 > coords.length || pts.isEmpty) return null;
+  final (double prevX, double prevY) = pts.last;
+  final double c1x = coords[ci], c1y = coords[ci + 1];
+  final double c2x = coords[ci + 2], c2y = coords[ci + 3];
+  final double ex = coords[ci + 4], ey = coords[ci + 5];
+  if ((c1x - prevX).abs() < 1e-3 &&
+      (c1y - prevY).abs() < 1e-3 &&
+      (c2x - ex).abs() < 1e-3 &&
+      (c2y - ey).abs() < 1e-3) {
+    return (ex, ey);
+  }
+  return null;
+}
+
+void _flushPolySubpath(
+  List<({List<(double, double)> pts, bool closed})> out,
+  List<(double, double)>? pts, {
+  required bool closed,
+}) {
+  if (pts == null || pts.isEmpty) return;
+  if (closed && pts.length > 1) {
+    final double dx = pts.first.$1 - pts.last.$1;
+    final double dy = pts.first.$2 - pts.last.$2;
+    if (dx * dx + dy * dy < 1e-6) pts.removeLast();
+  }
+  out.add((pts: pts, closed: closed));
+}
+
+(int nextCi, List<(double, double)>? cur)? _stepPolyVerb(
+  int verb,
+  List<double> coords,
+  int ci,
+  List<(double, double)>? cur,
+  List<({List<(double, double)> pts, bool closed})> subpaths,
+) {
+  switch (verb) {
+    case PathVerb.moveTo:
+      _flushPolySubpath(subpaths, cur, closed: false);
+      if (ci + 2 > coords.length) return null;
+      return (ci + 2, <(double, double)>[(coords[ci], coords[ci + 1])]);
+    case PathVerb.lineTo:
+      if (ci + 2 > coords.length) return null;
+      final List<(double, double)> pts = cur ?? <(double, double)>[];
+      pts.add((coords[ci], coords[ci + 1]));
+      return (ci + 2, pts);
+    case PathVerb.cubicTo:
+      final (double, double)? endPt =
+          cur == null ? null : _tryStraightCubicEndpoint(cur, coords, ci);
+      if (endPt == null) return null;
+      cur!.add(endPt);
+      return (ci + 6, cur);
+    case PathVerb.close:
+      _flushPolySubpath(subpaths, cur, closed: true);
+      return (ci, null);
+    default:
+      return null;
+  }
+}
+
+List<({List<(double, double)> pts, bool closed})>? _extractPolygonalSubpaths(
+  List<int> verbs,
+  List<double> coords,
+) {
+  final List<({List<(double, double)> pts, bool closed})> subpaths =
+      <({List<(double, double)> pts, bool closed})>[];
+  List<(double, double)>? cur;
+  int ci = 0;
+
+  for (final int v in verbs) {
+    final (int nextCi, List<(double, double)>? nextCur)? step =
+        _stepPolyVerb(v, coords, ci, cur, subpaths);
+    if (step == null) return null;
+    ci = step.$1;
+    cur = step.$2;
+  }
+  _flushPolySubpath(subpaths, cur, closed: false);
+  return subpaths;
+}
+
+bool _appendCornerFillet(
+  (double, double) prev,
+  (double, double) curr,
+  (double, double) next, {
+  required double radius,
+  required bool started,
+  required List<int> outVerbs,
+  required List<double> outCoords,
+}) {
+  const double kRoundMagic = 0.5519;
+  final double d1x = prev.$1 - curr.$1, d1y = prev.$2 - curr.$2;
+  final double d2x = next.$1 - curr.$1, d2y = next.$2 - curr.$2;
+  final double len1 = math.sqrt(d1x * d1x + d1y * d1y);
+  final double len2 = math.sqrt(d2x * d2x + d2y * d2y);
+  if (len1 < 1e-4 || len2 < 1e-4) return started;
+  final double r1 = math.min(radius, len1 * 0.5);
+  final double r2 = math.min(radius, len2 * 0.5);
+  final double s1x = curr.$1 + d1x / len1 * r1;
+  final double s1y = curr.$2 + d1y / len1 * r1;
+  final double s2x = curr.$1 + d2x / len2 * r2;
+  final double s2y = curr.$2 + d2y / len2 * r2;
+  final double c1x = s1x + (curr.$1 - s1x) * kRoundMagic;
+  final double c1y = s1y + (curr.$2 - s1y) * kRoundMagic;
+  final double c2x = s2x + (curr.$1 - s2x) * kRoundMagic;
+  final double c2y = s2y + (curr.$2 - s2y) * kRoundMagic;
+  outVerbs.add(started ? PathVerb.lineTo : PathVerb.moveTo);
+  outCoords.addAll(<double>[s1x, s1y]);
+  outVerbs.add(PathVerb.cubicTo);
+  outCoords.addAll(<double>[c1x, c1y, c2x, c2y, s2x, s2y]);
+  return true;
+}
+
+void _appendRoundedSubpathVerbs(
+  List<(double, double)> pts,
+  bool closed,
+  double radius,
+  List<int> outVerbs,
+  List<double> outCoords,
+) {
+  final int n = pts.length;
+  if (n < 3) {
+    outVerbs.add(PathVerb.moveTo);
+    outCoords.addAll(<double>[pts.first.$1, pts.first.$2]);
+    for (int i = 1; i < n; i++) {
+      outVerbs.add(PathVerb.lineTo);
+      outCoords.addAll(<double>[pts[i].$1, pts[i].$2]);
+    }
+    if (closed) outVerbs.add(PathVerb.close);
+    return;
+  }
+
+  bool started = false;
+  for (int i = 0; i < n; i++) {
+    if (!closed && (i == 0 || i == n - 1)) {
+      outVerbs.add(started ? PathVerb.lineTo : PathVerb.moveTo);
+      outCoords.addAll(<double>[pts[i].$1, pts[i].$2]);
+      started = true;
+      continue;
+    }
+    started = _appendCornerFillet(
+      pts[(i - 1 + n) % n],
+      pts[i],
+      pts[(i + 1) % n],
+      radius: radius,
+      started: started,
+      outVerbs: outVerbs,
+      outCoords: outCoords,
+    );
+  }
+  if (closed && started) outVerbs.add(PathVerb.close);
+}
+
+IrGeometry _roundPolygonalPathGeometry(IrGeometry g, double radius) {
+  if (radius <= 0.05) return g;
+  final List<({List<(double, double)> pts, bool closed})>? subpaths =
+      _extractPolygonalSubpaths(g.verbs, g.coordinates);
+  if (subpaths == null || subpaths.isEmpty) return g;
+  final List<int> outVerbs = <int>[];
+  final List<double> outCoords = <double>[];
+  for (final ({List<(double, double)> pts, bool closed}) sp in subpaths) {
+    _appendRoundedSubpathVerbs(sp.pts, sp.closed, radius, outVerbs, outCoords);
+  }
+  if (outVerbs.isEmpty) return g;
+  return IrGeometry(
+    kind: GeometryKind.staticPath,
+    fillRule: g.fillRule,
+    verbs: outVerbs,
+    coordinates: outCoords,
+  );
+}
+
+int _packFillPath(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) =>
+    _packCachedPath('fill:$gid${_roundKeySuffix(roundRadius)}', st, () {
+      final IrGeometry pathG =
+          _preparePathGeometry(g, roundRadius: roundRadius);
       final List<List<(double, double)>> subpaths = <List<(double, double)>>[];
-      _appendClosedFillSubpaths(_flattenGeometry(g, st), subpaths);
+      _appendClosedFillSubpaths(_flattenGeometry(pathG, st), subpaths);
       return _packSimplePolylines(
         subpaths,
         g.fillRule == PathFillRule.evenOdd ? 1 : 0,
@@ -83,23 +295,33 @@ int _packFillPath(int gid, IrGeometry g, _EmitState st) =>
 int _packCompoundFillPath(
   List<int> geomIds,
   PathFillRule fillRule,
-  _EmitState st,
-) {
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) {
   final int eo = fillRule == PathFillRule.evenOdd ? 1 : 0;
-  return _packCachedPath('comp:${geomIds.join("_")}:$eo', st, () {
+  return _packCachedPath(
+      'comp:${geomIds.join("_")}:$eo${_roundKeySuffix(roundRadius)}', st, () {
     final List<List<(double, double)>> subpaths = <List<(double, double)>>[];
     for (final int gid in geomIds) {
       if (gid >= st.doc.geometries.length) continue;
-      final IrGeometry g = _asPathGeometry(st.doc.geometries[gid]);
+      final IrGeometry g = _preparePathGeometry(st.doc.geometries[gid],
+          roundRadius: roundRadius);
       _appendClosedFillSubpaths(_flattenGeometry(g, st), subpaths);
     }
     return _packSimplePolylines(subpaths, eo, st);
   });
 }
 
-int _packStrokePath(int gid, IrGeometry g, _EmitState st) =>
-    _packCachedPath('stroke:$gid', st, () {
-      return _packSimplePolylines(_flattenGeometry(g, st), 0, st);
+int _packStrokePath(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) =>
+    _packCachedPath('stroke:$gid${_roundKeySuffix(roundRadius)}', st, () {
+      final IrGeometry pathG =
+          _preparePathGeometry(g, roundRadius: roundRadius);
+      return _packSimplePolylines(_flattenGeometry(pathG, st), 0, st);
     });
 
 int _packArcLengthPath(
@@ -159,11 +381,31 @@ double _appendArcLengthSegs(
   return totalLen;
 }
 
-int _packTrimPath(int gid, IrGeometry g, _EmitState st) =>
-    _packArcLengthPath('trim:$gid', g, st, normalizeTotal: true);
+int _packTrimPath(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) =>
+    _packArcLengthPath(
+      'trim:$gid${_roundKeySuffix(roundRadius)}',
+      _preparePathGeometry(g, roundRadius: roundRadius),
+      st,
+      normalizeTotal: true,
+    );
 
-int _packDashPath(int gid, IrGeometry g, _EmitState st) =>
-    _packArcLengthPath('dash:$gid', g, st, normalizeTotal: false);
+int _packDashPath(
+  int gid,
+  IrGeometry g,
+  _EmitState st, {
+  double roundRadius = 0.0,
+}) =>
+    _packArcLengthPath(
+      'dash:$gid${_roundKeySuffix(roundRadius)}',
+      _preparePathGeometry(g, roundRadius: roundRadius),
+      st,
+      normalizeTotal: false,
+    );
 
 int _packMorphPath(int gid, IrGeometry g, IrTrack track, _EmitState st) {
   final String key = 'morph:$gid';

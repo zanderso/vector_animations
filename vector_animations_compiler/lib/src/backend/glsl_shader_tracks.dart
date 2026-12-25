@@ -459,35 +459,102 @@ void _emitGradientCoordT(
   IrShader sh,
   ({bool animPts, String aExpr, String bExpr}) pts,
 ) {
-  if (sh.kind == ShaderKind.linearGradient) {
-    if (!pts.animPts) {
-      fn
-        ..writeln('  vec2 a = ${pts.aExpr};')
-        ..writeln('  vec2 b = ${pts.bExpr};');
-    }
-    fn
-      ..writeln('  vec2 ab = b - a;')
-      ..writeln('  float denom = max(dot(ab, ab), 1e-5);')
-      ..writeln('  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);');
-    return;
+  switch (sh.kind) {
+    case ShaderKind.linearGradient:
+      _emitLinearGradientRawT(fn, pts);
+    case ShaderKind.sweepGradient:
+      _emitSweepGradientRawT(fn, sh, pts);
+    case ShaderKind.radialGradient || ShaderKind.customGlsl:
+      _emitRadialGradientRawT(fn, sh, pts);
   }
-  if (pts.animPts) {
+  _emitGradientTileMode(fn, sh.tileMode);
+}
+
+void _emitLinearGradientRawT(
+  StringBuffer fn,
+  ({bool animPts, String aExpr, String bExpr}) pts,
+) {
+  if (!pts.animPts) {
     fn
-      ..writeln('  float rad = max(length(b - a), 1e-4);')
-      ..writeln('  float t = clamp(length(p - a) / rad, 0.0, 1.0);');
-    return;
+      ..writeln('  vec2 a = ${pts.aExpr};')
+      ..writeln('  vec2 b = ${pts.bExpr};');
   }
-  final double rad = sh.radius > 1e-4
-      ? sh.radius
-      : math.sqrt(
-          (sh.endX - sh.startX) * (sh.endX - sh.startX) +
-              (sh.endY - sh.startY) * (sh.endY - sh.startY),
-        );
   fn
-    ..writeln('  vec2 c = ${pts.aExpr};')
+    ..writeln('  vec2 ab = b - a;')
+    ..writeln('  float denom = max(dot(ab, ab), 1e-5);')
+    ..writeln('  float t = dot(p - a, ab) / denom;');
+}
+
+void _emitSweepGradientRawT(
+  StringBuffer fn,
+  IrShader sh,
+  ({bool animPts, String aExpr, String bExpr}) pts,
+) {
+  const double kTwoPi = 6.2831853;
+  final String ctrExpr = pts.animPts ? 'a' : pts.aExpr;
+  final double startAngle = sh.endX;
+  final double rawSpan = sh.endY - sh.endX;
+  final double span = rawSpan > 1e-5 ? rawSpan : kTwoPi;
+  fn
+    ..writeln('  vec2 d = p - $ctrExpr;')
+    ..writeln('  float ang = atan(d.y, d.x);')
+    ..writeln('  if (ang < 0.0) ang += 6.2831853;')
     ..writeln(
-      '  float t = clamp(length(p - c) / max(${_f(rad)}, 1e-4), 0.0, 1.0);',
+      '  float t = (ang - ${_f(startAngle)}) / ${_f(span)};',
     );
+}
+
+void _emitRadialGradientRawT(
+  StringBuffer fn,
+  IrShader sh,
+  ({bool animPts, String aExpr, String bExpr}) pts,
+) {
+  final String ctrVar;
+  if (pts.animPts) {
+    fn.writeln('  float rad = max(length(b - a), 1e-4);');
+    ctrVar = 'a';
+  } else {
+    final double rad = sh.radius > 1e-4
+        ? sh.radius
+        : math.sqrt(
+            (sh.endX - sh.startX) * (sh.endX - sh.startX) +
+                (sh.endY - sh.startY) * (sh.endY - sh.startY),
+          );
+    fn
+      ..writeln('  vec2 c = ${pts.aExpr};')
+      ..writeln('  float rad = max(${_f(rad)}, 1e-4);');
+    ctrVar = 'c';
+  }
+  final double fOffX = sh.focalX != null ? sh.focalX! - sh.startX : 0.0;
+  final double fOffY = sh.focalY != null ? sh.focalY! - sh.startY : 0.0;
+  final bool hasFocalOffset = sh.kind == ShaderKind.radialGradient &&
+      (fOffX.abs() > 1e-4 || fOffY.abs() > 1e-4);
+  if (hasFocalOffset) {
+    fn
+      ..writeln('  vec2 fOff = vec2(${_f(fOffX)}, ${_f(fOffY)});')
+      ..writeln('  vec2 d = p - ($ctrVar + fOff);')
+      ..writeln('  float fa = max(rad * rad - dot(fOff, fOff), 1e-6);')
+      ..writeln('  float fb = dot(d, fOff);')
+      ..writeln('  float fq = dot(d, d);')
+      ..writeln('  float t = (fb + sqrt(max(fb * fb + fa * fq, 0.0))) / fa;');
+  } else {
+    fn.writeln('  float t = length(p - $ctrVar) / rad;');
+  }
+}
+
+void _emitGradientTileMode(StringBuffer fn, CodecTileMode tileMode) {
+  switch (tileMode) {
+    case CodecTileMode.clamp:
+      fn.writeln('  t = clamp(t, 0.0, 1.0);');
+    case CodecTileMode.repeated:
+      fn.writeln('  t = fract(t);');
+    case CodecTileMode.mirror:
+      fn
+        ..writeln('  float tm = mod(t, 2.0);')
+        ..writeln('  t = (tm > 1.0) ? (2.0 - tm) : tm;');
+    case CodecTileMode.decal:
+      fn.writeln('  if (t < 0.0 || t > 1.0) return vec4(0.0);');
+  }
 }
 
 void _emitAnimatedGradientStops(StringBuffer fn, int stopsTr, _EmitState st) {
@@ -584,10 +651,63 @@ void _emitStaticGradientStops(StringBuffer fn, IrShader sh) {
   fn.writeln('  return col;');
 }
 
+enum _DashMode { none, singlePair, staticMulti, animMulti }
+
+typedef _DashPlan = ({
+  _DashMode mode,
+  String lenExpr,
+  String periodExpr,
+  String offExpr,
+  int spanStart,
+  int spanCount,
+  String s01Expr,
+  String s23Expr,
+});
+
+const _DashPlan _kNoDashPlan = (
+  mode: _DashMode.none,
+  lenExpr: '0.0',
+  periodExpr: '0.0',
+  offExpr: '0.0',
+  spanStart: 0,
+  spanCount: 0,
+  s01Expr: 'vec4(0.0)',
+  s23Expr: 'vec4(0.0)',
+);
+
+List<double> _normalizeDashArray(List<double> raw) {
+  if (raw.isEmpty) return const <double>[];
+  final List<double> cleaned = <double>[
+    for (final double v in raw) v.isFinite && v > 0.0 ? v : 0.0,
+  ];
+  final double sum = cleaned.fold<double>(0.0, (double a, double b) => a + b);
+  if (sum <= 1e-4) return const <double>[];
+  return cleaned.length.isOdd ? <double>[...cleaned, ...cleaned] : cleaned;
+}
+
+({List<(double, double)> spans, double period}) _dashArrayToSpans(
+  List<double> normalized, {
+  int? maxPairs,
+}) {
+  final int rawPairs = normalized.length ~/ 2;
+  final int pairs = maxPairs != null ? math.min(rawPairs, maxPairs) : rawPairs;
+  final List<(double, double)> spans = <(double, double)>[];
+  double acc = 0.0;
+  for (int i = 0; i < pairs; i++) {
+    final double on = normalized[i * 2];
+    final double off = normalized[i * 2 + 1];
+    spans.add((acc, acc + on));
+    acc += on + off;
+  }
+  return (spans: spans, period: math.max(acc, 1e-4));
+}
+
 (double, double) _dashPairForKeyframe(IrKeyframe k) {
-  final List<double> da = k.floatListValue ?? const <double>[];
-  final double d = da.isNotEmpty ? math.max(0.5, da[0]) : 0.5;
-  final double g = da.length > 1 ? math.max(0.5, da[1]) : d;
+  final List<double> norm =
+      _normalizeDashArray(k.floatListValue ?? const <double>[]);
+  if (norm.length < 2) return (0.5, 1.0);
+  final double d = math.max(0.5, norm[0]);
+  final double g = math.max(0.5, norm[1]);
   return (d, d + g);
 }
 
@@ -616,42 +736,152 @@ String _dashTrackVecExpr(int dashTr, _EmitState st) {
   return st.trackExprCache[dashCacheKey] = vecExpr;
 }
 
-(String, String) _paintDashExprs(int pid, IrPaint paint, _EmitState st) {
-  final int? dashTr =
-      st.lookup(TrackTargetKind.paint, 0, pid, AnimatedProperty.dashArray);
-  if (dashTr != null) {
-    final String vecExpr = _dashTrackVecExpr(dashTr, st);
-    return ('max(($vecExpr).x, 0.5)', 'max(($vecExpr).y, 1.0)');
+String _packAnimDashSpanExpr(
+  int spanIndex,
+  List<IrKeyframe> kfs,
+  List<({List<(double, double)> spans, double period})> kfData,
+  _EmitState st,
+) {
+  (double, double) spanAt(int ki) {
+    final ({List<(double, double)> spans, double period}) d = kfData[ki];
+    return spanIndex < d.spans.length
+        ? d.spans[spanIndex]
+        : (d.period, d.period);
   }
-  final List<double> da = paint.dashArray ?? const <double>[1.0, 1.0];
-  final double dashLen = da.isNotEmpty ? math.max(0.5, da[0]) : 1.0;
-  final double gapLen = da.length > 1 ? math.max(0.5, da[1]) : dashLen;
-  return (_f(dashLen), _f(dashLen + gapLen));
+
+  if (kfs.length == 1) {
+    final (double s0, double s1) = spanAt(0);
+    return 'vec2(${_f(s0)}, ${_f(s1)})';
+  }
+  final int start = st.kfVec2.length;
+  for (int ki = 0; ki < kfs.length; ki++) {
+    final IrKeyframe k = kfs[ki];
+    final (double s0, double s1) = spanAt(ki);
+    st.kfVec2.add((k.frame, s0, s1, _interpCode(k.interpolation).toDouble()));
+    st.kfVec2Meta.add((_internKfEase(k, st).toDouble(), -1.0));
+  }
+  st.needsEvalVec2 = true;
+  return 'evalVec2(${st.frameExpr}, $start, ${kfs.length})';
 }
 
-({bool hasDash, String lenExpr, String periodExpr, String offExpr})
-    _resolvePaintDash(int pid, IrPaint paint, _EmitState st) {
-  final int? dashArrTr = paint.style == CodecPaintStyle.stroke
-      ? st.lookup(TrackTargetKind.paint, 0, pid, AnimatedProperty.dashArray)
-      : null;
-  final bool hasDash = paint.style == CodecPaintStyle.stroke &&
-      ((paint.dashArray != null && paint.dashArray!.isNotEmpty) ||
-          dashArrTr != null);
-  if (!hasDash) {
-    return (hasDash: false, lenExpr: '0.0', periodExpr: '0.0', offExpr: '0.0');
+String _packAnimDashPeriodExpr(
+  List<IrKeyframe> kfs,
+  List<({List<(double, double)> spans, double period})> kfData,
+  _EmitState st,
+) {
+  if (kfs.length == 1) return _f(math.max(kfData.first.period, 1e-4));
+  final int pStart = st.kfScalar.length;
+  for (int ki = 0; ki < kfs.length; ki++) {
+    final IrKeyframe k = kfs[ki];
+    st.kfScalar.add((
+      k.frame,
+      math.max(kfData[ki].period, 1e-4),
+      _interpCode(k.interpolation).toDouble(),
+      _internKfEase(k, st).toDouble(),
+    ));
   }
-  final (String lenExpr, String periodExpr) = _paintDashExprs(pid, paint, st);
+  st.needsEvalScalar = true;
+  return 'max(evalScalar(${st.frameExpr}, $pStart, ${kfs.length}), 1e-4)';
+}
+
+_DashPlan _resolveAnimMultiDash(
+  int dashTr,
+  String offExpr,
+  int pairCount,
+  _EmitState st,
+) {
+  st.usedTrackIds.add(dashTr);
+  final List<IrKeyframe> kfs = st.tracks[dashTr].keyframes;
+  final List<({List<(double, double)> spans, double period})> kfData =
+      <({List<(double, double)> spans, double period})>[
+    for (final IrKeyframe k in kfs)
+      _dashArrayToSpans(
+        _normalizeDashArray(k.floatListValue ?? const <double>[]),
+        maxPairs: pairCount,
+      ),
+  ];
+
+  final List<String> spanExprs = List<String>.generate(
+    4,
+    (int si) => si < pairCount
+        ? _packAnimDashSpanExpr(si, kfs, kfData, st)
+        : 'vec2(0.0)',
+  );
+
+  return (
+    mode: _DashMode.animMulti,
+    lenExpr: '0.0',
+    periodExpr: _packAnimDashPeriodExpr(kfs, kfData, st),
+    offExpr: offExpr,
+    spanStart: 0,
+    spanCount: pairCount,
+    s01Expr: 'vec4(${spanExprs[0]}, ${spanExprs[1]})',
+    s23Expr: 'vec4(${spanExprs[2]}, ${spanExprs[3]})',
+  );
+}
+
+_DashPlan _resolvePaintDash(int pid, IrPaint paint, _EmitState st) {
+  if (paint.style != CodecPaintStyle.stroke) return _kNoDashPlan;
+  final int? dashArrTr =
+      st.lookup(TrackTargetKind.paint, 0, pid, AnimatedProperty.dashArray);
   final String offExpr = _paintScalarExpr(
     pid,
     AnimatedProperty.dashOffset,
     paint.dashOffset,
     st,
   );
+  if (dashArrTr != null) {
+    final List<IrKeyframe> kfs = st.tracks[dashArrTr].keyframes;
+    int maxPairs = 1;
+    for (final IrKeyframe k in kfs) {
+      final int n =
+          _normalizeDashArray(k.floatListValue ?? const <double>[]).length ~/ 2;
+      if (n > maxPairs) maxPairs = n;
+    }
+    final int clampedPairs = maxPairs.clamp(1, 4);
+    if (clampedPairs >= 2 && kfs.isNotEmpty) {
+      return _resolveAnimMultiDash(dashArrTr, offExpr, clampedPairs, st);
+    }
+    final String vecExpr = _dashTrackVecExpr(dashArrTr, st);
+    return (
+      mode: _DashMode.singlePair,
+      lenExpr: 'max(($vecExpr).x, 0.5)',
+      periodExpr: 'max(($vecExpr).y, 1.0)',
+      offExpr: offExpr,
+      spanStart: 0,
+      spanCount: 1,
+      s01Expr: 'vec4(0.0)',
+      s23Expr: 'vec4(0.0)',
+    );
+  }
+
+  final List<double> norm =
+      _normalizeDashArray(paint.dashArray ?? const <double>[]);
+  if (norm.isEmpty) return _kNoDashPlan;
+  if (norm.length == 2) {
+    return (
+      mode: _DashMode.singlePair,
+      lenExpr: _f(norm[0]),
+      periodExpr: _f(math.max(norm[0] + norm[1], 1e-4)),
+      offExpr: offExpr,
+      spanStart: 0,
+      spanCount: 1,
+      s01Expr: 'vec4(0.0)',
+      s23Expr: 'vec4(0.0)',
+    );
+  }
+  final ({List<(double, double)> spans, double period}) data =
+      _dashArrayToSpans(norm);
+  final (int spanStart, int spanCount) = st.internDashSpans(data.spans);
   return (
-    hasDash: true,
-    lenExpr: lenExpr,
-    periodExpr: periodExpr,
+    mode: _DashMode.staticMulti,
+    lenExpr: '0.0',
+    periodExpr: _f(data.period),
     offExpr: offExpr,
+    spanStart: spanStart,
+    spanCount: spanCount,
+    s01Expr: 'vec4(0.0)',
+    s23Expr: 'vec4(0.0)',
   );
 }
 
@@ -700,8 +930,9 @@ String _effectScalarExpr(
 (String ctr, String hs, String rad) _rectParamExprs(
   int gid,
   IrGeometry g,
-  _EmitState st,
-) {
+  _EmitState st, {
+  double extraRound = 0.0,
+}) {
   final double x = g.params.isNotEmpty ? g.params[0] : 0.0;
   final double y = g.params.length > 1 ? g.params[1] : 0.0;
   final double w = g.params.length > 2 ? g.params[2] : 0.0;
@@ -710,8 +941,10 @@ String _effectScalarExpr(
   final String posExpr = _geomPosExpr(gid, x, y, st);
   final String wExpr = _geomScalarExpr(gid, AnimatedProperty.sizeX, w, st);
   final String hExpr = _geomScalarExpr(gid, AnimatedProperty.sizeY, h, st);
-  final String rExpr =
+  final String baseRExpr =
       _geomScalarExpr(gid, AnimatedProperty.cornerRadius, rx, st);
+  final String rExpr =
+      extraRound > 0.05 ? 'max($baseRExpr, ${_f(extraRound)})' : baseRExpr;
   final String hs = 'vec2(0.5 * ($wExpr), 0.5 * ($hExpr))';
   final String ctr = '($posExpr) + $hs';
   final String rad = 'clamp($rExpr, 0.0, min(0.5 * ($wExpr), 0.5 * ($hExpr)))';
@@ -816,17 +1049,42 @@ double _affineAaScale(Affine2D inv) => math.sqrt(
   return (children: children, roots: roots);
 }
 
-({int? trimFxId, int? repeaterFxId, bool hasRepeater}) _findLeafEffects(
+double _staticRoundRadiusForEffect(int fxId, IrEffect fx, _EmitState st) {
+  if (_isEffectRoundAnimated(fxId, st.tracks)) return 0.0;
+  final int? rTr = st.lookup(
+    TrackTargetKind.effect,
+    0,
+    fxId,
+    AnimatedProperty.roundRadius,
+  );
+  final double r = (rTr != null && st.tracks[rTr].keyframes.isNotEmpty)
+      ? st.tracks[rTr].keyframes.first.scalarValue
+      : (fx.params.isNotEmpty ? fx.params[0] : 0.0);
+  return r > 0.05 ? r : 0.0;
+}
+
+({int? trimFxId, int? repeaterFxId, bool hasRepeater, double roundRadius})
+    _findLeafEffects(
   IrNode node,
   _EmitState st,
 ) {
   int? trimFxId;
   int? repeaterFxId;
+  double roundRadius = 0.0;
   for (final int fxId in node.effectIds) {
-    if (fxId >= st.doc.effects.length) continue;
-    final EffectKind k = st.doc.effects[fxId].kind;
-    if (k == EffectKind.trimPath) trimFxId = fxId;
-    if (k == EffectKind.repeater) repeaterFxId = fxId;
+    if (fxId < 0 || fxId >= st.doc.effects.length) continue;
+    final IrEffect fx = st.doc.effects[fxId];
+    switch (fx.kind) {
+      case EffectKind.trimPath:
+        trimFxId = fxId;
+      case EffectKind.repeater:
+        repeaterFxId = fxId;
+      case EffectKind.roundCorners:
+        final double r = _staticRoundRadiusForEffect(fxId, fx, st);
+        if (r > 0.0) roundRadius = r;
+      default:
+        break;
+    }
   }
   final bool hasRepeater = repeaterFxId != null &&
       st.doc.effects[repeaterFxId].params.length >= 11 &&
@@ -835,6 +1093,7 @@ double _affineAaScale(Affine2D inv) => math.sqrt(
     trimFxId: trimFxId,
     repeaterFxId: repeaterFxId,
     hasRepeater: hasRepeater,
+    roundRadius: roundRadius,
   );
 }
 
