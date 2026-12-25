@@ -627,9 +627,7 @@ extension _GpuEmitterScene on _GpuEmitter {
         ? _findGpuTrack(TrackTargetKind.effect, compIdx, shadowFxId,
             AnimatedProperty.blurSigmaX)
         : -1;
-    final int packedTracks = _packShadowTrackIndex(trPos, 'position', node) |
-        (_packShadowTrackIndex(trCol, 'color', node) << 10) |
-        (_packShadowTrackIndex(trSig, 'blurSigma', node) << 20);
+    final int packedTracks = _encodeShadowTracks(trPos, trCol, trSig);
     _emitCmd(
       VgpuCmdOp.compositeOffscreen,
       0,
@@ -646,17 +644,18 @@ extension _GpuEmitterScene on _GpuEmitter {
     );
   }
 
-  int _packShadowTrackIndex(int tr, String propName, IrNode node) {
-    if (tr < 0) return 0;
-    if (tr >= 1023) {
-      warnings.add(
-        'dropShadow $propName track index ($tr) on node '
-        '"${node.name ?? node.id}" exceeds the 10-bit VGPU packed track '
-        'limit (< 1023); falling back to static value.',
-      );
-      return 0;
+  int _encodeShadowTracks(int trPos, int trCol, int trSig) {
+    if (trPos < 1023 && trCol < 1023 && trSig < 1023) {
+      return (trPos >= 0 ? trPos + 1 : 0) |
+          ((trCol >= 0 ? trCol + 1 : 0) << 10) |
+          ((trSig >= 0 ? trSig + 1 : 0) << 20);
     }
-    return tr + 1;
+    final int extOff = kfFloats.length;
+    kfFloats
+      ..add(trPos.toDouble())
+      ..add(trCol.toDouble())
+      ..add(trSig.toDouble());
+    return -1 - extOff;
   }
 
   bool _emitForegroundEffectComposite(
@@ -705,32 +704,27 @@ extension _GpuEmitterScene on _GpuEmitter {
 
   void _emitColorMatrixComposite(IrNode node, IrEffect fx) {
     final List<double> m = fx.params;
-    final List<String> reasons = _checkColorMatrixApproximation(m);
-    if (reasons.isNotEmpty) {
-      warnings.add(
-        'EffectKind.colorMatrix on node "${node.name ?? node.id}" '
-        'contains ${reasons.join(', ')}; VGPU approximates colorMatrix '
-        'with clamped [0,1] diagonal scale + non-negative RGB bias only.',
-      );
+    final int matOff = kfFloats.length;
+    for (int row = 0; row < 4; row++) {
+      final int base = row * 5;
+      kfFloats
+        ..add(m[base + 0])
+        ..add(m[base + 1])
+        ..add(m[base + 2])
+        ..add(m[base + 3])
+        ..add(m[base + 4] / 255.0);
     }
-    final int rS = (m[0] * 255.0).round().clamp(0, 255);
-    final int gS = (m[6] * 255.0).round().clamp(0, 255);
-    final int bS = (m[12] * 255.0).round().clamp(0, 255);
-    final int aS = (m[18] * 255.0).round().clamp(0, 255);
-    final int rB = m[4].round().clamp(0, 255);
-    final int gB = m[9].round().clamp(0, 255);
-    final int bB = m[14].round().clamp(0, 255);
     _emitCmd(
       VgpuCmdOp.compositeOffscreen,
       0,
       -1,
-      9, // colorMatrix scale+bias
+      10, // full 4x5 colorMatrix
       node.blendMode.index,
       _activeClipMask,
       _f2i(1.0),
       0,
-      (aS << 24) | (rS << 16) | (gS << 8) | bS,
-      (0xFF << 24) | (rB << 16) | (gB << 8) | bB,
+      matOff,
+      20,
       0,
     );
   }
@@ -755,12 +749,13 @@ extension _GpuEmitterScene on _GpuEmitter {
       fxId,
       AnimatedProperty.blurSigmaY,
     );
+    int anisoArg11 = 0;
     if ((sigma - sigmaY).abs() > 1e-3 || trSigY >= 0) {
-      warnings.add(
-        'Anisotropic gaussianBlur (sigmaX=$sigma, sigmaY=$sigmaY) on '
-        'node "${ctx.node.name ?? ctx.node.id}" is approximated as isotropic '
-        '(sigmaX) in VGPU.',
-      );
+      final int anisoOff = kfFloats.length;
+      kfFloats
+        ..add(sigmaY)
+        ..add(trSigY >= 0 ? (trSigY + 1).toDouble() : 0.0);
+      anisoArg11 = anisoOff + 1;
     }
     _emitCmd(
       VgpuCmdOp.compositeOffscreen,
@@ -774,6 +769,7 @@ extension _GpuEmitterScene on _GpuEmitter {
       trSig >= 0 ? (trSig + 1) : 0,
       ctx.timeRemapGpuTrack,
       _f2i(timeSlot),
+      anisoArg11,
     );
   }
 
@@ -1517,38 +1513,6 @@ bool _hasAnyLayerEffect(_LayerEffects e) =>
     e.shadowFx != null ||
     e.fillOverlayFx != null ||
     e.colorMatrixFx != null;
-
-List<String> _checkColorMatrixApproximation(List<double> m) {
-  const List<int> offDiagIndices = <int>[
-    1,
-    2,
-    3,
-    5,
-    7,
-    8,
-    10,
-    11,
-    13,
-    15,
-    16,
-    17,
-  ];
-  const List<int> scaleIndices = <int>[0, 6, 12, 18];
-  const List<int> rgbBiasIndices = <int>[4, 9, 14];
-  final List<String> reasons = <String>[];
-  if (offDiagIndices.any((int idx) => m[idx].abs() > 1e-4)) {
-    reasons.add('off-diagonal terms');
-  }
-  if (scaleIndices.any((int idx) => m[idx] < -1e-4 || m[idx] > 1.0 + 1e-4)) {
-    reasons.add('out-of-[0,1] scale terms');
-  }
-  if (rgbBiasIndices
-          .any((int idx) => m[idx] < -1e-4 || m[idx] > 255.0 + 1e-4) ||
-      m[19].abs() > 1e-4) {
-    reasons.add('out-of-range/alpha bias terms');
-  }
-  return reasons;
-}
 
 ({
   double gsx,
