@@ -10,8 +10,8 @@ final RegExp _kHunkHeaderPattern = RegExp(
 
 void main(List<String> args) {
   final _DiffCoverageOptions opts = _parseArgs(args);
-  final Directory rootDir = File.fromUri(Platform.script).parent.parent;
-  final String rootPrefix = '${_normalizeSlashes(rootDir.path)}/';
+  final Directory rootDir = _resolveRootDir(opts.rootDir);
+  final String rootPrefix = _rootPrefix(rootDir);
 
   final List<String> lcovArgs = opts.lcovFiles.isEmpty
       ? <String>['${rootDir.path}/coverage/lcov.info']
@@ -49,12 +49,14 @@ final class _DiffCoverageOptions {
   const _DiffCoverageOptions({
     required this.baseRef,
     required this.headRef,
+    required this.rootDir,
     required this.threshold,
     required this.lcovFiles,
   });
 
   final String baseRef;
   final String headRef;
+  final String? rootDir;
   final double threshold;
   final List<String> lcovFiles;
 }
@@ -62,6 +64,7 @@ final class _DiffCoverageOptions {
 _DiffCoverageOptions _parseArgs(List<String> args) {
   String baseRef = 'main';
   String headRef = 'HEAD';
+  String? rootDir;
   double threshold = 75.0;
   final List<String> lcovFiles = <String>[];
 
@@ -72,6 +75,8 @@ _DiffCoverageOptions _parseArgs(List<String> args) {
         baseRef = _requireArgValue(args, ++i, '--base');
       case '--head':
         headRef = _requireArgValue(args, ++i, '--head');
+      case '--root':
+        rootDir = _requireArgValue(args, ++i, '--root');
       case '--threshold':
         final String raw = _requireArgValue(args, ++i, '--threshold');
         final double? parsed = double.tryParse(raw);
@@ -91,9 +96,20 @@ _DiffCoverageOptions _parseArgs(List<String> args) {
   return _DiffCoverageOptions(
     baseRef: baseRef,
     headRef: headRef,
+    rootDir: rootDir,
     threshold: threshold,
     lcovFiles: lcovFiles,
   );
+}
+
+Directory _resolveRootDir(String? rootDir) => rootDir != null
+    ? Directory(rootDir)
+    : File.fromUri(Platform.script).parent.parent;
+
+String _rootPrefix(Directory rootDir) {
+  final String normalized =
+      _normalizeSlashes(rootDir.path).replaceFirst(RegExp(r'/+$'), '');
+  return '$normalized/';
 }
 
 String _requireArgValue(List<String> args, int idx, String flag) {
@@ -115,6 +131,7 @@ when diff coverage is below --threshold.
 Options:
   --base <ref>        Git base ref or SHA (default: main)
   --head <ref>        Git head ref or SHA (default: HEAD)
+  --root <dir>        Repository root directory (default: script repo root)
   --threshold <num>   Minimum required diff coverage percent (default: 75)
   -h, --help          Show this help message''');
 }
