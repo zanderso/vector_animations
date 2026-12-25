@@ -973,7 +973,7 @@ final class FlutterGpuRenderer {
     _stateRevision++;
   }
 
-  final Float32List _blitUniformScratch = Float32List(12);
+  final Float32List _blitUniformScratch = Float32List(24);
   final Map<int, gpu.BindingSet> _imageOverrideSets = <int, gpu.BindingSet>{};
   final Set<int> _hiddenImageIndices = <int>{};
 
@@ -1571,6 +1571,33 @@ final class FlutterGpuRenderer {
     return completer.future;
   }
 
+  void _writeBlitColorUniforms(int c0, int c1, int colorMatrixOffset) {
+    final Float32List kf = animation.data.keyframeFloats;
+    if (colorMatrixOffset >= 0 && colorMatrixOffset + 20 <= kf.length) {
+      // Unpack 4x5 row-major matrix (biases already normalized to [0..1])
+      // into color0/color1/cmRow2/cmRow3 + cmBias.
+      for (int row = 0; row < 4; row++) {
+        final int src = colorMatrixOffset + row * 5;
+        final int dst = 4 + row * 4;
+        _blitUniformScratch[dst + 0] = kf[src + 0];
+        _blitUniformScratch[dst + 1] = kf[src + 1];
+        _blitUniformScratch[dst + 2] = kf[src + 2];
+        _blitUniformScratch[dst + 3] = kf[src + 3];
+        _blitUniformScratch[20 + row] = kf[src + 4];
+      }
+      return;
+    }
+    _blitUniformScratch[4] = ((c0 >>> 16) & 0xFF) / 255.0;
+    _blitUniformScratch[5] = ((c0 >>> 8) & 0xFF) / 255.0;
+    _blitUniformScratch[6] = (c0 & 0xFF) / 255.0;
+    _blitUniformScratch[7] = ((c0 >>> 24) & 0xFF) / 255.0;
+    _blitUniformScratch[8] = ((c1 >>> 16) & 0xFF) / 255.0;
+    _blitUniformScratch[9] = ((c1 >>> 8) & 0xFF) / 255.0;
+    _blitUniformScratch[10] = (c1 & 0xFF) / 255.0;
+    _blitUniformScratch[11] = ((c1 >>> 24) & 0xFF) / 255.0;
+    _blitUniformScratch.fillRange(12, 24, 0.0);
+  }
+
   void _drawBlitQuad(
     gpu.RenderPass rp, {
     required gpu.Texture srcTex,
@@ -1583,22 +1610,19 @@ final class FlutterGpuRenderer {
     required int c1,
     required int blendIdx,
     required int clipMask,
+    int colorMatrixOffset = -1,
   }) {
     final FlutterGpuPipelineCache p = animation.pipelines;
     rp.bindPipeline(p.blitPipeline);
     rp.bindVertexBuffer(p.fullscreenQuadView, slot: 0);
-    _blitUniformScratch[0] = mode;
+    final bool invalidMatrix = mode == 10.0 &&
+        (colorMatrixOffset < 0 ||
+            colorMatrixOffset + 20 > animation.data.keyframeFloats.length);
+    _blitUniformScratch[0] = invalidMatrix ? 0.0 : mode;
     _blitUniformScratch[1] = alphaOrSigma;
     _blitUniformScratch[2] = dirX;
     _blitUniformScratch[3] = dirY;
-    _blitUniformScratch[4] = ((c0 >>> 16) & 0xFF) / 255.0;
-    _blitUniformScratch[5] = ((c0 >>> 8) & 0xFF) / 255.0;
-    _blitUniformScratch[6] = (c0 & 0xFF) / 255.0;
-    _blitUniformScratch[7] = ((c0 >>> 24) & 0xFF) / 255.0;
-    _blitUniformScratch[8] = ((c1 >>> 16) & 0xFF) / 255.0;
-    _blitUniformScratch[9] = ((c1 >>> 8) & 0xFF) / 255.0;
-    _blitUniformScratch[10] = (c1 & 0xFF) / 255.0;
-    _blitUniformScratch[11] = ((c1 >>> 24) & 0xFF) / 255.0;
+    _writeBlitColorUniforms(c0, c1, invalidMatrix ? -1 : colorMatrixOffset);
 
     rp.bindUniform(
       p.blitParamsSlot,

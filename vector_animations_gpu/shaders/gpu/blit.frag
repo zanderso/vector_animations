@@ -1,7 +1,10 @@
 uniform BlitParams {
   vec4 params; // (mode, alphaOrSigma, dirX, dirY)
-  vec4 color0; // tint black / shadow color
-  vec4 color1; // tint white / amount
+  vec4 color0; // tint black / shadow color / cmRow0
+  vec4 color1; // tint white / amount / cmRow1
+  vec4 cmRow2;
+  vec4 cmRow3;
+  vec4 cmBias;
 }
 u_blit;
 
@@ -203,6 +206,18 @@ void main() {
     vec3 outRgb = clamp(srcRgb * u_blit.color0.rgb + u_blit.color1.rgb, 0.0, 1.0);
     float outA = clamp(src.a * u_blit.color0.a, 0.0, 1.0);
     result = vec4(outRgb * outA, outA) * u_blit.params.y;
+  } else if (mode == 10) {
+    // Full 4x5 color matrix (rows in color0/color1/cmRow2/cmRow3, bias in cmBias)
+    vec4 unpremul = (src.a > 1e-5) ? vec4(src.rgb / src.a, src.a) : vec4(0.0);
+    vec4 outC = clamp(
+        vec4(
+            dot(u_blit.color0, unpremul) + u_blit.cmBias.r,
+            dot(u_blit.color1, unpremul) + u_blit.cmBias.g,
+            dot(u_blit.cmRow2, unpremul) + u_blit.cmBias.b,
+            dot(u_blit.cmRow3, unpremul) + u_blit.cmBias.a),
+        0.0,
+        1.0);
+    result = vec4(outC.rgb * outC.a, outC.a) * u_blit.params.y;
   }
 
   frag_color = result;

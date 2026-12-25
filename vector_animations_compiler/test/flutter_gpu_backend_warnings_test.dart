@@ -579,7 +579,7 @@ void main() {
       );
     });
 
-    test('guards dropShadow 10-bit track index >= 1023 instead of wrapping',
+    test('encodes dropShadow track indices >= 1023 via keyframeFloats overflow',
         () {
       // Create 1025 animated nodes emitted BEFORE the dropShadow node so
       // the dropShadow's tracks get GPU track indices >= 1023.
@@ -699,38 +699,31 @@ void main() {
       );
 
       final FlutterGpuOutput out = const FlutterGpuBackend().emit(doc);
-      expect(
-        out.warnings,
-        contains(contains('dropShadow position track index')),
-      );
-      expect(
-        out.warnings,
-        contains(contains('dropShadow color track index')),
-      );
-      expect(
-        out.warnings,
-        contains(contains('dropShadow blurSigma track index')),
-      );
+      expect(out.warnings, isEmpty);
 
-      // Verify packedTracks slot (arg 10 of blitMode == 7 compositeOffscreen) is 0 (safe static fallback), NOT wrapped!
+      // Verify packedTracks slot (arg 10 of blitMode == 7 compositeOffscreen)
+      // uses the negative sentinel (-1 - extOff) pointing into keyframeFloats.
       bool foundShadowCmd = false;
       for (int i = 0; i < out.data.commandCount; i++) {
         final int off = i * kVgpuCommandStride;
         if (out.data.commands[off] == VgpuCmdOp.compositeOffscreen &&
             out.data.commands[off + 3] == 7) {
           foundShadowCmd = true;
-          expect(
-            out.data.commands[off + 10],
-            equals(0),
-            reason:
-                'Overflowed dropShadow track indices must fall back to 0 instead of wrapping via & 0x3FF',
-          );
+          final int packed = out.data.commands[off + 10];
+          expect(packed, lessThan(0));
+          final int extOff = -1 - packed;
+          expect(out.data.keyframeFloats[extOff].round(),
+              greaterThanOrEqualTo(1023));
+          expect(out.data.keyframeFloats[extOff + 1].round(),
+              greaterThanOrEqualTo(1023));
+          expect(out.data.keyframeFloats[extOff + 2].round(),
+              greaterThanOrEqualTo(1023));
         }
       }
       expect(foundShadowCmd, isTrue);
     });
 
-    test('warns on anisotropic gaussianBlur (sx != sy) but not isotropic', () {
+    test('supports anisotropic gaussianBlur (sx != sy) with zero warnings', () {
       final IrDocument isoDoc = _baseDoc(
         effects: <IrEffect>[
           IrEffect(kind: EffectKind.gaussianBlur, params: <double>[5.0, 5.0]),
@@ -764,14 +757,10 @@ void main() {
         ],
       );
       final FlutterGpuOutput out = const FlutterGpuBackend().emit(anisoDoc);
-      expect(
-        out.warnings,
-        contains(contains('Anisotropic gaussianBlur (sigmaX=8.0, sigmaY=2.0)')),
-      );
+      expect(out.warnings, isEmpty);
     });
 
-    test('warns on colorMatrix with off-diagonal or out-of-[0,1] terms', () {
-      // Pure diagonal [0,1] scale + positive RGB bias -> no warning
+    test('supports full 4x5 colorMatrix with zero approximation warnings', () {
       final IrDocument cleanDoc = _baseDoc(
         effects: <IrEffect>[
           IrEffect(
@@ -813,7 +802,7 @@ void main() {
       );
       expect(const FlutterGpuBackend().emit(cleanDoc).warnings, isEmpty);
 
-      // Off-diagonal + gain > 1 + negative bias -> explicit warning
+      // Off-diagonal + gain > 1 + negative/alpha bias -> full 4x5 shader parity, 0 warnings
       final IrDocument complexDoc = _baseDoc(
         effects: <IrEffect>[
           IrEffect(
@@ -854,10 +843,7 @@ void main() {
         ],
       );
       final FlutterGpuOutput out = const FlutterGpuBackend().emit(complexDoc);
-      expect(out.warnings, contains(contains('EffectKind.colorMatrix')));
-      expect(out.warnings, contains(contains('off-diagonal terms')));
-      expect(out.warnings, contains(contains('out-of-[0,1] scale terms')));
-      expect(out.warnings, contains(contains('out-of-range/alpha bias terms')));
+      expect(out.warnings, isEmpty);
     });
   });
 }

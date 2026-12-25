@@ -463,6 +463,29 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
         .clamp(0.0, 1.0);
   }
 
+  (int trPos, int trCol, int trSig) _decodeShadowTracks(
+    VgpuData d,
+    int packedTracks,
+  ) {
+    if (packedTracks == 0) return (-1, -1, -1);
+    if (packedTracks > 0) {
+      return (
+        (packedTracks & 0x3FF) - 1,
+        ((packedTracks >>> 10) & 0x3FF) - 1,
+        ((packedTracks >>> 20) & 0x3FF) - 1,
+      );
+    }
+    final int extOff = -1 - packedTracks;
+    if (extOff < 0 || extOff + 2 >= d.keyframeFloats.length) {
+      return (-1, -1, -1);
+    }
+    return (
+      d.keyframeFloats[extOff].round(),
+      d.keyframeFloats[extOff + 1].round(),
+      d.keyframeFloats[extOff + 2].round(),
+    );
+  }
+
   (double dirX, double dirY, int color) _evalDropShadowParams(
     _FrameRenderCtx rc,
     int off,
@@ -484,13 +507,12 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
     }
     if (c2 != 0) {
       final double effFrame = rc.frame - _i2f(c3);
-      final int trPosPlus1 = c2 & 0x3FF;
-      final int trColPlus1 = (c2 >>> 10) & 0x3FF;
-      if (trPosPlus1 > 0) {
-        (dx, dy) = _evalMultiClipVec2Track(d, trPosPlus1 - 1, effFrame, dx, dy);
+      final (int trPos, int trCol, _) = _decodeShadowTracks(d, c2);
+      if (trPos >= 0) {
+        (dx, dy) = _evalMultiClipVec2Track(d, trPos, effFrame, dx, dy);
       }
-      if (trColPlus1 > 0) {
-        c0 = _evalMultiClipColorTrack(d, trColPlus1 - 1, effFrame, c0);
+      if (trCol >= 0) {
+        c0 = _evalMultiClipColorTrack(d, trCol, effFrame, c0);
       }
     }
     final double dirX = dx / (d.width > 1e-3 ? d.width : rc.width.toDouble());
@@ -885,31 +907,50 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
       c1: cmds[off + 9],
       blendIdx: cmds[off + 4],
       clipMask: cmds[off + 5],
+      colorMatrixOffset: blitMode == 10 ? c0 : -1,
     );
     rp.clearBindings();
     _resetPassState();
     return nextDepth;
   }
 
+  List<double> _blurStages(double sigma) {
+    if (sigma <= 1e-3) return const <double>[];
+    if (sigma > 12.0) {
+      return <double>[8.0, math.sqrt(sigma * sigma - 64.0)];
+    }
+    return <double>[sigma];
+  }
+
   gpu.Texture _runSeparableBlur(
     _FrameRenderCtx rc,
     gpu.Texture inputTex,
-    double sigma, {
+    double sigmaX,
+    double sigmaY, {
     bool preserveInput = false,
   }) {
-    if (sigma <= 0.05) return inputTex;
-    final gpu.Texture hBlurTex = _ensureBlurScratchTex();
-    final gpu.Texture dstTex = preserveInput
+    final List<(double sigma, double dirX, double dirY)> passes =
+        <(double, double, double)>[];
+    for (final double sx in _blurStages(sigmaX)) {
+      passes.add((sx, 1.0 / rc.width, 0.0));
+    }
+    for (final double sy in _blurStages(sigmaY)) {
+      passes.add((sy, 0.0, 1.0 / rc.height));
+    }
+    if (passes.isEmpty) return inputTex;
+
+    final int n = passes.length;
+    final gpu.Texture dstTex = (preserveInput || n.isOdd)
         ? _ensureOffscreenPoolTex(_offscreenPoolCursor++)
         : inputTex;
+    gpu.Texture? scratchTex;
     gpu.Texture cur = inputTex;
-    final List<double> stages = sigma > 12.0
-        ? <double>[8.0, math.sqrt(sigma * sigma - 64.0)]
-        : <double>[sigma];
-    for (final double s in stages) {
-      _runBlurAxisPass(rc, cur, hBlurTex, (s, 1.0 / rc.width, 0.0));
-      _runBlurAxisPass(rc, hBlurTex, dstTex, (s, 0.0, 1.0 / rc.height));
-      cur = dstTex;
+    for (int i = 0; i < n; i++) {
+      final bool writeToDst = ((n - 1 - i) & 1) == 0;
+      final gpu.Texture target =
+          writeToDst ? dstTex : (scratchTex ??= _ensureBlurScratchTex());
+      _runBlurAxisPass(rc, cur, target, passes[i]);
+      cur = target;
     }
     return cur;
   }
@@ -942,34 +983,62 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
     pass.end();
   }
 
-  double _evalEffectSigmaPx(
-    int cOff,
-    double frame,
-    double designScale, {
-    required bool isShadow,
-  }) {
+  double _evalBlurEffFrame(VgpuData d, Int32List cmds, int cOff, double frame) {
+    final int trRemap = cmds[cOff + 9];
+    final double tSlot = _i2f(cmds[cOff + 10]);
+    return trRemap >= 0
+        ? _evalMultiClipScalarTrack(d, trRemap, frame, 0.0) * tSlot
+        : (frame - tSlot);
+  }
+
+  double _evalShadowSigmaPx(int cOff, double frame, double designScale) {
     final VgpuData d = animation.data;
     final Int32List cmds = d.commands;
     final double param1 = _i2f(cmds[cOff + 7]);
-    if (isShadow) {
-      final int trSigPlus1 = (cmds[cOff + 10] >>> 20) & 0x3FF;
-      if (trSigPlus1 <= 0) return param1 * designScale;
-      return _evalMultiClipScalarTrack(
+    final (_, _, int trSig) = _decodeShadowTracks(d, cmds[cOff + 10]);
+    if (trSig < 0) return param1 * designScale;
+    return _evalMultiClipScalarTrack(
+          d,
+          trSig,
+          frame - _i2f(cmds[cOff + 11]),
+          param1,
+        ) *
+        designScale;
+  }
+
+  (double sigmaXPx, double sigmaYPx) _evalBlurSigmasPx(
+    int cOff,
+    double frame,
+    double designScale,
+  ) {
+    final VgpuData d = animation.data;
+    final Int32List cmds = d.commands;
+    final double baseSigX = _i2f(cmds[cOff + 7]);
+    final int trSigXPlus1 = cmds[cOff + 8];
+    final double sigX = trSigXPlus1 > 0
+        ? _evalMultiClipScalarTrack(
             d,
-            trSigPlus1 - 1,
-            frame - _i2f(cmds[cOff + 11]),
-            param1,
-          ) *
-          designScale;
+            trSigXPlus1 - 1,
+            _evalBlurEffFrame(d, cmds, cOff, frame),
+            baseSigX,
+          )
+        : baseSigX;
+    double sigY = sigX;
+    final int anisoArg11 = cmds[cOff + 11];
+    if (anisoArg11 > 0 && anisoArg11 < d.keyframeFloats.length) {
+      final int anisoOff = anisoArg11 - 1;
+      final double baseSigY = d.keyframeFloats[anisoOff];
+      final int trSigYPlus1 = d.keyframeFloats[anisoOff + 1].round();
+      sigY = trSigYPlus1 > 0
+          ? _evalMultiClipScalarTrack(
+              d,
+              trSigYPlus1 - 1,
+              _evalBlurEffFrame(d, cmds, cOff, frame),
+              baseSigY,
+            )
+          : baseSigY;
     }
-    final int c0 = cmds[cOff + 8];
-    if (c0 <= 0) return param1 * designScale;
-    final int trRemap = cmds[cOff + 9];
-    final double tSlot = _i2f(cmds[cOff + 10]);
-    final double effFrame = trRemap >= 0
-        ? _evalMultiClipScalarTrack(d, trRemap, frame, 0.0) * tSlot
-        : (frame - tSlot);
-    return _evalMultiClipScalarTrack(d, c0 - 1, effFrame, param1) * designScale;
+    return (sigX * designScale, sigY * designScale);
   }
 
   gpu.Texture _allocPoolTexIf(bool needed) => needed
@@ -1038,15 +1107,21 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
       switch (cmds[cOff + 3]) {
         case 7:
           final double shSigmaPx =
-              _evalEffectSigmaPx(cOff, rc.frame, designScale, isShadow: true);
+              _evalShadowSigmaPx(cOff, rc.frame, designScale);
           prebakedMap[cIdx] = (
-            _runSeparableBlur(rc, srcTex, shSigmaPx, preserveInput: true),
+            _runSeparableBlur(
+              rc,
+              srcTex,
+              shSigmaPx,
+              shSigmaPx,
+              preserveInput: true,
+            ),
             matteTex,
           );
         case 5:
-          final double sigPx =
-              _evalEffectSigmaPx(cOff, rc.frame, designScale, isShadow: false);
-          curFgTex = _runSeparableBlur(rc, curFgTex, sigPx);
+          final (double sigXPx, double sigYPx) =
+              _evalBlurSigmasPx(cOff, rc.frame, designScale);
+          curFgTex = _runSeparableBlur(rc, curFgTex, sigXPx, sigYPx);
           if (isLast) prebakedMap[cIdx] = (curFgTex, matteTex);
         default:
           if (isLast) {
@@ -1064,6 +1139,8 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
     (gpu.Texture src, gpu.Texture matte) textures,
   ) {
     final Int32List cmds = animation.data.commands;
+    final int blitMode = cmds[cOff + 3];
+    final int c0 = cmds[cOff + 8];
     final gpu.Texture nextTex = _ensureOffscreenPoolTex(_offscreenPoolCursor++);
     final gpu.RenderPass midPass = _openRenderPass(
       rc,
@@ -1075,14 +1152,15 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
       midPass,
       srcTex: textures.$1,
       matteTex: textures.$2,
-      mode: cmds[cOff + 3].toDouble(),
+      mode: blitMode.toDouble(),
       alphaOrSigma: _i2f(cmds[cOff + 6]),
       dirX: 0.0,
       dirY: 0.0,
-      c0: cmds[cOff + 8],
+      c0: c0,
       c1: cmds[cOff + 9],
       blendIdx: CodecBlendMode.srcOver.index,
       clipMask: 0,
+      colorMatrixOffset: blitMode == 10 ? c0 : -1,
     );
     midPass.end();
     return nextTex;
