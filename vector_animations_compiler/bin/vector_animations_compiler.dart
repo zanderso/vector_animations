@@ -324,6 +324,17 @@ ArgParser _buildArgParser() => ArgParser()
     negatable: false,
     help: 'Print size and optimization statistics.',
   )
+  ..addFlag(
+    'warn',
+    negatable: false,
+    help: 'Print compiler and backend warnings to stderr even without --stats.',
+  )
+  ..addFlag(
+    'strict',
+    negatable: false,
+    help:
+        'Treat compiler and backend warnings as errors (implies --warn and exits non-zero).',
+  )
   ..addFlag('help', abbr: 'h', negatable: false, help: 'Show usage.');
 
 ArgResults? _parseArgs(ArgParser parser, List<String> arguments) {
@@ -607,6 +618,7 @@ void _compileAuto(
       },
     ),
   );
+  if (!_handleWarnings(args, result.warnings)) return;
   final String outputPath =
       args.option('output') ?? '${req.inputPath}.${result.fileExtension}';
   if (!_writeOutputFile(
@@ -625,7 +637,11 @@ void _compileAuto(
   } else if (result.flutterGpu case final FlutterGpuCompilationResult gpu) {
     _printFlutterGpuSummary(gpu);
   }
-  _printWarningsAndReport(result.warnings, result.report);
+  _printWarningsAndReport(
+    result.warnings,
+    result.report,
+    emitWarningsToStdout: !args.flag('warn') && !args.flag('strict'),
+  );
 }
 
 void _compileSingleTarget(
@@ -673,6 +689,7 @@ void _compileFlutterGpu(
     goal: req.goal,
     flutterGpuOptions: req.flutterGpuOptions,
   );
+  if (!_handleWarnings(args, result.gpu.warnings)) return;
   final String outputPath = args.option('output') ?? '${req.inputPath}.vgpu';
   if (!_writeOutputFile(
       outputPath, (File f) => f.writeAsBytesSync(result.bytes))) {
@@ -681,7 +698,11 @@ void _compileFlutterGpu(
   if (args.flag('dump-ir')) stdout.writeln(result.ir.dump());
   if (args.flag('stats')) {
     _printFlutterGpuSummary(result);
-    _printWarningsAndReport(result.gpu.warnings, result.report);
+    _printWarningsAndReport(
+      result.gpu.warnings,
+      result.report,
+      emitWarningsToStdout: !args.flag('warn') && !args.flag('strict'),
+    );
   }
 }
 
@@ -702,6 +723,7 @@ void _compileGlsl(
     optimization: customOpt,
     goal: req.goal,
   );
+  if (!_handleWarnings(args, result.shader.warnings)) return;
   final String outputPath = args.option('output') ?? '${req.inputPath}.frag';
   if (!_writeOutputFile(
     outputPath,
@@ -712,7 +734,11 @@ void _compileGlsl(
   if (args.flag('dump-ir')) stdout.writeln(result.ir.dump());
   if (args.flag('stats')) {
     _printGlslSummary(result);
-    _printWarningsAndReport(result.shader.warnings, result.report);
+    _printWarningsAndReport(
+      result.shader.warnings,
+      result.report,
+      emitWarningsToStdout: !args.flag('warn') && !args.flag('strict'),
+    );
   }
 }
 
@@ -734,6 +760,7 @@ void _compileVanim(
     optimization: customOpt,
     goal: req.goal,
   );
+  if (!_handleWarnings(args, result.warnings)) return;
   final String outputPath = args.option('output') ?? '${req.inputPath}.vanim';
   if (!_writeOutputFile(
       outputPath, (File f) => f.writeAsBytesSync(result.bytes))) {
@@ -742,7 +769,11 @@ void _compileVanim(
   if (args.flag('dump-ir')) stdout.writeln(result.ir.dump());
   if (args.flag('stats')) {
     _printVanimSummary(result);
-    _printWarningsAndReport(result.warnings, result.report);
+    _printWarningsAndReport(
+      result.warnings,
+      result.report,
+      emitWarningsToStdout: !args.flag('warn') && !args.flag('strict'),
+    );
   }
 }
 
@@ -772,9 +803,32 @@ void _printFlutterGpuSummary(FlutterGpuCompilationResult result) {
   );
 }
 
-void _printWarningsAndReport(List<String> warnings, Object report) {
+bool _handleWarnings(ArgResults args, List<String> warnings) {
+  final bool strict = args.flag('strict');
+  final bool warn = strict || args.flag('warn');
+  if (!warn || warnings.isEmpty) return true;
   for (final String w in warnings) {
-    stdout.writeln('Warning: $w');
+    stderr.writeln('Warning: $w');
+  }
+  if (strict) {
+    stderr.writeln(
+      'Error: ${warnings.length} warning(s) treated as errors (--strict).',
+    );
+    exitCode = _kExitDataErr;
+    return false;
+  }
+  return true;
+}
+
+void _printWarningsAndReport(
+  List<String> warnings,
+  Object report, {
+  required bool emitWarningsToStdout,
+}) {
+  if (emitWarningsToStdout) {
+    for (final String w in warnings) {
+      stdout.writeln('Warning: $w');
+    }
   }
   stdout.writeln(report);
 }
@@ -833,14 +887,16 @@ void _runListAnimations(VectorAnimationCompiler compiler, _CliRequest req) {
       }
     }
 
-    final CompilationResult res = compiler.compileBytes(
+    final ({InputAnimationFormat format, IrDocument ir}) inspected =
+        compiler.inspectIr(
       req.inputBytes,
       format: fmt,
       filenameHint: req.inputPath,
+      dotLottieAnimationId: req.animationId,
+      dotLottieThemeId: req.themeId,
       artboardName: req.artboardName,
-      goal: OptimizationGoal.none,
     );
-    _printCompiledManifest(res);
+    _printInspectedManifest(inspected.format, inspected.ir);
   } on Object catch (e) {
     stderr.writeln('Error inspecting "${req.inputPath}": $e');
     exitCode = _kExitDataErr;
@@ -864,31 +920,31 @@ void _printDotLottieManifest(DotLottieManifest manifest) {
   _printBulletList('StateMachines', manifest.stateMachineIds);
 }
 
-void _printCompiledManifest(CompilationResult res) {
-  stdout.writeln('Format: ${res.format.name}');
+void _printInspectedManifest(InputAnimationFormat format, IrDocument ir) {
+  stdout.writeln('Format: ${format.name}');
   _printBulletList(
     'Artboards/Compositions',
     <String>[
-      for (int i = 0; i < res.ir.compositions.length; i++)
-        '[$i] ${res.ir.compositions[i].name ?? 'root'} '
-            '(${res.ir.compositions[i].width.toStringAsFixed(0)}x'
-            '${res.ir.compositions[i].height.toStringAsFixed(0)})',
+      for (int i = 0; i < ir.compositions.length; i++)
+        '[$i] ${ir.compositions[i].name ?? 'root'} '
+            '(${ir.compositions[i].width.toStringAsFixed(0)}x'
+            '${ir.compositions[i].height.toStringAsFixed(0)})',
     ],
     alwaysShow: true,
   );
   _printBulletList(
     'Animations',
     <String>[
-      for (int i = 0; i < res.ir.animations.length; i++)
-        '[$i] ${res.ir.animations[i].name ?? 'default'} '
-            '(${res.ir.animations[i].inPoint}..${res.ir.animations[i].outPoint} '
-            '@ ${res.ir.animations[i].fps}fps)',
+      for (int i = 0; i < ir.animations.length; i++)
+        '[$i] ${ir.animations[i].name ?? 'default'} '
+            '(${ir.animations[i].inPoint}..${ir.animations[i].outPoint} '
+            '@ ${ir.animations[i].fps}fps)',
     ],
     alwaysShow: true,
   );
   _printBulletList(
     'StateMachines',
-    <String>[for (final IrStateMachine sm in res.ir.stateMachines) sm.name],
+    <String>[for (final IrStateMachine sm in ir.stateMachines) sm.name],
   );
 }
 
