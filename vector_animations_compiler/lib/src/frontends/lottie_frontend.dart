@@ -25,6 +25,7 @@ import '../ir/path_math.dart';
 
 part 'lottie_frontend_dotlottie.dart';
 part 'lottie_frontend_effects.dart';
+part 'lottie_frontend_expressions.dart';
 part 'lottie_frontend_layers.dart';
 part 'lottie_frontend_paints.dart';
 part 'lottie_frontend_properties.dart';
@@ -303,13 +304,20 @@ final class _LottieContext {
     required this.rootCompIdx,
     required this.mainAnimIdx,
     this.includeAudio = true,
-  });
+  })  : currentCompIdx = rootCompIdx,
+        currentLayerInFrame = anim.inPoint,
+        currentLayerOutFrame = anim.outPoint;
 
   final IrDocument doc;
   final IrAnimation anim;
   final int rootCompIdx;
   final int mainAnimIdx;
   final bool includeAudio;
+  int currentCompIdx;
+  int currentLayerIndex = 1;
+  double currentLayerInFrame;
+  double currentLayerOutFrame;
+  int expressionSeedCounter = 0;
   final Map<String, int> precompIndexById = <String, int>{};
   final Map<String, Map<String, Object?>> precompDefById =
       <String, Map<String, Object?>>{};
