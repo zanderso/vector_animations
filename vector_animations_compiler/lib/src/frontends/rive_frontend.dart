@@ -40,18 +40,80 @@ part 'rive_frontend_rig.dart';
 part 'rive_frontend_state_machine.dart';
 part 'rive_frontend_ttf.dart';
 
+/// Kind of out-of-band external Rive `FileAsset`.
+enum RiveExternalAssetKind {
+  /// External raster image asset (`ImageAsset`, type key `105`).
+  image,
+
+  /// External TrueType/OpenType font asset (`FontAsset`, type key `141`).
+  font,
+
+  /// External audio clip asset (`AudioAsset`, type key `406`).
+  audio,
+}
+
+/// Descriptor passed to [RiveExternalAssetResolver] when a `.riv` file
+/// declares an out-of-band `ImageAsset`, `FontAsset`, or `AudioAsset`
+/// without embedded bytes.
+final class RiveExternalAssetRequest {
+  /// Creates a [RiveExternalAssetRequest].
+  const RiveExternalAssetRequest({
+    required this.kind,
+    required this.assetId,
+    required this.name,
+    this.cdnUuid,
+    this.cdnBaseUrl,
+    this.fileExtension,
+  });
+
+  /// Asset category (`image`, `font`, or `audio`).
+  final RiveExternalAssetKind kind;
+
+  /// Numeric Rive `FileAsset.assetId` (or its 0-based asset table index when
+  /// omitted in the stream).
+  final int assetId;
+
+  /// Authored `FileAsset.name` from the `.riv` stream.
+  final String name;
+
+  /// Optional CDN UUID from `FileAsset.cdnUuid` (formatted as a hyphenated
+  /// lowercase UUID string when stored as 16 raw bytes).
+  final String? cdnUuid;
+
+  /// Optional CDN base URL from `FileAsset.cdnBaseUrl`.
+  final String? cdnBaseUrl;
+
+  /// Optional lowercase file extension inferred from [name] (without leading
+  /// dot), or `null` when none is present.
+  final String? fileExtension;
+}
+
+/// Callback resolving out-of-band Rive asset bytes at compile time.
+///
+/// Returning `null` (or empty bytes) leaves the asset unresolved and preserves
+/// the existing placeholder/external behavior.
+typedef RiveExternalAssetResolver = Uint8List? Function(
+  RiveExternalAssetRequest request,
+);
+
 /// Compiles Rive binary (`.riv` v7+) files into [IrDocument].
 final class RiveFrontend {
   /// Creates a [RiveFrontend].
   const RiveFrontend();
 
   /// Decodes a `.riv` binary stream and lowers it into an [IrDocument].
+  ///
+  /// When [externalAssetResolver] is provided, any out-of-band `ImageAsset`,
+  /// `FontAsset`, or `AudioAsset` lacking embedded `FileAssetContents` bytes is
+  /// passed to [externalAssetResolver] so its bytes can be embedded at compile
+  /// time.
   IrDocument compile(
     Uint8List bytes, {
     bool enableNativeSkins = true,
     String? artboardName,
     bool pruneUnusedArtboards = false,
     bool includeAudio = true,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) {
     if (bytes.length < 8 ||
         bytes[0] != 0x52 ||
@@ -82,6 +144,7 @@ final class RiveFrontend {
       artboardName: artboardName,
       pruneUnusedArtboards: pruneUnusedArtboards,
       includeAudio: includeAudio,
+      externalAssetResolver: externalAssetResolver,
     );
   }
 
