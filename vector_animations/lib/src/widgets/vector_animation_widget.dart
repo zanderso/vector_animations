@@ -29,43 +29,49 @@ final class _SharedCompiledEntry {
 }
 
 final class _InFlightEntry {
+  _InFlightEntry({this.waiters = 1});
+
   late final Future<CompiledAnimation> future;
-  int waiters = 1;
+  int waiters;
 }
 
 /// Ref-counted active cache of [CompiledAnimation] instances keyed by
 /// [AnimationBytesLoader.cacheKey] so multiple identical [VectorAnimation]
 /// widgets share decoded `ui.Path`/`ui.Image`/`ui.Shader` assets while
-/// releasing GPU resources immediately once the last consumer unmounts.
+/// releasing GPU resources immediately once the last consumer unmounts (or
+/// retaining up to [maxCachedIdleEntries] idle animations under LRU eviction).
 final class _CompiledAnimationPool {
+  static int maxCachedIdleEntries = 0;
+
   static final Map<Object, _SharedCompiledEntry> _entries =
       <Object, _SharedCompiledEntry>{};
   static final Map<Object, _InFlightEntry> _inFlight =
       <Object, _InFlightEntry>{};
+  static final Set<Object> _idleLru = <Object>{};
 
-  static Future<CompiledAnimation> acquire(
+  static Future<CompiledAnimation> _startLoad(
     Object key,
-    Future<Uint8List> Function() loadBytes,
-  ) {
-    final _SharedCompiledEntry? existing = _entries[key];
-    if (existing != null && !existing.animation.isDisposed) {
-      existing.refCount++;
-      return Future<CompiledAnimation>.value(existing.animation);
-    }
-    final _InFlightEntry? pending = _inFlight[key];
-    if (pending != null) {
-      pending.waiters++;
-      return pending.future;
-    }
-    final _InFlightEntry inFlight = _InFlightEntry();
+    Future<Uint8List> Function() loadBytes, {
+    required int initialWaiters,
+  }) {
+    final _InFlightEntry inFlight = _InFlightEntry(waiters: initialWaiters);
     _inFlight[key] = inFlight;
     inFlight.future = () async {
       try {
         final Uint8List bytes = await loadBytes();
         final CompiledAnimation compiled =
             await CompiledAnimation.fromBytes(bytes);
-        _entries[key] = _SharedCompiledEntry(compiled)
+        final _SharedCompiledEntry entry = _SharedCompiledEntry(compiled)
           ..refCount = inFlight.waiters;
+        _entries[key] = entry;
+        if (entry.refCount == 0) {
+          _idleLru
+            ..remove(key)
+            ..add(key);
+          if (maxCachedIdleEntries > 0) {
+            _evictIdleEntries();
+          }
+        }
         return compiled;
       } finally {
         if (identical(_inFlight[key], inFlight)) {
@@ -76,6 +82,45 @@ final class _CompiledAnimationPool {
     return inFlight.future;
   }
 
+  static Future<CompiledAnimation> acquire(
+    Object key,
+    Future<Uint8List> Function() loadBytes,
+  ) {
+    final _SharedCompiledEntry? existing = _entries[key];
+    if (existing != null && !existing.animation.isDisposed) {
+      existing.refCount++;
+      _idleLru.remove(key);
+      return Future<CompiledAnimation>.value(existing.animation);
+    }
+    final _InFlightEntry? pending = _inFlight[key];
+    if (pending != null) {
+      pending.waiters++;
+      return pending.future;
+    }
+    return _startLoad(key, loadBytes, initialWaiters: 1);
+  }
+
+  static Future<void> precache(
+    Object key,
+    Future<Uint8List> Function() loadBytes,
+  ) async {
+    final _SharedCompiledEntry? existing = _entries[key];
+    if (existing != null && !existing.animation.isDisposed) {
+      if (existing.refCount == 0) {
+        _idleLru
+          ..remove(key)
+          ..add(key);
+      }
+      return;
+    }
+    final _InFlightEntry? pending = _inFlight[key];
+    if (pending != null) {
+      await pending.future;
+      return;
+    }
+    await _startLoad(key, loadBytes, initialWaiters: 0);
+  }
+
   static void release(Object? key, CompiledAnimation? anim) {
     if (anim == null) return;
     if (key != null) {
@@ -83,13 +128,53 @@ final class _CompiledAnimationPool {
       if (entry != null && identical(entry.animation, anim)) {
         entry.refCount--;
         if (entry.refCount <= 0) {
-          _entries.remove(key);
-          anim.dispose();
+          if (maxCachedIdleEntries > 0) {
+            entry.refCount = 0;
+            _idleLru
+              ..remove(key)
+              ..add(key);
+            _evictIdleEntries();
+          } else {
+            _idleLru.remove(key);
+            _entries.remove(key);
+            anim.dispose();
+          }
         }
         return;
       }
     }
     anim.dispose();
+  }
+
+  static void setMaxCachedIdleEntries(int maxEntries) {
+    assert(maxEntries >= 0, 'maxCachedIdleEntries must be non-negative.');
+    maxCachedIdleEntries = maxEntries;
+    _evictIdleEntries();
+  }
+
+  static void _evictIdleEntries() {
+    while (_idleLru.length > maxCachedIdleEntries) {
+      final Object oldestKey = _idleLru.first;
+      _idleLru.remove(oldestKey);
+      final _SharedCompiledEntry? entry = _entries[oldestKey];
+      if (entry != null && entry.refCount <= 0) {
+        _entries.remove(oldestKey);
+        entry.animation.dispose();
+      }
+    }
+  }
+
+  static void clearIdle() {
+    if (_idleLru.isEmpty) return;
+    final List<Object> keys = _idleLru.toList(growable: false);
+    _idleLru.clear();
+    for (final Object key in keys) {
+      final _SharedCompiledEntry? entry = _entries[key];
+      if (entry != null && entry.refCount <= 0) {
+        _entries.remove(key);
+        entry.animation.dispose();
+      }
+    }
   }
 }
 
@@ -135,6 +220,8 @@ class VectorAnimation extends StatefulWidget {
     this.autoPlay = true,
     this.loopMode,
     this.speed = 1.0,
+    this.maxFps,
+    this.respectReducedMotion = true,
     this.width,
     this.height,
     this.fit = BoxFit.contain,
@@ -151,7 +238,10 @@ class VectorAnimation extends StatefulWidget {
     this.onLoaded,
     this.enableStaticSubtreeCaching = true,
     this.enablePointerListeners = true,
-  });
+  }) : assert(
+          maxFps == null || (maxFps > 0.0 && maxFps < double.infinity),
+          'maxFps must be a positive finite number or null.',
+        );
 
   /// Convenience constructor loading a compiled VANIM asset from the
   /// application's [AssetBundle].
@@ -172,6 +262,8 @@ class VectorAnimation extends StatefulWidget {
     this.autoPlay = true,
     this.loopMode,
     this.speed = 1.0,
+    this.maxFps,
+    this.respectReducedMotion = true,
     this.width,
     this.height,
     this.fit = BoxFit.contain,
@@ -188,7 +280,11 @@ class VectorAnimation extends StatefulWidget {
     this.onLoaded,
     this.enableStaticSubtreeCaching = true,
     this.enablePointerListeners = true,
-  }) : loader = AssetAnimationLoader(
+  })  : assert(
+          maxFps == null || (maxFps > 0.0 && maxFps < double.infinity),
+          'maxFps must be a positive finite number or null.',
+        ),
+        loader = AssetAnimationLoader(
           assetName,
           packageName: package,
           assetBundle: bundle,
@@ -207,6 +303,8 @@ class VectorAnimation extends StatefulWidget {
     this.autoPlay = true,
     this.loopMode,
     this.speed = 1.0,
+    this.maxFps,
+    this.respectReducedMotion = true,
     this.width,
     this.height,
     this.fit = BoxFit.contain,
@@ -223,7 +321,11 @@ class VectorAnimation extends StatefulWidget {
     this.onLoaded,
     this.enableStaticSubtreeCaching = true,
     this.enablePointerListeners = true,
-  }) : loader = MemoryAnimationLoader(bytes, key: cacheKey);
+  })  : assert(
+          maxFps == null || (maxFps > 0.0 && maxFps < double.infinity),
+          'maxFps must be a positive finite number or null.',
+        ),
+        loader = MemoryAnimationLoader(bytes, key: cacheKey);
 
   /// Convenience constructor loading a compiled `.vanim` animation from a local
   /// filesystem [path] (platforms with `dart:io`).
@@ -237,6 +339,8 @@ class VectorAnimation extends StatefulWidget {
     this.autoPlay = true,
     this.loopMode,
     this.speed = 1.0,
+    this.maxFps,
+    this.respectReducedMotion = true,
     this.width,
     this.height,
     this.fit = BoxFit.contain,
@@ -253,7 +357,11 @@ class VectorAnimation extends StatefulWidget {
     this.onLoaded,
     this.enableStaticSubtreeCaching = true,
     this.enablePointerListeners = true,
-  }) : loader = FileAnimationLoader.fromPath(path);
+  })  : assert(
+          maxFps == null || (maxFps > 0.0 && maxFps < double.infinity),
+          'maxFps must be a positive finite number or null.',
+        ),
+        loader = FileAnimationLoader.fromPath(path);
 
   /// Delegate that fetches raw VANIM binary bytes.
   final AnimationBytesLoader loader;
@@ -284,6 +392,14 @@ class VectorAnimation extends StatefulWidget {
   /// Playback speed multiplier (ignored when an external [controller] is
   /// provided).
   final double speed;
+
+  /// Optional maximum frames-per-second cap applied to the internal controller
+  /// (ignored when an external [controller] is provided).
+  final double? maxFps;
+
+  /// Whether to pause ticker progression while [MediaQueryData.disableAnimations]
+  /// is enabled in the enclosing [MediaQuery]. Defaults to `true`.
+  final bool respectReducedMotion;
 
   /// Explicit layout width; defaults to the animation's intrinsic width if
   /// both [width] and [height] are omitted.
@@ -337,7 +453,51 @@ class VectorAnimation extends StatefulWidget {
   /// Whether pointer events are routed to interactive state machine listeners.
   final bool enablePointerListeners;
 
-  /// Number of active entries currently retained in the shared
+  /// Pre-loads, decodes, and caches a compiled VANIM asset (including images
+  /// and embedded fonts) ahead of navigation or scrolling.
+  ///
+  /// The cached entry stays warm until consumed and released or flushed via
+  /// [clearAnimationCache]. To retain idle animations automatically across
+  /// unmount/remount cycles, also configure [setMaxCachedIdleAnimations].
+  static Future<void> precacheAsset(
+    String assetPath, {
+    AssetBundle? bundle,
+    String? package,
+    BuildContext? context,
+  }) {
+    final AssetAnimationLoader loader = AssetAnimationLoader(
+      assetPath,
+      packageName: package,
+      assetBundle: bundle,
+    );
+    final Object cacheKey = loader.cacheKey(context);
+    return _CompiledAnimationPool.precache(
+      cacheKey,
+      () => loader.loadBytes(context),
+    );
+  }
+
+  /// Maximum number of idle (unmounted) [CompiledAnimation] instances retained
+  /// in the shared LRU cache pool (`0` by default).
+  static int get maxCachedIdleAnimations =>
+      _CompiledAnimationPool.maxCachedIdleEntries;
+
+  /// Configures the maximum number of idle [CompiledAnimation] instances
+  /// retained in the shared LRU pool after their last consumer unmounts.
+  ///
+  /// Defaults to `0` (immediate disposal on unmount). Lowering the limit
+  /// immediately evicts and disposes the least-recently-used idle entries.
+  static void setMaxCachedIdleAnimations(int maxEntries) {
+    _CompiledAnimationPool.setMaxCachedIdleEntries(maxEntries);
+  }
+
+  /// Flushes and disposes all idle (unmounted) [CompiledAnimation] entries
+  /// retained in the shared cache pool. Active mounted animations are untouched.
+  static void clearAnimationCache() {
+    _CompiledAnimationPool.clearIdle();
+  }
+
+  /// Number of active and idle entries currently retained in the shared
   /// [CompiledAnimation] cache pool.
   @visibleForTesting
   static int get debugPoolEntryCount => _CompiledAnimationPool._entries.length;
@@ -360,6 +520,8 @@ class _VectorAnimationState extends State<VectorAnimation>
   AnimationRenderer? _renderer;
   Ticker? _ticker;
   Duration? _lastTick;
+  double _pendingTickDt = 0.0;
+  bool _platformDisableAnimations = false;
   Object? _error;
   StackTrace? _stackTrace;
   int _loadGeneration = 0;
@@ -372,8 +534,12 @@ class _VectorAnimationState extends State<VectorAnimation>
   VectorAnimationController get _controller =>
       widget.controller ?? _internalController!;
 
+  bool get _reducedMotionActive =>
+      widget.respectReducedMotion && _platformDisableAnimations;
+
   bool get _needsActiveTicker =>
       _compiled != null &&
+      !_reducedMotionActive &&
       _controller.isPlaying &&
       (_controller.isStateMachineActive ||
           _controller.outPoint > _controller.inPoint + 1e-6);
@@ -382,6 +548,7 @@ class _VectorAnimationState extends State<VectorAnimation>
       VectorAnimationController(
         autoPlay: widget.autoPlay,
         speed: widget.speed,
+        maxFps: widget.maxFps,
         loopMode: widget.loopMode,
         initialAnimationName: widget.animationName,
         initialStateMachineName: widget.stateMachineName,
@@ -410,6 +577,10 @@ class _VectorAnimationState extends State<VectorAnimation>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _platformDisableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _lastWillChange = _needsActiveTicker;
+    _syncTicker();
     final Object cacheKey = widget.loader.cacheKey(context);
     if (_isLoading) {
       if (cacheKey != _loadingCacheKey) {
@@ -431,6 +602,10 @@ class _VectorAnimationState extends State<VectorAnimation>
       _replaceController(oldWidget);
     } else if (_internalController != null) {
       _syncInternalController(oldWidget);
+    }
+    if (oldWidget.respectReducedMotion != widget.respectReducedMotion) {
+      _lastWillChange = _needsActiveTicker;
+      _syncTicker();
     }
     if (oldWidget.loader != widget.loader) {
       unawaited(_load());
@@ -472,15 +647,25 @@ class _VectorAnimationState extends State<VectorAnimation>
     if (oldWidget.speed != widget.speed) {
       ctrl.speed = widget.speed;
     }
+    if (oldWidget.maxFps != widget.maxFps) {
+      ctrl.maxFps = widget.maxFps;
+    }
+    if (oldWidget.autoPlay != widget.autoPlay) {
+      widget.autoPlay ? ctrl.play() : ctrl.pause();
+    }
+    _syncInternalLoopAndSelection(ctrl, oldWidget);
+  }
+
+  void _syncInternalLoopAndSelection(
+    VectorAnimationController ctrl,
+    VectorAnimation oldWidget,
+  ) {
     if (oldWidget.loopMode != widget.loopMode) {
       if (widget.loopMode != null) {
         ctrl.loopMode = widget.loopMode!;
       } else {
         ctrl.clearLoopModeOverride();
       }
-    }
-    if (oldWidget.autoPlay != widget.autoPlay) {
-      widget.autoPlay ? ctrl.play() : ctrl.pause();
     }
     if (oldWidget.stateMachineName != widget.stateMachineName) {
       if (widget.stateMachineName != null) {
@@ -592,11 +777,13 @@ class _VectorAnimationState extends State<VectorAnimation>
     if (_needsActiveTicker) {
       if (!ticker.isActive) {
         _lastTick = null;
+        _pendingTickDt = 0.0;
         ticker.start();
       }
     } else if (ticker.isActive) {
       ticker.stop();
       _lastTick = null;
+      _pendingTickDt = 0.0;
     }
   }
 
@@ -604,8 +791,20 @@ class _VectorAnimationState extends State<VectorAnimation>
     final double dt =
         _lastTick == null ? 0.0 : (elapsed - _lastTick!).inMicroseconds / 1e6;
     _lastTick = elapsed;
-    if (dt > 0.0) {
-      _controller.advance(dt);
+    if (dt <= 0.0) return;
+    final double? maxFps = _controller.maxFps;
+    if (maxFps == null) {
+      final double step = _pendingTickDt + dt;
+      _pendingTickDt = 0.0;
+      _controller.advance(step);
+      return;
+    }
+    _pendingTickDt += dt;
+    final double minInterval = 1.0 / maxFps;
+    if (_pendingTickDt + 1e-6 >= minInterval) {
+      final double step = _pendingTickDt;
+      _pendingTickDt = 0.0;
+      _controller.advance(step);
     }
   }
 
@@ -831,6 +1030,7 @@ final class _VectorAnimationPainter extends CustomPainter {
       clipViewbox: clipViewbox,
       imageOverrides: controller.imageOverrides,
       hiddenNodeNames: controller.hiddenNodeNames,
+      colorOverrides: controller.colorOverrides,
     );
   }
 

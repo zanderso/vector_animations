@@ -6,6 +6,7 @@
 /// Playback and interactive state-machine controller for [VectorAnimation].
 library;
 
+import 'dart:collection';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -30,6 +31,7 @@ final class VectorAnimationController extends ChangeNotifier {
   VectorAnimationController({
     bool autoPlay = true,
     double speed = 1.0,
+    double? maxFps,
     AnimationLoopMode? loopMode,
     String? initialAnimationName,
     String? initialStateMachineName,
@@ -38,8 +40,13 @@ final class VectorAnimationController extends ChangeNotifier {
     this.onLoop,
     this.onStateChanged,
     this.onEvent,
-  })  : _isPlaying = autoPlay,
+  })  : assert(
+          maxFps == null || (maxFps > 0.0 && maxFps.isFinite),
+          'maxFps must be a positive finite number or null.',
+        ),
+        _isPlaying = autoPlay,
         _speed = speed,
+        _maxFps = maxFps,
         _loopModeOverride = loopMode,
         _requestedAnimationName = initialAnimationName,
         _requestedStateMachineName = initialStateMachineName,
@@ -67,6 +74,7 @@ final class VectorAnimationController extends ChangeNotifier {
   final AudioCueScheduler _audioScheduler;
   bool _isPlaying;
   double _speed;
+  double? _maxFps;
   AnimationLoopMode? _loopModeOverride;
   String? _requestedAnimationName;
   String? _requestedStateMachineName;
@@ -87,12 +95,24 @@ final class VectorAnimationController extends ChangeNotifier {
   int _resetSequence = 0;
   final Map<String, ui.Image> _imageOverrides = <String, ui.Image>{};
   final Set<String> _hiddenNodeNames = <String>{};
+  final Map<String, String> _textOverrides = <String, String>{};
+  final Map<String, ui.Color> _colorOverrides = <String, ui.Color>{};
+  late final Map<String, String> _textOverridesView =
+      UnmodifiableMapView<String, String>(_textOverrides);
+  late final Map<String, ui.Color> _colorOverridesView =
+      UnmodifiableMapView<String, ui.Color>(_colorOverrides);
 
   /// Runtime bitmap sprite overrides keyed by node/entity name (e.g., SVGA `imageKey`).
   Map<String, ui.Image> get imageOverrides => _imageOverrides;
 
   /// Runtime hidden node names keyed by node/entity name (e.g., SVGA `imageKey`).
   Set<String> get hiddenNodeNames => _hiddenNodeNames;
+
+  /// Runtime text overrides keyed by text node name.
+  Map<String, String> get textOverrides => _textOverridesView;
+
+  /// Runtime solid color overrides keyed by node or ancestor group name.
+  Map<String, ui.Color> get colorOverrides => _colorOverridesView;
 
   /// Replaces the raster image drawn by nodes named [key] (such as SVGA
   /// `imageKey` sprites). Pass `null` to restore the embedded image.
@@ -125,6 +145,103 @@ final class VectorAnimationController extends ChangeNotifier {
     if (_hiddenNodeNames.isNotEmpty) {
       _hiddenNodeNames.clear();
       notifyListeners();
+    }
+  }
+
+  /// Overrides the rendered text of text nodes named [key].
+  ///
+  /// Pass `null` to restore the authored string. Stored overrides are
+  /// automatically re-applied whenever a [CompiledAnimation] attaches.
+  void setText(String key, String? text) {
+    if (text == null) {
+      if (_textOverrides.remove(key) == null) return;
+      _applyTextOverrideToEvaluator(key, null);
+      notifyListeners();
+      return;
+    }
+    _textOverrides[key] = text;
+    _applyTextOverrideToEvaluator(key, text);
+    notifyListeners();
+  }
+
+  /// Clears all runtime text overrides.
+  void clearTextOverrides() {
+    if (_textOverrides.isEmpty) return;
+    final List<String> keys = _textOverrides.keys.toList(growable: false);
+    _textOverrides.clear();
+    for (final String key in keys) {
+      _applyTextOverrideToEvaluator(key, null);
+    }
+    notifyListeners();
+  }
+
+  /// Overrides solid fill and stroke paint colors on nodes named [key] (and
+  /// descendants of groups named [key]).
+  ///
+  /// Gradient and custom shaders are left intact, and paint/group opacity
+  /// modulation is preserved. Pass `null` to restore authored colors.
+  void setColor(String key, ui.Color? color) {
+    if (color == null) {
+      if (_colorOverrides.remove(key) != null) notifyListeners();
+      return;
+    }
+    if (_colorOverrides[key] == color) return;
+    _colorOverrides[key] = color;
+    notifyListeners();
+  }
+
+  /// Clears all runtime color overrides.
+  void clearColorOverrides() {
+    if (_colorOverrides.isEmpty) return;
+    _colorOverrides.clear();
+    notifyListeners();
+  }
+
+  void _applyTextOverrideToNode(
+    AnimationEvaluator eval,
+    VectorAnimationData data,
+    int compIdx,
+    NodeData node,
+    String? text,
+  ) {
+    final int cfgId = node.textConfigId;
+    if (cfgId == kNoResourceId || cfgId >= data.textConfigs.length) return;
+    final TextConfigData tc = data.textConfigs[cfgId];
+    final int runCount = tc.runs.isEmpty ? 1 : tc.runs.length;
+    for (int ri = 0; ri < runCount; ri++) {
+      if (text != null) {
+        eval.setTextRunOverride(
+          cfgId,
+          ri,
+          ri == 0 ? text : '',
+          compositionIndex: compIdx,
+        );
+      } else {
+        eval.clearTextRunOverride(cfgId, ri, compositionIndex: compIdx);
+      }
+    }
+  }
+
+  void _applyTextOverrideToEvaluator(String key, String? text) {
+    final CompiledAnimation? anim = _animation;
+    final AnimationEvaluator? eval = _evaluator;
+    if (anim == null || eval == null) return;
+    final VectorAnimationData data = anim.data;
+    for (int compIdx = 0; compIdx < data.compositions.length; compIdx++) {
+      final List<NodeData> nodes = data.compositions[compIdx].nodes;
+      for (int ni = 0; ni < nodes.length; ni++) {
+        final NodeData node = nodes[ni];
+        if (node.kind == NodeKind.text && data.stringAt(node.nameId) == key) {
+          _applyTextOverrideToNode(eval, data, compIdx, node, text);
+        }
+      }
+    }
+  }
+
+  void _reapplyTextOverrides() {
+    if (_textOverrides.isEmpty) return;
+    for (final MapEntry<String, String> entry in _textOverrides.entries) {
+      _applyTextOverrideToEvaluator(entry.key, entry.value);
     }
   }
 
@@ -173,6 +290,19 @@ final class VectorAnimationController extends ChangeNotifier {
     if (_speed == value) return;
     _speed = value;
     _audioScheduler.setSpeed(value * (_activeClip?.speed ?? 1.0));
+    notifyListeners();
+  }
+
+  /// Optional maximum frames-per-second cap applied by [VectorAnimation]'s
+  /// frame ticker (`null` = uncapped display refresh rate).
+  double? get maxFps => _maxFps;
+  set maxFps(double? value) {
+    assert(
+      value == null || (value > 0.0 && value.isFinite),
+      'maxFps must be a positive finite number or null.',
+    );
+    if (_maxFps == value) return;
+    _maxFps = value;
     notifyListeners();
   }
 
@@ -351,6 +481,7 @@ final class VectorAnimationController extends ChangeNotifier {
   void attach(CompiledAnimation compiled) {
     _animation = compiled;
     _evaluator = AnimationEvaluator(compiled);
+    _reapplyTextOverrides();
 
     // Resolve requested state machine
     if (compiled.data.stateMachines.isNotEmpty &&
@@ -412,6 +543,8 @@ final class VectorAnimationController extends ChangeNotifier {
     detach();
     _imageOverrides.clear();
     _hiddenNodeNames.clear();
+    _textOverrides.clear();
+    _colorOverrides.clear();
     onComplete = null;
     onLoop = null;
     onStateChanged = null;
