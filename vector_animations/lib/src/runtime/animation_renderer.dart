@@ -75,6 +75,7 @@ final class _NodePaintPass {
     this.inheritedOpacity = 1.0,
     this.inheritedBlendMode = CodecBlendMode.srcOver,
     this.inheritedMaskBlurSigma,
+    this.inheritedColorOverride,
   });
 
   final double frame;
@@ -86,18 +87,21 @@ final class _NodePaintPass {
   final double inheritedOpacity;
   final CodecBlendMode inheritedBlendMode;
   final double? inheritedMaskBlurSigma;
+  final ui.Color? inheritedColorOverride;
 
   bool matchesChild({
     required double inheritedOpacity,
     required CodecBlendMode inheritedBlendMode,
     required double? inheritedMaskBlurSigma,
+    required ui.Color? inheritedColorOverride,
   }) =>
       !ignoreMatte &&
       !ignorePostEffects &&
       !ignoreBlendMode &&
       this.inheritedOpacity == inheritedOpacity &&
       this.inheritedBlendMode == inheritedBlendMode &&
-      this.inheritedMaskBlurSigma == inheritedMaskBlurSigma;
+      this.inheritedMaskBlurSigma == inheritedMaskBlurSigma &&
+      this.inheritedColorOverride == inheritedColorOverride;
 
   _NodePaintPass copyWith({
     bool? ignoreMatte,
@@ -108,6 +112,7 @@ final class _NodePaintPass {
     CodecBlendMode? inheritedBlendMode,
     double? inheritedMaskBlurSigma,
     bool clearMaskBlurSigma = false,
+    ui.Color? inheritedColorOverride,
   }) =>
       _NodePaintPass(
         frame: frame,
@@ -121,6 +126,8 @@ final class _NodePaintPass {
         inheritedMaskBlurSigma: clearMaskBlurSigma
             ? null
             : (inheritedMaskBlurSigma ?? this.inheritedMaskBlurSigma),
+        inheritedColorOverride:
+            inheritedColorOverride ?? this.inheritedColorOverride,
       );
 }
 
@@ -130,6 +137,7 @@ final class _NodeDrawPlan {
     required this.useCachedBlurredShape,
     required this.directMaskBlurSigma,
     required this.effectiveMaskBlurSigma,
+    required this.effectiveColorOverride,
     required this.imgFilter,
     required this.colFilter,
     required this.combinedOpacity,
@@ -144,6 +152,7 @@ final class _NodeDrawPlan {
   final bool useCachedBlurredShape;
   final double? directMaskBlurSigma;
   final double? effectiveMaskBlurSigma;
+  final ui.Color? effectiveColorOverride;
   final ui.ImageFilter? imgFilter;
   final ui.ColorFilter? colFilter;
   final double combinedOpacity;
@@ -307,6 +316,8 @@ final class AnimationRenderer {
 
   Map<String, ui.Image>? _activeImageOverrides;
   Set<String>? _activeHiddenNodeNames;
+  Map<String, ui.Color>? _activeColorOverrides;
+  ui.Color? _activeTextColorOverride;
   bool _disposed = false;
 
   /// Whether [dispose] has been called.
@@ -564,6 +575,7 @@ final class AnimationRenderer {
     bool clipViewbox = true,
     Map<String, ui.Image>? imageOverrides,
     Set<String>? hiddenNodeNames,
+    Map<String, ui.Color>? colorOverrides,
   }) {
     final VectorAnimationData data = animation.data;
     if (compositionIndex < 0 || compositionIndex >= data.compositions.length) {
@@ -575,6 +587,7 @@ final class AnimationRenderer {
     }
     final Map<String, ui.Image>? prevImageOverrides = _activeImageOverrides;
     final Set<String>? prevHiddenNodeNames = _activeHiddenNodeNames;
+    final Map<String, ui.Color>? prevColorOverrides = _activeColorOverrides;
     _activeImageOverrides =
         (imageOverrides != null && imageOverrides.isNotEmpty)
             ? imageOverrides
@@ -582,6 +595,10 @@ final class AnimationRenderer {
     _activeHiddenNodeNames =
         (hiddenNodeNames != null && hiddenNodeNames.isNotEmpty)
             ? hiddenNodeNames
+            : null;
+    _activeColorOverrides =
+        (colorOverrides != null && colorOverrides.isNotEmpty)
+            ? colorOverrides
             : null;
     _paintDepth++;
     dev.Timeline.startSync('VANIM.paint');
@@ -624,6 +641,7 @@ final class AnimationRenderer {
       _paintDepth--;
       _activeImageOverrides = prevImageOverrides;
       _activeHiddenNodeNames = prevHiddenNodeNames;
+      _activeColorOverrides = prevColorOverrides;
       dev.Timeline.finishSync();
     }
   }
@@ -674,6 +692,13 @@ final class AnimationRenderer {
     return nName != null && hidden.contains(nName);
   }
 
+  ui.Color? _resolveNodeColorOverride(NodeData node) {
+    final Map<String, ui.Color>? overrides = _activeColorOverrides;
+    if (overrides == null) return null;
+    final String? nName = animation.data.stringAt(node.nameId);
+    return nName != null ? overrides[nName] : null;
+  }
+
   void _paintNode(
     ui.Canvas canvas,
     int compIdx,
@@ -689,8 +714,10 @@ final class AnimationRenderer {
     if (_isNodeHiddenByName(node)) return;
 
     // Fast path: Replay cached ui.Picture for compiler-tagged static subtrees!
-    final bool hasDynamicOverrides =
-        _activeImageOverrides != null || _activeHiddenNodeNames != null;
+    final bool hasDynamicOverrides = _activeImageOverrides != null ||
+        _activeHiddenNodeNames != null ||
+        _activeColorOverrides != null ||
+        evaluator.textRunOverrides.isNotEmpty;
     if (enableStaticSubtreeCaching &&
         !hasDynamicOverrides &&
         _staticSubtreeEligibleByComp[compIdx][nodeIdx] &&
@@ -741,6 +768,7 @@ final class AnimationRenderer {
     // changes never cross Impeller's discrete blur-pass thresholds.
     final bool useCachedBlurredShape = pass.inheritedMaskBlurSigma == null &&
         effectiveBlendMode == CodecBlendMode.srcOver &&
+        _activeColorOverrides == null &&
         _canCacheBlurredShapeByComp[compIdx][nodeIdx];
 
     // Fast path for single-fill isotropic Gaussian blur / Rive Feather.
@@ -808,6 +836,8 @@ final class AnimationRenderer {
       directMaskBlurSigma: directMaskBlurSigma,
       effectiveMaskBlurSigma:
           directMaskBlurSigma ?? pass.inheritedMaskBlurSigma,
+      effectiveColorOverride:
+          _resolveNodeColorOverride(node) ?? pass.inheritedColorOverride,
       imgFilter: imgFilter,
       colFilter: colFilter,
       combinedOpacity: combinedOpacity,
@@ -931,6 +961,7 @@ final class AnimationRenderer {
       inheritedOpacity: plan.childInheritedOpacity,
       inheritedBlendMode: plan.childInheritedBlendMode,
       inheritedMaskBlurSigma: plan.effectiveMaskBlurSigma,
+      inheritedColorOverride: plan.effectiveColorOverride,
     )
         ? pass
         : _NodePaintPass(
@@ -940,6 +971,7 @@ final class AnimationRenderer {
             inheritedOpacity: plan.childInheritedOpacity,
             inheritedBlendMode: plan.childInheritedBlendMode,
             inheritedMaskBlurSigma: plan.effectiveMaskBlurSigma,
+            inheritedColorOverride: plan.effectiveColorOverride,
           );
     for (int i = 0; i < kids.length; i++) {
       _paintNode(canvas, compIdx, kids[i], childPass);
@@ -954,6 +986,7 @@ final class AnimationRenderer {
       clipOutPoint: animation.data.outPoint,
       imageOverrides: _activeImageOverrides,
       hiddenNodeNames: _activeHiddenNodeNames,
+      colorOverrides: _activeColorOverrides,
     );
   }
 
@@ -1028,6 +1061,7 @@ final class AnimationRenderer {
           : (clip?.outPoint ?? animation.data.outPoint),
       imageOverrides: _activeImageOverrides,
       hiddenNodeNames: _activeHiddenNodeNames,
+      colorOverrides: _activeColorOverrides,
     );
   }
 
@@ -1043,13 +1077,15 @@ final class AnimationRenderer {
   _ShapeDrawStyle _resolveShapeDrawStyle(_NodeDrawPlan plan) {
     if (plan.childInheritedOpacity == 1.0 &&
         plan.childInheritedBlendMode == CodecBlendMode.srcOver &&
-        plan.effectiveMaskBlurSigma == null) {
+        plan.effectiveMaskBlurSigma == null &&
+        plan.effectiveColorOverride == null) {
       return _ShapeDrawStyle.kDefault;
     }
     return _ShapeDrawStyle(
       opacityScale: plan.childInheritedOpacity,
       blendModeOverride: plan.childInheritedBlendMode,
       maskBlurSigma: plan.effectiveMaskBlurSigma,
+      colorOverride: plan.effectiveColorOverride,
     );
   }
 
@@ -1087,7 +1123,13 @@ final class AnimationRenderer {
           _resolveShapeDrawStyle(plan),
         );
       case NodeKind.text:
-        _paintTextNode(canvas, node, compIdx, nodeIdx);
+        final ui.Color? prevTextColor = _activeTextColorOverride;
+        _activeTextColorOverride = plan.effectiveColorOverride;
+        try {
+          _paintTextNode(canvas, node, compIdx, nodeIdx);
+        } finally {
+          _activeTextColorOverride = prevTextColor;
+        }
       case NodeKind.precomp:
         _paintPrecompNode(canvas, compIdx, nodeIdx, pass);
       case NodeKind.solo:
@@ -1097,12 +1139,14 @@ final class AnimationRenderer {
             inheritedOpacity: 1.0,
             inheritedBlendMode: CodecBlendMode.srcOver,
             inheritedMaskBlurSigma: null,
+            inheritedColorOverride: plan.effectiveColorOverride,
           )
               ? pass
               : _NodePaintPass(
                   frame: pass.frame,
                   effectiveOutPoint: pass.effectiveOutPoint,
                   drawingAsMatte: pass.drawingAsMatte,
+                  inheritedColorOverride: plan.effectiveColorOverride,
                 );
           _paintNode(canvas, compIdx, activeChild, soloPass);
         }

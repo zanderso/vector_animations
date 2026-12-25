@@ -9,6 +9,7 @@ final class _ShapeDrawStyle {
     this.opacityScale = 1.0,
     this.blendModeOverride = CodecBlendMode.srcOver,
     this.maskBlurSigma,
+    this.colorOverride,
   });
 
   static const _ShapeDrawStyle kDefault = _ShapeDrawStyle();
@@ -16,11 +17,13 @@ final class _ShapeDrawStyle {
   final double opacityScale;
   final CodecBlendMode blendModeOverride;
   final double? maskBlurSigma;
+  final ui.Color? colorOverride;
 
   _ShapeDrawStyle withOpacityScale(double opacity) => _ShapeDrawStyle(
         opacityScale: opacity,
         blendModeOverride: blendModeOverride,
         maskBlurSigma: maskBlurSigma,
+        colorOverride: colorOverride,
       );
 }
 
@@ -139,9 +142,14 @@ extension _AnimationRendererPaint on AnimationRenderer {
       return fallback;
     }
     final EvaluatedPaintState ps = evaluator.paintStates[paintId];
+    final ui.Color? colorOverride = _activeTextColorOverride;
+    final int baseColor = colorOverride != null &&
+            _validShaderIdForPaint(paintId) == kNoResourceId
+        ? colorOverride.toARGB32()
+        : ps.color;
     final int a =
-        (((ps.color >>> 24) & 0xFF) * ps.opacity).round().clamp(0, 255);
-    return (a << 24) | (ps.color & 0x00FFFFFF);
+        (((baseColor >>> 24) & 0xFF) * ps.opacity).round().clamp(0, 255);
+    return (a << 24) | (baseColor & 0x00FFFFFF);
   }
 
   int _validShaderIdForPaint(int paintId) {
@@ -388,10 +396,13 @@ extension _AnimationRendererPaint on AnimationRenderer {
     if (effOpacity <= 1e-4) return;
     if (pd.style == CodecPaintStyle.stroke && ps.strokeWidth <= 1e-4) return;
 
-    final int baseAlpha = (ps.color >>> 24) & 0xFF;
-    final int finalAlpha = (baseAlpha * effOpacity).round().clamp(0, 255);
-    final int argb = (finalAlpha << 24) | (ps.color & 0x00FFFFFF);
     final ui.Shader? resolvedShader = _resolvePaintShaderOnly(pid);
+    final int baseColor = resolvedShader == null && style.colorOverride != null
+        ? style.colorOverride!.toARGB32()
+        : ps.color;
+    final int baseAlpha = (baseColor >>> 24) & 0xFF;
+    final int finalAlpha = (baseAlpha * effOpacity).round().clamp(0, 255);
+    final int argb = (finalAlpha << 24) | (baseColor & 0x00FFFFFF);
 
     final CodecBlendMode effectivePaintBlend =
         style.blendModeOverride != CodecBlendMode.srcOver
