@@ -123,6 +123,20 @@ Future<Uint8List> _renderPainterRgba(
   FlutterGpuAnimationPainter painter, {
   Size size = const Size(32, 32),
 }) async {
+  // Synchronously flush GPU rendering before painting so software Vulkan
+  // backends (e.g. Lavapipe in Linux CI) have completed drawing into the
+  // surface texture before `Picture.toImage` reads it back.
+  final int targetW =
+      (size.width * painter.devicePixelRatio).round().clamp(1, 4096);
+  final int targetH =
+      (size.height * painter.devicePixelRatio).round().clamp(1, 4096);
+  final ui.Image? gpuFrame = await painter.renderer.renderFrameAsync(
+    painter.frameListenable?.value ?? painter.frame,
+    targetW,
+    targetH,
+  );
+  gpuFrame?.dispose();
+
   final ui.PictureRecorder rec = ui.PictureRecorder();
   painter.paint(Canvas(rec), size);
   final ui.Picture pic = rec.endRecording();
