@@ -242,6 +242,42 @@ void _pruneUnusedResources(IrDocument doc) {
   final Map<int, int>? tcMap =
       _compactResourceList(doc.textConfigs, used.textConfigs);
   if (tcMap != null) _remapTextConfigIds(doc, tcMap);
+
+  _pruneUnusedFonts(doc);
+  _pruneUnusedAudioAssets(doc);
+}
+
+void _addFontFamily(Set<String> target, String? family) {
+  if (family != null && family.isNotEmpty) target.add(family);
+}
+
+void _pruneUnusedFonts(IrDocument doc) {
+  if (doc.fonts.isEmpty) return;
+  final Set<String> usedFamilies = <String>{};
+  for (final IrTextConfig tc in doc.textConfigs) {
+    _addFontFamily(usedFamilies, tc.fontFamily);
+    for (final IrTextRun run in tc.runs) {
+      _addFontFamily(usedFamilies, run.fontFamily);
+    }
+  }
+  doc.fonts.removeWhere((IrFontAsset f) => !usedFamilies.contains(f.name));
+}
+
+void _pruneUnusedAudioAssets(IrDocument doc) {
+  doc.audioCues.removeWhere(
+    (IrAudioCue cue) =>
+        cue.assetId < 0 || cue.assetId >= doc.audioAssets.length,
+  );
+  if (doc.audioAssets.isEmpty) return;
+  final Set<int> usedAudio = <int>{
+    for (final IrAudioCue cue in doc.audioCues) cue.assetId,
+  };
+  final Map<int, int>? audioMap =
+      _compactResourceList(doc.audioAssets, usedAudio);
+  if (audioMap == null) return;
+  for (final IrAudioCue cue in doc.audioCues) {
+    cue.assetId = audioMap[cue.assetId]!;
+  }
 }
 
 _UsedResources _collectUsedResources(IrDocument doc) {
