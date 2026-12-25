@@ -10,6 +10,12 @@ import 'package:archive/archive.dart';
 import 'package:test/test.dart';
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
+String _repoPath(String relative) {
+  final String candidate = '../$relative';
+  if (File(candidate).existsSync()) return candidate;
+  return relative;
+}
+
 String _minimalLottieJson({
   int w = 100,
   int h = 100,
@@ -560,4 +566,181 @@ void main() {
       },
     );
   });
+
+  group(
+    'CLI real-fixture flags (--strip-audio, --artboard, --prune-unused-artboards)',
+    () {
+      const VectorAnimationsCodec codec = VectorAnimationsCodec();
+
+      test('--strip-audio removes audioAssets and audioCues and shrinks output',
+          () {
+        final File svgaFixture = File(
+          _repoPath(
+            'vector_animations/examples/gallery/assets/svga_audio_biling.svga',
+          ),
+        );
+        expect(
+          svgaFixture.existsSync(),
+          isTrue,
+          reason: 'Expected SVGA audio fixture at ${svgaFixture.path}',
+        );
+
+        final String withAudioOut = '${tmpDir.path}/svga_with_audio.vanim';
+        final String strippedOut = '${tmpDir.path}/svga_stripped_audio.vanim';
+
+        final ProcessResult withAudioRes = runCli(<String>[
+          '-i',
+          svgaFixture.path,
+          '-o',
+          withAudioOut,
+        ]);
+        expect(
+          withAudioRes.exitCode,
+          equals(0),
+          reason: '${withAudioRes.stderr}',
+        );
+
+        final ProcessResult strippedRes = runCli(<String>[
+          '-i',
+          svgaFixture.path,
+          '-o',
+          strippedOut,
+          '--strip-audio',
+        ]);
+        expect(
+          strippedRes.exitCode,
+          equals(0),
+          reason: '${strippedRes.stderr}',
+        );
+
+        final Uint8List withAudioBytes = File(withAudioOut).readAsBytesSync();
+        final Uint8List strippedBytes = File(strippedOut).readAsBytesSync();
+        final VectorAnimationData withAudio = codec.decode(withAudioBytes);
+        final VectorAnimationData stripped = codec.decode(strippedBytes);
+
+        expect(withAudio.audioAssets, isNotEmpty);
+        expect(withAudio.audioCues, isNotEmpty);
+        expect(stripped.audioAssets, isEmpty);
+        expect(stripped.audioCues, isEmpty);
+        expect(strippedBytes.length, lessThan(withAudioBytes.length));
+      });
+
+      test(
+          '--artboard selects a secondary Rive artboard and rejects unknown names',
+          () {
+        final File vehiclesFixture = File(
+          _repoPath('vector_animations/examples/gallery/assets/vehicles.riv'),
+        );
+        expect(
+          vehiclesFixture.existsSync(),
+          isTrue,
+          reason: 'Expected multi-artboard Rive fixture at '
+              '${vehiclesFixture.path}',
+        );
+
+        final ProcessResult listRes = runCli(<String>[
+          '-i',
+          vehiclesFixture.path,
+          '--list-animations',
+        ]);
+        expect(listRes.exitCode, equals(0), reason: '${listRes.stderr}');
+        final String listOut = listRes.stdout as String;
+        expect(listOut, contains('Truck'));
+        expect(listOut, contains('Jeep'));
+
+        final String jeepOut = '${tmpDir.path}/vehicles_jeep.vanim';
+        final ProcessResult jeepRes = runCli(<String>[
+          '-i',
+          vehiclesFixture.path,
+          '-o',
+          jeepOut,
+          '--artboard=Jeep',
+        ]);
+        expect(jeepRes.exitCode, equals(0), reason: '${jeepRes.stderr}');
+
+        final VectorAnimationData jeepData =
+            codec.decode(File(jeepOut).readAsBytesSync());
+        expect(jeepData.width, equals(1000.0));
+        expect(jeepData.height, equals(1000.0));
+        expect(jeepData.compositions, hasLength(1));
+        expect(
+          jeepData.compositions.first.nameId,
+          isNot(equals(kNoResourceId)),
+        );
+        expect(
+          jeepData.strings[jeepData.compositions.first.nameId],
+          equals('Jeep'),
+        );
+
+        final String missingOut = '${tmpDir.path}/vehicles_nonexistent.vanim';
+        final ProcessResult badRes = runCli(<String>[
+          '-i',
+          vehiclesFixture.path,
+          '-o',
+          missingOut,
+          '--artboard=__nonexistent__',
+        ]);
+        expect(badRes.exitCode, isNot(equals(0)));
+        final String err = badRes.stderr as String;
+        expect(err, contains('Error'));
+        expect(err, contains('__nonexistent__'));
+        expect(err, isNot(contains('#0 ')));
+        expect(File(missingOut).existsSync(), isFalse);
+      });
+
+      test(
+          '--prune-unused-artboards reduces compositions and byte size vs --no-prune-unused-artboards',
+          () {
+        final File vehiclesFixture = File(
+          _repoPath('vector_animations/examples/gallery/assets/vehicles.riv'),
+        );
+        expect(
+          vehiclesFixture.existsSync(),
+          isTrue,
+          reason: 'Expected multi-artboard Rive fixture at '
+              '${vehiclesFixture.path}',
+        );
+
+        final String unprunedOut = '${tmpDir.path}/vehicles_unpruned.vanim';
+        final String prunedOut = '${tmpDir.path}/vehicles_pruned.vanim';
+
+        final ProcessResult unprunedRes = runCli(<String>[
+          '-i',
+          vehiclesFixture.path,
+          '-o',
+          unprunedOut,
+          '-O',
+          'balanced',
+          '--no-prune-unused-artboards',
+        ]);
+        expect(
+          unprunedRes.exitCode,
+          equals(0),
+          reason: '${unprunedRes.stderr}',
+        );
+
+        final ProcessResult prunedRes = runCli(<String>[
+          '-i',
+          vehiclesFixture.path,
+          '-o',
+          prunedOut,
+          '-O',
+          'balanced',
+          '--prune-unused-artboards',
+        ]);
+        expect(prunedRes.exitCode, equals(0), reason: '${prunedRes.stderr}');
+
+        final Uint8List unprunedBytes = File(unprunedOut).readAsBytesSync();
+        final Uint8List prunedBytes = File(prunedOut).readAsBytesSync();
+        final VectorAnimationData unpruned = codec.decode(unprunedBytes);
+        final VectorAnimationData pruned = codec.decode(prunedBytes);
+
+        expect(unpruned.compositions.length, greaterThan(1));
+        expect(
+            pruned.compositions.length, lessThan(unpruned.compositions.length));
+        expect(pruned.compositions, hasLength(1));
+        expect(prunedBytes.length, lessThan(unprunedBytes.length));
+      });
+    },
+  );
 }
