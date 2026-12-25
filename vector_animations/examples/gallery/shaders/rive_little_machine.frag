@@ -1883,54 +1883,16 @@ vec4 grad_4(vec2 p) {
   return col;
 }
 vec4 grad_5(vec2 p) {
-  vec2 c = vec2(-0.0, -92.0603);
-  float t = clamp(length(p - c) / max(187.5322, 1e-4), 0.0, 1.0);
-  vec4 col = vec4(1.0, 0.3608, 0.3608, 1.0);
-  if (t >= 0.0063) col = mix(vec4(1.0, 0.3608, 0.3608, 1.0), vec4(0.8235, 0.0549, 0.1569, 1.0), clamp((t - 0.0063) / 0.5732, 0.0, 1.0));
-  if (t >= 0.5795) col = mix(vec4(0.8235, 0.0549, 0.1569, 1.0), vec4(0.451, 0.0, 0.1216, 1.0), clamp((t - 0.5795) / 0.4205, 0.0, 1.0));
+  vec2 a = vec2(-17.9498, -54.6184);
+  vec2 b = vec2(-15.9409, -6.7013);
+  vec2 ab = b - a;
+  float denom = max(dot(ab, ab), 1e-5);
+  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  vec4 col = vec4(0.7686, 0.1216, 0.1216, 1.0);
+  if (t >= 0.0) col = mix(vec4(0.7686, 0.1216, 0.1216, 1.0), vec4(0.3569, 0.0, 0.0, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
 vec4 grad_6(vec2 p) {
-  vec2 a = vec2(23.3845, -102.7986);
-  vec2 b = vec2(0.0005, 104.3524);
-  vec2 ab = b - a;
-  float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
-  vec4 col = vec4(1.0, 0.6431, 0.5804, 1.0);
-  if (t >= 0.0) col = mix(vec4(1.0, 0.6431, 0.5804, 1.0), vec4(0.2863, 0.0431, 0.0431, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
-  return col;
-}
-vec4 grad_7(vec2 p) {
-  vec2 a = vec2(-17.9498, -54.6184);
-  vec2 b = vec2(-15.9409, -6.7013);
-  vec2 ab = b - a;
-  float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
-  vec4 col = vec4(0.7686, 0.1216, 0.1216, 1.0);
-  if (t >= 0.0) col = mix(vec4(0.7686, 0.1216, 0.1216, 1.0), vec4(0.3569, 0.0, 0.0, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
-  return col;
-}
-vec4 grad_8(vec2 p) {
-  vec2 a = vec2(-17.9498, -54.6184);
-  vec2 b = vec2(-15.9409, -6.7013);
-  vec2 ab = b - a;
-  float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
-  vec4 col = vec4(0.7686, 0.1216, 0.1216, 1.0);
-  if (t >= 0.0) col = mix(vec4(0.7686, 0.1216, 0.1216, 1.0), vec4(0.3569, 0.0, 0.0, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
-  return col;
-}
-vec4 grad_9(vec2 p) {
-  vec2 a = vec2(-17.9498, -54.6184);
-  vec2 b = vec2(-15.9409, -6.7013);
-  vec2 ab = b - a;
-  float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
-  vec4 col = vec4(0.7686, 0.1216, 0.1216, 1.0);
-  if (t >= 0.0) col = mix(vec4(0.7686, 0.1216, 0.1216, 1.0), vec4(0.3569, 0.0, 0.0, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
-  return col;
-}
-vec4 grad_10(vec2 p) {
   vec2 c = vec2(0.0141, -197.5345);
   float t = clamp(length(p - c) / max(235.4538, 1e-4), 0.0, 1.0);
   vec4 col = vec4(0.8275, 0.8118, 0.8157, 1.0);
@@ -1939,7 +1901,7 @@ vec4 grad_10(vec2 p) {
   if (t >= 0.6806) col = mix(vec4(0.5333, 0.5255, 0.5255, 1.0), vec4(0.4667, 0.4667, 0.4667, 1.0), clamp((t - 0.6806) / 0.3194, 0.0, 1.0));
   return col;
 }
-vec4 grad_11(vec2 p) {
+vec4 grad_7(vec2 p) {
   vec2 a = vec2(56.0333, 57.9627);
   vec2 b = vec2(60.9694, -79.9897);
   vec2 ab = b - a;
@@ -1949,7 +1911,7 @@ vec4 grad_11(vec2 p) {
   if (t >= 0.0) col = mix(vec4(0.3176, 0.2902, 0.3137, 1.0), vec4(0.4314, 0.4314, 0.4314, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_12(vec2 p) {
+vec4 grad_8(vec2 p) {
   vec2 a = vec2(-10.5603, -57.1572);
   vec2 b = vec2(-13.4389, 52.9194);
   vec2 ab = b - a;
@@ -1959,7 +1921,7 @@ vec4 grad_12(vec2 p) {
   if (t >= 0.0) col = mix(vec4(0.3843, 0.3961, 0.4157, 1.0), vec4(0.0, 0.0, 0.0, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_13(vec2 p) {
+vec4 grad_9(vec2 p) {
   vec2 a = vec2(-8.3797, -40.1521);
   vec2 b = vec2(8.3513, 35.4012);
   vec2 ab = b - a;
@@ -1969,7 +1931,7 @@ vec4 grad_13(vec2 p) {
   if (t >= 0.0) col = mix(vec4(1.0, 1.0, 1.0, 0.6392), vec4(1.0, 1.0, 1.0, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_14(vec2 p) {
+vec4 grad_10(vec2 p) {
   vec2 a = vec2(33.4941, -479.8682);
   vec2 b = vec2(33.4941, 471.716);
   vec2 ab = b - a;
@@ -1979,7 +1941,7 @@ vec4 grad_14(vec2 p) {
   if (t >= 0.0) col = mix(vec4(1.0, 0.7922, 0.0, 1.0), vec4(0.4784, 0.0471, 0.2118, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_15(vec2 p) {
+vec4 grad_11(vec2 p) {
   vec2 a = vec2(33.4941, -479.8684);
   vec2 b = vec2(33.4941, 471.7159);
   vec2 ab = b - a;
@@ -1989,7 +1951,7 @@ vec4 grad_15(vec2 p) {
   if (t >= 0.0) col = mix(vec4(1.0, 0.9373, 0.5176, 1.0), vec4(1.0, 0.7255, 0.8157, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_16(vec2 p) {
+vec4 grad_12(vec2 p) {
   vec2 a = vec2(50.6805, -479.8683);
   vec2 b = vec2(54.3661, 471.7161);
   vec2 ab = b - a;
@@ -1999,7 +1961,7 @@ vec4 grad_16(vec2 p) {
   if (t >= 0.0) col = mix(vec4(1.0, 0.7255, 0.2745, 1.0), vec4(0.7294, 0.2784, 0.1333, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_17(vec2 p) {
+vec4 grad_13(vec2 p) {
   vec2 a = vec2(21.0974, -479.8683);
   vec2 b = vec2(21.0974, 471.7161);
   vec2 ab = b - a;
@@ -2009,7 +1971,7 @@ vec4 grad_17(vec2 p) {
   if (t >= 0.0) col = mix(vec4(1.0, 1.0, 1.0, 0.2235), vec4(1.0, 1.0, 1.0, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_18(vec2 p) {
+vec4 grad_14(vec2 p) {
   vec2 a = vec2(25.3769, 18.8475);
   vec2 b = vec2(25.3769, -31.3329);
   vec2 ab = b - a;
@@ -2019,7 +1981,7 @@ vec4 grad_18(vec2 p) {
   if (t >= 0.0) col = mix(vec4(0.9843, 0.8353, 0.0078, 1.0), vec4(0.4863, 0.0549, 0.2078, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_19(vec2 p) {
+vec4 grad_15(vec2 p) {
   vec2 a = vec2(25.3769, 18.8475);
   vec2 b = vec2(25.3769, -31.3329);
   vec2 ab = b - a;
@@ -2029,7 +1991,7 @@ vec4 grad_19(vec2 p) {
   if (t >= 0.0) col = mix(vec4(0.9529, 0.7882, 0.0196, 1.0), vec4(0.4863, 0.0588, 0.2078, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_20(vec2 p) {
+vec4 grad_16(vec2 p) {
   vec2 a = vec2(25.3769, 21.0928);
   vec2 b = vec2(24.8503, -22.3831);
   vec2 ab = b - a;
@@ -2039,7 +2001,7 @@ vec4 grad_20(vec2 p) {
   if (t >= 0.0) col = mix(vec4(0.9843, 0.7686, 0.0078, 1.0), vec4(0.4824, 0.051, 0.2118, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_21(vec2 p) {
+vec4 grad_17(vec2 p) {
   vec2 a = vec2(25.377, 25.1434);
   vec2 b = vec2(24.8503, -16.7408);
   vec2 ab = b - a;
@@ -2049,7 +2011,7 @@ vec4 grad_21(vec2 p) {
   if (t >= 0.0) col = mix(vec4(0.9843, 0.7686, 0.0078, 1.0), vec4(0.4824, 0.051, 0.2118, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_38(vec2 p) {
+vec4 grad_19(vec2 p) {
   vec2 a = vec2(-23.1613, -71.398);
   vec2 b = vec2(-24.4948, 307.416);
   vec2 ab = b - a;
@@ -2059,7 +2021,7 @@ vec4 grad_38(vec2 p) {
   if (t >= 0.0) col = mix(vec4(0.0, 0.0, 0.0, 0.0), vec4(0.1373, 0.1373, 0.1373, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
-vec4 grad_39(vec2 p) {
+vec4 grad_20(vec2 p) {
   vec2 a = vec2(-86.0336, -431.2883);
   vec2 b = vec2(-1.4062, 119.645);
   vec2 ab = b - a;
@@ -2283,7 +2245,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(-2.9508 * pRoot.x + -0.3814 * pRoot.y + 2120.844, -0.3814 * pRoot.x + 2.951 * pRoot.y + -1283.2758);
         evalAA = aaRoot * 2.9755;
-        evalCol = grad_5(evalP);
+        evalCol = grad_3(evalP);
         kind = 1; pathId = 10;
         break;
       }
@@ -2304,7 +2266,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(-2.9508 * pRoot.x + -0.3814 * pRoot.y + 2120.8444, -0.3814 * pRoot.x + 2.951 * pRoot.y + -1283.2757);
         evalAA = aaRoot * 2.9755;
-        evalCol = grad_6(evalP);
+        evalCol = grad_4(evalP);
         evalA.x = 0.5 * (6.3162);
         evalA.y = 0.0;
         kind = 2; pathId = 13;
@@ -2322,7 +2284,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(4.9985 * pRoot.x + -0.3085 * pRoot.y + -4211.1183, 0.2212 * pRoot.x + 3.5842 * pRoot.y + -1304.1591);
         evalAA = aaRoot * 4.3575;
-        evalCol = grad_7(evalP);
+        evalCol = grad_5(evalP);
         evalA.x = 0.5 * (6.0);
         evalA.y = 0.0;
         kind = 2; pathId = 19;
@@ -2340,7 +2302,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(3.5842 * pRoot.x + -0.2212 * pRoot.y + -3024.2983, 0.2212 * pRoot.x + 3.5842 * pRoot.y + -1374.9981);
         evalAA = aaRoot * 3.591;
-        evalCol = grad_8(evalP);
+        evalCol = grad_5(evalP);
         evalA.x = 0.5 * (6.0);
         evalA.y = 0.0;
         kind = 2; pathId = 19;
@@ -2358,7 +2320,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(2.7294 * pRoot.x + -0.1684 * pRoot.y + -2308.0251, 0.1684 * pRoot.x + 2.7294 * pRoot.y + -1132.4332);
         evalAA = aaRoot * 2.7346;
-        evalCol = grad_9(evalP);
+        evalCol = grad_5(evalP);
         evalA.x = 0.5 * (6.0);
         evalA.y = 0.0;
         kind = 2; pathId = 19;
@@ -2368,7 +2330,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(2.8006 * pRoot.x + 0.164 * pRoot.y + -3072.2509, -0.1744 * pRoot.x + 2.9776 * pRoot.y + -798.7424);
         evalAA = aaRoot * 2.8954;
-        evalCol = grad_10(evalP);
+        evalCol = grad_6(evalP);
         kind = 1; pathId = 20;
         break;
       }
@@ -2376,7 +2338,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(2.8006 * pRoot.x + 0.164 * pRoot.y + -3072.2509, -0.1744 * pRoot.x + 2.9776 * pRoot.y + -798.7424);
         evalAA = aaRoot * 2.8954;
-        evalCol = grad_11(evalP);
+        evalCol = grad_7(evalP);
         kind = 1; pathId = 20;
         break;
       }
@@ -2411,7 +2373,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(2.8006 * pRoot.x + 0.164 * pRoot.y + -3090.8264, -0.1744 * pRoot.x + 2.9776 * pRoot.y + -881.9168);
         evalAA = aaRoot * 2.8954;
-        evalCol = grad_12(evalP);
+        evalCol = grad_8(evalP);
         evalA.x = 0.5 * (7.7017);
         evalA.y = 0.0;
         kind = 2; pathId = 19;
@@ -2421,7 +2383,7 @@ void main() {
         evalOp = 1.0;
         evalP = vec2(1.5587 * pRoot.x + -0.4336 * pRoot.y + -1538.7128, 0.3774 * pRoot.x + 1.5722 * pRoot.y + -861.8872);
         evalAA = aaRoot * 1.6174;
-        evalCol = grad_13(evalP);
+        evalCol = grad_9(evalP);
         kind = 1; pathId = 23;
         break;
       }
@@ -2429,7 +2391,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(2.6812, 2.4779) + vec2(-2591.5679, -1376.7389);
         evalAA = aaRoot * 2.5816;
-        evalCol = grad_14(evalP);
+        evalCol = grad_10(evalP);
         kind = 1; pathId = 24;
         break;
       }
@@ -2437,7 +2399,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(2.6812, 2.4779) + vec2(-2591.5679, -1376.7389);
         evalAA = aaRoot * 2.5816;
-        evalCol = grad_15(evalP);
+        evalCol = grad_11(evalP);
         evalA.x = 0.5 * (5.7845);
         evalA.y = 0.0;
         kind = 2; pathId = 25;
@@ -2447,7 +2409,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(2.8268, 2.6124) + vec2(-2732.2716, -1462.3605);
         evalAA = aaRoot * 2.7217;
-        evalCol = grad_16(evalP);
+        evalCol = grad_12(evalP);
         kind = 1; pathId = 24;
         break;
       }
@@ -2455,7 +2417,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(2.8268, 2.6124) + vec2(-2732.2716, -1462.3605);
         evalAA = aaRoot * 2.7217;
-        evalCol = grad_17(evalP);
+        evalCol = grad_13(evalP);
         evalA.x = 0.5 * (7.2111);
         evalA.y = 0.0;
         kind = 2; pathId = 25;
@@ -2465,7 +2427,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(0.7003, 0.7003) + vec2(-728.6457, -306.2445);
         evalAA = aaRoot * 0.7003;
-        evalCol = grad_18(evalP);
+        evalCol = grad_14(evalP);
         kind = 1; pathId = 26;
         break;
       }
@@ -2473,7 +2435,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(0.7003, 0.7003) + vec2(-728.6457, -306.2445);
         evalAA = aaRoot * 0.7003;
-        evalCol = grad_18(evalP);
+        evalCol = grad_14(evalP);
         kind = 1; pathId = 27;
         break;
       }
@@ -2501,7 +2463,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(0.7003, 0.7003) + vec2(-728.6457, -358.0554);
         evalAA = aaRoot * 0.7003;
-        evalCol = grad_19(evalP);
+        evalCol = grad_15(evalP);
         kind = 1; pathId = 26;
         break;
       }
@@ -2509,7 +2471,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(0.7003, 0.7003) + vec2(-728.6457, -358.0554);
         evalAA = aaRoot * 0.7003;
-        evalCol = grad_19(evalP);
+        evalCol = grad_15(evalP);
         kind = 1; pathId = 27;
         break;
       }
@@ -2537,7 +2499,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(0.7003, 0.7003) + vec2(-728.6457, -410.5979);
         evalAA = aaRoot * 0.7003;
-        evalCol = grad_20(evalP);
+        evalCol = grad_16(evalP);
         kind = 1; pathId = 26;
         break;
       }
@@ -2545,7 +2507,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(0.7003, 0.7003) + vec2(-728.6457, -410.5979);
         evalAA = aaRoot * 0.7003;
-        evalCol = grad_20(evalP);
+        evalCol = grad_16(evalP);
         kind = 1; pathId = 27;
         break;
       }
@@ -2573,7 +2535,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(0.7003, 0.7003) + vec2(-728.6457, -462.7745);
         evalAA = aaRoot * 0.7003;
-        evalCol = grad_21(evalP);
+        evalCol = grad_17(evalP);
         kind = 1; pathId = 26;
         break;
       }
@@ -2581,7 +2543,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(0.7003, 0.7003) + vec2(-728.6457, -462.7745);
         evalAA = aaRoot * 0.7003;
-        evalCol = grad_21(evalP);
+        evalCol = grad_17(evalP);
         kind = 1; pathId = 27;
         break;
       }
@@ -2779,7 +2741,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(2.5406, 2.5406) + vec2(-2252.7174, -1437.8711);
         evalAA = aaRoot * 2.5406;
-        evalCol = grad_38(evalP);
+        evalCol = grad_19(evalP);
         kind = 1; pathId = 48;
         break;
       }
@@ -2867,7 +2829,7 @@ void main() {
         evalOp = 1.0;
         evalP = pRoot * vec2(2.6639, 2.5894) + vec2(-2362.0303, -1460.512);
         evalAA = aaRoot * 2.6269;
-        evalCol = grad_39(evalP);
+        evalCol = grad_20(evalP);
         kind = 1; pathId = 60;
         break;
       }
