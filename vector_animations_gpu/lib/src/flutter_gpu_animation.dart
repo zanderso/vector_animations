@@ -333,7 +333,7 @@ final class FlutterGpuAnimation {
       repeaterDefsBuf: uploadOrDummy(data.repeaterDefs),
       morphGroupsBuf: uploadOrDummy(data.morphGroups),
       morphVertMapBuf: uploadOrDummy(data.morphVertMap),
-      morphPosesBuf: uploadOrDummy(data.morphPoses),
+      morphPosesBuf: uploadOrDummy(data.morphPosesHalf ?? data.morphPoses),
       morphClipEntriesBuf: uploadOrDummy(data.morphClipEntries),
       skinGroupsBuf: uploadOrDummy(data.skinGroups),
       skinTendonsBuf: uploadOrDummy(data.skinTendons),

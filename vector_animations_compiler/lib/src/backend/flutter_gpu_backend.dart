@@ -41,6 +41,9 @@ final class FlutterGpuOptions {
     this.enableStaticBatching = true,
     this.enableEarClipping = true,
     this.enableStateMachine,
+    this.halfMorphPoses,
+    this.maxCompression,
+    this.rawImageTrailer = true,
   });
 
   /// Maximum chord error in design units when flattening Bézier curves.
@@ -71,6 +74,29 @@ final class FlutterGpuOptions {
   /// - `null` (default): auto-enable for compact interactive state-machine
   ///   widgets (`nodes <= 32`).
   final bool? enableStateMachine;
+
+  /// Controls IEEE 754 `fp16` packing of `morphPoses`
+  /// (`kVgpuFlagHalfMorphPoses`).
+  ///
+  /// - `true`: pack morph poses as `fp16` `vec2` pairs when all coordinates
+  ///   fit within `±65504.0`, halving GPU VRAM and `.vgpu` disk size.
+  /// - `false`: emit full `float32` morph poses.
+  /// - `null` (default): auto-enable when `doc.codecFlags` enables
+  ///   [CodecFlags.fp16Paths] (i.e., `OptimizationGoal.size`).
+  final bool? halfMorphPoses;
+
+  /// Controls maximum zlib compression level (level 9) for `.vgpu` payloads.
+  ///
+  /// - `true`: use zlib level 9 (`maxCompression: true`).
+  /// - `false`: use default zlib compression level 6.
+  /// - `null` (default): auto-enable when `doc.codecFlags` enables
+  ///   [CodecFlags.fp16Paths] (i.e., `OptimizationGoal.size`).
+  final bool? maxCompression;
+
+  /// Whether pre-compressed embedded images (PNG/JPEG/WebP, `>= 256` bytes)
+  /// bypass zlib and are stored verbatim in a `.vgpu` trailing section
+  /// (`kVgpuFlagRawImageTrailer`).
+  final bool rawImageTrailer;
 }
 
 /// Output produced by [FlutterGpuBackend.emit].
@@ -379,7 +405,14 @@ final class _GpuEmitter {
       morphClipEntries: Uint32List.fromList(morphClipEntries),
     );
 
-    final Uint8List bytes = VgpuCodec.encode(data, compress: options.compress);
+    final bool sizeMode = (doc.codecFlags & CodecFlags.fp16Paths) != 0;
+    final Uint8List bytes = VgpuCodec.encode(
+      data,
+      compress: options.compress,
+      maxCompression: options.maxCompression ?? sizeMode,
+      halfMorphPoses: options.halfMorphPoses ?? sizeMode,
+      rawImageTrailer: options.rawImageTrailer,
+    );
     final int totalVerts = (fillVerts.length ~/ 2) +
         (staticVerts.length ~/ 6) +
         (strokeVerts.length ~/ 8) +

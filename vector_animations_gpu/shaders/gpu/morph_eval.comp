@@ -39,9 +39,9 @@ layout(std430, binding = 4) readonly buffer MorphVertMap {
 }
 b_vmap;
 
-// Packed poses: vec2 positions
+// Packed poses: float32 vec2 (2 uints/vert) or IEEE 754 fp16 vec2 (1 uint/vert via unpackHalf2x16)
 layout(std430, binding = 5) readonly buffer MorphPoses {
-  vec2 poses[];
+  uint words[];
 }
 b_poses;
 
@@ -144,6 +144,16 @@ float evalScalar(int trackIdx, float frame, float fallback) {
   return mix(b_kf.data[k0 + 6u], b_kf.data[k1 + 6u], u);
 }
 
+vec2 loadMorphPose(uint idx) {
+  if (u_frame.clip3.w > 0.5) {
+    return unpackHalf2x16(b_poses.words[idx]);
+  }
+  uint o = idx * 2u;
+  return vec2(
+      uintBitsToFloat(b_poses.words[o]),
+      uintBitsToFloat(b_poses.words[o + 1u]));
+}
+
 vec2 evalMorphPose(
     uint trackIdx,
     uint poseBase,
@@ -201,8 +211,8 @@ vec2 evalMorphPose(
     }
   }
 
-  vec2 p0 = b_poses.poses[poseBase + idx0 * poseVertCount + localV];
-  vec2 p1 = b_poses.poses[poseBase + idx1 * poseVertCount + localV];
+  vec2 p0 = loadMorphPose(poseBase + idx0 * poseVertCount + localV);
+  vec2 p1 = loadMorphPose(poseBase + idx1 * poseVertCount + localV);
   return mix(p0, p1, u);
 }
 
@@ -225,7 +235,7 @@ void main() {
   // and `grpTime.z` indexes `b_mclips.entries[clipEntryBase + cid] = (trackIdx, poseBase)`.
   if (grpTime.w == 0xFFFFFFFEu) {
     uint clipEntryBase = grpTime.z;
-    vec2 restP = b_poses.poses[poseBase + localV];
+    vec2 restP = loadMorphPose(poseBase + localV);
     if (u_frame.clip0.w > 1.5) {
       uint clipCount = uint(u_frame.clip0.w + 0.5);
       vec2 pos = restP;
@@ -272,7 +282,7 @@ void main() {
   uint ownerClip = grpTime.w;
   if (restPoseIdx > 0u) {
     if (u_frame.clip0.w > 1.5) {
-      vec2 pos = b_poses.poses[poseBase + restPoseIdx * poseVertCount + localV];
+      vec2 pos = loadMorphPose(poseBase + restPoseIdx * poseVertCount + localV);
       vec4 clips[8] = vec4[8](
           u_frame.clip0, u_frame.clip1, u_frame.clip2, u_frame.clip3,
           u_frame.clip4, u_frame.clip5, u_frame.clip6, u_frame.clip7);
@@ -289,7 +299,7 @@ void main() {
     } else if (ownerClip > 0u) {
       // Single-clip / Timeline mode plays clip 0; morph belongs to a different clip.
       b_out.verts[outBase + localV] =
-          b_poses.poses[poseBase + restPoseIdx * poseVertCount + localV];
+          loadMorphPose(poseBase + restPoseIdx * poseVertCount + localV);
       return;
     }
   }

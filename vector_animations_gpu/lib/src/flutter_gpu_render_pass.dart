@@ -266,6 +266,7 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
       _frameUniformScratch[15] = d.clipTrackStride.toDouble();
     }
     _frameUniformScratch[19] = d.skinVertCount.toDouble();
+    _frameUniformScratch[23] = d.morphPosesHalf != null ? 1.0 : 0.0;
     return (effectiveMainFrame, morphDispatchCount);
   }
 
