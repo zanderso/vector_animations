@@ -1005,6 +1005,25 @@ void _parseScalarProperty(
   int compIdx = 0,
   required _LottieContext ctx,
 }) {
+  if (rawProp is Map<String, Object?> && _propExpression(rawProp) != null) {
+    final List<IrKeyframe>? baked = _tryBakeScalarExpression(
+      rawProp,
+      scale: scale,
+      offset: offset,
+      seedSalt: _exprSeedSalt(targetKind, targetId, property, compIdx),
+      ctx: ctx,
+    );
+    if (baked != null) {
+      _addIrTrack(
+        ctx,
+        (kind: targetKind, id: targetId, compIdx: compIdx),
+        property,
+        KeyframeValueType.scalar,
+        baked,
+      );
+      return;
+    }
+  }
   final List<Object?>? rawKfs = _animatedRawKeyframes(rawProp);
   if (rawKfs == null) return;
   final List<IrKeyframe> kfs = <IrKeyframe>[
@@ -1048,6 +1067,9 @@ void _parseVec2Property(
       scale: scale,
       ctx: ctx,
     );
+    return;
+  }
+  if (_tryEmitBakedVec2Track(rawProp, target, property, scale, ctx)) {
     return;
   }
   final List<Object?>? rawKfs = _animatedRawKeyframes(rawProp);
@@ -1214,6 +1236,27 @@ void _parseVec2AsScalarTracks(
     );
     return;
   }
+  if (_propExpression(prop) != null) {
+    final (List<IrKeyframe>, List<IrKeyframe>)? baked =
+        _tryBakeVec2AsScalarExpressions(
+      prop,
+      scale: scale,
+      offsetX: offsetX,
+      offsetY: offsetY,
+      seedSalt: _exprSeedSalt(targetKind, targetId, propX, compIdx),
+      ctx: ctx,
+    );
+    if (baked != null) {
+      final _TrackTarget target = (
+        kind: targetKind,
+        id: targetId,
+        compIdx: compIdx,
+      );
+      _addIrTrack(ctx, target, propX, KeyframeValueType.scalar, baked.$1);
+      _addIrTrack(ctx, target, propY, KeyframeValueType.scalar, baked.$2);
+      return;
+    }
+  }
   final List<Object?>? rawKfs = _animatedRawKeyframes(prop);
   if (rawKfs == null) return;
   final List<IrKeyframe> xKfs = <IrKeyframe>[];
@@ -1250,6 +1293,23 @@ void _parseColorProperty(
   int targetId,
   _LottieContext ctx,
 ) {
+  if (rawProp is Map<String, Object?> && _propExpression(rawProp) != null) {
+    final List<IrKeyframe>? baked = _tryBakeColorExpression(
+      rawProp,
+      seedSalt: _exprSeedSalt(targetKind, targetId, AnimatedProperty.color, 0),
+      ctx: ctx,
+    );
+    if (baked != null) {
+      _addIrTrack(
+        ctx,
+        (kind: targetKind, id: targetId, compIdx: 0),
+        AnimatedProperty.color,
+        KeyframeValueType.color,
+        baked,
+      );
+      return;
+    }
+  }
   final List<Object?>? rawKfs = _animatedRawKeyframes(rawProp);
   if (rawKfs == null) return;
   // After Effects / Lottie spec (and dotlottie-rs / ThorVG / lottie-web)

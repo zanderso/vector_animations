@@ -537,6 +537,32 @@ int? _resolveMatteSourceRawIndex(
   return (mi != null && mi != ri) ? mi : null;
 }
 
+void _withLayerExprContext(
+  _LottieContext ctx, {
+  required int compIdx,
+  required int layerIndex,
+  required double inFrame,
+  required double outFrame,
+  required void Function() body,
+}) {
+  final int prevComp = ctx.currentCompIdx;
+  final int prevIndex = ctx.currentLayerIndex;
+  final double prevIn = ctx.currentLayerInFrame;
+  final double prevOut = ctx.currentLayerOutFrame;
+  ctx.currentCompIdx = compIdx;
+  ctx.currentLayerIndex = layerIndex;
+  ctx.currentLayerInFrame = inFrame;
+  ctx.currentLayerOutFrame = outFrame;
+  try {
+    body();
+  } finally {
+    ctx.currentCompIdx = prevComp;
+    ctx.currentLayerIndex = prevIndex;
+    ctx.currentLayerInFrame = prevIn;
+    ctx.currentLayerOutFrame = prevOut;
+  }
+}
+
 int _emitParentTransformChain(
   Map<String, Object?> layer,
   int selfInd,
@@ -574,7 +600,15 @@ int _emitParentTransformChain(
       outFrame: 1e9,
     );
     if (pLayer['ks'] case final Map<String, Object?> ks) {
-      _parseTransform(ks, wrapper, compIdx, ctx, includeOpacity: false);
+      _withLayerExprContext(
+        ctx,
+        compIdx: compIdx,
+        layerIndex: _int(pLayer['ind'], 1),
+        inFrame: _snapFrame(_num(pLayer['ip'], ctx.anim.inPoint)),
+        outFrame: _snapFrame(_num(pLayer['op'], ctx.doc.outPoint)),
+        body: () =>
+            _parseTransform(ks, wrapper, compIdx, ctx, includeOpacity: false),
+      );
     }
     comp.nodes.add(wrapper);
     parentId = wId;
@@ -687,18 +721,29 @@ void _compileSingleLayer(
   }
   comp.nodes.add(node);
 
-  _applyLayerTransform(layer, node, compIdx, ctx);
-  _compileLayerMasks(
-    layer,
-    node,
-    rawMasks,
-    hasTranslucentMask: hasTranslucentMask,
+  final int exprLayerIndex =
+      layer['ind'] is num ? (layer['ind']! as num).round() : (ri + 1);
+  _withLayerExprContext(
+    ctx,
     compIdx: compIdx,
-    ctx: ctx,
+    layerIndex: exprLayerIndex,
+    inFrame: ip,
+    outFrame: op,
+    body: () {
+      _applyLayerTransform(layer, node, compIdx, ctx);
+      _compileLayerMasks(
+        layer,
+        node,
+        rawMasks,
+        hasTranslucentMask: hasTranslucentMask,
+        compIdx: compIdx,
+        ctx: ctx,
+      );
+      _parseLayerEffects(_list(layer['ef']), node, ctx, compIdx: compIdx);
+      _parseLayerStyles(_list(layer['sy']), node, ctx);
+      _compileLayerPayload(ty, layer, node, compIdx, ctx);
+    },
   );
-  _parseLayerEffects(_list(layer['ef']), node, ctx, compIdx: compIdx);
-  _parseLayerStyles(_list(layer['sy']), node, ctx);
-  _compileLayerPayload(ty, layer, node, compIdx, ctx);
 }
 
 void _compileLottieAudioLayer(
@@ -834,11 +879,111 @@ double? _firstNumericAudioLevel(Object? raw) {
   return null;
 }
 
+/// After Effects / Lottie mask feather `f` specifies full feather radius in
+/// pixels `[fx, fy]`; converting to Gaussian blur sigma via `sigma = f * 0.5`
+/// matches AE/Rive feather conventions and stays linear across animated tracks.
+const double _lottieMaskFeatherToSigma = 0.5;
+
+(double, double) _staticMaskFeather(Object? fProp) {
+  if (fProp == null) return (0.0, 0.0);
+  if (fProp is num) {
+    final double v = fProp.toDouble().abs();
+    return (v, v);
+  }
+  if (fProp is! Map<String, Object?>) return (0.0, 0.0);
+  if (_isSplitVec2(fProp)) {
+    return (
+      _staticScalar(fProp['x'], 0.0).abs(),
+      _staticScalar(fProp['y'], 0.0).abs(),
+    );
+  }
+  final Object? raw = _staticPropValue(fProp);
+  if (raw is num) {
+    final double v = raw.toDouble().abs();
+    return (v, v);
+  }
+  if (raw is List<Object?> && raw.length == 1) {
+    final double v = _num(raw.first, 0.0).abs();
+    return (v, v);
+  }
+  final (double fx, double fy) = _extractVec2(raw, 0.0, 0.0);
+  return (fx.abs(), fy.abs());
+}
+
+bool _hasMaskFeather(Map<String, Object?> m) {
+  final Object? fProp = m['f'];
+  if (fProp == null) return false;
+  if (fProp is Map<String, Object?> &&
+      (_isAnimatedProp(fProp) || _propExpression(fProp) != null)) {
+    return true;
+  }
+  final (double fx, double fy) = _staticMaskFeather(fProp);
+  return fx > 1e-3 || fy > 1e-3;
+}
+
 bool _isTranslucentMask(Map<String, Object?> m) {
+  if (_hasMaskFeather(m)) return true;
   final Object? oProp = m['o'];
   final double staticOp = _staticScalar(oProp, 100.0) / 100.0;
-  final bool animOp = oProp is Map<String, Object?> && _isAnimatedProp(oProp);
+  final bool animOp = oProp is Map<String, Object?> &&
+      (_isAnimatedProp(oProp) || _propExpression(oProp) != null);
   return animOp || staticOp < 0.999;
+}
+
+void _attachMaskFeatherEffect(
+  Object? fProp,
+  IrNode maskNode,
+  _LottieContext ctx,
+) {
+  if (fProp == null) return;
+  final (double fx, double fy) = _staticMaskFeather(fProp);
+  final bool hasAnim = fProp is Map<String, Object?> &&
+      (_isAnimatedProp(fProp) || _propExpression(fProp) != null);
+  if (!hasAnim && fx <= 1e-3 && fy <= 1e-3) return;
+
+  final int fxId = ctx.doc.effects.length;
+  final int tracksBefore = ctx.anim.tracks.length;
+  if (hasAnim) {
+    _parseVec2AsScalarTracks(
+      fProp,
+      TrackTargetKind.effect,
+      fxId,
+      AnimatedProperty.blurSigmaX,
+      AnimatedProperty.blurSigmaY,
+      scale: _lottieMaskFeatherToSigma,
+      ctx: ctx,
+    );
+    _clampBlurSigmaTracksNonNegative(ctx, tracksBefore, fxId);
+  }
+  final bool addedTracks = ctx.anim.tracks.length > tracksBefore;
+  if (!addedTracks && fx <= 1e-3 && fy <= 1e-3) return;
+
+  maskNode.effectIds.add(fxId);
+  ctx.doc.effects.add(
+    IrEffect(
+      kind: EffectKind.gaussianBlur,
+      params: <double>[
+        fx * _lottieMaskFeatherToSigma,
+        fy * _lottieMaskFeatherToSigma,
+      ],
+    ),
+  );
+}
+
+void _clampBlurSigmaTracksNonNegative(
+  _LottieContext ctx,
+  int startIdx,
+  int fxId,
+) {
+  for (int ti = startIdx; ti < ctx.anim.tracks.length; ti++) {
+    final IrTrack tr = ctx.anim.tracks[ti];
+    if (tr.targetKind != TrackTargetKind.effect || tr.targetId != fxId) {
+      continue;
+    }
+    for (final IrKeyframe kf in tr.keyframes) {
+      if (kf.scalarValue < 0.0) kf.scalarValue = kf.scalarValue.abs();
+    }
+  }
 }
 
 int? _compileMaskPathWithExpansion(
@@ -950,6 +1095,7 @@ void _compileSingleTranslucentMask(
     geometryIds: <int>[maskGeomId],
     paintIds: <int>[mPaintId],
   );
+  _attachMaskFeatherEffect(rawMask['f'], mNode, ctx);
   comp.nodes.add(mNode);
   _applyLayerTransform(layer, mNode, compIdx, ctx, includeOpacity: false);
   final String modeStr = (rawMask['mode'] as String?) ?? 'a';
@@ -994,18 +1140,18 @@ void _compileMultiTranslucentMasks(
       hasAnyChild: hasAnyChild,
     );
     final int mPaintId = _createMaskOpacityPaint(rawMask['o'], ctx);
-    comp.nodes.add(
-      IrNode(
-        id: comp.nodes.length,
-        kind: NodeKind.shape,
-        parentId: matteGroupId,
-        inFrame: node.inFrame,
-        outFrame: node.outFrame,
-        blendMode: maskBlend,
-        geometryIds: <int>[maskGeomId],
-        paintIds: <int>[mPaintId],
-      ),
+    final IrNode maskChild = IrNode(
+      id: comp.nodes.length,
+      kind: NodeKind.shape,
+      parentId: matteGroupId,
+      inFrame: node.inFrame,
+      outFrame: node.outFrame,
+      blendMode: maskBlend,
+      geometryIds: <int>[maskGeomId],
+      paintIds: <int>[mPaintId],
     );
+    _attachMaskFeatherEffect(rawMask['f'], maskChild, ctx);
+    comp.nodes.add(maskChild);
     hasAnyChild = true;
   }
   if (hasAnyChild) {
