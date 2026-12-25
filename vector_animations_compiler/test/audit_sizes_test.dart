@@ -9,7 +9,8 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:vector_animations_compiler/vector_animations_compiler.dart';
 
-import '../tool/audit_sizes.dart' show extractRawVanimPayload;
+import '../tool/audit_sizes.dart'
+    show SizeRegression, evaluateSizeRegressions, extractRawVanimPayload;
 
 String _repoPath(String relative) {
   final String candidate = '../$relative';
@@ -272,6 +273,222 @@ void main() {
       ]);
       expect(missingBaseline.exitCode, equals(66));
       expect(missingBaseline.stderr as String, contains('Baseline file'));
+    });
+
+    test('passes --max-regression-pct when matching, shrinking, or tiny growth',
+        () {
+      // Exact baseline match passes.
+      final ProcessResult exactRes = runAuditTool(<String>[
+        '--assets-dir=${assetsDir.path}',
+        '--all-formats',
+        '--baseline=${baselineFile.path}',
+        '--max-regression-pct=5',
+      ]);
+      expect(exactRes.exitCode, equals(0), reason: '${exactRes.stderr}');
+
+      // Shrinking assets and a tiny asset growing by < min-regression-bytes
+      // both pass.
+      final Map<String, dynamic> baselineJson =
+          jsonDecode(baselineFile.readAsStringSync()) as Map<String, dynamic>;
+      final Map<String, dynamic> relaxedBaseline =
+          jsonDecode(jsonEncode(baselineJson)) as Map<String, dynamic>;
+      final Map<String, dynamic> rivEntry =
+          relaxedBaseline['rive_solo.riv'] as Map<String, dynamic>;
+      rivEntry['balanced'] = (rivEntry['balanced'] as int) + 4096;
+      final Map<String, dynamic> sampleEntry =
+          relaxedBaseline['sample.json'] as Map<String, dynamic>;
+      final int currentSampleBytes = sampleEntry['balanced'] as int;
+      // Pretend sample.json grew by > 50% in percentage, yet < 2048 bytes.
+      sampleEntry['balanced'] = currentSampleBytes > 10 ? 10 : 1;
+
+      final File relaxedFile = File('${tmpDir.path}/relaxed_baseline.json')
+        ..writeAsStringSync(jsonEncode(relaxedBaseline));
+
+      final ProcessResult relaxedRes = runAuditTool(<String>[
+        '--assets-dir=${assetsDir.path}',
+        '--all-formats',
+        '--baseline=${relaxedFile.path}',
+        '--max-regression-pct=5',
+      ]);
+      expect(relaxedRes.exitCode, equals(0), reason: '${relaxedRes.stderr}');
+    });
+
+    test(
+        'fails with exit code 1 when an individual asset or corpus total '
+        'exceeds --max-regression-pct', () {
+      final Map<String, dynamic> baselineJson =
+          jsonDecode(baselineFile.readAsStringSync()) as Map<String, dynamic>;
+
+      // Case 1: Individual asset exceeds BOTH >5% and >min-regression-bytes,
+      // while total corpus size stays below baseline (by inflating another).
+      final Map<String, dynamic> perAssetBaseline =
+          jsonDecode(jsonEncode(baselineJson)) as Map<String, dynamic>;
+      final Map<String, dynamic> rivEntry =
+          perAssetBaseline['rive_solo.riv'] as Map<String, dynamic>;
+      final int rivActual = rivEntry['balanced'] as int;
+      rivEntry['balanced'] = rivActual - 3000;
+      final Map<String, dynamic> tgsEntry =
+          perAssetBaseline['sample.tgs'] as Map<String, dynamic>;
+      tgsEntry['balanced'] = (tgsEntry['balanced'] as int) + 10000;
+
+      final File perAssetFile = File('${tmpDir.path}/per_asset_baseline.json')
+        ..writeAsStringSync(jsonEncode(perAssetBaseline));
+
+      final ProcessResult perAssetRes = runAuditTool(<String>[
+        '--assets-dir=${assetsDir.path}',
+        '--all-formats',
+        '--baseline=${perAssetFile.path}',
+        '--max-regression-pct=5',
+        '--min-regression-bytes=2048',
+      ]);
+      expect(perAssetRes.exitCode, equals(1));
+      final String perAssetErr = perAssetRes.stderr as String;
+      expect(perAssetErr, contains('Size regression gate failed'));
+      expect(perAssetErr, contains('rive_solo.riv'));
+      expect(perAssetErr, isNot(contains('TOTAL')));
+
+      // Case 2: Total corpus exceeds >5% even when --min-regression-bytes
+      // is larger than any individual asset's delta.
+      final Map<String, dynamic> totalBaseline =
+          jsonDecode(jsonEncode(baselineJson)) as Map<String, dynamic>;
+      for (final String key in totalBaseline.keys) {
+        final Map<String, dynamic> entry =
+            totalBaseline[key] as Map<String, dynamic>;
+        entry['balanced'] = ((entry['balanced'] as int) * 0.8).floor();
+      }
+      final File totalFile = File('${tmpDir.path}/total_baseline.json')
+        ..writeAsStringSync(jsonEncode(totalBaseline));
+
+      final ProcessResult totalRes = runAuditTool(<String>[
+        '--assets-dir=${assetsDir.path}',
+        '--all-formats',
+        '--baseline=${totalFile.path}',
+        '--max-regression-pct=5',
+        '--min-regression-bytes=10000000',
+      ]);
+      expect(totalRes.exitCode, equals(1));
+      final String totalErr = totalRes.stderr as String;
+      expect(totalErr, contains('Size regression gate failed'));
+      expect(totalErr, contains('TOTAL:'));
+    });
+
+    test('returns exit code 64 for invalid regression gate CLI options', () {
+      final ProcessResult negPct = runAuditTool(<String>[
+        '--assets-dir=${assetsDir.path}',
+        '--baseline=${baselineFile.path}',
+        '--max-regression-pct=-1',
+      ]);
+      expect(negPct.exitCode, equals(64));
+      expect(negPct.stderr as String, contains('--max-regression-pct'));
+
+      final ProcessResult badPct = runAuditTool(<String>[
+        '--assets-dir=${assetsDir.path}',
+        '--baseline=${baselineFile.path}',
+        '--max-regression-pct=abc',
+      ]);
+      expect(badPct.exitCode, equals(64));
+      expect(badPct.stderr as String, contains('--max-regression-pct'));
+
+      final ProcessResult negBytes = runAuditTool(<String>[
+        '--assets-dir=${assetsDir.path}',
+        '--baseline=${baselineFile.path}',
+        '--max-regression-pct=5',
+        '--min-regression-bytes=-5',
+      ]);
+      expect(negBytes.exitCode, equals(64));
+      expect(negBytes.stderr as String, contains('--min-regression-bytes'));
+
+      final ProcessResult noBaseline = runAuditTool(<String>[
+        '--assets-dir=${assetsDir.path}',
+        '--max-regression-pct=5',
+      ]);
+      expect(noBaseline.exitCode, equals(64));
+      expect(noBaseline.stderr as String, contains('--baseline'));
+    });
+  });
+
+  group('evaluateSizeRegressions', () {
+    Map<String, dynamic> makeReport(Map<String, int> sizes) =>
+        sizes.map((String k, int v) => MapEntry<String, dynamic>(
+              k,
+              <String, dynamic>{'balanced': v},
+            ));
+
+    test('passes when matched assets are equal, smaller, or within thresholds',
+        () {
+      final Map<String, dynamic> baseline = makeReport(<String, int>{
+        'a.riv': 100000,
+        'tiny.svg': 300,
+      });
+      final Map<String, dynamic> current = makeReport(<String, int>{
+        'a.riv': 99000,
+        // +500% growth on a tiny icon, but only +1500B (<= 2048B) and total
+        // only grew +500B (+0.5% <= 5%).
+        'tiny.svg': 1800,
+        // Unmatched new asset should not affect matched baseline total.
+        'brand_new.riv': 500000,
+      });
+
+      final List<SizeRegression> regressions = evaluateSizeRegressions(
+        current,
+        baseline,
+        maxRegressionPct: 5.0,
+      );
+      expect(regressions, isEmpty);
+    });
+
+    test('reports individual asset regression when both pct and bytes exceed',
+        () {
+      final Map<String, dynamic> baseline = makeReport(<String, int>{
+        'big.riv': 200000,
+        'regressed.riv': 10000,
+      });
+      final Map<String, dynamic> current = makeReport(<String, int>{
+        'big.riv': 195000,
+        'regressed.riv': 13000, // +3000B (> 2048B) and +30% (> 5%)
+      });
+
+      final List<SizeRegression> regressions = evaluateSizeRegressions(
+        current,
+        baseline,
+        maxRegressionPct: 5.0,
+        minRegressionBytes: 2048,
+      );
+      expect(regressions, hasLength(1));
+      expect(regressions.single.assetName, equals('regressed.riv'));
+      expect(regressions.single.deltaBytes, equals(3000));
+      expect(regressions.single.deltaPct, closeTo(30.0, 1e-6));
+      expect(
+        regressions.single.formatDiagnostic(),
+        contains('regressed.riv: 10000 B -> 13000 B (+3000 B, +30.00%)'),
+      );
+    });
+
+    test('reports TOTAL regression when matched corpus total exceeds threshold',
+        () {
+      final Map<String, dynamic> baseline = makeReport(<String, int>{
+        'a.svg': 5000,
+        'b.svg': 5000,
+      });
+      final Map<String, dynamic> current = makeReport(<String, int>{
+        // Each grows by 400B (<= 2048B), so neither trips per-asset gate,
+        // but total grows +800B / 10000B = +8% (> 5%).
+        'a.svg': 5400,
+        'b.svg': 5400,
+      });
+
+      final List<SizeRegression> regressions = evaluateSizeRegressions(
+        current,
+        baseline,
+        maxRegressionPct: 5.0,
+        minRegressionBytes: 2048,
+      );
+      expect(regressions, hasLength(1));
+      expect(regressions.single.assetName, equals('TOTAL'));
+      expect(regressions.single.baselineBytes, equals(10000));
+      expect(regressions.single.currentBytes, equals(10800));
+      expect(regressions.single.deltaBytes, equals(800));
+      expect(regressions.single.deltaPct, closeTo(8.0, 1e-6));
     });
   });
 }

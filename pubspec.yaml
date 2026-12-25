@@ -176,8 +176,8 @@ melos:
       run: dart run tool/diff_coverage.dart --base main --threshold 75 coverage/lcov.info
 
     audit-sizes:
-      description: Audit compiled VANIM/VGPU/GLSL asset sizes in the gallery corpus.
-      run: dart run melos exec --scope=vector_animations_compiler -- dart run tool/audit_sizes.dart --assets-dir=../vector_animations/examples/gallery/assets
+      description: Audit compiled VANIM/VGPU/GLSL asset sizes in the gallery corpus against baseline.
+      run: dart run melos exec --scope=vector_animations_compiler -- dart run tool/audit_sizes.dart --assets-dir=../vector_animations/examples/gallery/assets --all-formats --baseline=tool/size_baseline.json --max-regression-pct=5
 
     bench-list:
       description: List available standalone benchmark targets.
