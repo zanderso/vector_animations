@@ -15,6 +15,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
+import 'package:vector_animations_codec/vector_animations_codec.dart';
+
 import 'backend/codec_emitter.dart';
 import 'backend/flutter_gpu_backend.dart';
 import 'backend/glsl_shader_backend.dart';
@@ -500,6 +503,201 @@ final class VectorAnimationCompiler {
           ),
       };
 
+  /// Parses input [bytes] directly into an unoptimized [IrDocument] without
+  /// running optimization passes or binary encoding (useful for fast metadata
+  /// inspection such as listing artboards, animations, and state machines).
+  ({InputAnimationFormat format, IrDocument ir}) inspectIr(
+    Uint8List bytes, {
+    InputAnimationFormat? format,
+    String? filenameHint,
+    String? dotLottieAnimationId,
+    String? dotLottieThemeId,
+    String? artboardName,
+  }) {
+    final InputAnimationFormat fmt =
+        format ?? detectFormat(bytes, filenameHint: filenameHint);
+    final IrDocument ir = _parseToIr(
+      bytes,
+      fmt,
+      dotLottieAnimationId: dotLottieAnimationId,
+      dotLottieThemeId: dotLottieThemeId,
+      artboardName: artboardName,
+      includeAudio: false,
+    );
+    return (format: fmt, ir: ir);
+  }
+
+  static final RegExp _kUnsupportedSvgFilterPrimRe = RegExp(
+    r'<(?:[a-zA-Z_][\w.-]*:)?(feTurbulence|feDisplacementMap|feSpecularLighting|feDiffuseLighting|feMorphology|feConvolveMatrix)[\s/>]',
+  );
+  static final RegExp _kSvgForeignObjectRe = RegExp(
+    r'<(?:[a-zA-Z_][\w.-]*:)?foreignObject[\s/>]',
+  );
+  static final RegExp _kLottie3dRe = RegExp(r'"ddd"\s*:\s*(?:1|true)\b');
+  static final RegExp _kLottieExpressionRe = RegExp(r'"x"\s*:\s*"\s*[^"\s]');
+
+  static List<String> _collectFrontendDiagnostics(
+    InputAnimationFormat fmt,
+    Uint8List bytes,
+    IrDocument ir, {
+    String? dotLottieAnimationId,
+  }) {
+    final List<String> warnings = <String>[];
+    switch (fmt) {
+      case InputAnimationFormat.svg:
+        _collectSvgDiagnostics(
+          _decodeUtf8(bytes, allowMalformed: true),
+          warnings,
+        );
+      case InputAnimationFormat.lottieJson:
+        _collectLottieJsonDiagnostics(
+          _decodeUtf8(bytes, allowMalformed: true),
+          warnings,
+        );
+      case InputAnimationFormat.tgs:
+        _collectTgsDiagnostics(bytes, warnings);
+      case InputAnimationFormat.dotLottie:
+        _collectDotLottieDiagnostics(
+          bytes,
+          warnings,
+          animationId: dotLottieAnimationId,
+        );
+      case InputAnimationFormat.rive:
+        _collectRiveDiagnostics(ir, warnings);
+      case InputAnimationFormat.svga:
+        break;
+    }
+    return warnings;
+  }
+
+  static void _collectSvgDiagnostics(String svg, List<String> warnings) {
+    if (svg.contains('fe')) {
+      final Set<String> unsupported = <String>{
+        for (final RegExpMatch m
+            in _kUnsupportedSvgFilterPrimRe.allMatches(svg))
+          m.group(1)!,
+      };
+      if (unsupported.isNotEmpty) {
+        final List<String> sorted = unsupported.toList()..sort();
+        warnings.add(
+          'SVG: Unsupported <filter> primitive(s) skipped: ${sorted.join(', ')}.',
+        );
+      }
+    }
+    if (svg.contains('foreignObject') && _kSvgForeignObjectRe.hasMatch(svg)) {
+      warnings.add(
+        'SVG: <foreignObject> elements are not supported and were skipped.',
+      );
+    }
+  }
+
+  static void _collectLottieJsonDiagnostics(
+    String rawJson,
+    List<String> warnings, {
+    String label = 'Lottie',
+  }) {
+    if (rawJson.contains('"ddd"') && _kLottie3dRe.hasMatch(rawJson)) {
+      warnings.add(
+        '$label: 3D layers ("ddd": 1) are not supported and are projected as 2D.',
+      );
+    }
+    if (rawJson.contains('"x"') && _kLottieExpressionRe.hasMatch(rawJson)) {
+      warnings.add(
+        '$label: Unbaked After Effects expressions ("x") are not evaluated; '
+        'bake expressions to keyframes for exact playback.',
+      );
+    }
+  }
+
+  static void _collectTgsDiagnostics(Uint8List bytes, List<String> warnings) {
+    try {
+      final List<int> inflated = GZipDecoder().decodeBytes(bytes);
+      _collectLottieJsonDiagnostics(
+        utf8.decode(inflated, allowMalformed: true),
+        warnings,
+        label: 'TGS',
+      );
+    } on Object {
+      // Malformed gzip payloads already fail in _parseToIr.
+    }
+  }
+
+  static bool _isDotLottieAnimationEntry(ArchiveFile file) {
+    if (!file.isFile) return false;
+    final String name = file.name.replaceAll('\\', '/').toLowerCase();
+    if (!name.endsWith('.json') || name == 'manifest.json') return false;
+    return !name.startsWith('t/') &&
+        !name.startsWith('themes/') &&
+        !name.startsWith('s/') &&
+        !name.startsWith('states/');
+  }
+
+  static String _entryStem(String path) {
+    final String norm = path.replaceAll('\\', '/');
+    final int slash = norm.lastIndexOf('/');
+    final String base = slash >= 0 ? norm.substring(slash + 1) : norm;
+    return base.endsWith('.json')
+        ? base.substring(0, base.length - 5).toLowerCase()
+        : base.toLowerCase();
+  }
+
+  static void _collectDotLottieDiagnostics(
+    Uint8List bytes,
+    List<String> warnings, {
+    String? animationId,
+  }) {
+    final Archive archive;
+    try {
+      archive = ZipDecoder().decodeBytes(bytes);
+    } on Object {
+      return;
+    }
+    final List<ArchiveFile> entries =
+        archive.files.where(_isDotLottieAnimationEntry).toList();
+    final String? want = animationId?.toLowerCase();
+    final List<ArchiveFile> targeted = want == null
+        ? entries
+        : entries.where((ArchiveFile f) => _entryStem(f.name) == want).toList();
+    final List<ArchiveFile> toScan = targeted.isNotEmpty ? targeted : entries;
+    final Set<String> seen = <String>{};
+    for (final ArchiveFile file in toScan) {
+      final Object content = file.content;
+      if (content is! List<int>) continue;
+      final List<String> local = <String>[];
+      _collectLottieJsonDiagnostics(
+        utf8.decode(content, allowMalformed: true),
+        local,
+        label: 'dotLottie',
+      );
+      for (final String w in local) {
+        if (seen.add(w)) warnings.add(w);
+      }
+    }
+  }
+
+  static void _collectRiveDiagnostics(IrDocument ir, List<String> warnings) {
+    final List<String> unresolved = <String>[];
+    for (int i = 0; i < ir.images.length; i++) {
+      final IrImageAsset img = ir.images[i];
+      if (img.format == CodecImageFormat.rgba8888 &&
+          img.width == 1 &&
+          img.height == 1 &&
+          img.bytes.length == 4 &&
+          img.bytes[0] == 0 &&
+          img.bytes[1] == 0 &&
+          img.bytes[2] == 0 &&
+          img.bytes[3] == 0) {
+        unresolved.add(img.name ?? '#$i');
+      }
+    }
+    if (unresolved.isNotEmpty) {
+      warnings.add(
+        'Rive: ${unresolved.length} out-of-band image asset(s) have no embedded '
+        'payload (1x1 transparent placeholder emitted): ${unresolved.join(', ')}.',
+      );
+    }
+  }
+
   ({
     InputAnimationFormat format,
     OptimizationConfig config,
@@ -593,7 +791,12 @@ final class VectorAnimationCompiler {
       pruneUnusedArtboards: pruneUnusedArtboards,
     );
 
-    final List<String> warnings = <String>[];
+    final List<String> warnings = _collectFrontendDiagnostics(
+      resolvedFormat,
+      bytes,
+      ir,
+      dotLottieAnimationId: dotLottieAnimationId,
+    );
     if (outputFormat != OutputFormat.glslShader) {
       MediaOptimizer.optimizeDocument(
         ir,
@@ -663,6 +866,14 @@ final class VectorAnimationCompiler {
       pruneUnusedArtboards: pruneUnusedArtboards,
     );
     final FlutterGpuOutput gpu = _emitFlutterGpu(ir, cfg, flutterGpuOptions);
+    gpu.warnings.addAll(
+      _collectFrontendDiagnostics(
+        resolvedFormat,
+        bytes,
+        ir,
+        dotLottieAnimationId: dotLottieAnimationId,
+      ),
+    );
 
     return FlutterGpuCompilationResult(
       format: resolvedFormat,
@@ -710,6 +921,14 @@ final class VectorAnimationCompiler {
     // GLSL shaders are pure-procedural and never embed raster images; skip
     // WebP re-encoding even if requested in [optimization].
     final GlslShaderOutput shader = _resolveGlslBackend(glslOptions).emit(ir);
+    shader.warnings.addAll(
+      _collectFrontendDiagnostics(
+        resolvedFormat,
+        bytes,
+        ir,
+        dotLottieAnimationId: dotLottieAnimationId,
+      ),
+    );
 
     return GlslCompilationResult(
       format: resolvedFormat,
@@ -940,12 +1159,19 @@ final class VectorAnimationCompiler {
       ir,
       context: context,
     );
+    final List<String> frontendWarnings = _collectFrontendDiagnostics(
+      resolved,
+      inputBytes,
+      ir,
+      dotLottieAnimationId: dotLottieAnimationId,
+    );
 
     switch (selection.selected) {
       case OutputFormat.glslShader:
         // GLSL is pure-procedural: skip WebP re-encoding even if requested.
         final GlslShaderOutput shader =
             _resolveGlslBackend(glslOptions).emit(ir);
+        shader.warnings.addAll(frontendWarnings);
         final GlslCompilationResult r = GlslCompilationResult(
           format: resolved,
           ir: ir,
@@ -962,6 +1188,7 @@ final class VectorAnimationCompiler {
       case OutputFormat.flutterGpu:
         final FlutterGpuOutput gpu =
             _emitFlutterGpu(ir, preCfg, flutterGpuOptions);
+        gpu.warnings.addAll(frontendWarnings);
         final FlutterGpuCompilationResult r = FlutterGpuCompilationResult(
           format: resolved,
           ir: ir,
@@ -1015,7 +1242,7 @@ final class VectorAnimationCompiler {
             ],
           );
         }
-        final List<String> warnings = <String>[];
+        final List<String> warnings = <String>[...frontendWarnings];
         MediaOptimizer.optimizeDocument(
           ir,
           preCfg,
