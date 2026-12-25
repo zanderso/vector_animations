@@ -43,7 +43,7 @@ jobs:
           name: lcov-dart-packages
           path: coverage/lcov.info
 
-      - name: Audit Compiled VANIM/VGPU/GLSL Asset Sizes
+      - name: Enforce Compiled VANIM Asset Size Baseline Gate
         run: dart run melos run audit-sizes
 
   flutter-analyze:

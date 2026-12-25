@@ -9,6 +9,8 @@
 ///     [--assets-dir=vector_animations/examples/gallery/assets] \
 ///     [--save-baseline=/tmp/baseline.json] \
 ///     [--baseline=/tmp/baseline.json] \
+///     [--max-regression-pct=5] \
+///     [--min-regression-bytes=2048] \
 ///     [--include-vgpu] \
 ///     [--all-formats]
 library;
@@ -41,6 +43,12 @@ void main(List<String> arguments) {
     return;
   }
 
+  final _RegressionConfig? regressionConfig = _parseRegressionConfig(args);
+  if (regressionConfig == null) {
+    exitCode = 64;
+    return;
+  }
+
   final Directory assetsDir = Directory(args.option('assets-dir')!);
   if (!assetsDir.existsSync()) {
     stderr.writeln('Assets directory not found: ${assetsDir.path}');
@@ -66,6 +74,8 @@ void main(List<String> arguments) {
     includeVgpu: includeVgpu,
     baseline: baseline,
     saveBaselinePath: args.option('save-baseline'),
+    maxRegressionPct: regressionConfig.maxRegressionPct,
+    minRegressionBytes: regressionConfig.minRegressionBytes,
   );
 }
 
@@ -84,6 +94,18 @@ ArgParser _buildArgParser() {
       'baseline',
       help: 'Path to previous JSON audit output to compute exact deltas.',
     )
+    ..addOption(
+      'max-regression-pct',
+      help: 'Fail with exit code 1 if total balanced bytes or any individual '
+          'asset balanced bytes increase by more than this percentage vs '
+          '--baseline (requires --baseline).',
+    )
+    ..addOption(
+      'min-regression-bytes',
+      defaultsTo: '2048',
+      help: 'Minimum byte increase required for an individual asset to trigger '
+          '--max-regression-pct.',
+    )
     ..addFlag(
       'include-vgpu',
       negatable: false,
@@ -96,6 +118,45 @@ ArgParser _buildArgParser() {
           '(default: .riv only).',
     )
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show usage.');
+}
+
+_RegressionConfig? _parseRegressionConfig(ArgResults args) {
+  final String minBytesRaw = args.option('min-regression-bytes')!;
+  final int? minBytes = int.tryParse(minBytesRaw);
+  if (minBytes == null || minBytes < 0) {
+    stderr.writeln(
+      'Invalid --min-regression-bytes value "$minBytesRaw": '
+      'expected a non-negative integer.',
+    );
+    return null;
+  }
+
+  final String? maxPctRaw = args.option('max-regression-pct');
+  if (maxPctRaw == null) {
+    return _RegressionConfig(
+      maxRegressionPct: null,
+      minRegressionBytes: minBytes,
+    );
+  }
+
+  final double? maxPct = double.tryParse(maxPctRaw);
+  if (maxPct == null || !maxPct.isFinite || maxPct < 0.0) {
+    stderr.writeln(
+      'Invalid --max-regression-pct value "$maxPctRaw": '
+      'expected a finite non-negative number.',
+    );
+    return null;
+  }
+
+  if (args.option('baseline') == null) {
+    stderr.writeln('--max-regression-pct requires --baseline to be specified.');
+    return null;
+  }
+
+  return _RegressionConfig(
+    maxRegressionPct: maxPct,
+    minRegressionBytes: minBytes,
+  );
 }
 
 ({Map<String, dynamic>? data, bool missing}) _loadBaseline(
@@ -133,6 +194,8 @@ void _runAudit(
   required bool includeVgpu,
   required Map<String, dynamic>? baseline,
   required String? saveBaselinePath,
+  required double? maxRegressionPct,
+  required int minRegressionBytes,
 }) {
   const VectorAnimationCompiler compiler = VectorAnimationCompiler();
   const VectorAnimationsCodec codec = VectorAnimationsCodec();
@@ -177,6 +240,41 @@ void _runAudit(
   if (saveBaselinePath != null) {
     _saveBaseline(saveBaselinePath, report);
   }
+
+  if (baseline != null && maxRegressionPct != null) {
+    _enforceSizeGate(
+      report,
+      baseline,
+      maxRegressionPct: maxRegressionPct,
+      minRegressionBytes: minRegressionBytes,
+    );
+  }
+}
+
+void _enforceSizeGate(
+  Map<String, dynamic> report,
+  Map<String, dynamic> baseline, {
+  required double maxRegressionPct,
+  required int minRegressionBytes,
+}) {
+  final List<SizeRegression> regressions = evaluateSizeRegressions(
+    report,
+    baseline,
+    maxRegressionPct: maxRegressionPct,
+    minRegressionBytes: minRegressionBytes,
+  );
+  if (regressions.isEmpty) {
+    return;
+  }
+  stderr.writeln(
+    'Size regression gate failed '
+    '(max-regression-pct=${maxRegressionPct.toStringAsFixed(2)}%, '
+    'min-regression-bytes=$minRegressionBytes):',
+  );
+  for (final SizeRegression regression in regressions) {
+    stderr.writeln('  - ${regression.formatDiagnostic()}');
+  }
+  exitCode = 1;
 }
 
 String _formatHeader({required bool includeVgpu, required bool hasBaseline}) {
@@ -463,6 +561,150 @@ Uint8List _sliceVanimPayloadBody(
 Map<String, int> _measureSections(Uint8List rawPayload) {
   // Simple lightweight tag presence & overall payload byte measurement.
   return <String, int>{'payloadBytes': rawPayload.length};
+}
+
+/// Details of a balanced-size regression against a recorded baseline.
+final class SizeRegression {
+  /// Creates a size regression violation record.
+  const SizeRegression({
+    required this.assetName,
+    required this.baselineBytes,
+    required this.currentBytes,
+    required this.deltaBytes,
+    required this.deltaPct,
+  });
+
+  /// Asset file name, or `'TOTAL'` for a corpus-wide regression.
+  final String assetName;
+
+  /// Baseline balanced size in bytes.
+  final int baselineBytes;
+
+  /// Current balanced size in bytes.
+  final int currentBytes;
+
+  /// Signed byte increase (`currentBytes - baselineBytes`).
+  final int deltaBytes;
+
+  /// Percentage increase relative to [baselineBytes].
+  final double deltaPct;
+
+  /// Formats a human-readable diagnostic line describing this regression.
+  String formatDiagnostic() {
+    final String pctStr =
+        deltaPct.isFinite ? '+${deltaPct.toStringAsFixed(2)}%' : '+inf%';
+    return '$assetName: $baselineBytes B -> $currentBytes B '
+        '(+$deltaBytes B, $pctStr)';
+  }
+}
+
+/// Evaluates balanced-size regressions of [currentReport] against [baseline].
+///
+/// Returns an empty list when all checks pass. Otherwise returns:
+/// - A `'TOTAL'` [SizeRegression] when total balanced bytes across matched
+///   baseline assets increase by more than [maxRegressionPct]%.
+/// - One [SizeRegression] per matched asset whose balanced bytes increase by
+///   both more than [maxRegressionPct]% and more than [minRegressionBytes].
+List<SizeRegression> evaluateSizeRegressions(
+  Map<String, dynamic> currentReport,
+  Map<String, dynamic> baseline, {
+  required double maxRegressionPct,
+  int minRegressionBytes = 2048,
+}) {
+  final List<SizeRegression> regressions = <SizeRegression>[];
+  int matchedBaselineTotal = 0;
+  int matchedCurrentTotal = 0;
+
+  for (final MapEntry<String, dynamic> entry in currentReport.entries) {
+    final Map<String, dynamic>? prev =
+        baseline[entry.key] as Map<String, dynamic>?;
+    if (prev == null) {
+      continue;
+    }
+    final int currentBytes =
+        (entry.value as Map<String, dynamic>)['balanced'] as int;
+    final int baselineBytes = prev['balanced'] as int;
+    matchedCurrentTotal += currentBytes;
+    matchedBaselineTotal += baselineBytes;
+
+    final SizeRegression? assetRegression = _checkAssetRegression(
+      entry.key,
+      baselineBytes: baselineBytes,
+      currentBytes: currentBytes,
+      maxRegressionPct: maxRegressionPct,
+      minRegressionBytes: minRegressionBytes,
+    );
+    if (assetRegression != null) {
+      regressions.add(assetRegression);
+    }
+  }
+
+  final SizeRegression? totalRegression = _checkTotalRegression(
+    baselineTotal: matchedBaselineTotal,
+    currentTotal: matchedCurrentTotal,
+    maxRegressionPct: maxRegressionPct,
+  );
+  if (totalRegression != null) {
+    regressions.insert(0, totalRegression);
+  }
+  return regressions;
+}
+
+SizeRegression? _checkAssetRegression(
+  String assetName, {
+  required int baselineBytes,
+  required int currentBytes,
+  required double maxRegressionPct,
+  required int minRegressionBytes,
+}) {
+  final int delta = currentBytes - baselineBytes;
+  if (delta <= 0 || delta <= minRegressionBytes) {
+    return null;
+  }
+  final double pct =
+      baselineBytes > 0 ? (delta / baselineBytes) * 100.0 : double.infinity;
+  if (pct <= maxRegressionPct) {
+    return null;
+  }
+  return SizeRegression(
+    assetName: assetName,
+    baselineBytes: baselineBytes,
+    currentBytes: currentBytes,
+    deltaBytes: delta,
+    deltaPct: pct,
+  );
+}
+
+SizeRegression? _checkTotalRegression({
+  required int baselineTotal,
+  required int currentTotal,
+  required double maxRegressionPct,
+}) {
+  final int delta = currentTotal - baselineTotal;
+  if (delta <= 0 || baselineTotal <= 0) {
+    return null;
+  }
+  final double pct = (delta / baselineTotal) * 100.0;
+  if (pct <= maxRegressionPct) {
+    return null;
+  }
+  return SizeRegression(
+    assetName: 'TOTAL',
+    baselineBytes: baselineTotal,
+    currentBytes: currentTotal,
+    deltaBytes: delta,
+    deltaPct: pct,
+  );
+}
+
+final class _RegressionConfig {
+  const _RegressionConfig({
+    required this.maxRegressionPct,
+    required this.minRegressionBytes,
+  });
+
+  final double? maxRegressionPct;
+  final int minRegressionBytes;
 }
 
 final class _TrackStats {

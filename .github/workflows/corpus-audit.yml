@@ -1,0 +1,81 @@
+name: Weekly Corpus Audit
+
+on:
+  schedule:
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      format:
+        description: Corpus format to audit
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - svga
+          - svg
+          - rive
+          - lottie
+      filter:
+        description: Optional substring filter for corpus asset paths
+        required: false
+        default: ''
+        type: string
+
+jobs:
+  corpus-audit:
+    name: Corpus Audit (${{ matrix.format }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        format: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.format != 'all' && format('["{0}"]', inputs.format) || '["svga", "svg", "rive", "lottie"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          cache: true
+
+      - name: Disable APT Recommended & Suggested Packages
+        run: printf 'APT::Install-Recommends "false";\nAPT::Install-Suggests "false";\n' | sudo tee /etc/apt/apt.conf.d/99no-recommends > /dev/null
+
+      - name: Install Linux Vulkan, Graphics, Media & Font Dependencies
+        uses: awalsh128/cache-apt-pkgs-action@v2
+        with:
+          packages: libvulkan1 mesa-vulkan-drivers libglu1-mesa fonts-dejavu-core webp ffmpeg libharfbuzz-bin
+          version: 1.0-${{ env.ImageVersion }}
+
+      - name: Resolve Workspace Dependencies & Setup Rive Native
+        run: |
+          flutter pub get
+          dart run melos run setup-rive
+
+      - name: Run Corpus Audit (${{ matrix.format }})
+        working-directory: vector_animations/examples/gallery
+        shell: bash
+        env:
+          RUN_CORPUS_AUDIT: '1'
+          CORPUS_FMT: ${{ matrix.format }}
+          CORPUS_FILTER: ${{ inputs.filter || '' }}
+        run: |
+          set -euo pipefail
+          ulimit -s 65536
+          set +e
+          flutter test --enable-impeller --enable-flutter-gpu test/corpus_audit_test.dart | tee /tmp/corpus_audit_stdout.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ ! -f /tmp/corpus_audit.tsv ]; then
+            grep $'^CORPUS\t' /tmp/corpus_audit_stdout.log > /tmp/corpus_audit.tsv || true
+          fi
+          cp /tmp/corpus_audit.tsv "${{ github.workspace }}/corpus_audit_${{ matrix.format }}.tsv"
+          exit "$status"
+
+      - name: Upload Corpus Audit TSV (${{ matrix.format }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corpus-audit-${{ matrix.format }}
+          path: corpus_audit_${{ matrix.format }}.tsv
+          if-no-files-found: warn
