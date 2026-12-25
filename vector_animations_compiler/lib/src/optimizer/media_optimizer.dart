@@ -461,33 +461,10 @@ IrImageAsset? _optimizeSingleImage(
   int index,
   _ImageOptState state,
 ) {
-  if (asset.format == CodecImageFormat.webp) {
-    if (state.quality >= 100 || state.webpToolsMissing) {
-      return (true, null);
-    }
-    final (_CliStatus status, Uint8List? outBytes) =
-        _encodeWebpCli(asset.bytes, 'webp', index, state);
-    if (status == _CliStatus.missingTools) {
-      state.webpToolsMissing = true;
-      return (true, null);
-    }
-    if (status == _CliStatus.encoded &&
-        outBytes != null &&
-        outBytes.isNotEmpty &&
-        outBytes.length < asset.bytes.length) {
-      return (
-        true,
-        IrImageAsset(
-          format: CodecImageFormat.webp,
-          width: asset.width,
-          height: asset.height,
-          bytes: outBytes,
-          name: asset.name,
-        ),
-      );
-    }
-    return (true, null);
-  }
+  // In auto mode (without resizing), preserve already-WebP assets untouched so
+  // authored lossless/pixel-art WebP sprites do not suffer unexpected lossy
+  // re-encoding. Explicit `--image-format=webp` handles WebP re-encoding.
+  if (asset.format == CodecImageFormat.webp) return (true, null);
   if (state.webpToolsMissing) return (false, null);
   final String ext = _kImageExts[asset.format] ?? 'png';
   final (_CliStatus status, Uint8List? outBytes) =

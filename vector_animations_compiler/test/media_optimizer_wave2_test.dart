@@ -543,7 +543,8 @@ void main() {
         seedDoc.images.single.bytes,
       );
 
-      // Auto mode at quality=50 re-encodes already-WebP to strictly smaller WebP.
+      // Auto mode without resizing preserves already-WebP bytes untouched so
+      // authored lossless/pixel-art WebP sprites do not degrade unexpectedly.
       final IrDocument autoDoc = _emptyDoc()
         ..images.add(
           IrImageAsset(
@@ -559,7 +560,32 @@ void main() {
         quality: 50,
       );
       expect(autoDoc.images.single.format, equals(CodecImageFormat.webp));
-      expect(autoDoc.images.single.bytes.length, lessThan(losslessWebp.length));
+      expect(autoDoc.images.single.bytes, equals(losslessWebp));
+
+      // Explicit WebP mode at quality=50 re-encodes already-WebP to strictly
+      // smaller WebP.
+      final IrDocument explicitWebpDoc = _emptyDoc()
+        ..images.add(
+          IrImageAsset(
+            format: CodecImageFormat.webp,
+            width: 128,
+            height: 128,
+            bytes: losslessWebp,
+          ),
+        );
+      MediaOptimizer.optimizeImages(
+        explicitWebpDoc,
+        format: EmbeddedImageFormat.webp,
+        quality: 50,
+      );
+      expect(
+        explicitWebpDoc.images.single.format,
+        equals(CodecImageFormat.webp),
+      );
+      expect(
+        explicitWebpDoc.images.single.bytes.length,
+        lessThan(losslessWebp.length),
+      );
 
       // Explicit WebP with maxDimension=64 downscales already-WebP directly.
       final IrNode node = IrNode(id: 0, kind: NodeKind.image, imageId: 0);
