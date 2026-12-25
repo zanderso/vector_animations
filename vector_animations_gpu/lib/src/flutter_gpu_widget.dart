@@ -119,6 +119,8 @@ final class FlutterGpuAnimationPainter extends CustomPainter {
     this.fit = BoxFit.contain,
     this.alignment = Alignment.center,
     this.textDirection,
+    this.colorFilter,
+    this.opacity = 1.0,
     Listenable? repaint,
   }) : super(repaint: repaint ?? frameListenable);
 
@@ -143,11 +145,26 @@ final class FlutterGpuAnimationPainter extends CustomPainter {
   /// Text direction used to resolve directional [alignment]s.
   final TextDirection? textDirection;
 
+  /// Optional global [ColorFilter] applied when compositing the frame.
+  final ColorFilter? colorFilter;
+
+  /// Global opacity multiplier clamped to `[0.0, 1.0]`.
+  final double opacity;
+
   static final Paint _blitPaint = Paint()..filterQuality = FilterQuality.low;
+
+  static Paint _resolveBlitPaint(ColorFilter? colorFilter, double opacity) {
+    if (colorFilter == null && opacity >= 1.0) return _blitPaint;
+    return Paint()
+      ..filterQuality = FilterQuality.low
+      ..colorFilter = colorFilter
+      ..color = Color.from(alpha: opacity, red: 1.0, green: 1.0, blue: 1.0);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (renderer.isDisposed || size.isEmpty) return;
+    final double clampedOpacity = opacity.clamp(0.0, 1.0);
+    if (renderer.isDisposed || size.isEmpty || clampedOpacity <= 0.0) return;
 
     final Size animSize = renderer.animation.size;
     final double srcW = animSize.width > 0 ? animSize.width : size.width;
@@ -195,6 +212,7 @@ final class FlutterGpuAnimationPainter extends CustomPainter {
         srcSubRect.height * internalScale,
       );
 
+      final Paint blitPaint = _resolveBlitPaint(colorFilter, clampedOpacity);
       final bool needsClip = dstSubRect.left < -0.5 ||
           dstSubRect.top < -0.5 ||
           dstSubRect.right > size.width + 0.5 ||
@@ -202,10 +220,10 @@ final class FlutterGpuAnimationPainter extends CustomPainter {
       if (needsClip) {
         canvas.save();
         canvas.clipRect(Offset.zero & size);
-        canvas.drawImageRect(img, imgSrcRect, dstSubRect, _blitPaint);
+        canvas.drawImageRect(img, imgSrcRect, dstSubRect, blitPaint);
         canvas.restore();
       } else {
-        canvas.drawImageRect(img, imgSrcRect, dstSubRect, _blitPaint);
+        canvas.drawImageRect(img, imgSrcRect, dstSubRect, blitPaint);
       }
     } finally {
       img.dispose();
@@ -220,7 +238,9 @@ final class FlutterGpuAnimationPainter extends CustomPainter {
       oldDelegate.devicePixelRatio != devicePixelRatio ||
       oldDelegate.fit != fit ||
       oldDelegate.alignment != alignment ||
-      oldDelegate.textDirection != textDirection;
+      oldDelegate.textDirection != textDirection ||
+      oldDelegate.colorFilter != colorFilter ||
+      oldDelegate.opacity != opacity;
 }
 
 /// Interactive Flutter widget that plays a `.vgpu` animation using
@@ -232,16 +252,26 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
   /// internal [FlutterGpuRenderer], not [animation]).
   const FlutterGpuAnimationWidget({
     required FlutterGpuAnimation this.animation,
+    this.controller,
     this.autoplay = true,
     this.loop = true,
     this.loopMode,
     this.speed = 1.0,
+    this.maxFps,
     this.sampleCount = 4,
     this.fixedFrame,
     this.width,
     this.height,
     this.fit = BoxFit.contain,
     this.alignment = Alignment.center,
+    this.colorFilter,
+    this.opacity = 1.0,
+    this.matchTextDirection = false,
+    this.semanticsLabel,
+    this.excludeFromSemantics = false,
+    this.respectReducedMotion = true,
+    this.onComplete,
+    this.onLoop,
     this.placeholderBuilder,
     this.errorBuilder,
     this.onStateMachineReady,
@@ -249,7 +279,8 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
     this.onImageDecodeError,
     this.onStateMachineDecodeError,
     super.key,
-  })  : assetName = null,
+  })  : assert(maxFps == null || maxFps > 0, 'maxFps must be positive'),
+        assetName = null,
         bundle = null,
         package = null,
         bytes = null,
@@ -271,16 +302,26 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
     this.bundle,
     this.package,
     this.pipelines,
+    this.controller,
     this.autoplay = true,
     this.loop = true,
     this.loopMode,
     this.speed = 1.0,
+    this.maxFps,
     this.sampleCount = 4,
     this.fixedFrame,
     this.width,
     this.height,
     this.fit = BoxFit.contain,
     this.alignment = Alignment.center,
+    this.colorFilter,
+    this.opacity = 1.0,
+    this.matchTextDirection = false,
+    this.semanticsLabel,
+    this.excludeFromSemantics = false,
+    this.respectReducedMotion = true,
+    this.onComplete,
+    this.onLoop,
     this.placeholderBuilder,
     this.errorBuilder,
     this.onStateMachineReady,
@@ -288,7 +329,8 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
     this.onImageDecodeError,
     this.onStateMachineDecodeError,
     super.key,
-  })  : animation = null,
+  })  : assert(maxFps == null || maxFps > 0, 'maxFps must be positive'),
+        animation = null,
         bytes = null;
 
   /// Decodes and plays a compiled `.vgpu` animation from in-memory [bytes].
@@ -298,16 +340,26 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
   const FlutterGpuAnimationWidget.memory(
     Uint8List this.bytes, {
     this.pipelines,
+    this.controller,
     this.autoplay = true,
     this.loop = true,
     this.loopMode,
     this.speed = 1.0,
+    this.maxFps,
     this.sampleCount = 4,
     this.fixedFrame,
     this.width,
     this.height,
     this.fit = BoxFit.contain,
     this.alignment = Alignment.center,
+    this.colorFilter,
+    this.opacity = 1.0,
+    this.matchTextDirection = false,
+    this.semanticsLabel,
+    this.excludeFromSemantics = false,
+    this.respectReducedMotion = true,
+    this.onComplete,
+    this.onLoop,
     this.placeholderBuilder,
     this.errorBuilder,
     this.onStateMachineReady,
@@ -315,7 +367,8 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
     this.onImageDecodeError,
     this.onStateMachineDecodeError,
     super.key,
-  })  : animation = null,
+  })  : assert(maxFps == null || maxFps > 0, 'maxFps must be positive'),
+        animation = null,
         assetName = null,
         bundle = null,
         package = null;
@@ -338,17 +391,30 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
   /// Optional shared pipeline cache override for `.asset`/`.memory` constructors.
   final FlutterGpuPipelineCache? pipelines;
 
-  /// Whether playback starts automatically.
+  /// Optional external playback controller driving play/pause, speed, loop
+  /// mode, and seeking. When omitted, standalone widget properties control
+  /// playback.
+  final VectorAnimationController? controller;
+
+  /// Whether playback starts automatically (ignored when [controller] is set).
   final bool autoplay;
 
-  /// Whether playback loops continuously (used when [loopMode] is `null`).
+  /// Whether playback loops continuously (used when [loopMode] and [controller]
+  /// are both `null`).
   final bool loop;
 
-  /// Playback loop mode (`oneShot`, `loop`, or `pingPong`). Overrides [loop].
+  /// Playback loop mode (`oneShot`, `loop`, or `pingPong`). Overrides [loop]
+  /// (ignored when [controller] is set).
   final AnimationLoopMode? loopMode;
 
-  /// Playback speed multiplier.
+  /// Playback speed multiplier (ignored when [controller] is set).
   final double speed;
+
+  /// Optional maximum GPU render rate in frames per second.
+  ///
+  /// When non-null, throttles ticker updates to at most [maxFps] frames/sec
+  /// while preserving exact elapsed animation time.
+  final double? maxFps;
 
   /// Hardware MSAA sample count (`4` or `1`).
   final int sampleCount;
@@ -367,6 +433,33 @@ final class FlutterGpuAnimationWidget extends StatefulWidget {
 
   /// How to align the animation within its bounds.
   final AlignmentGeometry alignment;
+
+  /// Optional global [ColorFilter] applied when painting the animation.
+  final ColorFilter? colorFilter;
+
+  /// Global opacity multiplier clamped to `[0.0, 1.0]`.
+  final double opacity;
+
+  /// Whether to horizontally mirror the animation in [TextDirection.rtl]
+  /// contexts.
+  final bool matchTextDirection;
+
+  /// Screen-reader description for accessibility semantics.
+  final String? semanticsLabel;
+
+  /// Whether to exclude this animation from the semantics tree.
+  final bool excludeFromSemantics;
+
+  /// Whether to pause playback when the ambient [MediaQuery] has
+  /// `disableAnimations` enabled, resuming automatically when disabled.
+  final bool respectReducedMotion;
+
+  /// Invoked when playback finishes in [AnimationLoopMode.oneShot].
+  final VoidCallback? onComplete;
+
+  /// Invoked when playback wraps in [AnimationLoopMode.loop] or bounces at an
+  /// edge in [AnimationLoopMode.pingPong].
+  final VoidCallback? onLoop;
 
   /// Optional placeholder shown while `.asset()` or `.memory()` is decoding.
   final WidgetBuilder? placeholderBuilder;
@@ -409,23 +502,107 @@ final class _FlutterGpuAnimationWidgetState
       Listenable.merge(<Listenable>[_frameNotifier, _repaintNotifier]);
   Ticker? _ticker;
   Duration _lastElapsed = Duration.zero;
+  double _accumulatedDt = 0.0;
   int _pingPongDir = 1;
   int _loadGeneration = 0;
+  bool _dependenciesReady = false;
+  bool _disableAnimations = false;
+  bool _lastControllerPlaying = false;
+  double _lastControllerSpeed = 1.0;
+  AnimationLoopMode _lastControllerLoopMode = AnimationLoopMode.loop;
+  int _lastControllerResetSeq = 0;
+  double _lastControllerFrame = 0.0;
   Object? _error;
   StackTrace? _stackTrace;
 
   AnimationLoopMode get _effectiveLoopMode =>
+      widget.controller?.loopMode ??
       widget.loopMode ??
       (widget.loop ? AnimationLoopMode.loop : AnimationLoopMode.oneShot);
+
+  double get _effectiveSpeed => widget.controller?.speed ?? widget.speed;
+
+  bool get _effectivePlaying => widget.controller?.isPlaying ?? widget.autoplay;
+
+  bool get _isReducedMotionPaused =>
+      widget.respectReducedMotion && _disableAnimations;
+
+  bool get _shouldRunTicker =>
+      _activeAnimation != null &&
+      widget.fixedFrame == null &&
+      _effectivePlaying &&
+      !_isReducedMotionPaused;
 
   @override
   void initState() {
     super.initState();
-    _frameNotifier = ValueNotifier<double>(
-      widget.fixedFrame ?? widget.animation?.inPoint ?? 0.0,
-    );
+    _attachController(widget.controller);
+    _frameNotifier = ValueNotifier<double>(_initialFrame(widget.animation));
     _repaintNotifier = ValueNotifier<int>(0);
     _initSource();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bool disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final bool changed =
+        !_dependenciesReady || disableAnimations != _disableAnimations;
+    _dependenciesReady = true;
+    _disableAnimations = disableAnimations;
+    if (changed) {
+      _syncTicker();
+    }
+  }
+
+  void _attachController(VectorAnimationController? controller) {
+    if (controller == null) return;
+    _snapshotController(controller);
+    controller.addListener(_onControllerChanged);
+  }
+
+  void _snapshotController(VectorAnimationController controller) {
+    _lastControllerPlaying = controller.isPlaying;
+    _lastControllerSpeed = controller.speed;
+    _lastControllerLoopMode = controller.loopMode;
+    _lastControllerResetSeq = controller.resetSequence;
+    _lastControllerFrame = controller.currentFrame;
+  }
+
+  double _initialFrame(FlutterGpuAnimation? anim) {
+    if (widget.fixedFrame != null) return widget.fixedFrame!;
+    final VectorAnimationController? ctrl = widget.controller;
+    if (anim == null) return ctrl?.currentFrame ?? 0.0;
+    if (ctrl != null) {
+      return ctrl.currentFrame.clamp(anim.inPoint, anim.outPoint);
+    }
+    return anim.inPoint;
+  }
+
+  void _onControllerChanged() {
+    final VectorAnimationController? ctrl = widget.controller;
+    if (ctrl == null) return;
+
+    final bool playingChanged = ctrl.isPlaying != _lastControllerPlaying;
+    final bool speedChanged = ctrl.speed != _lastControllerSpeed;
+    final bool loopModeChanged = ctrl.loopMode != _lastControllerLoopMode;
+    final bool resetChanged = ctrl.resetSequence != _lastControllerResetSeq;
+    final bool frameChanged = ctrl.currentFrame != _lastControllerFrame;
+    _snapshotController(ctrl);
+
+    final FlutterGpuAnimation? anim = _activeAnimation;
+    if (anim != null && widget.fixedFrame == null) {
+      if (resetChanged) {
+        _pingPongDir = 1;
+        _frameNotifier.value = anim.inPoint;
+      } else if (frameChanged ||
+          (!playingChanged && !speedChanged && !loopModeChanged)) {
+        _frameNotifier.value =
+            ctrl.currentFrame.clamp(anim.inPoint, anim.outPoint);
+      }
+    }
+    _syncTicker();
   }
 
   void _releaseOwnedAnimation() {
@@ -558,7 +735,7 @@ final class _FlutterGpuAnimationWidgetState
       onStateMachineDecodeError: widget.onStateMachineDecodeError,
     );
     _renderer = renderer;
-    _frameNotifier.value = widget.fixedFrame ?? anim.inPoint;
+    _frameNotifier.value = _initialFrame(anim);
     _pingPongDir = 1;
     _syncTicker();
 
@@ -570,15 +747,15 @@ final class _FlutterGpuAnimationWidgetState
   }
 
   void _syncTicker() {
-    final bool shouldRun = _activeAnimation != null &&
-        widget.fixedFrame == null &&
-        widget.autoplay;
-    if (shouldRun) {
+    if (!_dependenciesReady) return;
+    if (_shouldRunTicker) {
       if (_ticker == null) {
         _lastElapsed = Duration.zero;
+        _accumulatedDt = 0.0;
         _ticker = createTicker(_onTick)..start();
       } else if (!_ticker!.isActive) {
         _lastElapsed = Duration.zero;
+        _accumulatedDt = 0.0;
         _ticker!.start();
       }
     } else {
@@ -589,6 +766,7 @@ final class _FlutterGpuAnimationWidgetState
   void _stopTicker() {
     _ticker?.stop();
     _lastElapsed = Duration.zero;
+    _accumulatedDt = 0.0;
   }
 
   bool _sourceChanged(FlutterGpuAnimationWidget oldWidget) =>
@@ -599,9 +777,33 @@ final class _FlutterGpuAnimationWidgetState
       !identical(oldWidget.bytes, widget.bytes) ||
       oldWidget.pipelines != widget.pipelines;
 
+  bool _playbackConfigChanged(FlutterGpuAnimationWidget oldWidget) =>
+      oldWidget.controller != widget.controller ||
+      oldWidget.fixedFrame != widget.fixedFrame ||
+      oldWidget.autoplay != widget.autoplay ||
+      oldWidget.loop != widget.loop ||
+      oldWidget.loopMode != widget.loopMode ||
+      oldWidget.speed != widget.speed ||
+      oldWidget.respectReducedMotion != widget.respectReducedMotion ||
+      oldWidget.maxFps != widget.maxFps;
+
+  void _syncControllerChange(FlutterGpuAnimationWidget oldWidget) {
+    if (oldWidget.controller == widget.controller) return;
+    oldWidget.controller?.removeListener(_onControllerChanged);
+    _attachController(widget.controller);
+    final FlutterGpuAnimation? anim = _activeAnimation;
+    if (widget.controller != null &&
+        anim != null &&
+        widget.fixedFrame == null) {
+      _frameNotifier.value =
+          widget.controller!.currentFrame.clamp(anim.inPoint, anim.outPoint);
+    }
+  }
+
   @override
   void didUpdateWidget(covariant FlutterGpuAnimationWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncControllerChange(oldWidget);
     if (_sourceChanged(oldWidget)) {
       _stopTicker();
       _renderer?.dispose();
@@ -625,11 +827,7 @@ final class _FlutterGpuAnimationWidgetState
     if (widget.fixedFrame != null) {
       _frameNotifier.value = widget.fixedFrame!;
     }
-    if (oldWidget.fixedFrame != widget.fixedFrame ||
-        oldWidget.autoplay != widget.autoplay ||
-        oldWidget.loop != widget.loop ||
-        oldWidget.loopMode != widget.loopMode ||
-        oldWidget.speed != widget.speed) {
+    if (_playbackConfigChanged(oldWidget)) {
       _syncTicker();
     }
   }
@@ -645,60 +843,91 @@ final class _FlutterGpuAnimationWidgetState
       return;
     }
 
-    final double dt = (elapsed - _lastElapsed).inMicroseconds /
+    final double rawDt = (elapsed - _lastElapsed).inMicroseconds /
         Duration.microsecondsPerSecond;
     _lastElapsed = elapsed;
-    if (dt <= 0.0) return;
+    if (rawDt <= 0.0) return;
+
+    _accumulatedDt += rawDt;
+    final double? maxFps = widget.maxFps;
+    if (maxFps != null && _accumulatedDt + 1e-9 < 1.0 / maxFps) {
+      return;
+    }
+    final double dt = _accumulatedDt;
+    _accumulatedDt = 0.0;
 
     if (sm != null) {
-      renderer.advanceStateMachine(dt * widget.speed);
+      renderer.advanceStateMachine(dt * _effectiveSpeed);
       _repaintNotifier.value = _repaintNotifier.value + 1;
       return;
     }
 
-    final (double next, bool reachedEnd) = _stepTimelineFrame(anim, dt);
+    final ({double frame, bool didLoop, bool reachedEnd}) step =
+        _stepTimelineFrame(anim, dt);
     // Notify CustomPainter directly without triggering widget tree rebuilds!
-    _frameNotifier.value = next;
+    _frameNotifier.value = step.frame;
+    _handleStepEvents(didLoop: step.didLoop, reachedEnd: step.reachedEnd);
+  }
+
+  void _handleStepEvents({required bool didLoop, required bool reachedEnd}) {
+    final VectorAnimationController? ctrl = widget.controller;
     if (reachedEnd) {
       _stopTicker();
+      if (ctrl != null && ctrl.isPlaying) {
+        ctrl.pause();
+      }
+      widget.onComplete?.call();
+      if (mounted && ctrl != null && !ctrl.isLoaded) {
+        ctrl.onComplete?.call();
+      }
+    } else if (didLoop) {
+      widget.onLoop?.call();
+      if (mounted && ctrl != null && !ctrl.isLoaded) {
+        ctrl.onLoop?.call();
+      }
     }
   }
 
-  (double frame, bool reachedEnd) _stepTimelineFrame(
+  ({double frame, bool didLoop, bool reachedEnd}) _stepTimelineFrame(
     FlutterGpuAnimation anim,
     double dt,
   ) {
     final double span = anim.outPoint - anim.inPoint;
-    final double delta = dt * anim.fps * widget.speed;
+    final double speed = _effectiveSpeed;
+    final double delta = dt * anim.fps * speed;
     double next = _frameNotifier.value + delta;
     switch (_effectiveLoopMode) {
       case AnimationLoopMode.loop:
+        bool didLoop = false;
         if (next >= anim.outPoint) {
           next = anim.inPoint + ((next - anim.inPoint) % span);
+          didLoop = true;
         } else if (next < anim.inPoint) {
           next = anim.outPoint - ((anim.inPoint - next) % span);
+          didLoop = true;
         }
-        return (next, false);
+        return (frame: next, didLoop: didLoop, reachedEnd: false);
       case AnimationLoopMode.oneShot:
         next = next.clamp(anim.inPoint, anim.outPoint);
         final bool done =
-            widget.speed >= 0.0 ? next >= anim.outPoint : next <= anim.inPoint;
-        return (next, done);
+            speed >= 0.0 ? next >= anim.outPoint : next <= anim.inPoint;
+        return (frame: next, didLoop: false, reachedEnd: done);
       case AnimationLoopMode.pingPong:
-        final (double bounced, int nextDir) = _stepPingPong(
+        final (double bounced, int nextDir, bool didBounce) = _stepPingPong(
           _frameNotifier.value + delta * _pingPongDir,
           anim.inPoint,
           anim.outPoint,
           _pingPongDir,
         );
         _pingPongDir = nextDir;
-        return (bounced, false);
+        return (frame: bounced, didLoop: didBounce, reachedEnd: false);
     }
   }
 
   @override
   void dispose() {
     _loadGeneration++;
+    widget.controller?.removeListener(_onControllerChanged);
     _ticker?.dispose();
     _renderer?.dispose();
     _renderer = null;
@@ -709,26 +938,34 @@ final class _FlutterGpuAnimationWidgetState
     super.dispose();
   }
 
+  Widget _wrapSemantics(Widget child) {
+    if (widget.excludeFromSemantics) return child;
+    return Semantics(
+      container: widget.semanticsLabel != null,
+      image: true,
+      label: widget.semanticsLabel,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_error != null) {
-      if (widget.errorBuilder != null) {
-        return widget.errorBuilder!(
-          context,
-          _error!,
-          _stackTrace ?? StackTrace.empty,
-        );
-      }
-      return SizedBox(width: widget.width, height: widget.height);
+      final Widget errorChild = widget.errorBuilder?.call(
+            context,
+            _error!,
+            _stackTrace ?? StackTrace.empty,
+          ) ??
+          SizedBox(width: widget.width, height: widget.height);
+      return _wrapSemantics(errorChild);
     }
 
     final FlutterGpuAnimation? anim = _activeAnimation;
     final FlutterGpuRenderer? renderer = _renderer;
     if (anim == null || renderer == null) {
-      if (widget.placeholderBuilder != null) {
-        return widget.placeholderBuilder!(context);
-      }
-      return SizedBox(width: widget.width, height: widget.height);
+      final Widget placeholder = widget.placeholderBuilder?.call(context) ??
+          SizedBox(width: widget.width, height: widget.height);
+      return _wrapSemantics(placeholder);
     }
 
     final double dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
@@ -741,23 +978,33 @@ final class _FlutterGpuAnimationWidgetState
     final Listenable? repaint =
         widget.fixedFrame == null ? _mergedRepaint : null;
 
-    Widget child = RepaintBoundary(
-      child: CustomPaint(
-        painter: FlutterGpuAnimationPainter(
-          renderer: renderer,
-          frame: widget.fixedFrame ?? _frameNotifier.value,
-          frameListenable: widget.fixedFrame == null ? _frameNotifier : null,
-          devicePixelRatio: dpr,
-          fit: widget.fit,
-          alignment: widget.alignment,
-          textDirection: textDirection,
-          repaint: repaint,
-        ),
-        size: targetSize,
-        isComplex: true,
-        willChange: widget.fixedFrame == null && widget.autoplay,
+    Widget child = CustomPaint(
+      painter: FlutterGpuAnimationPainter(
+        renderer: renderer,
+        frame: widget.fixedFrame ?? _frameNotifier.value,
+        frameListenable: widget.fixedFrame == null ? _frameNotifier : null,
+        devicePixelRatio: dpr,
+        fit: widget.fit,
+        alignment: widget.alignment,
+        textDirection: textDirection,
+        colorFilter: widget.colorFilter,
+        opacity: widget.opacity,
+        repaint: repaint,
       ),
+      size: targetSize,
+      isComplex: true,
+      willChange: _shouldRunTicker,
     );
+
+    if (widget.matchTextDirection && textDirection == TextDirection.rtl) {
+      child = Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.diagonal3Values(-1.0, 1.0, 1.0),
+        child: child,
+      );
+    }
+
+    child = RepaintBoundary(child: child);
 
     if (widget.width != null || widget.height != null) {
       child = SizedBox(
@@ -767,11 +1014,11 @@ final class _FlutterGpuAnimationWidgetState
       );
     }
 
-    return child;
+    return _wrapSemantics(child);
   }
 }
 
-(double frame, int dir) _stepPingPong(
+(double frame, int dir, bool bounced) _stepPingPong(
   double next,
   double inPoint,
   double outPoint,
@@ -779,6 +1026,7 @@ final class _FlutterGpuAnimationWidgetState
 ) {
   double frame = next;
   int nextDir = dir;
+  bool bounced = false;
   for (int guard = 0; guard < 16; guard++) {
     if (frame > outPoint) {
       frame = outPoint - (frame - outPoint);
@@ -787,7 +1035,8 @@ final class _FlutterGpuAnimationWidgetState
     } else {
       break;
     }
+    bounced = true;
     nextDir = -nextDir;
   }
-  return (frame.clamp(inPoint, outPoint), nextDir);
+  return (frame.clamp(inPoint, outPoint), nextDir, bounced);
 }
