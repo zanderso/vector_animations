@@ -17,8 +17,8 @@ const List<String> _kDefaultPackages = <String>[
 
 void main(List<String> args) {
   final _CliOptions opts = _parseArgs(args);
-  final Directory rootDir = File.fromUri(Platform.script).parent.parent;
-  final String rootPrefix = '${_normalizeSlashes(rootDir.path)}/';
+  final Directory rootDir = _resolveRootDir(opts.rootDir);
+  final String rootPrefix = _rootPrefix(rootDir);
   final List<String> packages =
       opts.packages.isEmpty ? _kDefaultPackages : opts.packages;
 
@@ -81,17 +81,20 @@ final class _CliOptions {
   const _CliOptions({
     required this.showFiles,
     required this.mergeOut,
+    required this.rootDir,
     required this.packages,
   });
 
   final bool showFiles;
   final String? mergeOut;
+  final String? rootDir;
   final List<String> packages;
 }
 
 _CliOptions _parseArgs(List<String> args) {
   bool showFiles = false;
   String? mergeOut = 'coverage/lcov.info';
+  String? rootDir;
   final List<String> packages = <String>[];
 
   for (int i = 0; i < args.length; i++) {
@@ -100,18 +103,27 @@ _CliOptions _parseArgs(List<String> args) {
       case '--by-file':
         showFiles = true;
       case '--merge':
-        if (i + 1 >= args.length) {
-          stderr.writeln('Error: --merge requires a file path argument.');
-          exit(2);
-        }
-        mergeOut = args[++i];
+        mergeOut = _requireArgValue(
+          args,
+          ++i,
+          '--merge',
+          'a file path argument',
+        );
       case '--no-merge':
         mergeOut = null;
+      case '--root':
+        rootDir = _requireArgValue(
+          args,
+          ++i,
+          '--root',
+          'a directory path argument',
+        );
       case '-h':
       case '--help':
         stdout.writeln(
           'Usage: dart run tool/coverage_summary.dart '
-          '[--by-file] [--merge <path> | --no-merge] [package_dir...]',
+          '[--by-file] [--root <dir>] [--merge <path> | --no-merge] '
+          '[package_dir...]',
         );
         exit(0);
       default:
@@ -121,8 +133,32 @@ _CliOptions _parseArgs(List<String> args) {
   return _CliOptions(
     showFiles: showFiles,
     mergeOut: mergeOut,
+    rootDir: rootDir,
     packages: packages,
   );
+}
+
+String _requireArgValue(
+  List<String> args,
+  int idx,
+  String flag,
+  String description,
+) {
+  if (idx >= args.length) {
+    stderr.writeln('Error: $flag requires $description.');
+    exit(2);
+  }
+  return args[idx];
+}
+
+Directory _resolveRootDir(String? rootDir) => rootDir != null
+    ? Directory(rootDir)
+    : File.fromUri(Platform.script).parent.parent;
+
+String _rootPrefix(Directory rootDir) {
+  final String normalized =
+      _normalizeSlashes(rootDir.path).replaceFirst(RegExp(r'/+$'), '');
+  return '$normalized/';
 }
 
 ({int hit, int found}) _processPackageLcov({
