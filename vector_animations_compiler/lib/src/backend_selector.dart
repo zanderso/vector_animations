@@ -140,6 +140,10 @@ final class IrMetrics {
     this.hasNestedStateMachines = false,
     this.hasFollowPaths = false,
     this.hasLiveConstraints = false,
+    this.skinVerts = 0,
+    this.hasCustomGlslShader = false,
+    this.hasRadialFocalRadius = false,
+    this.hasOverlongAnimatedDash = false,
   });
 
   /// Total scene-graph nodes across compositions.
@@ -260,6 +264,23 @@ final class IrMetrics {
   /// Whether the document declares live IK/Distance/Joystick/Transform
   /// constraints (`doc.liveConstraints`).
   final bool hasLiveConstraints;
+
+  /// Total vertex count across skeletal skin bindings (`doc.skins`).
+  final int skinVerts;
+
+  /// Whether any shader uses `ShaderKind.customGlsl` (unsupported in standalone
+  /// GLSL and Flutter GPU).
+  final bool hasCustomGlslShader;
+
+  /// Whether any `ShaderKind.radialGradient` declares a non-zero focal radius
+  /// (`focalRadius.abs() > 1e-4`), unsupported in standalone GLSL and Flutter
+  /// GPU (point-focal offsets with `focalRadius == 0` are supported by both).
+  final bool hasRadialFocalRadius;
+
+  /// Whether any animated `dashArray` track has a keyframe exceeding 8
+  /// normalized entries (4 `[dash, gap]` pairs), which is truncated in
+  /// standalone GLSL.
+  final bool hasOverlongAnimatedDash;
 
   /// Fraction of shapes that are analytic primitives (`[0, 1]`).
   double get analyticShapeRatio =>
@@ -524,6 +545,31 @@ final class BackendSelector {
         'Live constraints (doc.liveConstraints) require VANIM runtime',
       ),
       (
+        m.hasCustomGlslShader,
+        OutputFormat.glslShader,
+        'Custom GLSL shaders (ShaderKind.customGlsl) are unsupported in standalone GLSL shader',
+      ),
+      (
+        m.hasCustomGlslShader,
+        OutputFormat.flutterGpu,
+        'Custom GLSL shaders (ShaderKind.customGlsl) are unsupported in Flutter GPU',
+      ),
+      (
+        m.hasRadialFocalRadius,
+        OutputFormat.glslShader,
+        'Radial gradient focalRadius > 0 is unsupported in standalone GLSL shader',
+      ),
+      (
+        m.hasRadialFocalRadius,
+        OutputFormat.flutterGpu,
+        'Radial gradient focalRadius > 0 is unsupported in Flutter GPU',
+      ),
+      (
+        m.hasOverlongAnimatedDash,
+        OutputFormat.glslShader,
+        'Animated dashArray (> 8 normalized entries) is unsupported in standalone GLSL shader',
+      ),
+      (
         m.shapeCount > 96 || m.estimatedSegments > 1500 || m.morphVerts > 512,
         OutputFormat.glslShader,
         'Complexity exceeds practical GLSL shader budget '
@@ -587,22 +633,17 @@ final class BackendSelector {
   /// Stage 2: Extracts static [IrMetrics] from [doc] in `O(N)` time.
   IrMetrics extractMetrics(IrDocument doc) {
     final _TrackMetrics tracks = _scanAnimationTracks(doc.animations);
-
-    int morphCount = 0;
-    int morphVerts = 0;
-    bool hasUvMesh = false;
-    for (final IrGeometry g in doc.geometries) {
-      if (g.kind == GeometryKind.morphPath) {
-        morphCount++;
-        morphVerts += g.coordinates.length ~/ 2;
-      } else if (g.kind == GeometryKind.uvMesh) {
-        hasUvMesh = true;
-      }
-    }
+    final ({int morphCount, int morphVerts, bool hasUvMesh}) geomScan =
+        _scanDocumentGeometries(doc.geometries);
+    final ({bool hasCustomGlsl, bool hasRadialFocalRadius}) shaderScan =
+        _scanDocumentShaders(doc.shaders);
+    final ({int skinVerts, Set<int> skinnedGeomIds}) skinScan =
+        _collectSkinMetrics(doc.skins);
 
     final bool paintHasAdvancedBlend =
         doc.paints.any((IrPaint p) => !_kBasicGpuBlends.contains(p.blendMode));
-    final _CompositionScan scan = _scanCompositions(doc, tracks);
+    final _CompositionScan scan =
+        _scanCompositions(doc, tracks, skinScan.skinnedGeomIds);
     final bool hasAdvancedBlends =
         paintHasAdvancedBlend || scan.hasAdvancedBlends;
     final bool hasUnsupportedGpuBlends = hasAdvancedBlends &&
@@ -631,8 +672,8 @@ final class BackendSelector {
       shapeCount: scan.shapeCount,
       analyticShapeCount: scan.analyticShapeCount,
       estimatedSegments: scan.estimatedSegments,
-      morphCount: morphCount,
-      morphVerts: morphVerts,
+      morphCount: geomScan.morphCount,
+      morphVerts: geomScan.morphVerts,
       trackCount: tracks.trackCount,
       keyframeCount: tracks.keyframeCount,
       estimatedVgpuCmds: math.max(1, scan.estimatedVgpuCmds),
@@ -653,7 +694,7 @@ final class BackendSelector {
       hasAnimatedRoundOrRepeater: tracks.hasAnimatedRoundOrRepeater,
       hasUnsupportedGpuBlends: hasUnsupportedGpuBlends,
       hasSkins: doc.skins.isNotEmpty,
-      hasUvMesh: hasUvMesh || scan.hasUvMesh,
+      hasUvMesh: geomScan.hasUvMesh || scan.hasUvMesh,
       hasSolo: scan.hasSolo,
       hasBones: scan.hasBones,
       hasViewModels: doc.viewModels.isNotEmpty,
@@ -665,151 +706,263 @@ final class BackendSelector {
       hasFollowPaths: doc.followPaths.isNotEmpty,
       hasLiveConstraints:
           doc.liveConstraints.isNotEmpty || doc.liveFlexNodes.isNotEmpty,
+      skinVerts: skinScan.skinVerts,
+      hasCustomGlslShader: shaderScan.hasCustomGlsl,
+      hasRadialFocalRadius: shaderScan.hasRadialFocalRadius,
+      hasOverlongAnimatedDash: tracks.hasOverlongAnimatedDash,
     );
   }
 
   /// Stage 3: Empirical per-frame CPU/GPU, cold-start, and bundle-size cost model
-  /// calibrated from macOS (Impeller Metal) and Android `mokey` (Mali-G52 Vulkan)
-  /// benchmarks in `TASK_3.md`–`TASK_5.md`.
+  /// calibrated from Apple M1 Max (Impeller Metal) and Android `mokey`
+  /// (Helio G85 / Mali-G52 Vulkan) release benchmarks (`PERFORMANCE.md`,
+  /// `TASK_3.md`–`TASK_5.md`, `APPLES_TO_APPLES*.md`), incorporating Waves 1–4
+  /// runtime and codec upgrades (GLSL zero-rebuild painter & cached
+  /// `FragmentProgram`, VGPU native `SkinEval` / `fp16` `morphPoses` /
+  /// `rawImageTrailer` / goal-aware `flattenTolerance` / `_GpuAnimationPool`,
+  /// and VANIM cached analysis tables & zero-alloc eval/render hot paths).
   BackendCostEstimate _estimateCost(
     OutputFormat fmt,
     IrMetrics m,
     SelectionContext ctx,
   ) {
     final int k = math.max(1, ctx.concurrentInstances);
-    final bool isDesktop = ctx.deviceTier == DeviceTier.desktopMetal;
-    final bool isMobile = ctx.deviceTier == DeviceTier.mobileMidLow;
-    final double pxScale = ctx.renderedPixels / (512.0 * 512.0);
-    final _BackendTierTable tier = isDesktop ? _kDesktopTier : _kMobileTier;
-    final double balancedColdWeight = isMobile ? 0.80 : 0.15;
+    final _BackendTierTable tier = switch (ctx.deviceTier) {
+      DeviceTier.desktopMetal => _kDesktopTier,
+      DeviceTier.mixed => _kMixedTier,
+      DeviceTier.mobileMidLow => _kMobileTier,
+    };
+    final double balancedColdWeight = switch (ctx.deviceTier) {
+      DeviceTier.desktopMetal => 0.15,
+      DeviceTier.mixed => 0.40,
+      DeviceTier.mobileMidLow => 0.80,
+    };
 
     // Priority weights (lower totalScore wins; coldMs normalized by /200ms)
     final (double wFrame, double wCold, double wSize) = switch (ctx.priority) {
       SelectionPriority.maxFps => (1.0, 0.01, 0.01),
       SelectionPriority.minColdStart => (0.30, 8.0, 0.15),
-      SelectionPriority.minBundleSize => (0.30, 0.2, 2.5),
+      SelectionPriority.minBundleSize => (0.30, 0.20, 2.5),
       SelectionPriority.balanced => (1.0, balancedColdWeight, 0.05),
     };
 
-    final double cpuUs;
-    final double gpuUs;
-    final double coldMs;
-    final int estBytes;
-    double extraPenalty = 0.0;
-
-    switch (fmt) {
-      case OutputFormat.vanim:
-        final _VanimTierCoeffs c = tier.vanim;
-        final int dynNodes = math.max(
-            1, (m.nodeCount * (1.0 - m.staticSubtreeRatio * 0.85)).round());
-        final int staticPics = m.staticShapeCount >= 2 ? 1 : 0;
-        cpuUs = k *
-            (c.cpuBase +
-                c.eval * m.trackCount +
-                c.node * dynNodes +
-                c.morph * m.morphVerts +
-                c.pic * staticPics);
-        final double dynFrac = 1.0 - m.staticSubtreeRatio;
-        gpuUs = c.gpuBase +
-            k *
-                (c.draw * math.max(1, m.shapeCount - m.staticShapeCount) +
-                    c.segTess * m.estimatedSegments * dynFrac +
-                    c.layer * m.estimatedSaveLayers +
-                    (m.staticShapeCount > 0 ? c.staticGpu : 0.0));
-        coldMs = 1.0 + m.nodeCount * 0.01 + m.imageBytes / 200000.0;
-        estBytes = 512 +
-            m.nodeCount * 28 +
-            m.keyframeCount * 10 +
-            m.estimatedSegments * 6 +
-            m.imageBytes;
-
-      case OutputFormat.glslShader:
-        final _GlslTierCoeffs c = tier.glsl;
-        cpuUs = k * c.cpu;
-        final double tileCull = m.estimatedSegments > 64 ? 4.5 : 1.0;
-        gpuUs = k *
-            math.max(0.25, pxScale) *
-            (c.analytic * m.analyticShapeCount +
-                c.seg * (m.estimatedSegments / tileCull) +
-                c.gpuBase);
-        // Mobile Mali Vulkan PSO compilation scales nonlinearly with segment loops
-        coldMs = c.coldBase +
-            m.estimatedSegments * c.coldSeg +
-            m.shapeCount * c.coldShape;
-        estBytes = 6000 +
-            m.shapeCount * 420 +
-            m.estimatedSegments * 48 +
-            m.keyframeCount * 36;
-
-      case OutputFormat.flutterGpu:
-        final _VgpuTierCoeffs c = tier.vgpu;
-        cpuUs = k * (c.pass + c.ffi * m.estimatedVgpuCmds);
-        double imgGpu = 0.0;
-        if (m.hasImages) {
-          imgGpu = c.imgGpu;
-          // Penalize VGPU slightly for high-res raster images (no mipmaps yet)
-          extraPenalty = c.mipPenalty;
-        }
-        gpuUs = c.gpuBase +
-            k *
-                (c.cmdGpu * m.estimatedVgpuCmds +
-                    c.stencilGpu * m.estimatedVgpuStencils +
-                    c.trackGpu * m.trackCount +
-                    imgGpu);
-        // Shared one-time Compute PSO compilation amortized to ~5ms if app already uses VGPU
-        coldMs = ctx.isAppUsingFlutterGpu
-            ? (3.0 + m.estimatedSegments * 0.02)
-            : c.coldMs;
-        estBytes = 1500 +
-            m.nodeCount * 160 +
-            m.estimatedSegments * 32 +
-            m.keyframeCount * 24 +
-            m.imageBytes;
-    }
+    final _RawBackendCost raw = switch (fmt) {
+      OutputFormat.vanim => _estimateVanimCost(m, tier.vanim, k),
+      OutputFormat.glslShader => _estimateGlslCost(m, tier.glsl, ctx, k),
+      OutputFormat.flutterGpu => _estimateVgpuCost(m, tier.vgpu, ctx, k),
+    };
 
     final double frameUs =
-        math.max(cpuUs, gpuUs) + 0.35 * math.min(cpuUs, gpuUs);
+        math.max(raw.cpuUs, raw.gpuUs) + 0.35 * math.min(raw.cpuUs, raw.gpuUs);
     final double score = wFrame * (frameUs / 100.0) +
-        wCold * (coldMs / 200.0) +
-        wSize * (estBytes / 4096.0) +
-        extraPenalty;
+        wCold * (raw.coldMs / 200.0) +
+        wSize * (raw.estBytes / 4096.0) +
+        raw.extraPenalty;
     return BackendCostEstimate(
-      coldStartMs: coldMs,
-      cpuUsPerFrame: cpuUs,
-      gpuUsPerFrame: gpuUs,
-      estimatedBytes: estBytes,
+      coldStartMs: raw.coldMs,
+      cpuUsPerFrame: raw.cpuUs,
+      gpuUsPerFrame: raw.gpuUs,
+      estimatedBytes: raw.estBytes,
       totalScore: score,
     );
   }
 }
 
+final class _RawBackendCost {
+  const _RawBackendCost({
+    required this.cpuUs,
+    required this.gpuUs,
+    required this.coldMs,
+    required this.estBytes,
+    this.extraPenalty = 0.0,
+  });
+
+  final double cpuUs;
+  final double gpuUs;
+  final double coldMs;
+  final int estBytes;
+  final double extraPenalty;
+}
+
+_RawBackendCost _estimateVanimCost(
+  IrMetrics m,
+  _VanimTierCoeffs c,
+  int k,
+) {
+  final int dynNodes = math.max(
+    1,
+    (m.nodeCount * (1.0 - m.staticSubtreeRatio * 0.85)).round(),
+  );
+  final int staticPics = m.staticShapeCount >= 2 ? 1 : 0;
+  final double cpuUs = k *
+      (c.cpuBase +
+          c.eval * m.trackCount +
+          c.node * dynNodes +
+          c.morph * m.morphVerts +
+          c.skin * m.skinVerts +
+          c.pic * staticPics);
+  final double dynFrac = 1.0 - m.staticSubtreeRatio;
+  final double gpuUs = c.gpuBase +
+      k *
+          (c.draw * math.max(1, m.shapeCount - m.staticShapeCount) +
+              c.segTess * m.estimatedSegments * dynFrac +
+              c.layer * m.estimatedSaveLayers +
+              (m.staticShapeCount > 0 ? c.staticGpu : 0.0));
+  final double coldMs =
+      c.coldBase + m.nodeCount * c.coldNode + m.imageBytes / c.coldImgDiv;
+  final int estBytes = 320 +
+      m.nodeCount * 24 +
+      m.keyframeCount * 9 +
+      m.estimatedSegments * 5 +
+      m.skinVerts * 6 +
+      m.imageBytes;
+  return _RawBackendCost(
+    cpuUs: cpuUs,
+    gpuUs: gpuUs,
+    coldMs: coldMs,
+    estBytes: estBytes,
+  );
+}
+
+_RawBackendCost _estimateGlslCost(
+  IrMetrics m,
+  _GlslTierCoeffs c,
+  SelectionContext ctx,
+  int k,
+) {
+  final double pxScale = ctx.renderedPixels / (512.0 * 512.0);
+  // Wave 1 zero-rebuild VectorAnimationShader + cached Paint: O(1) CPU/instance.
+  final double cpuUs = k * c.cpu;
+  // GlslShaderBackend emits an 8x8 tile grid once passes >= 8 or segments > 64.
+  final double tileCull =
+      (m.estimatedSegments > 64 || m.shapeCount >= 8) ? 3.2 : 1.0;
+  final double gpuUs = k *
+      math.max(0.25, pxScale) *
+      (c.analytic * m.analyticShapeCount +
+          c.seg * (m.estimatedSegments / tileCull) +
+          c.gpuBase);
+  // Paid once per unique shader (Wave 4 FragmentProgram cache amortizes across K).
+  final double coldMs =
+      c.coldBase + m.estimatedSegments * c.coldSeg + m.shapeCount * c.coldShape;
+  final int baseBytes = 8500 +
+      m.shapeCount * 950 +
+      m.estimatedSegments * 280 +
+      m.keyframeCount * 65;
+  final int estBytes = (baseBytes * c.sizeScale).round();
+  return _RawBackendCost(
+    cpuUs: cpuUs,
+    gpuUs: gpuUs,
+    coldMs: coldMs,
+    estBytes: estBytes,
+  );
+}
+
+_RawBackendCost _estimateVgpuCost(
+  IrMetrics m,
+  _VgpuTierCoeffs c,
+  SelectionContext ctx,
+  int k,
+) {
+  final double cpuUs = k * (c.pass + c.ffi * m.estimatedVgpuCmds);
+  final double imgGpu = m.hasImages ? c.imgGpu : 0.0;
+  // Penalize VGPU slightly for raster images (no mipmaps yet; L-ENG-3).
+  final double extraPenalty = m.hasImages ? c.mipPenalty : 0.0;
+  final double gpuUs = c.gpuBase +
+      k *
+          (c.cmdGpu * m.estimatedVgpuCmds +
+              c.stencilGpu * m.estimatedVgpuStencils +
+              c.trackGpu * m.trackCount +
+              c.skinGpu * m.skinVerts +
+              imgGpu);
+  // Shared FlutterGpuPipelineCache + Wave 1 _GpuAnimationPool / parallel decode
+  // amortize compute PSO compilation when the app already uses Flutter GPU.
+  final double coldMs = ctx.isAppUsingFlutterGpu
+      ? (c.warmColdBase +
+          m.estimatedSegments * c.warmColdSeg +
+          m.morphVerts * 0.002 +
+          m.imageBytes / 300000.0)
+      : c.coldMs;
+  // Wave 2 fp16 morphPoses (2x smaller), native SkinEval (14 B/vert),
+  // rawImageTrailer + zlib level 9, and goal-aware flattenTolerance (0.30 in
+  // size mode -> ~35% smaller geometry/morph buffers per TASK_3 Exp 3).
+  final double geomScale =
+      ctx.priority == SelectionPriority.minBundleSize ? 0.65 : 1.0;
+  final int geomBytes =
+      ((m.estimatedSegments * 22 + m.morphVerts * 24 + m.skinVerts * 14) *
+              geomScale)
+          .round();
+  final int estBytes = 1200 +
+      m.nodeCount * 120 +
+      m.keyframeCount * 18 +
+      geomBytes +
+      m.imageBytes;
+  return _RawBackendCost(
+    cpuUs: cpuUs,
+    gpuUs: gpuUs,
+    coldMs: coldMs,
+    estBytes: estBytes,
+    extraPenalty: extraPenalty,
+  );
+}
+
 final class _VanimTierCoeffs {
+  /// Calibrated VANIM CPU/GPU/cold-start coefficients:
+  /// - [cpuBase]: fixed per-instance eval/record overhead (post-Wave-1 zero-alloc).
+  /// - [eval]: per-track `AnimationEvaluator` CPU cost (µs/track).
+  /// - [node]: per dynamic node traversal/record CPU cost (µs/node).
+  /// - [morph]: per morph vertex `ui.Path` rebuild CPU cost (µs/vert).
+  /// - [skin]: per skinned vertex CPU LBS cost (µs/vert).
+  /// - [pic]: cached static-subtree `ui.Picture` replay cost (µs).
+  /// - [draw]: per dynamic shape Impeller draw cost (µs/shape).
+  /// - [layer]: per non-foldable `Canvas.saveLayer` raster pass (µs/layer).
+  /// - [segTess]: per dynamic segment Impeller tessellation cost (µs/seg).
+  /// - [gpuBase]: fixed Impeller render-pass floor (µs).
+  /// - [staticGpu]: cached static-subtree GPU composite cost (µs).
+  /// - [coldBase]/[coldNode]/[coldImgDiv]: parallel decode & load latency (ms).
   const _VanimTierCoeffs(
     this.cpuBase,
     this.eval,
     this.node,
     this.morph,
+    this.skin,
     this.pic,
     this.draw,
     this.layer,
     this.segTess,
     this.gpuBase,
     this.staticGpu,
+    this.coldBase,
+    this.coldNode,
+    this.coldImgDiv,
   );
 
   final double cpuBase,
       eval,
       node,
       morph,
+      skin,
       pic,
       draw,
       layer,
       segTess,
       gpuBase,
-      staticGpu;
+      staticGpu,
+      coldBase,
+      coldNode,
+      coldImgDiv;
 }
 
 final class _GlslTierCoeffs {
+  /// Calibrated GLSL Impeller 460 coefficients:
+  /// - [cpu]: per-instance UI-thread `CustomPainter` + 4-float uniform + `drawRect`
+  ///   cost (µs; post-Wave-1 zero-rebuild painter: 2.1–2.3 µs M1 Max, 13–33 µs mokey).
+  /// - [analytic]: per analytic SDF primitive (`rect`/`ellipse`/`polystar`) GPU cost at 512².
+  /// - [seg]: per tile-culled polyline segment GPU fragment cost at 512².
+  /// - [gpuBase]: fixed fragment-shader draw floor at 512² (µs).
+  /// - [coldBase]/[coldSeg]/[coldShape]: first-frame `FragmentProgram` + Metal/Vulkan
+  ///   PSO compile cost (ms; ~1.2 ms M1 Max vs 55+ ms Mali Vulkan `PipelineVK::Create`).
+  /// - [sizeScale]: compiled IPLR bundle multiplier (`1.0` Metal-only, `1.75` mixed,
+  ///   `2.5` Android SPIR-V+GLES per `PERFORMANCE.md`).
   const _GlslTierCoeffs(
     this.cpu,
     this.analytic,
@@ -818,12 +971,34 @@ final class _GlslTierCoeffs {
     this.coldBase,
     this.coldSeg,
     this.coldShape,
+    this.sizeScale,
   );
 
-  final double cpu, analytic, seg, gpuBase, coldBase, coldSeg, coldShape;
+  final double cpu,
+      analytic,
+      seg,
+      gpuBase,
+      coldBase,
+      coldSeg,
+      coldShape,
+      sizeScale;
 }
 
 final class _VgpuTierCoeffs {
+  /// Calibrated Flutter GPU (`.vgpu`) coefficients:
+  /// - [pass]: fixed per-instance `CommandBuffer` + `computePass` + acquire/submit CPU (µs).
+  /// - [ffi]: per draw-command Dart↔C++ FFI encode cost (µs/cmd; post-T4-Iter2
+  ///   pre-baked `BufferView`/`StencilConfig`: ~1.6 µs M1 Max, ~28 µs mokey).
+  /// - [gpuBase]: fixed compute + 4× MSAA resolve + blit GPU floor (µs).
+  /// - [cmdGpu]: per draw-command 4× MSAA raster cost (µs/cmd).
+  /// - [stencilGpu]: extra cost per 2-pass stencil-cover fill (µs/stencil).
+  /// - [trackGpu]: per track GPU compute cost (`node_eval`/`instance_eval`, µs/track).
+  /// - [skinGpu]: per skinned vertex GPU compute cost (`skin_eval.comp`, µs/vert).
+  /// - [imgGpu]: per-frame raster image texture sampling cost (µs).
+  /// - [coldMs]: unshared first-time `FlutterGpuPipelineCache` compute PSO compile (ms).
+  /// - [warmColdBase]/[warmColdSeg]: amortized per-asset decode/upload when
+  ///   `isAppUsingFlutterGpu` is true (ms; Wave 1 parallel decode + `_GpuAnimationPool`).
+  /// - [mipPenalty]: raster aliasing penalty while mipmaps remain unimplemented (`L-ENG-3`).
   const _VgpuTierCoeffs(
     this.pass,
     this.ffi,
@@ -831,8 +1006,11 @@ final class _VgpuTierCoeffs {
     this.cmdGpu,
     this.stencilGpu,
     this.trackGpu,
+    this.skinGpu,
     this.imgGpu,
     this.coldMs,
+    this.warmColdBase,
+    this.warmColdSeg,
     this.mipPenalty,
   );
 
@@ -842,8 +1020,11 @@ final class _VgpuTierCoeffs {
       cmdGpu,
       stencilGpu,
       trackGpu,
+      skinGpu,
       imgGpu,
       coldMs,
+      warmColdBase,
+      warmColdSeg,
       mipPenalty;
 }
 
@@ -855,17 +1036,139 @@ final class _BackendTierTable {
   final _VgpuTierCoeffs vgpu;
 }
 
+// Empirically calibrated tier anchor tables (Waves 1–4):
+// - Desktop Metal: Apple M1 Max (`PERFORMANCE.md` §2–§3, `APPLES_TO_APPLES_M1.md`).
+// - Mobile Mid/Low: MediaTek Helio G85 / ARM Mali-G52 MC2 Vulkan (`PERFORMANCE.md` §7,
+//   `TASK_3.md`, `TASK_4.md`, `APPLES_TO_APPLES.md`).
+// - Mixed: weighted fleet blend (`t = 0.42` desktop→mobile) computed via
+//   `_lerpTierTable`, keeping every coefficient strictly monotonic across tiers.
 const _BackendTierTable _kDesktopTier = _BackendTierTable(
-  _VanimTierCoeffs(28.0, 0.55, 0.45, 0.15, 15.0, 8.0, 25.0, 0.30, 130.0, 40.0),
-  _GlslTierCoeffs(18.0, 8.0, 4.8, 55.0, 15.0, 0.15, 0.0),
-  _VgpuTierCoeffs(120.0, 5.5, 140.0, 4.5, 6.0, 0.4, 80.0, 35.0, 8.0),
+  _VanimTierCoeffs(
+    10.0,
+    0.45,
+    0.35,
+    0.14,
+    0.18,
+    10.0,
+    8.5,
+    28.0,
+    0.32,
+    115.0,
+    30.0,
+    0.20,
+    0.003,
+    400000.0,
+  ),
+  _GlslTierCoeffs(3.5, 7.0, 11.5, 48.0, 1.2, 0.02, 0.05, 1.0),
+  _VgpuTierCoeffs(
+    68.0,
+    1.6,
+    115.0,
+    1.2,
+    5.5,
+    0.25,
+    0.02,
+    50.0,
+    30.0,
+    0.4,
+    0.004,
+    8.0,
+  ),
 );
 
 const _BackendTierTable _kMobileTier = _BackendTierTable(
-  _VanimTierCoeffs(95.0, 3.2, 2.8, 0.9, 90.0, 28.0, 148.0, 1.4, 380.0, 250.0),
-  _GlslTierCoeffs(40.0, 38.0, 28.0, 160.0, 60.0, 6.5, 8.0),
-  _VgpuTierCoeffs(650.0, 54.0, 900.0, 42.0, 65.0, 2.5, 450.0, 1230.0, 18.0),
+  _VanimTierCoeffs(
+    48.0,
+    2.40,
+    2.10,
+    0.75,
+    0.95,
+    55.0,
+    26.0,
+    145.0,
+    1.50,
+    360.0,
+    210.0,
+    0.80,
+    0.012,
+    150000.0,
+  ),
+  _GlslTierCoeffs(18.0, 32.0, 30.0, 140.0, 55.0, 4.50, 6.00, 2.5),
+  _VgpuTierCoeffs(
+    780.0,
+    28.0,
+    1100.0,
+    24.0,
+    50.0,
+    1.80,
+    0.16,
+    320.0,
+    1230.0,
+    2.0,
+    0.015,
+    18.0,
+  ),
 );
+
+double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+_BackendTierTable _lerpTierTable(
+  _BackendTierTable a,
+  _BackendTierTable b,
+  double t,
+) {
+  final _VanimTierCoeffs va = a.vanim;
+  final _VanimTierCoeffs vb = b.vanim;
+  final _GlslTierCoeffs ga = a.glsl;
+  final _GlslTierCoeffs gb = b.glsl;
+  final _VgpuTierCoeffs pa = a.vgpu;
+  final _VgpuTierCoeffs pb = b.vgpu;
+  return _BackendTierTable(
+    _VanimTierCoeffs(
+      _lerp(va.cpuBase, vb.cpuBase, t),
+      _lerp(va.eval, vb.eval, t),
+      _lerp(va.node, vb.node, t),
+      _lerp(va.morph, vb.morph, t),
+      _lerp(va.skin, vb.skin, t),
+      _lerp(va.pic, vb.pic, t),
+      _lerp(va.draw, vb.draw, t),
+      _lerp(va.layer, vb.layer, t),
+      _lerp(va.segTess, vb.segTess, t),
+      _lerp(va.gpuBase, vb.gpuBase, t),
+      _lerp(va.staticGpu, vb.staticGpu, t),
+      _lerp(va.coldBase, vb.coldBase, t),
+      _lerp(va.coldNode, vb.coldNode, t),
+      _lerp(va.coldImgDiv, vb.coldImgDiv, t),
+    ),
+    _GlslTierCoeffs(
+      _lerp(ga.cpu, gb.cpu, t),
+      _lerp(ga.analytic, gb.analytic, t),
+      _lerp(ga.seg, gb.seg, t),
+      _lerp(ga.gpuBase, gb.gpuBase, t),
+      _lerp(ga.coldBase, gb.coldBase, t),
+      _lerp(ga.coldSeg, gb.coldSeg, t),
+      _lerp(ga.coldShape, gb.coldShape, t),
+      _lerp(ga.sizeScale, gb.sizeScale, t),
+    ),
+    _VgpuTierCoeffs(
+      _lerp(pa.pass, pb.pass, t),
+      _lerp(pa.ffi, pb.ffi, t),
+      _lerp(pa.gpuBase, pb.gpuBase, t),
+      _lerp(pa.cmdGpu, pb.cmdGpu, t),
+      _lerp(pa.stencilGpu, pb.stencilGpu, t),
+      _lerp(pa.trackGpu, pb.trackGpu, t),
+      _lerp(pa.skinGpu, pb.skinGpu, t),
+      _lerp(pa.imgGpu, pb.imgGpu, t),
+      _lerp(pa.coldMs, pb.coldMs, t),
+      _lerp(pa.warmColdBase, pb.warmColdBase, t),
+      _lerp(pa.warmColdSeg, pb.warmColdSeg, t),
+      _lerp(pa.mipPenalty, pb.mipPenalty, t),
+    ),
+  );
+}
+
+final _BackendTierTable _kMixedTier =
+    _lerpTierTable(_kDesktopTier, _kMobileTier, 0.42);
 
 final class _TrackMetrics {
   const _TrackMetrics({
@@ -876,6 +1179,7 @@ final class _TrackMetrics {
     required this.animatedEffects,
     required this.hasTimeRemap,
     required this.hasAnimatedRoundOrRepeater,
+    required this.hasOverlongAnimatedDash,
     required this.trackCount,
     required this.keyframeCount,
   });
@@ -887,6 +1191,7 @@ final class _TrackMetrics {
   final Set<int> animatedEffects;
   final bool hasTimeRemap;
   final bool hasAnimatedRoundOrRepeater;
+  final bool hasOverlongAnimatedDash;
   final int trackCount;
   final int keyframeCount;
 }
@@ -956,14 +1261,117 @@ final class _ShapeGeomStats {
   final int segments;
 }
 
+({int morphCount, int morphVerts, bool hasUvMesh}) _scanDocumentGeometries(
+  List<IrGeometry> geometries,
+) {
+  int morphCount = 0;
+  int morphVerts = 0;
+  bool hasUvMesh = false;
+  for (final IrGeometry g in geometries) {
+    if (g.kind == GeometryKind.morphPath) {
+      morphCount++;
+      morphVerts += g.coordinates.length ~/ 2;
+    } else if (g.kind == GeometryKind.uvMesh) {
+      hasUvMesh = true;
+    }
+  }
+  return (morphCount: morphCount, morphVerts: morphVerts, hasUvMesh: hasUvMesh);
+}
+
+({bool hasCustomGlsl, bool hasRadialFocalRadius}) _scanDocumentShaders(
+  List<IrShader> shaders,
+) {
+  bool hasCustomGlsl = false;
+  bool hasRadialFocalRadius = false;
+  for (final IrShader sh in shaders) {
+    if (sh.kind == ShaderKind.customGlsl) {
+      hasCustomGlsl = true;
+    } else if (sh.kind == ShaderKind.radialGradient &&
+        sh.focalRadius.abs() > 1e-4) {
+      hasRadialFocalRadius = true;
+    }
+  }
+  return (
+    hasCustomGlsl: hasCustomGlsl,
+    hasRadialFocalRadius: hasRadialFocalRadius,
+  );
+}
+
+({int skinVerts, Set<int> skinnedGeomIds}) _collectSkinMetrics(
+  List<IrGeometrySkin> skins,
+) {
+  int skinVerts = 0;
+  final Set<int> skinnedGeomIds = <int>{};
+  for (final IrGeometrySkin s in skins) {
+    skinVerts += s.packedBoneIndices.length;
+    skinnedGeomIds.add(s.geometryId);
+  }
+  return (skinVerts: skinVerts, skinnedGeomIds: skinnedGeomIds);
+}
+
+int _normalizedDashEntryCount(List<double> raw) {
+  if (raw.isEmpty) return 0;
+  double sum = 0.0;
+  for (final double v in raw) {
+    if (v.isFinite && v > 0.0) sum += v;
+  }
+  if (sum <= 1e-4) return 0;
+  return raw.length.isOdd ? raw.length * 2 : raw.length;
+}
+
+bool _hasOverlongDashKeyframe(IrTrack tr) => tr.keyframes.any(
+      (IrKeyframe k) =>
+          _normalizedDashEntryCount(k.floatListValue ?? const <double>[]) > 8,
+    );
+
+typedef _TrackTargetSets = ({
+  Set<(int, int)> animatedNodes,
+  Set<(int, int)> animatedOpacityNodes,
+  Set<int> animatedPaints,
+  Set<int> animatedGeoms,
+  Set<int> animatedEffects,
+});
+
+void _recordTrackTarget(IrTrack tr, _TrackTargetSets targets) {
+  switch (tr.targetKind) {
+    case TrackTargetKind.node:
+      final (int, int) key = (tr.compositionIndex, tr.targetId);
+      targets.animatedNodes.add(key);
+      if (tr.property == AnimatedProperty.opacity) {
+        targets.animatedOpacityNodes.add(key);
+      }
+    case TrackTargetKind.paint:
+      targets.animatedPaints.add(tr.targetId);
+    case TrackTargetKind.geometry:
+      targets.animatedGeoms.add(tr.targetId);
+    case TrackTargetKind.effect:
+      targets.animatedEffects.add(tr.targetId);
+    case TrackTargetKind.shader:
+    case TrackTargetKind.nestedInput:
+    case TrackTargetKind.viewModelProperty:
+    case TrackTargetKind.textRun:
+    case TrackTargetKind.liveConstraint:
+    case TrackTargetKind.liveFlex:
+      break;
+  }
+}
+
 _TrackMetrics _scanAnimationTracks(List<IrAnimation> animations) {
   final Set<(int, int)> animatedNodes = <(int, int)>{};
   final Set<(int, int)> animatedOpacityNodes = <(int, int)>{};
   final Set<int> animatedPaints = <int>{};
   final Set<int> animatedGeoms = <int>{};
   final Set<int> animatedEffects = <int>{};
+  final _TrackTargetSets targets = (
+    animatedNodes: animatedNodes,
+    animatedOpacityNodes: animatedOpacityNodes,
+    animatedPaints: animatedPaints,
+    animatedGeoms: animatedGeoms,
+    animatedEffects: animatedEffects,
+  );
   bool hasTimeRemap = false;
   bool hasAnimatedRoundOrRepeater = false;
+  bool hasOverlongAnimatedDash = false;
   int trackCount = 0;
   int keyframeCount = 0;
 
@@ -971,36 +1379,17 @@ _TrackMetrics _scanAnimationTracks(List<IrAnimation> animations) {
     for (final IrTrack tr in clip.tracks) {
       trackCount++;
       keyframeCount += tr.keyframes.length;
-      switch (tr.property) {
-        case AnimatedProperty.timeRemap:
-          hasTimeRemap = true;
-        case AnimatedProperty.roundRadius:
-        case AnimatedProperty.repeaterCopies:
-          hasAnimatedRoundOrRepeater = true;
-        default:
-          break;
+      if (tr.property == AnimatedProperty.timeRemap) {
+        hasTimeRemap = true;
+      } else if ((tr.property == AnimatedProperty.roundRadius ||
+              tr.property == AnimatedProperty.repeaterCopies) &&
+          tr.keyframes.length > 1) {
+        hasAnimatedRoundOrRepeater = true;
+      } else if (tr.property == AnimatedProperty.dashArray &&
+          _hasOverlongDashKeyframe(tr)) {
+        hasOverlongAnimatedDash = true;
       }
-      switch (tr.targetKind) {
-        case TrackTargetKind.node:
-          final (int, int) key = (tr.compositionIndex, tr.targetId);
-          animatedNodes.add(key);
-          if (tr.property == AnimatedProperty.opacity) {
-            animatedOpacityNodes.add(key);
-          }
-        case TrackTargetKind.paint:
-          animatedPaints.add(tr.targetId);
-        case TrackTargetKind.geometry:
-          animatedGeoms.add(tr.targetId);
-        case TrackTargetKind.effect:
-          animatedEffects.add(tr.targetId);
-        case TrackTargetKind.shader:
-        case TrackTargetKind.nestedInput:
-        case TrackTargetKind.viewModelProperty:
-        case TrackTargetKind.textRun:
-        case TrackTargetKind.liveConstraint:
-        case TrackTargetKind.liveFlex:
-          break;
-      }
+      _recordTrackTarget(tr, targets);
     }
   }
   return _TrackMetrics(
@@ -1011,6 +1400,7 @@ _TrackMetrics _scanAnimationTracks(List<IrAnimation> animations) {
     animatedEffects: animatedEffects,
     hasTimeRemap: hasTimeRemap,
     hasAnimatedRoundOrRepeater: hasAnimatedRoundOrRepeater,
+    hasOverlongAnimatedDash: hasOverlongAnimatedDash,
     trackCount: trackCount,
     keyframeCount: keyframeCount,
   );
@@ -1124,13 +1514,35 @@ final class _ShapeNodeDelta {
   final int cmds;
 }
 
+bool _canStaticBatchPaint(
+  IrPaint p, {
+  required bool nodeStatic,
+  required bool nodeHasTrim,
+  required bool hasDeform,
+}) =>
+    nodeStatic &&
+    !nodeHasTrim &&
+    !hasDeform &&
+    p.shaderId == null &&
+    (p.dashArray?.isEmpty ?? true) &&
+    p.blendMode == CodecBlendMode.srcOver;
+
+bool _needsVgpuStencil(
+  IrPaint p,
+  _ShapeGeomStats geomStats,
+  bool isSkinned,
+) =>
+    geomStats.hasMorph ||
+    (p.style == CodecPaintStyle.fill && (isSkinned || geomStats.verbs > 64));
+
 _ShapeNodeDelta _measureShapeNode(
   IrNode n,
   IrDocument doc,
-  ({bool nodeStatic, bool nodeHasTrim, bool inStaticRun}) ctx,
+  ({bool nodeStatic, bool nodeHasTrim, bool isSkinned, bool inStaticRun}) ctx,
 ) {
   final _ShapeGeomStats geomStats =
       _measureShapeGeometries(n, doc.geometries, ctx.nodeHasTrim);
+  final bool hasDeform = geomStats.hasMorph || ctx.isSkinned;
 
   int batchRuns = 0;
   int stencils = 0;
@@ -1139,13 +1551,12 @@ _ShapeNodeDelta _measureShapeNode(
   for (final int pid in n.paintIds) {
     if (pid < 0 || pid >= doc.paints.length) continue;
     final IrPaint p = doc.paints[pid];
-    final bool canStaticBatch = ctx.nodeStatic &&
-        !ctx.nodeHasTrim &&
-        !geomStats.hasMorph &&
-        p.shaderId == null &&
-        (p.dashArray?.isEmpty ?? true) &&
-        p.blendMode == CodecBlendMode.srcOver;
-    if (canStaticBatch) {
+    if (_canStaticBatchPaint(
+      p,
+      nodeStatic: ctx.nodeStatic,
+      nodeHasTrim: ctx.nodeHasTrim,
+      hasDeform: hasDeform,
+    )) {
       if (!curStaticRun) {
         batchRuns++;
         curStaticRun = true;
@@ -1154,8 +1565,7 @@ _ShapeNodeDelta _measureShapeNode(
     }
     curStaticRun = false;
     cmds += 1;
-    if (geomStats.hasMorph ||
-        (p.style == CodecPaintStyle.fill && geomStats.verbs > 64)) {
+    if (_needsVgpuStencil(p, geomStats, ctx.isSkinned)) {
       stencils++;
       cmds++;
     }
@@ -1266,7 +1676,11 @@ _NodeNonShapeDelta _measureNodeMetadata(
   );
 }
 
-_CompositionScan _scanCompositions(IrDocument doc, _TrackMetrics tracks) {
+_CompositionScan _scanCompositions(
+  IrDocument doc,
+  _TrackMetrics tracks,
+  Set<int> skinnedGeomIds,
+) {
   int nodeCount = 0;
   int shapeCount = 0;
   int analyticShapeCount = 0;
@@ -1310,16 +1724,19 @@ _CompositionScan _scanCompositions(IrDocument doc, _TrackMetrics tracks) {
       if (n.kind != NodeKind.shape) continue;
 
       shapeCount++;
+      final bool isSkinned = skinnedGeomIds.isNotEmpty &&
+          n.geometryIds.any(skinnedGeomIds.contains);
       final _ShapeNodeDelta shape = _measureShapeNode(
         n,
         doc,
         (
-          nodeStatic: meta.nodeStatic,
+          nodeStatic: meta.nodeStatic && !isSkinned,
           nodeHasTrim: meta.hasTrim,
+          isSkinned: isSkinned,
           inStaticRun: inStaticRun,
         ),
       );
-      staticShapeCount += meta.staticCount;
+      staticShapeCount += isSkinned ? 0 : meta.staticCount;
       analyticShapeCount += shape.analyticCount;
       flags |= shape.flags;
       estimatedSegments += shape.segments;

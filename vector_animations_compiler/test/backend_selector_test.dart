@@ -13,6 +13,7 @@ import 'package:vector_animations_compiler/vector_animations_compiler.dart';
 /// VANIM, GLSL, and Flutter GPU by default.
 IrDocument _minimalEligibleDoc({
   List<IrGeometry>? extraGeometries,
+  List<IrShader>? shaders,
   List<IrPaint>? extraPaints,
   List<IrEffect>? effects,
   List<IrComposition>? compositions,
@@ -36,6 +37,7 @@ IrDocument _minimalEligibleDoc({
       IrGeometry(kind: GeometryKind.ellipse, params: <double>[64, 64, 24, 24]),
       ...?extraGeometries,
     ],
+    shaders: shaders,
     paints: <IrPaint>[
       IrPaint(style: CodecPaintStyle.fill, color: 0xFF3A86FF),
       ...?extraPaints,
@@ -1058,6 +1060,892 @@ void main() {
         ),
       );
       expect(glslRes.bytes, isNotEmpty);
+    });
+  });
+
+  group('BackendSelector Wave 1-4 GLSL & VGPU capability gates', () {
+    test(
+        'keeps GLSL & VGPU eligible for sweepGradient, non-clamp tileModes, point-focal radial, static roundCorners, and multi-segment dashes <= 8',
+        () {
+      final IrDocument doc = _minimalEligibleDoc(
+        shaders: <IrShader>[
+          IrShader(
+            kind: ShaderKind.sweepGradient,
+            tileMode: CodecTileMode.mirror,
+            startX: 64,
+            startY: 64,
+            colors: <int>[0xFFFF0000, 0xFF00FF00],
+            stops: <double>[0.0, 1.0],
+          ),
+          IrShader(
+            kind: ShaderKind.radialGradient,
+            tileMode: CodecTileMode.repeated,
+            startX: 64,
+            startY: 64,
+            radius: 40,
+            focalX: 76,
+            focalY: 64,
+            focalRadius: 0.0,
+            colors: <int>[0xFFFFFFFF, 0xFF000000],
+            stops: <double>[0.0, 1.0],
+          ),
+          IrShader(
+            kind: ShaderKind.linearGradient,
+            tileMode: CodecTileMode.decal,
+            startX: 0,
+            startY: 0,
+            endX: 128,
+            endY: 128,
+            colors: <int>[0xFF0000FF, 0xFFFFFF00],
+            stops: <double>[0.0, 1.0],
+          ),
+        ],
+        extraPaints: <IrPaint>[
+          // Static multi-segment dashArray (> 8 entries) is supported in GLSL.
+          IrPaint(
+            style: CodecPaintStyle.stroke,
+            color: 0xFF112233,
+            strokeWidth: 3.0,
+            dashArray: <double>[8, 2, 6, 2, 4, 2, 3, 2, 2, 2],
+          ),
+          // Animated dashArray with 3 odd entries -> 6 normalized entries (<= 8).
+          IrPaint(
+            style: CodecPaintStyle.stroke,
+            color: 0xFF334455,
+            strokeWidth: 2.0,
+          ),
+        ],
+        effects: <IrEffect>[
+          IrEffect(kind: EffectKind.roundCorners, params: <double>[6.0]),
+        ],
+        compositions: <IrComposition>[
+          IrComposition(
+            name: 'root',
+            width: 128,
+            height: 128,
+            nodes: <IrNode>[
+              IrNode(
+                id: 0,
+                kind: NodeKind.shape,
+                geometryIds: <int>[0],
+                paintIds: <int>[0, 1, 2],
+                effectIds: <int>[0],
+              ),
+            ],
+          ),
+        ],
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'main',
+            fps: 60,
+            inPoint: 0,
+            outPoint: 60,
+            tracks: <IrTrack>[
+              // Single-keyframe roundRadius is static and remains GLSL-eligible.
+              IrTrack(
+                targetKind: TrackTargetKind.effect,
+                targetId: 0,
+                property: AnimatedProperty.roundRadius,
+                valueType: KeyframeValueType.scalar,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                    frame: 0,
+                    valueType: KeyframeValueType.scalar,
+                    scalarValue: 6.0,
+                  ),
+                ],
+              ),
+              // Animated multi-segment dashArray with <= 8 normalized entries.
+              IrTrack(
+                targetKind: TrackTargetKind.paint,
+                targetId: 2,
+                property: AnimatedProperty.dashArray,
+                valueType: KeyframeValueType.floatList,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                    frame: 0,
+                    valueType: KeyframeValueType.floatList,
+                    floatListValue: <double>[6.0, 3.0, 2.0],
+                  ),
+                  IrKeyframe(
+                    frame: 60,
+                    valueType: KeyframeValueType.floatList,
+                    floatListValue: <double>[
+                      8.0,
+                      4.0,
+                      2.0,
+                      4.0,
+                      1.0,
+                      4.0,
+                      1.0,
+                      4.0
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final BackendSelectionResult res = selector.select(doc, context: desktop);
+      expect(res.metrics.hasCustomGlslShader, isFalse);
+      expect(res.metrics.hasRadialFocalRadius, isFalse);
+      expect(res.metrics.hasAnimatedRoundOrRepeater, isFalse);
+      expect(res.metrics.hasOverlongAnimatedDash, isFalse);
+      expect(
+        res.eligible,
+        equals(<OutputFormat>{
+          OutputFormat.vanim,
+          OutputFormat.glslShader,
+          OutputFormat.flutterGpu,
+        }),
+      );
+    });
+
+    test('disqualifies GLSL and Flutter GPU on ShaderKind.customGlsl', () {
+      final IrDocument doc = _minimalEligibleDoc(
+        shaders: <IrShader>[
+          IrShader(
+            kind: ShaderKind.customGlsl,
+            customShaderName: 'custom_fx',
+          ),
+        ],
+      );
+      final BackendSelectionResult res = selector.select(doc, context: desktop);
+      expect(res.metrics.hasCustomGlslShader, isTrue);
+      expect(res.eligible, equals(<OutputFormat>{OutputFormat.vanim}));
+      expect(res.selected, equals(OutputFormat.vanim));
+      expect(
+        res.disqualifiedReasons[OutputFormat.glslShader],
+        contains(contains('customGlsl')),
+      );
+      expect(
+        res.disqualifiedReasons[OutputFormat.flutterGpu],
+        contains(contains('customGlsl')),
+      );
+    });
+
+    test('disqualifies GLSL and Flutter GPU on radial gradient focalRadius > 0',
+        () {
+      final IrDocument doc = _minimalEligibleDoc(
+        shaders: <IrShader>[
+          IrShader(
+            kind: ShaderKind.radialGradient,
+            startX: 64,
+            startY: 64,
+            radius: 40,
+            focalX: 64,
+            focalY: 64,
+            focalRadius: 8.0,
+            colors: <int>[0xFFFFFFFF, 0xFF000000],
+            stops: <double>[0.0, 1.0],
+          ),
+        ],
+      );
+      final BackendSelectionResult res = selector.select(doc, context: desktop);
+      expect(res.metrics.hasRadialFocalRadius, isTrue);
+      expect(res.eligible, equals(<OutputFormat>{OutputFormat.vanim}));
+      expect(res.selected, equals(OutputFormat.vanim));
+    });
+
+    test(
+        'disqualifies GLSL on animated dashArray > 8 normalized entries (even & doubled odd) while keeping VGPU eligible',
+        () {
+      // 5 odd entries normalize to 10 entries (> 8).
+      final IrDocument oddDoc = _minimalEligibleDoc(
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'main',
+            fps: 60,
+            inPoint: 0,
+            outPoint: 60,
+            tracks: <IrTrack>[
+              IrTrack(
+                targetKind: TrackTargetKind.paint,
+                targetId: 0,
+                property: AnimatedProperty.dashArray,
+                valueType: KeyframeValueType.floatList,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                    frame: 0,
+                    valueType: KeyframeValueType.floatList,
+                    floatListValue: <double>[5, 2, 4, 2, 3],
+                  ),
+                  IrKeyframe(
+                    frame: 60,
+                    valueType: KeyframeValueType.floatList,
+                    floatListValue: <double>[6, 3, 5, 3, 4],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      final BackendSelectionResult oddRes =
+          selector.select(oddDoc, context: desktop);
+      expect(oddRes.metrics.hasOverlongAnimatedDash, isTrue);
+      expect(oddRes.disqualifiedReasons, contains(OutputFormat.glslShader));
+      expect(oddRes.eligible, contains(OutputFormat.flutterGpu));
+      expect(oddRes.eligible, contains(OutputFormat.vanim));
+
+      // Zero/empty dash entries do not count as overlong.
+      final IrDocument zeroDashDoc = _minimalEligibleDoc(
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'main',
+            fps: 60,
+            inPoint: 0,
+            outPoint: 60,
+            tracks: <IrTrack>[
+              IrTrack(
+                targetKind: TrackTargetKind.paint,
+                targetId: 0,
+                property: AnimatedProperty.dashArray,
+                valueType: KeyframeValueType.floatList,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                    frame: 0,
+                    valueType: KeyframeValueType.floatList,
+                    floatListValue: <double>[0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      final BackendSelectionResult zeroRes =
+          selector.select(zeroDashDoc, context: desktop);
+      expect(zeroRes.metrics.hasOverlongAnimatedDash, isFalse);
+      expect(zeroRes.eligible, contains(OutputFormat.glslShader));
+    });
+
+    test(
+        'keeps Flutter GPU eligible for Wave 4 full 4x5 colorMatrix, anisotropic gaussianBlur, and extended dropShadow',
+        () {
+      final IrDocument doc = _minimalEligibleDoc(
+        effects: <IrEffect>[
+          IrEffect(
+            kind: EffectKind.colorMatrix,
+            params: <double>[
+              0.393,
+              0.769,
+              0.189,
+              0,
+              0,
+              0.349,
+              0.686,
+              0.168,
+              0,
+              0,
+              0.272,
+              0.534,
+              0.131,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+            ],
+          ),
+          IrEffect(
+            kind: EffectKind.gaussianBlur,
+            params: <double>[8.0, 2.0],
+          ),
+          IrEffect(
+            kind: EffectKind.dropShadow,
+            params: <double>[4.0, 6.0, 3.0],
+            intParams: <int>[0x80000000],
+          ),
+        ],
+        compositions: <IrComposition>[
+          IrComposition(
+            name: 'root',
+            width: 128,
+            height: 128,
+            nodes: <IrNode>[
+              IrNode(
+                id: 0,
+                kind: NodeKind.shape,
+                geometryIds: <int>[0],
+                paintIds: <int>[0],
+                effectIds: <int>[0, 1, 2],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final BackendSelectionResult res = selector.select(doc, context: desktop);
+      expect(res.metrics.hasPostEffects, isTrue);
+      expect(res.disqualifiedReasons, contains(OutputFormat.glslShader));
+      expect(
+        res.eligible,
+        equals(<OutputFormat>{OutputFormat.vanim, OutputFormat.flutterGpu}),
+      );
+    });
+  });
+
+  group('BackendSelector calibrated cost model & crossover points (L-ENG-9)',
+      () {
+    test(
+        'produces strictly monotonic desktopMetal < mixed < mobileMidLow cost curves and IPLR size scaling',
+        () {
+      final IrDocument doc = _minimalEligibleDoc(
+        extraGeometries: <IrGeometry>[
+          IrGeometry(
+            kind: GeometryKind.staticPath,
+            verbs: <int>[
+              PathVerb.moveTo,
+              for (int i = 0; i < 12; i++) PathVerb.cubicTo,
+              PathVerb.close,
+            ],
+            coordinates: List<double>.filled(2 + 12 * 6, 16.0),
+          ),
+        ],
+        compositions: <IrComposition>[
+          IrComposition(
+            name: 'root',
+            width: 256,
+            height: 256,
+            nodes: List<IrNode>.generate(
+              10,
+              (int i) => IrNode(
+                id: i,
+                kind: NodeKind.shape,
+                geometryIds: <int>[i.isEven ? 0 : 1],
+                paintIds: <int>[0],
+              ),
+            ),
+          ),
+        ],
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'main',
+            fps: 60,
+            inPoint: 0,
+            outPoint: 60,
+            tracks: List<IrTrack>.generate(
+              10,
+              (int i) => IrTrack(
+                targetKind: TrackTargetKind.node,
+                targetId: i,
+                property: AnimatedProperty.rotation,
+                valueType: KeyframeValueType.scalar,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  IrKeyframe(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 3.14),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+      final BackendSelectionResult deskRes = selector.select(
+        doc,
+        context: const SelectionContext(deviceTier: DeviceTier.desktopMetal),
+      );
+      final BackendSelectionResult mixRes = selector.select(
+        doc,
+        context: const SelectionContext(deviceTier: DeviceTier.mixed),
+      );
+      final BackendSelectionResult mobRes = selector.select(
+        doc,
+        context: const SelectionContext(deviceTier: DeviceTier.mobileMidLow),
+      );
+
+      for (final OutputFormat fmt in <OutputFormat>[
+        OutputFormat.vanim,
+        OutputFormat.glslShader,
+        OutputFormat.flutterGpu,
+      ]) {
+        final BackendCostEstimate d = deskRes.estimates[fmt]!;
+        final BackendCostEstimate x = mixRes.estimates[fmt]!;
+        final BackendCostEstimate m = mobRes.estimates[fmt]!;
+        expect(d.cpuUsPerFrame, lessThan(x.cpuUsPerFrame));
+        expect(x.cpuUsPerFrame, lessThan(m.cpuUsPerFrame));
+        expect(d.gpuUsPerFrame, lessThan(x.gpuUsPerFrame));
+        expect(x.gpuUsPerFrame, lessThan(m.gpuUsPerFrame));
+        expect(d.coldStartMs, lessThan(x.coldStartMs));
+        expect(x.coldStartMs, lessThan(m.coldStartMs));
+      }
+
+      // GLSL compiled IPLR bundle scales from Metal-only (1.0x) to Android
+      // SPIR-V + GLES (2.5x).
+      expect(
+        deskRes.estimates[OutputFormat.glslShader]!.estimatedBytes,
+        lessThan(mixRes.estimates[OutputFormat.glslShader]!.estimatedBytes),
+      );
+      expect(
+        mixRes.estimates[OutputFormat.glslShader]!.estimatedBytes,
+        lessThan(mobRes.estimates[OutputFormat.glslShader]!.estimatedBytes),
+      );
+    });
+
+    test(
+        'reflects Wave 1 GLSL zero-rebuild O(1) CPU and flips to GLSL at high concurrentInstances',
+        () {
+      // Small 8-circle animated analytic badge (all analytic, 16 tracks).
+      final IrDocument badgeDoc = _minimalEligibleDoc(
+        compositions: <IrComposition>[
+          IrComposition(
+            name: 'root',
+            width: 64,
+            height: 64,
+            nodes: List<IrNode>.generate(
+              8,
+              (int i) => IrNode(
+                id: i,
+                kind: NodeKind.shape,
+                geometryIds: <int>[0],
+                paintIds: <int>[0],
+              ),
+            ),
+          ),
+        ],
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'spin',
+            fps: 60,
+            inPoint: 0,
+            outPoint: 60,
+            tracks: List<IrTrack>.generate(
+              16,
+              (int i) => IrTrack(
+                targetKind: TrackTargetKind.node,
+                targetId: i % 8,
+                property: i < 8
+                    ? AnimatedProperty.rotation
+                    : AnimatedProperty.opacity,
+                valueType: KeyframeValueType.scalar,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  IrKeyframe(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 1),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+      final BackendSelectionResult singleDesk = selector.select(
+        badgeDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.desktopMetal,
+          renderedWidth: 64,
+          renderedHeight: 64,
+          concurrentInstances: 1,
+        ),
+      );
+      final BackendSelectionResult multiDesk = selector.select(
+        badgeDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.desktopMetal,
+          renderedWidth: 64,
+          renderedHeight: 64,
+          concurrentInstances: 24,
+        ),
+      );
+      // Wave 1 zero-rebuild painter keeps GLSL CPU <= 5 us/instance on desktop,
+      // and Wave 4 FragmentProgram caching amortizes cold start across K.
+      expect(
+        singleDesk.estimates[OutputFormat.glslShader]!.cpuUsPerFrame,
+        lessThanOrEqualTo(5.0),
+      );
+      expect(
+        multiDesk.estimates[OutputFormat.glslShader]!.coldStartMs,
+        equals(singleDesk.estimates[OutputFormat.glslShader]!.coldStartMs),
+      );
+      expect(multiDesk.selected, equals(OutputFormat.glslShader));
+
+      // On mobile: minColdStart at K=1 picks VANIM, while 24 concurrent
+      // 64x64@2x badges under balanced priority flip to GLSL.
+      final BackendSelectionResult mobileCold1 = selector.select(
+        badgeDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.mobileMidLow,
+          renderedWidth: 64,
+          renderedHeight: 64,
+          concurrentInstances: 1,
+          priority: SelectionPriority.minColdStart,
+        ),
+      );
+      expect(mobileCold1.selected, equals(OutputFormat.vanim));
+
+      final BackendSelectionResult mobileMulti = selector.select(
+        badgeDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.mobileMidLow,
+          renderedWidth: 64,
+          renderedHeight: 64,
+          concurrentInstances: 24,
+          priority: SelectionPriority.balanced,
+        ),
+      );
+      expect(mobileMulti.selected, equals(OutputFormat.glslShader));
+    });
+
+    test(
+        'scales GLSL fragment cost with renderedPixels so full-screen scenes avoid GLSL',
+        () {
+      // Medium 12-shape polyline scene (~144 segments).
+      final IrDocument midDoc = _minimalEligibleDoc(
+        extraGeometries: <IrGeometry>[
+          IrGeometry(
+            kind: GeometryKind.staticPath,
+            verbs: <int>[
+              PathVerb.moveTo,
+              for (int i = 0; i < 4; i++) PathVerb.cubicTo,
+              PathVerb.close,
+            ],
+            coordinates: List<double>.filled(2 + 4 * 6, 12.0),
+          ),
+        ],
+        compositions: <IrComposition>[
+          IrComposition(
+            name: 'root',
+            width: 300,
+            height: 300,
+            nodes: List<IrNode>.generate(
+              12,
+              (int i) => IrNode(
+                id: i,
+                kind: NodeKind.shape,
+                geometryIds: <int>[1],
+                paintIds: <int>[0],
+              ),
+            ),
+          ),
+        ],
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'loop',
+            fps: 60,
+            inPoint: 0,
+            outPoint: 60,
+            tracks: List<IrTrack>.generate(
+              12,
+              (int i) => IrTrack(
+                targetKind: TrackTargetKind.node,
+                targetId: i,
+                property: AnimatedProperty.rotation,
+                valueType: KeyframeValueType.scalar,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  IrKeyframe(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 6.28),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+      final BackendSelectionResult iconRes = selector.select(
+        midDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.desktopMetal,
+          renderedWidth: 64,
+          renderedHeight: 64,
+          devicePixelRatio: 2.0,
+        ),
+      );
+      final BackendSelectionResult fullScreenRes = selector.select(
+        midDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.desktopMetal,
+          renderedWidth: 1080,
+          renderedHeight: 1920,
+          devicePixelRatio: 2.0,
+        ),
+      );
+      expect(
+        fullScreenRes.estimates[OutputFormat.glslShader]!.gpuUsPerFrame,
+        greaterThan(
+          iconRes.estimates[OutputFormat.glslShader]!.gpuUsPerFrame * 10,
+        ),
+      );
+      expect(fullScreenRes.selected, isNot(equals(OutputFormat.glslShader)));
+    });
+
+    test(
+        'amortizes mobile VGPU compute PSO cost when isAppUsingFlutterGpu is true',
+        () {
+      // Heavy animated scene with compact VGPU command count (20 shapes, 160 tracks,
+      // 4 opacity-isolated groups -> high VANIM saveLayer & tessellation cost).
+      final List<IrNode> nodes = <IrNode>[];
+      for (int g = 0; g < 4; g++) {
+        nodes.add(IrNode(id: g, kind: NodeKind.group, opacity: 0.8));
+        for (int s = 0; s < 5; s++) {
+          nodes.add(
+            IrNode(
+              id: 4 + g * 5 + s,
+              parentId: g,
+              kind: NodeKind.shape,
+              geometryIds: <int>[1],
+              paintIds: <int>[0],
+            ),
+          );
+        }
+      }
+      final IrDocument heavyCompactDoc = _minimalEligibleDoc(
+        extraGeometries: <IrGeometry>[
+          IrGeometry(
+            kind: GeometryKind.staticPath,
+            verbs: <int>[
+              PathVerb.moveTo,
+              for (int i = 0; i < 16; i++) PathVerb.cubicTo,
+              PathVerb.close,
+            ],
+            coordinates: List<double>.filled(2 + 16 * 6, 10.0),
+          ),
+        ],
+        compositions: <IrComposition>[
+          IrComposition(name: 'root', width: 512, height: 512, nodes: nodes),
+        ],
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'main',
+            fps: 60,
+            inPoint: 0,
+            outPoint: 120,
+            tracks: List<IrTrack>.generate(
+              140,
+              (int i) => IrTrack(
+                targetKind: TrackTargetKind.node,
+                targetId: 4 + (i % 20),
+                property: AnimatedProperty.rotation,
+                valueType: KeyframeValueType.scalar,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  IrKeyframe(
+                      frame: 120,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 6.28),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+      final BackendSelectionResult coldMob = selector.select(
+        heavyCompactDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.mobileMidLow,
+          isAppUsingFlutterGpu: false,
+          priority: SelectionPriority.balanced,
+        ),
+      );
+      final BackendSelectionResult warmMob = selector.select(
+        heavyCompactDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.mobileMidLow,
+          isAppUsingFlutterGpu: true,
+          priority: SelectionPriority.balanced,
+        ),
+      );
+
+      expect(
+        coldMob.estimates[OutputFormat.flutterGpu]!.coldStartMs,
+        greaterThan(1000.0),
+      );
+      expect(
+        warmMob.estimates[OutputFormat.flutterGpu]!.coldStartMs,
+        lessThan(50.0),
+      );
+      expect(warmMob.selected, equals(OutputFormat.flutterGpu));
+      expect(
+        warmMob.estimates[OutputFormat.flutterGpu]!.totalScore,
+        lessThan(coldMob.estimates[OutputFormat.flutterGpu]!.totalScore),
+      );
+    });
+
+    test(
+        'models Wave 2 fp16 morph size & minBundleSize flattenTolerance scaling and prefers VANIM for minBundleSize',
+        () {
+      final IrDocument morphDoc = _minimalEligibleDoc(
+        extraGeometries: <IrGeometry>[
+          IrGeometry(
+            kind: GeometryKind.morphPath,
+            verbs: <int>[
+              PathVerb.moveTo,
+              for (int i = 0; i < 30; i++) PathVerb.cubicTo,
+              PathVerb.close,
+            ],
+            coordinates: List<double>.filled(2 + 30 * 6, 8.0),
+          ),
+        ],
+        compositions: <IrComposition>[
+          IrComposition(
+            name: 'root',
+            width: 256,
+            height: 256,
+            nodes: <IrNode>[
+              IrNode(
+                id: 0,
+                kind: NodeKind.shape,
+                geometryIds: <int>[1],
+                paintIds: <int>[0],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final BackendSelectionResult balancedRes = selector.select(
+        morphDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.desktopMetal,
+          priority: SelectionPriority.balanced,
+        ),
+      );
+      final BackendSelectionResult sizeRes = selector.select(
+        morphDoc,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.desktopMetal,
+          priority: SelectionPriority.minBundleSize,
+        ),
+      );
+
+      // Wave 2 goal-aware flattenTolerance (0.30 in size mode) reduces
+      // estimated .vgpu geometry/morph payload under minBundleSize.
+      expect(
+        sizeRes.estimates[OutputFormat.flutterGpu]!.estimatedBytes,
+        lessThan(
+          balancedRes.estimates[OutputFormat.flutterGpu]!.estimatedBytes,
+        ),
+      );
+      expect(sizeRes.selected, equals(OutputFormat.vanim));
+    });
+
+    test(
+        'accounts for native GPU SkinEval vs VANIM CPU skinning on heavily skinned Rive rigs',
+        () {
+      const int vertsPerSkin = 120;
+      final List<IrGeometry> extraGeoms = List<IrGeometry>.generate(
+        8,
+        (_) => IrGeometry(
+          kind: GeometryKind.staticPath,
+          verbs: <int>[
+            PathVerb.moveTo,
+            for (int i = 0; i < 20; i++) PathVerb.cubicTo,
+            PathVerb.close,
+          ],
+          coordinates: List<double>.filled(2 + 20 * 6, 10.0),
+        ),
+      );
+      final List<IrGeometrySkin> skins = List<IrGeometrySkin>.generate(
+        8,
+        (int i) => IrGeometrySkin(
+          geometryId: i + 1,
+          compositionIndex: 0,
+          shapeNodeIndex: i,
+          tendonBoneNodeIndices: <int>[0],
+          tendonInvBindMatrices: <double>[1, 0, 0, 1, 0, 0],
+          baseCoords: List<double>.filled(vertsPerSkin * 2, 0.0),
+          packedBoneIndices: List<int>.filled(vertsPerSkin, 0),
+          packedWeights: List<int>.filled(vertsPerSkin, 255),
+        ),
+      );
+      final IrDocument skinnedRig = _minimalEligibleDoc(
+        extraGeometries: extraGeoms,
+        skins: skins,
+        compositions: <IrComposition>[
+          IrComposition(
+            name: 'rig',
+            width: 512,
+            height: 512,
+            nodes: List<IrNode>.generate(
+              8,
+              (int i) => IrNode(
+                id: i,
+                kind: NodeKind.shape,
+                geometryIds: <int>[i + 1],
+                paintIds: <int>[0],
+              ),
+            ),
+          ),
+        ],
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'walk',
+            fps: 60,
+            inPoint: 0,
+            outPoint: 60,
+            tracks: List<IrTrack>.generate(
+              40,
+              (int i) => IrTrack(
+                targetKind: TrackTargetKind.node,
+                targetId: i % 8,
+                property: AnimatedProperty.rotation,
+                valueType: KeyframeValueType.scalar,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                      frame: 0,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 0),
+                  IrKeyframe(
+                      frame: 60,
+                      valueType: KeyframeValueType.scalar,
+                      scalarValue: 1.5),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+      final BackendSelectionResult deskRes = selector.select(
+        skinnedRig,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.desktopMetal,
+          priority: SelectionPriority.maxFps,
+        ),
+      );
+      expect(deskRes.metrics.hasSkins, isTrue);
+      expect(deskRes.metrics.skinVerts, equals(8 * vertsPerSkin));
+      expect(deskRes.metrics.staticShapeCount, equals(0));
+      expect(deskRes.metrics.estimatedVgpuStencils, equals(8));
+      expect(deskRes.disqualifiedReasons, contains(OutputFormat.glslShader));
+      expect(deskRes.selected, equals(OutputFormat.flutterGpu));
+
+      // On Skia/Web without Flutter GPU compute, falls back cleanly to VANIM.
+      final BackendSelectionResult webRes = selector.select(
+        skinnedRig,
+        context: const SelectionContext(
+          deviceTier: DeviceTier.desktopMetal,
+          priority: SelectionPriority.maxFps,
+          platform: TargetPlatformCapability.skiaOrWeb,
+        ),
+      );
+      expect(webRes.disqualifiedReasons, contains(OutputFormat.flutterGpu));
+      expect(webRes.selected, equals(OutputFormat.vanim));
     });
   });
 }
