@@ -719,7 +719,7 @@ VgpuData _buildFuzzSeedVgpu(VectorAnimationsCodec codec) {
     nodeCount: 1,
     instanceCount: 1,
     repeaterCount: 1,
-    morphVertCount: 4,
+    morphVertCount: 6,
     gradLutRows: 1,
     nodeStatics: Float32List(40),
     trackHeaders: Uint32List.fromList(<int>[0, 2, 0, 6, 12, 2, 0, 6]),
@@ -731,12 +731,26 @@ VgpuData _buildFuzzSeedVgpu(VectorAnimationsCodec codec) {
     motionSamples: Float32List.fromList(<double>[0, 0, 0, 0, 10, 20, 0.5, 0]),
     drawDefs: Float32List(36),
     repeaterDefs: Float32List(16),
-    morphGroups: Uint32List.fromList(<int>[0, 2, 0, 0, 0xFFFFFFFF, 0, 0, 0]),
-    morphVertMap: Uint32List.fromList(<int>[0, 0, 0, 1]),
-    morphPoses: Float32List.fromList(<double>[0, 0, 10, 20, 5, 5, 15, 25]),
-    morphClipEntries: Uint32List.fromList(<int>[0, 0, 1, 2]),
+    morphGroups: Uint32List.fromList(<int>[
+      // Group 0: single-clip (track 0, 2 verts, base 0 -> [0, 4))
+      0, 2, 0, 0, 0xFFFFFFFF, 0, 0, 0,
+      // Group 1: multi-clip (rest base 4 -> [4, 6), clipEntryBase 0)
+      0xFFFFFFFF, 2, 4, 2, 0xFFFFFFFF, 0, 0, 0xFFFFFFFE,
+    ]),
+    morphVertMap: Uint32List.fromList(<int>[0, 0, 0, 1, 1, 0, 1, 1]),
+    morphPoses: Float32List.fromList(<double>[
+      // Group 0 poses (4 vec2)
+      0, 0, 10, 20, 5, 5, 15, 25,
+      // Group 1 rest pose (2 vec2)
+      1, 2, 3, 4,
+      // Group 1 clip 0 poses (4 vec2)
+      1, 2, 3, 4, 2, 4, 6, 8,
+      // Group 1 clip 1 poses (4 vec2)
+      -1, -2, -3, -4, 4, -2, 8, -4,
+    ]),
+    morphClipEntries: Uint32List.fromList(<int>[0, 6, 1, 10]),
     skinVertCount: 2,
-    skinGroups: Uint32List.fromList(<int>[0, 0, 1, 2]),
+    skinGroups: Uint32List.fromList(<int>[0, 0, 1, 4]),
     skinTendons: Float32List.fromList(<double>[1, 0, 0, 0, 0, 1, 0, 0]),
     skinVertices: Float32List.fromList(<double>[0, 0, 0, 0, 10, 10, 0, 0]),
     skinVertMap: Uint32List.fromList(<int>[0, 0, 0, 1]),
@@ -849,6 +863,7 @@ void _verifyVanimSeedRoundTrip(
 void _verifyVgpuSeedRoundTrip(
   Uint8List encoded, {
   required bool expectHalfMorph,
+  required bool expectDeltaMorph,
   required bool expectRawImageTrailer,
 }) {
   final int headerFlags =
@@ -862,6 +877,11 @@ void _verifyVgpuSeedRoundTrip(
   } else {
     expect(headerFlags & kVgpuFlagHalfMorphPoses, 0);
   }
+  if (expectDeltaMorph) {
+    expect(headerFlags & kVgpuFlagDeltaMorphPoses, isNonZero);
+  } else {
+    expect(headerFlags & kVgpuFlagDeltaMorphPoses, 0);
+  }
   if (expectRawImageTrailer) {
     expect(headerFlags & kVgpuFlagRawImageTrailer, isNonZero);
   } else {
@@ -871,14 +891,14 @@ void _verifyVgpuSeedRoundTrip(
   final VgpuData decoded = VgpuCodec.decode(encoded);
   expect(decoded.repeaterCount, 1);
   expect(decoded.repeaterDefs.length, 16);
-  expect(decoded.morphVertCount, 4);
-  expect(decoded.morphGroups.length, 8);
-  expect(decoded.morphVertMap.length, 4);
+  expect(decoded.morphVertCount, 6);
+  expect(decoded.morphGroups.length, 16);
+  expect(decoded.morphVertMap.length, 8);
   if (expectHalfMorph) {
     expect(decoded.morphPoses, isEmpty);
-    expect(decoded.morphPosesHalf?.length, 4);
+    expect(decoded.morphPosesHalf?.length, 14);
   } else {
-    expect(decoded.morphPoses.length, 8);
+    expect(decoded.morphPoses.length, 28);
     expect(decoded.morphPosesHalf, isNull);
   }
   expect(decoded.morphClipEntries.length, 4);
@@ -1057,10 +1077,17 @@ void main() {
         seedData,
         compress: false,
       );
-      final Uint8List seedUncompressedFp16 = VgpuCodec.encode(
+      final Uint8List seedUncompressedFp16Delta = VgpuCodec.encode(
         seedData,
         compress: false,
         halfMorphPoses: true,
+        deltaMorphPoses: true,
+      );
+      final Uint8List seedUncompressedFp16Raw = VgpuCodec.encode(
+        seedData,
+        compress: false,
+        halfMorphPoses: true,
+        deltaMorphPoses: false,
       );
       final Uint8List seedCompressedF32Trailer = VgpuCodec.encode(
         seedData,
@@ -1073,6 +1100,7 @@ void main() {
         compress: true,
         maxCompression: true,
         halfMorphPoses: true,
+        deltaMorphPoses: true,
         rawImageTrailer: true,
       );
       final Uint8List seedCompressedInline = VgpuCodec.encode(
@@ -1085,32 +1113,44 @@ void main() {
       _verifyVgpuSeedRoundTrip(
         seedUncompressed,
         expectHalfMorph: false,
+        expectDeltaMorph: false,
         expectRawImageTrailer: false,
       );
       _verifyVgpuSeedRoundTrip(
-        seedUncompressedFp16,
+        seedUncompressedFp16Delta,
         expectHalfMorph: true,
+        expectDeltaMorph: true,
+        expectRawImageTrailer: false,
+      );
+      _verifyVgpuSeedRoundTrip(
+        seedUncompressedFp16Raw,
+        expectHalfMorph: true,
+        expectDeltaMorph: false,
         expectRawImageTrailer: false,
       );
       _verifyVgpuSeedRoundTrip(
         seedCompressedF32Trailer,
         expectHalfMorph: false,
+        expectDeltaMorph: false,
         expectRawImageTrailer: true,
       );
       _verifyVgpuSeedRoundTrip(
         seedCompressedFp16MaxTrailer,
         expectHalfMorph: true,
+        expectDeltaMorph: true,
         expectRawImageTrailer: true,
       );
       _verifyVgpuSeedRoundTrip(
         seedCompressedInline,
         expectHalfMorph: false,
+        expectDeltaMorph: false,
         expectRawImageTrailer: false,
       );
 
       final List<Uint8List> seeds = <Uint8List>[
         seedUncompressed,
-        seedUncompressedFp16,
+        seedUncompressedFp16Delta,
+        seedUncompressedFp16Raw,
         seedCompressedF32Trailer,
         seedCompressedFp16MaxTrailer,
         seedCompressedInline,
