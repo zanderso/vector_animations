@@ -96,3 +96,8 @@ flutter:
     - shaders/lottie_fractional_fps.frag
     - shaders/lottie_star_skew.frag
     - shaders/svg_smil_events_and_calc.frag
+    - shaders/lottie_logo1.frag
+    - shaders/lottie_brain.frag
+    - shaders/svg_rings.frag
+    - shaders/rive_distance_scale_constraints.frag
+    - test/fixtures/sweep_gradient_e_new_1.frag

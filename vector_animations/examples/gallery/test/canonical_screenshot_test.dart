@@ -38,34 +38,34 @@ const double _kMaxGlslRmsDelta = 0.022;
 const double _kMaxGpuRmsDelta = 0.022;
 
 double _vanimToleranceFor(String name) => switch (name) {
-      // Verified canonical `package:flutter_svga` / `package:path_drawing` bug:
-      // `DashOffset.absolute` skips the initial `offset` pixels instead of
-      // wrapping the dash phase cyclically around the dash pattern.
-      'svga_clips_dashes' => 0.020,
-      // Rive `IKConstraint` / skeletal `Skin` weights on the fishing rod and
-      // suspension struts (~0.8% of pixels).
-      'rive_off_road_car' => 0.026,
-      // 3-fps fractional frame midpoint sub-pixel AA delta (0.46% pixels).
-      'lottie_fractional_fps' => 0.020,
-      // System-font (`Ahem`) box-text line wrapping diff vs `package:lottie`'s
-      // per-character `TextPainter` tracking loop + `GammaEvaluator` color delta.
-      'lottie_job_cards' => 0.050,
-      // `package:lottie` uses non-AE `GammaEvaluator` for animated color tracks
-      // (exact After Effects linear sRGB verified in `lottie_conformance_test.dart`).
-      'dotlottie_v2_multi_themes' => 0.022,
-      'dotlottie_v2_image' => 0.025,
-      'tgs_lightning_bug' => 0.022,
-      _ => _kMaxVanimRmsDelta,
-    };
+  // Verified canonical `package:flutter_svga` / `package:path_drawing` bug:
+  // `DashOffset.absolute` skips the initial `offset` pixels instead of
+  // wrapping the dash phase cyclically around the dash pattern.
+  'svga_clips_dashes' => 0.020,
+  // Rive `IKConstraint` / skeletal `Skin` weights on the fishing rod and
+  // suspension struts (~0.8% of pixels).
+  'rive_off_road_car' => 0.026,
+  // 3-fps fractional frame midpoint sub-pixel AA delta (0.46% pixels).
+  'lottie_fractional_fps' => 0.020,
+  // System-font (`Ahem`) box-text line wrapping diff vs `package:lottie`'s
+  // per-character `TextPainter` tracking loop + `GammaEvaluator` color delta.
+  'lottie_job_cards' => 0.050,
+  // `package:lottie` uses non-AE `GammaEvaluator` for animated color tracks
+  // (exact After Effects linear sRGB verified in `lottie_conformance_test.dart`).
+  'dotlottie_v2_multi_themes' => 0.022,
+  'dotlottie_v2_image' => 0.025,
+  'tgs_lightning_bug' => 0.022,
+  _ => _kMaxVanimRmsDelta,
+};
 
 double _gpuToleranceFor(String name) => switch (name) {
-      'svga_clips_dashes' => 0.024,
-      'rive_off_road_car' => 0.026,
-      'dotlottie_v2_image' => 0.025,
-      // Dense curved morphed stroke approximation + `package:lottie` GammaEvaluator delta.
-      'tgs_lightning_bug' => 0.030,
-      _ => _kMaxGpuRmsDelta,
-    };
+  'svga_clips_dashes' => 0.024,
+  'rive_off_road_car' => 0.026,
+  'dotlottie_v2_image' => 0.025,
+  // Dense curved morphed stroke approximation + `package:lottie` GammaEvaluator delta.
+  'tgs_lightning_bug' => 0.030,
+  _ => _kMaxGpuRmsDelta,
+};
 
 /// Assets excluded from Flutter GPU vs Canonical RMS due to documented hardware
 /// or platform constraints (each is still verified for clean non-empty GPU
@@ -88,9 +88,13 @@ const Set<String> _gpuPlatformExcluded = <String>{
 };
 
 double _glslToleranceFor(String name) => switch (name) {
-      'svga_clips_dashes' => 0.024,
-      _ => _kMaxGlslRmsDelta,
-    };
+  'svga_clips_dashes' => 0.024,
+  // Single overlapping stroke AA delta inside the 'O' of "LOTTIE" (t50=0.0242).
+  'lottie_logo1' => 0.026,
+  // Documented double-composited AA ring edge at t=0.5 (t0=0.0159, t50=0.0282).
+  'svg_rings' => 0.030,
+  _ => _kMaxGlslRmsDelta,
+};
 
 /// Format of each test asset so every implementation (VANIM balanced/size/speed,
 /// GLSL FragmentShader, Flutter GPU `.vgpu`) is compared directly against the
@@ -113,7 +117,11 @@ final class _AssetSpec {
 
 const List<_AssetSpec> _allAssets = <_AssetSpec>[
   // Rive (.riv) — 11 assets
-  _AssetSpec('vehicles', _Format.rive, fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0]),
+  _AssetSpec(
+    'vehicles',
+    _Format.rive,
+    fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0],
+  ),
   _AssetSpec('rive_rocket', _Format.rive),
   _AssetSpec('rive_liquid_download', _Format.rive),
   _AssetSpec('rive_rating', _Format.rive),
@@ -125,7 +133,11 @@ const List<_AssetSpec> _allAssets = <_AssetSpec>[
   _AssetSpec('rive_skins_demo', _Format.rive),
   _AssetSpec('rive_url_event_button', _Format.rive),
   // Lottie (.json) — 15 assets (lottie_strokes_dashes uses skew; verified vs AE in lottie_conformance_test.dart)
-  _AssetSpec('complex_lottie', _Format.lottie, fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0]),
+  _AssetSpec(
+    'complex_lottie',
+    _Format.lottie,
+    fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0],
+  ),
   _AssetSpec('lottie_mattes_masks', _Format.lottie),
   _AssetSpec('lottie_primitives_morph', _Format.lottie),
   _AssetSpec(
@@ -133,7 +145,11 @@ const List<_AssetSpec> _allAssets = <_AssetSpec>[
     _Format.lottie,
     fracs: <double>[0.0, 0.25, 0.5, 0.75, 160.0 / 179.0, 1.0],
   ),
-  _AssetSpec('lottie_pin_jump', _Format.lottie, fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0]),
+  _AssetSpec(
+    'lottie_pin_jump',
+    _Format.lottie,
+    fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0],
+  ),
   _AssetSpec('lottie_happy2016', _Format.lottie),
   _AssetSpec('lottie_adversarial_edge_cases', _Format.lottie),
   _AssetSpec('lottie_nested_paints', _Format.lottie),
@@ -145,7 +161,11 @@ const List<_AssetSpec> _allAssets = <_AssetSpec>[
   _AssetSpec('lottie_brain', _Format.lottie),
   _AssetSpec('lottie_tent', _Format.lottie),
   // SVGA 2.0 (.svga) — 12 assets
-  _AssetSpec('complex_svga', _Format.svga, fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0]),
+  _AssetSpec(
+    'complex_svga',
+    _Format.svga,
+    fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0],
+  ),
   _AssetSpec('svga_clips_dashes', _Format.svga),
   _AssetSpec('svga_bitmaps_mixed', _Format.svga),
   _AssetSpec('svga_paths_keep', _Format.svga),
@@ -155,11 +175,7 @@ const List<_AssetSpec> _allAssets = <_AssetSpec>[
     _Format.svga,
     extraSvgaFrames: <double>[139.5, 140.0],
   ),
-  _AssetSpec(
-    'svga_posche',
-    _Format.svga,
-    extraSvgaFrames: <double>[8.5, 9.0],
-  ),
+  _AssetSpec('svga_posche', _Format.svga, extraSvgaFrames: <double>[8.5, 9.0]),
   _AssetSpec(
     'svga_topology_count_morph',
     _Format.svga,
@@ -170,7 +186,11 @@ const List<_AssetSpec> _allAssets = <_AssetSpec>[
   _AssetSpec('svga_hamburger_arrow', _Format.svga),
   _AssetSpec('svga_audio_biling', _Format.svga),
   // Animated SVG (SMIL) — 10 assets (svg_opacity_strokes has dashed <circle>; verified spec-compliant in Group 8)
-  _AssetSpec('complex_svg', _Format.svg, fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0]),
+  _AssetSpec(
+    'complex_svg',
+    _Format.svg,
+    fracs: <double>[0.0, 0.25, 0.5, 0.75, 1.0],
+  ),
   _AssetSpec('svg_transforms_shapes', _Format.svg),
   _AssetSpec('svg_defs_clips_set', _Format.svg),
   _AssetSpec('svg_ball_triangle', _Format.svg),
@@ -215,6 +235,9 @@ const List<_AssetSpec> _allAssets = <_AssetSpec>[
   _AssetSpec('svga_walkthrough_dashed', _Format.svga),
   // SVG promoted — Canonical-supported
   _AssetSpec('svg_smil_events_and_calc', _Format.svg),
+  // Wave 5 authored fixtures — Canonical-supported
+  _AssetSpec('rive_distance_scale_constraints', _Format.rive),
+  _AssetSpec('lottie_anim_repeater_star', _Format.lottie),
 ];
 
 /// Bundled catalog assets whose third-party Canonical package either crashes on
@@ -222,53 +245,253 @@ const List<_AssetSpec> _allAssets = <_AssetSpec>[
 /// asset is verified directly for non-empty, spec-compliant pixel rendering on
 /// VANIM, Flutter GPU, and (where bundled) GLSL in Group 8 below.
 const List<({String name, _Format format, String canonicalBug, bool hasGlsl})>
-    _canonicalUnsupportedAssets =
+_canonicalUnsupportedAssets =
     <({String name, _Format format, String canonicalBug, bool hasGlsl})>[
-  // `package:lottie-3.8.2` (`base_layer.dart`) ignores layer `bm` blend modes
-  (name: 'lottie_blend_darken', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=darken', hasGlsl: true),
-  (name: 'lottie_blend_lighten', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=lighten', hasGlsl: true),
-  (name: 'lottie_blend_color_dodge', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=colorDodge', hasGlsl: true),
-  (name: 'lottie_blend_color_burn', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=colorBurn', hasGlsl: true),
-  (name: 'lottie_blend_hard_light', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=hardLight', hasGlsl: true),
-  (name: 'lottie_blend_difference', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=difference', hasGlsl: true),
-  (name: 'lottie_blend_exclusion', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=exclusion', hasGlsl: true),
-  (name: 'lottie_blend_hue', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=hue', hasGlsl: true),
-  (name: 'lottie_blend_saturation', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=saturation', hasGlsl: true),
-  (name: 'lottie_blend_color', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=color', hasGlsl: true),
-  (name: 'lottie_blend_luminosity', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm=luminosity', hasGlsl: true),
-  (name: 'lottie_luma_matte_blend', format: _Format.lottie, canonicalBug: 'package:lottie ignores layer bm + luma matte blend', hasGlsl: false),
-  // `package:lottie-3.8.2` missing shape modifiers & layer effects
-  (name: 'lottie_offset_zigzag_pucker', format: _Format.lottie, canonicalBug: 'package:lottie does not implement op/zz/pb modifiers', hasGlsl: false),
-  (name: 'lottie_fill_overlay_bell', format: _Format.lottie, canonicalBug: 'package:lottie does not implement Fill effect (ty=21)', hasGlsl: false),
-  (name: 'lottie_tint_truecosmos', format: _Format.lottie, canonicalBug: 'package:lottie does not implement Tint effect (ty=20)', hasGlsl: false),
-  // `package:lottie-3.8.2` parser/renderer bugs
-  (name: 'lottie_grad_opacity_stops', format: _Format.lottie, canonicalBug: 'package:lottie gradient_color_parser.dart 4-value opacity stop bug', hasGlsl: false),
-  (name: 'lottie_repeater_offset', format: _Format.lottie, canonicalBug: 'package:lottie repeater_content.dart start/end opacity & offset bug', hasGlsl: false),
-  (name: 'lottie_animated_mask', format: _Format.lottie, canonicalBug: 'package:lottie mask mode/opacity handling bug', hasGlsl: false),
-  (name: 'lottie_inverted_matte', format: _Format.lottie, canonicalBug: 'package:lottie crashes with Null check at layer_parser.dart:323', hasGlsl: false),
-  // `package:lottie` skew-axis bug (rotates skew by 90 deg vs AE & dotlottie_flutter; exact AE skew verified in lottie_conformance_test.dart)
-  (name: 'lottie_strokes_dashes', format: _Format.lottie, canonicalBug: 'package:lottie skew-axis 90 deg rotation bug vs After Effects', hasGlsl: true),
-  (name: 'lottie_star_skew', format: _Format.lottie, canonicalBug: 'package:lottie skew-axis 90 deg rotation bug vs After Effects', hasGlsl: true),
-  (name: 'dotlottie_cat', format: _Format.dotLottie, canonicalBug: 'package:lottie skew-axis 90 deg rotation bug vs After Effects', hasGlsl: false),
-  // `package:rive-0.13.20` crashes on import
-  (name: 'rive_additive_blend', format: _Format.rive, canonicalBug: 'package:rive throws RangeError (0..1: 2) on import', hasGlsl: true),
-  (name: 'rive_joystick_rewards', format: _Format.rive, canonicalBug: 'package:rive crashes with assertion component.dart:190 on import', hasGlsl: false),
-  // `package:flutter_svga` SVGA 1.x / matteKey limitations
-  (name: 'svga1x_rocket', format: _Format.svga, canonicalBug: 'package:flutter_svga only decodes SVGA 2.0 protobuf (no SVGA 1.x)', hasGlsl: false),
-  (name: 'svga1x_matte_bitmap', format: _Format.svga, canonicalBug: 'package:flutter_svga only decodes SVGA 2.0 protobuf (no SVGA 1.x)', hasGlsl: false),
-  (name: 'svga_multi_matte', format: _Format.svga, canonicalBug: 'package:flutter_svga crashes with assertion player.dart:132', hasGlsl: false),
-  (name: 'svga_matte_rect', format: _Format.svga, canonicalBug: 'package:flutter_svga ignores SVGA 2.0 matteKey masking', hasGlsl: false),
-  // `package:vector_graphics` unsupported SVG features & circle dash-start bug
-  (name: 'svg_opacity_strokes', format: _Format.svg, canonicalBug: 'package:vector_graphics starts dashed <circle> at 12 o\'clock instead of SVG 2 §9.3 3 o\'clock (verified vs Chrome in svg_css_conformance_test.dart)', hasGlsl: true),
-  (name: 'svg_mask_pattern_text_css', format: _Format.svg, canonicalBug: 'package:vector_graphics lacks <pattern>/<text>/CSS/<mask> support', hasGlsl: false),
-  (name: 'svg_css_bars_loader', format: _Format.svg, canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)', hasGlsl: false),
-  (name: 'svg_css_ring_spinner', format: _Format.svg, canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)', hasGlsl: false),
-  (name: 'svg_css_heartbeat_badge', format: _Format.svg, canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)', hasGlsl: false),
-  (name: 'svg_css_stroke_dash', format: _Format.svg, canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)', hasGlsl: false),
-  (name: 'svg_css_rotate_origin', format: _Format.svg, canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)', hasGlsl: false),
-  (name: 'svg_css_easing_timing', format: _Format.svg, canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)', hasGlsl: false),
-  (name: 'svg_css_direction_alternate', format: _Format.svg, canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)', hasGlsl: false),
-];
+      // `package:lottie-3.8.2` (`base_layer.dart`) ignores layer `bm` blend modes
+      (
+        name: 'lottie_blend_darken',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=darken',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_lighten',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=lighten',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_color_dodge',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=colorDodge',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_color_burn',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=colorBurn',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_hard_light',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=hardLight',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_difference',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=difference',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_exclusion',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=exclusion',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_hue',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=hue',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_saturation',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=saturation',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_color',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=color',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_blend_luminosity',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm=luminosity',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_luma_matte_blend',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie ignores layer bm + luma matte blend',
+        hasGlsl: false,
+      ),
+      // `package:lottie-3.8.2` missing shape modifiers & layer effects
+      (
+        name: 'lottie_offset_zigzag_pucker',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie does not implement op/zz/pb modifiers',
+        hasGlsl: false,
+      ),
+      (
+        name: 'lottie_fill_overlay_bell',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie does not implement Fill effect (ty=21)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'lottie_tint_truecosmos',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie does not implement Tint effect (ty=20)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'lottie_luma_inv_colormatrix',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie does not implement Tritone (ty=24) / Pro Levels (ty=26) colorMatrix effects',
+        hasGlsl: false,
+      ),
+      // `package:lottie-3.8.2` parser/renderer bugs
+      (
+        name: 'lottie_grad_opacity_stops',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie gradient_color_parser.dart 4-value opacity stop bug',
+        hasGlsl: false,
+      ),
+      (
+        name: 'lottie_repeater_offset',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie repeater_content.dart start/end opacity & offset bug',
+        hasGlsl: false,
+      ),
+      (
+        name: 'lottie_animated_mask',
+        format: _Format.lottie,
+        canonicalBug: 'package:lottie mask mode/opacity handling bug',
+        hasGlsl: false,
+      ),
+      (
+        name: 'lottie_inverted_matte',
+        format: _Format.lottie,
+        canonicalBug:
+            'package:lottie crashes with Null check at layer_parser.dart:323',
+        hasGlsl: false,
+      ),
+      // `package:lottie` skew-axis bug (rotates skew by 90 deg vs AE & dotlottie_flutter; exact AE skew verified in lottie_conformance_test.dart)
+      (
+        name: 'lottie_strokes_dashes',
+        format: _Format.lottie,
+        canonicalBug:
+            'package:lottie skew-axis 90 deg rotation bug vs After Effects',
+        hasGlsl: true,
+      ),
+      (
+        name: 'lottie_star_skew',
+        format: _Format.lottie,
+        canonicalBug:
+            'package:lottie skew-axis 90 deg rotation bug vs After Effects',
+        hasGlsl: true,
+      ),
+      (
+        name: 'dotlottie_cat',
+        format: _Format.dotLottie,
+        canonicalBug:
+            'package:lottie skew-axis 90 deg rotation bug vs After Effects',
+        hasGlsl: false,
+      ),
+      // `package:rive-0.13.20` crashes on import
+      (
+        name: 'rive_additive_blend',
+        format: _Format.rive,
+        canonicalBug: 'package:rive throws RangeError (0..1: 2) on import',
+        hasGlsl: true,
+      ),
+      (
+        name: 'rive_joystick_rewards',
+        format: _Format.rive,
+        canonicalBug:
+            'package:rive crashes with assertion component.dart:190 on import',
+        hasGlsl: false,
+      ),
+      // `package:flutter_svga` SVGA 1.x / matteKey limitations
+      (
+        name: 'svga1x_rocket',
+        format: _Format.svga,
+        canonicalBug:
+            'package:flutter_svga only decodes SVGA 2.0 protobuf (no SVGA 1.x)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svga1x_matte_bitmap',
+        format: _Format.svga,
+        canonicalBug:
+            'package:flutter_svga only decodes SVGA 2.0 protobuf (no SVGA 1.x)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svga_multi_matte',
+        format: _Format.svga,
+        canonicalBug:
+            'package:flutter_svga crashes with assertion player.dart:132',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svga_matte_rect',
+        format: _Format.svga,
+        canonicalBug: 'package:flutter_svga ignores SVGA 2.0 matteKey masking',
+        hasGlsl: false,
+      ),
+      // `package:vector_graphics` unsupported SVG features & circle dash-start bug
+      (
+        name: 'svg_opacity_strokes',
+        format: _Format.svg,
+        canonicalBug: 'package:vector_graphics starts dashed <circle> at 12 o\'clock instead of SVG 2 §9.3 3 o\'clock (verified vs Chrome in svg_css_conformance_test.dart)',
+        hasGlsl: true,
+      ),
+      (
+        name: 'svg_mask_pattern_text_css',
+        format: _Format.svg,
+        canonicalBug:
+            'package:vector_graphics lacks <pattern>/<text>/CSS/<mask> support',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svg_css_bars_loader',
+        format: _Format.svg,
+        canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svg_css_ring_spinner',
+        format: _Format.svg,
+        canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svg_css_heartbeat_badge',
+        format: _Format.svg,
+        canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svg_css_stroke_dash',
+        format: _Format.svg,
+        canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svg_css_rotate_origin',
+        format: _Format.svg,
+        canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svg_css_easing_timing',
+        format: _Format.svg,
+        canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)',
+        hasGlsl: false,
+      ),
+      (
+        name: 'svg_css_direction_alternate',
+        format: _Format.svg,
+        canonicalBug: 'package:vector_graphics lacks CSS @keyframes/<style> animation (verified vs Chrome in svg_css_conformance_test.dart)',
+        hasGlsl: false,
+      ),
+    ];
 
 _AssetSpec _specFor(String name) =>
     _allAssets.firstWhere((_AssetSpec s) => s.name == name);
@@ -289,8 +512,8 @@ final class _CanonicalSample {
 /// package (`package:rive`, `package:lottie`, `package:flutter_svga`, or
 /// `package:vector_graphics` + SMIL evaluator) and returns each sample paired
 /// with the exact animation frame number to evaluate in VANIM / GLSL / `.vgpu`.
-const Map<String, (String assetPath, String nodeKey)> _kOutOfBandRiveTextures =
-    <String, (String, String)>{
+const Map<String, (String assetPath, String nodeKey)>
+_kOutOfBandRiveTextures = <String, (String, String)>{
   'rive_mesh_ball_elements': ('assets/mesh_ball_basketball.png', 'Bubble.png'),
   'rive_out_of_band_image': ('assets/rive_clip_photo.png', '133-500x500.jpg'),
 };
@@ -322,8 +545,8 @@ Future<List<_CanonicalSample>> _renderCanonicalSamples(
   switch (spec.format) {
     case _Format.rive:
       await tester.runAsync(() async {
-        final Uint8List rivBytes =
-            File('assets/${spec.name}.riv').readAsBytesSync();
+        final Uint8List rivBytes = File('assets/${spec.name}.riv')
+            .readAsBytesSync();
         Uint8List? oobBytes;
         final (String, String)? oobSpec = _kOutOfBandRiveTextures[spec.name];
         if (oobSpec != null) {
@@ -335,30 +558,35 @@ Future<List<_CanonicalSample>> _renderCanonicalSamples(
           outOfBandImageBytes: oobBytes,
           outOfBandFontBytes: outOfBandFontBytes,
         );
-        expect(riveFile, isNotNull, reason: 'Failed to decode ${spec.name}.riv');
+        expect(
+          riveFile,
+          isNotNull,
+          reason: 'Failed to decode ${spec.name}.riv',
+        );
         try {
           for (final double frac in fracs) {
             final rive.Artboard freshAb = riveFile!.defaultArtboard()!;
-            final rive.ViewModelInstance? vmi =
-                bindDefaultViewModel(riveFile, freshAb);
-            final rive.Animation? riveAnim =
-                freshAb.animationCount() > 0 ? freshAb.animationAt(0) : null;
+            final rive.ViewModelInstance? vmi = bindDefaultViewModel(
+              riveFile,
+              freshAb,
+            );
+            final rive.Animation? riveAnim = freshAb.animationCount() > 0
+                ? freshAb.animationAt(0)
+                : null;
             if (riveAnim != null) {
               riveAnim.time = riveAnim.duration * frac;
               riveAnim.apply(mix: 1.0);
             }
             advanceCanonicalArtboard(freshAb);
-            final Uint8List rgba = await _renderToRgba(
-              _kSize,
-              _kSize,
-              (ui.Canvas canvas) {
-                drawCanonicalArtboardToCanvas(
-                  canvas,
-                  freshAb,
-                  const ui.Size(256, 256),
-                );
-              },
-            );
+            final Uint8List rgba = await _renderToRgba(_kSize, _kSize, (
+              ui.Canvas canvas,
+            ) {
+              drawCanonicalArtboardToCanvas(
+                canvas,
+                freshAb,
+                const ui.Size(256, 256),
+              );
+            });
             riveAnim?.dispose();
             vmi?.dispose();
             freshAb.dispose();
@@ -382,8 +610,8 @@ Future<List<_CanonicalSample>> _renderCanonicalSamples(
       await tester.runAsync(() async {
         final LottieComposition comp;
         if (spec.format == _Format.dotLottie) {
-          final Uint8List zipBytes =
-              File('assets/${spec.name}.lottie').readAsBytesSync();
+          final Uint8List zipBytes = File('assets/${spec.name}.lottie')
+              .readAsBytesSync();
           comp = (await LottieComposition.decodeZip(
             zipBytes,
             filePicker: (files) {
@@ -403,41 +631,42 @@ Future<List<_CanonicalSample>> _renderCanonicalSamples(
             },
           ))!;
         } else if (spec.format == _Format.tgs) {
-          final Uint8List gzBytes =
-              File('assets/${spec.name}.tgs').readAsBytesSync();
+          final Uint8List gzBytes = File('assets/${spec.name}.tgs')
+              .readAsBytesSync();
           comp = (await LottieComposition.decodeGZip(gzBytes))!;
         } else {
-          final Uint8List jsonBytes =
-              File('assets/${spec.name}.json').readAsBytesSync();
+          final Uint8List jsonBytes = File('assets/${spec.name}.json')
+              .readAsBytesSync();
           comp = await LottieComposition.fromBytes(jsonBytes);
         }
         for (final LottieImageAsset img in comp.images.values) {
           if (img.loadedImage != null) continue;
           final String fname = img.fileName;
           if (fname.startsWith('data:') && fname.contains('base64,')) {
-            final Uint8List imgBytes =
-                base64Decode(fname.substring(fname.indexOf('base64,') + 7));
+            final Uint8List imgBytes = base64Decode(
+              fname.substring(fname.indexOf('base64,') + 7),
+            );
             final ui.Codec codec = await ui.instantiateImageCodec(imgBytes);
             final ui.FrameInfo fi = await codec.getNextFrame();
             img.loadedImage = fi.image;
             codec.dispose();
           }
         }
-        final LottieDrawable drawable =
-            LottieDrawable(comp, frameRate: FrameRate.max);
+        final LottieDrawable drawable = LottieDrawable(
+          comp,
+          frameRate: FrameRate.max,
+        );
         for (final double frac in fracs) {
           drawable.setProgress(frac);
-          final Uint8List rgba = await _renderToRgba(
-            _kSize,
-            _kSize,
-            (ui.Canvas canvas) {
-              drawable.draw(
-                canvas,
-                const ui.Rect.fromLTWH(0, 0, 256, 256),
-                fit: BoxFit.contain,
-              );
-            },
-          );
+          final Uint8List rgba = await _renderToRgba(_kSize, _kSize, (
+            ui.Canvas canvas,
+          ) {
+            drawable.draw(
+              canvas,
+              const ui.Rect.fromLTWH(0, 0, 256, 256),
+              fit: BoxFit.contain,
+            );
+          });
           final double frame = comp.startFrame + comp.durationFrames * frac;
           out.add(
             _CanonicalSample(
@@ -450,14 +679,15 @@ Future<List<_CanonicalSample>> _renderCanonicalSamples(
       });
 
     case _Format.svga:
-      final Uint8List svgaBytes =
-          File('assets/${spec.name}.svga').readAsBytesSync();
+      final Uint8List svgaBytes = File('assets/${spec.name}.svga')
+          .readAsBytesSync();
       final MovieEntity movie = (await tester.runAsync(
         () => SVGAParser.shared.decodeFromBuffer(svgaBytes),
       ))!;
       movie.audios.clear();
-      final SVGAAnimationController svgaCtrl =
-          SVGAAnimationController(vsync: tester)..videoItem = movie;
+      final SVGAAnimationController svgaCtrl = SVGAAnimationController(
+        vsync: tester,
+      )..videoItem = movie;
       final GlobalKey boundaryKey = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
@@ -486,15 +716,16 @@ Future<List<_CanonicalSample>> _renderCanonicalSamples(
       ];
       for (final double f in sampleFrames) {
         final int refFrame = f.floor().clamp(0, math.max(0, totalFrames - 1));
-        svgaCtrl.value =
-            ((refFrame + 0.001) / totalFrames).clamp(0.0, 0.9999);
+        svgaCtrl.value = ((refFrame + 0.001) / totalFrames).clamp(0.0, 0.9999);
         await tester.pump();
         final Uint8List rgba = (await tester.runAsync(() async {
-          final RenderRepaintBoundary boundary = boundaryKey.currentContext!
-              .findRenderObject()! as RenderRepaintBoundary;
+          final RenderRepaintBoundary boundary =
+              boundaryKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
           final ui.Image img = await boundary.toImage(pixelRatio: 1.0);
-          final ByteData? bd =
-              await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+          final ByteData? bd = await img.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
           img.dispose();
           return bd!.buffer.asUint8List();
         }))!;
@@ -507,8 +738,8 @@ Future<List<_CanonicalSample>> _renderCanonicalSamples(
 
     case _Format.svg:
       await tester.runAsync(() async {
-        final String svgSource =
-            File('assets/${spec.name}.svg').readAsStringSync();
+        final String svgSource = File('assets/${spec.name}.svg')
+            .readAsStringSync();
         final double totalSec = (outPoint - inPoint) / fps;
         for (final double frac in fracs) {
           final double timeSec = totalSec * frac;
@@ -524,14 +755,12 @@ Future<List<_CanonicalSample>> _renderCanonicalSamples(
             _MemoryVgLoader(vecBytes),
             null,
           );
-          final Uint8List rgba = await _renderToRgba(
-            _kSize,
-            _kSize,
-            (ui.Canvas canvas) {
-              _fitViewBox(canvas, picInfo.size, const ui.Size(256, 256));
-              canvas.drawPicture(picInfo.picture);
-            },
-          );
+          final Uint8List rgba = await _renderToRgba(_kSize, _kSize, (
+            ui.Canvas canvas,
+          ) {
+            _fitViewBox(canvas, picInfo.size, const ui.Size(256, 256));
+            canvas.drawPicture(picInfo.picture);
+          });
           picInfo.picture.dispose();
           final double frame = inPoint + (outPoint - inPoint) * frac;
           out.add(
@@ -563,129 +792,130 @@ void main() {
   group('Canonical Screenshot RMS: VANIM (balanced) vs Canonical', () {
     for (final _AssetSpec spec in _allAssets) {
       final double maxRms = _vanimToleranceFor(spec.name);
-      testWidgets(
-        'VANIM ${spec.name} matches Canonical within RMS $maxRms',
-        (WidgetTester tester) async {
-          final Uint8List vanimBytes =
-              File('assets/${spec.name}_balanced.vanim').readAsBytesSync();
-          final CompiledAnimation vanim = (await tester.runAsync(
-            () => CompiledAnimation.fromBytes(vanimBytes),
+      testWidgets('VANIM ${spec.name} matches Canonical within RMS $maxRms', (
+        WidgetTester tester,
+      ) async {
+        final Uint8List vanimBytes = File('assets/${spec.name}_balanced.vanim')
+            .readAsBytesSync();
+        final CompiledAnimation vanim = (await tester.runAsync(
+          () => CompiledAnimation.fromBytes(vanimBytes),
+        ))!;
+        final AnimationEvaluator evaluator = AnimationEvaluator(vanim);
+        final AnimationRenderer renderer = AnimationRenderer(
+          animation: vanim,
+          evaluator: evaluator,
+          enableStaticSubtreeCaching: false,
+        );
+        final AnimationClipData? clip = vanim.data.animations.isNotEmpty
+            ? vanim.data.animations.first
+            : null;
+
+        ui.Image? outOfBandImg;
+        String? outOfBandNodeKey;
+        final (String texPath, String nodeKey)? oobSpec =
+            _kOutOfBandRiveTextures[spec.name];
+        if (oobSpec != null) {
+          final (ui.Image img, Uint8List _) = (await tester.runAsync(
+            () => _loadPngTexture(oobSpec.$1),
           ))!;
-          final AnimationEvaluator evaluator = AnimationEvaluator(vanim);
-          final AnimationRenderer renderer = AnimationRenderer(
-            animation: vanim,
-            evaluator: evaluator,
-            enableStaticSubtreeCaching: false,
+          outOfBandImg = img;
+          outOfBandNodeKey = oobSpec.$2;
+        }
+
+        final List<_CanonicalSample> samples = await _renderCanonicalSamples(
+          tester,
+          spec,
+          inPoint: clip?.inPoint ?? 0.0,
+          outPoint: clip?.outPoint ?? 0.0,
+          fps: clip?.fps ?? vanim.data.fps,
+          includeExtraSvgaFrames: true,
+          meshBallImage: outOfBandImg,
+        );
+
+        for (final _CanonicalSample sample in samples) {
+          evaluator.evaluateClip(0, sample.frame);
+          final Uint8List vanimRgba = (await tester.runAsync(
+            () => _renderToRgba(_kSize, _kSize, (ui.Canvas canvas) {
+              _fitViewBox(canvas, vanim.size, const ui.Size(256, 256));
+              renderer.paint(
+                canvas,
+                currentFrame: sample.frame,
+                imageOverrides:
+                    (outOfBandImg != null && outOfBandNodeKey != null)
+                    ? <String, ui.Image>{outOfBandNodeKey: outOfBandImg}
+                    : null,
+              );
+            }),
+          ))!;
+
+          final _DiffStats stats = _computeDiffStats(sample.rgba, vanimRgba);
+          await tester.runAsync(
+            () => _saveComparisonPng(
+              '${spec.name}_${sample.tag}',
+              sample.rgba,
+              vanimRgba,
+            ),
           );
-          final AnimationClipData? clip = vanim.data.animations.isNotEmpty
-              ? vanim.data.animations.first
-              : null;
-
-          ui.Image? outOfBandImg;
-          String? outOfBandNodeKey;
-          final (String texPath, String nodeKey)? oobSpec =
-              _kOutOfBandRiveTextures[spec.name];
-          if (oobSpec != null) {
-            final (ui.Image img, Uint8List _) =
-                (await tester.runAsync(() => _loadPngTexture(oobSpec.$1)))!;
-            outOfBandImg = img;
-            outOfBandNodeKey = oobSpec.$2;
-          }
-
-          final List<_CanonicalSample> samples = await _renderCanonicalSamples(
-            tester,
-            spec,
-            inPoint: clip?.inPoint ?? 0.0,
-            outPoint: clip?.outPoint ?? 0.0,
-            fps: clip?.fps ?? vanim.data.fps,
-            includeExtraSvgaFrames: true,
-            meshBallImage: outOfBandImg,
+          // ignore: avoid_print
+          print(
+            '[VANIM] ${spec.name.padRight(32)} ${sample.tag.padRight(7)}: '
+            'RMS=${stats.rms.toStringAsFixed(4)} '
+            'maxCh=${stats.maxChannelDiff} '
+            'diffPx=${(stats.diffPixelRatio * 100).toStringAsFixed(2)}%',
           );
-
-          for (final _CanonicalSample sample in samples) {
-            evaluator.evaluateClip(0, sample.frame);
-            final Uint8List vanimRgba = (await tester.runAsync(
-              () => _renderToRgba(
-                _kSize,
-                _kSize,
-                (ui.Canvas canvas) {
-                  _fitViewBox(canvas, vanim.size, const ui.Size(256, 256));
-                  renderer.paint(
-                    canvas,
-                    currentFrame: sample.frame,
-                    imageOverrides: (outOfBandImg != null && outOfBandNodeKey != null)
-                        ? <String, ui.Image>{outOfBandNodeKey: outOfBandImg}
-                        : null,
-                  );
-                },
-              ),
-            ))!;
-
-            final _DiffStats stats = _computeDiffStats(sample.rgba, vanimRgba);
-            await tester.runAsync(
-              () => _saveComparisonPng(
-                '${spec.name}_${sample.tag}',
-                sample.rgba,
-                vanimRgba,
-              ),
-            );
-            // ignore: avoid_print
-            print(
-              '[VANIM] ${spec.name.padRight(32)} ${sample.tag.padRight(7)}: '
-              'RMS=${stats.rms.toStringAsFixed(4)} '
-              'maxCh=${stats.maxChannelDiff} '
-              'diffPx=${(stats.diffPixelRatio * 100).toStringAsFixed(2)}%',
-            );
+          expect(
+            stats.rms,
+            lessThanOrEqualTo(maxRms),
+            reason:
+                'VANIM ${spec.name} at ${sample.tag} exceeded Canonical RMS ($maxRms): ${stats.rms}',
+          );
+          if (spec.name == 'rive_mesh_ball_elements') {
+            int nonBlack = 0;
+            for (int i = 0; i < vanimRgba.length; i += 4) {
+              if (vanimRgba[i] > 20 ||
+                  vanimRgba[i + 1] > 20 ||
+                  vanimRgba[i + 2] > 20) {
+                nonBlack++;
+              }
+            }
             expect(
-              stats.rms,
-              lessThanOrEqualTo(maxRms),
-              reason:
-                  'VANIM ${spec.name} at ${sample.tag} exceeded Canonical RMS ($maxRms): ${stats.rms}',
+              nonBlack,
+              greaterThan(5000),
+              reason: 'rive_mesh_ball_elements must render textured UV mesh, not a black rectangle',
             );
-            if (spec.name == 'rive_mesh_ball_elements') {
-              int nonBlack = 0;
-              for (int i = 0; i < vanimRgba.length; i += 4) {
-                if (vanimRgba[i] > 20 || vanimRgba[i + 1] > 20 || vanimRgba[i + 2] > 20) {
-                  nonBlack++;
-                }
-              }
-              expect(
-                nonBlack,
-                greaterThan(5000),
-                reason: 'rive_mesh_ball_elements must render textured UV mesh, not a black rectangle',
-              );
-            }
-            if (spec.name == 'rive_embedded_image' ||
-                spec.name == 'rive_out_of_band_image') {
-              int colorful = 0;
-              for (int i = 0; i < vanimRgba.length; i += 4) {
-                final int r = vanimRgba[i];
-                final int g = vanimRgba[i + 1];
-                final int b = vanimRgba[i + 2];
-                final int maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
-                final int minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
-                if (maxC - minC > 25) colorful++;
-              }
-              expect(
-                colorful,
-                greaterThan(5000),
-                reason: '${spec.name} must render colorful image pixels, not only a grey rectangle',
-              );
-            }
           }
-          vanim.dispose();
-        },
-      );
+          if (spec.name == 'rive_embedded_image' ||
+              spec.name == 'rive_out_of_band_image') {
+            int colorful = 0;
+            for (int i = 0; i < vanimRgba.length; i += 4) {
+              final int r = vanimRgba[i];
+              final int g = vanimRgba[i + 1];
+              final int b = vanimRgba[i + 2];
+              final int maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+              final int minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+              if (maxC - minC > 25) colorful++;
+            }
+            expect(
+              colorful,
+              greaterThan(5000),
+              reason:
+                  '${spec.name} must render colorful image pixels, not only a grey rectangle',
+            );
+          }
+        }
+        vanim.dispose();
+      });
     }
 
     testWidgets(
       'SVG complex_svg renders <feGaussianBlur> and animates stroke-dashoffset',
       (WidgetTester tester) async {
         await tester.runAsync(() async {
-          final Uint8List vanimBytes =
-              File('assets/complex_svg_balanced.vanim').readAsBytesSync();
-          final CompiledAnimation vanim =
-              await CompiledAnimation.fromBytes(vanimBytes);
+          final Uint8List vanimBytes = File('assets/complex_svg_balanced.vanim')
+              .readAsBytesSync();
+          final CompiledAnimation vanim = await CompiledAnimation.fromBytes(
+            vanimBytes,
+          );
           final AnimationEvaluator evaluator = AnimationEvaluator(vanim);
           final AnimationRenderer renderer = AnimationRenderer(
             animation: vanim,
@@ -698,14 +928,10 @@ void main() {
             final double frame =
                 clip.inPoint + (clip.outPoint - clip.inPoint) * frac;
             evaluator.evaluateClip(0, frame);
-            return _renderToRgba(
-              _kSize,
-              _kSize,
-              (ui.Canvas canvas) {
-                _fitViewBox(canvas, vanim.size, const ui.Size(256, 256));
-                renderer.paint(canvas, currentFrame: frame);
-              },
-            );
+            return _renderToRgba(_kSize, _kSize, (ui.Canvas canvas) {
+              _fitViewBox(canvas, vanim.size, const ui.Size(256, 256));
+              renderer.paint(canvas, currentFrame: frame);
+            });
           }
 
           final Uint8List rgba0 = await renderFrac(0.0);
@@ -714,7 +940,8 @@ void main() {
           for (int y = 220; y <= 226; y++) {
             for (int x = 40; x <= 216; x++) {
               final int o = (y * _kSize + x) * 4;
-              dashDiffSum += (rgba0[o] - rgbaHalfDash[o]).abs() +
+              dashDiffSum +=
+                  (rgba0[o] - rgbaHalfDash[o]).abs() +
                   (rgba0[o + 1] - rgbaHalfDash[o + 1]).abs() +
                   (rgba0[o + 2] - rgbaHalfDash[o + 2]).abs();
             }
@@ -745,62 +972,56 @@ void main() {
       final _AssetSpec spec = _specFor(name);
       final double maxRms = _vanimToleranceFor(name);
       for (final String goal in const <String>['size', 'speed']) {
-        testWidgets(
-          '$name ($goal) matches Canonical within RMS $maxRms',
-          (WidgetTester tester) async {
-            final CompiledAnimation opt = (await tester.runAsync(
-              () => CompiledAnimation.fromBytes(
-                File('assets/${name}_$goal.vanim').readAsBytesSync(),
-              ),
+        testWidgets('$name ($goal) matches Canonical within RMS $maxRms', (
+          WidgetTester tester,
+        ) async {
+          final CompiledAnimation opt = (await tester.runAsync(
+            () => CompiledAnimation.fromBytes(
+              File('assets/${name}_$goal.vanim').readAsBytesSync(),
+            ),
+          ))!;
+          final AnimationEvaluator optEval = AnimationEvaluator(opt);
+          final AnimationRenderer optRen = AnimationRenderer(
+            animation: opt,
+            evaluator: optEval,
+            enableStaticSubtreeCaching: goal == 'speed',
+          );
+          final AnimationClipData clip = opt.data.animations.first;
+
+          final List<_CanonicalSample> samples = await _renderCanonicalSamples(
+            tester,
+            spec,
+            inPoint: clip.inPoint,
+            outPoint: clip.outPoint,
+            fps: clip.fps,
+            fracsOverride: const <double>[0.0, 0.5],
+          );
+
+          for (final _CanonicalSample sample in samples) {
+            optEval.evaluateClip(0, sample.frame);
+            final Uint8List optRgba = (await tester.runAsync(
+              () => _renderToRgba(_kSize, _kSize, (ui.Canvas canvas) {
+                _fitViewBox(canvas, opt.size, const ui.Size(256, 256));
+                optRen.paint(canvas, currentFrame: sample.frame);
+              }),
             ))!;
-            final AnimationEvaluator optEval = AnimationEvaluator(opt);
-            final AnimationRenderer optRen = AnimationRenderer(
-              animation: opt,
-              evaluator: optEval,
-              enableStaticSubtreeCaching: goal == 'speed',
+            final _DiffStats stats = _computeDiffStats(sample.rgba, optRgba);
+            // ignore: avoid_print
+            print(
+              '[OPT]   ${'$name:$goal'.padRight(32)} ${sample.tag.padRight(7)}: '
+              'RMS=${stats.rms.toStringAsFixed(4)} '
+              'maxCh=${stats.maxChannelDiff} '
+              'diffPx=${(stats.diffPixelRatio * 100).toStringAsFixed(2)}%',
             );
-            final AnimationClipData clip = opt.data.animations.first;
-
-            final List<_CanonicalSample> samples =
-                await _renderCanonicalSamples(
-              tester,
-              spec,
-              inPoint: clip.inPoint,
-              outPoint: clip.outPoint,
-              fps: clip.fps,
-              fracsOverride: const <double>[0.0, 0.5],
+            expect(
+              stats.rms,
+              lessThanOrEqualTo(maxRms),
+              reason:
+                  '$name ($goal) at ${sample.tag} exceeded Canonical RMS ($maxRms): ${stats.rms}',
             );
-
-            for (final _CanonicalSample sample in samples) {
-              optEval.evaluateClip(0, sample.frame);
-              final Uint8List optRgba = (await tester.runAsync(
-                () => _renderToRgba(
-                  _kSize,
-                  _kSize,
-                  (ui.Canvas canvas) {
-                    _fitViewBox(canvas, opt.size, const ui.Size(256, 256));
-                    optRen.paint(canvas, currentFrame: sample.frame);
-                  },
-                ),
-              ))!;
-              final _DiffStats stats = _computeDiffStats(sample.rgba, optRgba);
-              // ignore: avoid_print
-              print(
-                '[OPT]   ${'$name:$goal'.padRight(32)} ${sample.tag.padRight(7)}: '
-                'RMS=${stats.rms.toStringAsFixed(4)} '
-                'maxCh=${stats.maxChannelDiff} '
-                'diffPx=${(stats.diffPixelRatio * 100).toStringAsFixed(2)}%',
-              );
-              expect(
-                stats.rms,
-                lessThanOrEqualTo(maxRms),
-                reason:
-                    '$name ($goal) at ${sample.tag} exceeded Canonical RMS ($maxRms): ${stats.rms}',
-              );
-            }
-            opt.dispose();
-          },
-        );
+          }
+          opt.dispose();
+        });
       }
     }
   });
@@ -809,8 +1030,8 @@ void main() {
   // 6. GLSL FRAGMENT SHADER BACKEND (`FragmentProgram` vs CANONICAL)
   // ===========================================================================
   group('Canonical Screenshot RMS: GLSL Fragment Shader vs Canonical', () {
-    const List<(String name, double outPoint, double fps)> glslAssets =
-        <(String, double, double)>[
+    const List<(String name, double outPoint, double fps)>
+    glslAssets = <(String, double, double)>[
       ('svg_ball_triangle', 132.0, 60.0),
       ('svg_clock', 540.0, 60.0),
       ('complex_svg', 180.0, 60.0),
@@ -846,6 +1067,12 @@ void main() {
       ('lottie_auto_orient', 284.0, 29.97),
       ('lottie_fractional_fps', 3.0, 3.0),
       ('svg_smil_events_and_calc', 192.0, 60.0),
+      // Remaining GLSL-eligible gallery assets (E-LOW-1) + E-NEW-3
+      // (svga_empty_state excluded: 90 KB / 585k SSA vars segfaults Metal compiler)
+      ('lottie_logo1', 179.0, 30.0),
+      ('lottie_brain', 26.0, 2.0),
+      ('svg_rings', 360.0, 60.0),
+      ('rive_distance_scale_constraints', 60.0, 60.0),
     ];
 
     for (final (String name, double outPoint, double fps) in glslAssets) {
@@ -869,16 +1096,12 @@ void main() {
 
           for (final _CanonicalSample sample in samples) {
             final Uint8List glslRgba = (await tester.runAsync(
-              () => _renderToRgba(
-                _kSize,
-                _kSize,
-                (ui.Canvas canvas) {
-                  VectorAnimationShaderPainter(
-                    program: prog,
-                    frame: sample.frame,
-                  ).paint(canvas, const ui.Size(256, 256));
-                },
-              ),
+              () => _renderToRgba(_kSize, _kSize, (ui.Canvas canvas) {
+                VectorAnimationShaderPainter(
+                  program: prog,
+                  frame: sample.frame,
+                ).paint(canvas, const ui.Size(256, 256));
+              }),
             ))!;
             final _DiffStats stats = _computeDiffStats(sample.rgba, glslRgba);
             await tester.runAsync(
@@ -922,105 +1145,109 @@ void main() {
     for (final _AssetSpec spec in _allAssets) {
       if (_gpuPlatformExcluded.contains(spec.name)) continue;
       final double maxRms = _gpuToleranceFor(spec.name);
-      testWidgets(
-        'Flutter GPU ${spec.name} matches Canonical within RMS $maxRms',
-        (WidgetTester tester) async {
-          final FlutterGpuPipelineCache cache = (await tester.runAsync(
-            FlutterGpuPipelineCache.load,
+      testWidgets('Flutter GPU ${spec.name} matches Canonical within RMS $maxRms', (
+        WidgetTester tester,
+      ) async {
+        final FlutterGpuPipelineCache cache = (await tester.runAsync(
+          FlutterGpuPipelineCache.load,
+        ))!;
+        final Uint8List vgpuBytes = File('assets/${spec.name}.vgpu')
+            .readAsBytesSync();
+        final FlutterGpuAnimation gpuAnim = (await tester.runAsync(
+          () => FlutterGpuAnimation.fromBytes(vgpuBytes, pipelines: cache),
+        ))!;
+        final FlutterGpuRenderer gpuRenderer = FlutterGpuRenderer(gpuAnim);
+        ui.Image? outOfBandImg;
+        final (String, String)? oobSpec = _kOutOfBandRiveTextures[spec.name];
+        if (oobSpec != null) {
+          final (ui.Image img, Uint8List rgba) = (await tester.runAsync(
+            () => _loadPngTexture(oobSpec.$1),
           ))!;
-          final Uint8List vgpuBytes =
-              File('assets/${spec.name}.vgpu').readAsBytesSync();
-          final FlutterGpuAnimation gpuAnim = (await tester.runAsync(
-            () => FlutterGpuAnimation.fromBytes(vgpuBytes, pipelines: cache),
-          ))!;
-          final FlutterGpuRenderer gpuRenderer = FlutterGpuRenderer(gpuAnim);
-          ui.Image? outOfBandImg;
-          final (String, String)? oobSpec = _kOutOfBandRiveTextures[spec.name];
-          if (oobSpec != null) {
-            final (ui.Image img, Uint8List rgba) =
-                (await tester.runAsync(() => _loadPngTexture(oobSpec.$1)))!;
-            outOfBandImg = img;
-            gpuRenderer.setImageRgba(0, rgba, img.width, img.height);
-          }
+          outOfBandImg = img;
+          gpuRenderer.setImageRgba(0, rgba, img.width, img.height);
+        }
 
-          final List<_CanonicalSample> samples = await _renderCanonicalSamples(
-            tester,
-            spec,
-            inPoint: gpuAnim.inPoint,
-            outPoint: gpuAnim.outPoint,
-            fps: gpuAnim.fps,
-            includeExtraSvgaFrames: true,
-            meshBallImage: outOfBandImg,
+        final List<_CanonicalSample> samples = await _renderCanonicalSamples(
+          tester,
+          spec,
+          inPoint: gpuAnim.inPoint,
+          outPoint: gpuAnim.outPoint,
+          fps: gpuAnim.fps,
+          includeExtraSvgaFrames: true,
+          meshBallImage: outOfBandImg,
+        );
+
+        for (final _CanonicalSample sample in samples) {
+          final Uint8List gpuRgba = (await tester.runAsync(() async {
+            final ui.Image? gpuImg = await gpuRenderer.renderFrameAsync(
+              sample.frame,
+              _kSize,
+              _kSize,
+            );
+            expect(gpuImg, isNotNull);
+            final ByteData? gpuBd = await gpuImg!.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            expect(gpuBd, isNotNull);
+            return gpuBd!.buffer.asUint8List();
+          }))!;
+
+          final _DiffStats stats = _computeDiffStats(sample.rgba, gpuRgba);
+          await tester.runAsync(
+            () => _saveComparisonPng(
+              'gpu_${spec.name}_${sample.tag}',
+              sample.rgba,
+              gpuRgba,
+            ),
           );
-
-          for (final _CanonicalSample sample in samples) {
-            final Uint8List gpuRgba = (await tester.runAsync(() async {
-              final ui.Image? gpuImg = await gpuRenderer.renderFrameAsync(
-                sample.frame,
-                _kSize,
-                _kSize,
-              );
-              expect(gpuImg, isNotNull);
-              final ByteData? gpuBd =
-                  await gpuImg!.toByteData(format: ui.ImageByteFormat.rawRgba);
-              expect(gpuBd, isNotNull);
-              return gpuBd!.buffer.asUint8List();
-            }))!;
-
-            final _DiffStats stats = _computeDiffStats(sample.rgba, gpuRgba);
-            await tester.runAsync(
-              () => _saveComparisonPng(
-                'gpu_${spec.name}_${sample.tag}',
-                sample.rgba,
-                gpuRgba,
-              ),
-            );
-            // ignore: avoid_print
-            print(
-              '[VGPU]  ${spec.name.padRight(32)} ${sample.tag.padRight(7)}: '
-              'RMS=${stats.rms.toStringAsFixed(4)} '
-              'maxCh=${stats.maxChannelDiff} '
-              'diffPx=${(stats.diffPixelRatio * 100).toStringAsFixed(2)}%',
-            );
+          // ignore: avoid_print
+          print(
+            '[VGPU]  ${spec.name.padRight(32)} ${sample.tag.padRight(7)}: '
+            'RMS=${stats.rms.toStringAsFixed(4)} '
+            'maxCh=${stats.maxChannelDiff} '
+            'diffPx=${(stats.diffPixelRatio * 100).toStringAsFixed(2)}%',
+          );
+          expect(
+            stats.rms,
+            lessThanOrEqualTo(maxRms),
+            reason:
+                'Flutter GPU ${spec.name} at ${sample.tag} exceeded Canonical RMS ($maxRms): ${stats.rms}',
+          );
+          if (spec.name == 'rive_mesh_ball_elements') {
+            int nonBlack = 0;
+            for (int i = 0; i < gpuRgba.length; i += 4) {
+              if (gpuRgba[i] > 20 ||
+                  gpuRgba[i + 1] > 20 ||
+                  gpuRgba[i + 2] > 20) {
+                nonBlack++;
+              }
+            }
             expect(
-              stats.rms,
-              lessThanOrEqualTo(maxRms),
-              reason:
-                  'Flutter GPU ${spec.name} at ${sample.tag} exceeded Canonical RMS ($maxRms): ${stats.rms}',
+              nonBlack,
+              greaterThan(5000),
+              reason: 'Flutter GPU rive_mesh_ball_elements must render textured UV mesh, not a black rectangle',
             );
-            if (spec.name == 'rive_mesh_ball_elements') {
-              int nonBlack = 0;
-              for (int i = 0; i < gpuRgba.length; i += 4) {
-                if (gpuRgba[i] > 20 || gpuRgba[i + 1] > 20 || gpuRgba[i + 2] > 20) {
-                  nonBlack++;
-                }
-              }
-              expect(
-                nonBlack,
-                greaterThan(5000),
-                reason: 'Flutter GPU rive_mesh_ball_elements must render textured UV mesh, not a black rectangle',
-              );
-            }
-            if (spec.name == 'rive_embedded_image' ||
-                spec.name == 'rive_out_of_band_image') {
-              int colorful = 0;
-              for (int i = 0; i < gpuRgba.length; i += 4) {
-                final int r = gpuRgba[i];
-                final int g = gpuRgba[i + 1];
-                final int b = gpuRgba[i + 2];
-                final int maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
-                final int minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
-                if (maxC - minC > 25) colorful++;
-              }
-              expect(
-                colorful,
-                greaterThan(5000),
-                reason: 'Flutter GPU ${spec.name} must render colorful image pixels, not only a grey rectangle',
-              );
-            }
           }
-        },
-      );
+          if (spec.name == 'rive_embedded_image' ||
+              spec.name == 'rive_out_of_band_image') {
+            int colorful = 0;
+            for (int i = 0; i < gpuRgba.length; i += 4) {
+              final int r = gpuRgba[i];
+              final int g = gpuRgba[i + 1];
+              final int b = gpuRgba[i + 2];
+              final int maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+              final int minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+              if (maxC - minC > 25) colorful++;
+            }
+            expect(
+              colorful,
+              greaterThan(5000),
+              reason:
+                  'Flutter GPU ${spec.name} must render colorful image pixels, not only a grey rectangle',
+            );
+          }
+        }
+      });
     }
   });
 
@@ -1060,19 +1287,24 @@ void main() {
                 : 0.0;
 
             eval.evaluateClip(0, f0);
-            final Uint8List v0 = await _renderToRgba(_kSize, _kSize, (ui.Canvas c) {
+            final Uint8List v0 = await _renderToRgba(_kSize, _kSize, (
+              ui.Canvas c,
+            ) {
               _fitViewBox(c, vanim.size, const ui.Size(256, 256));
               ren.paint(c, currentFrame: f0);
             });
             eval.evaluateClip(0, fMid);
-            final Uint8List vMid = await _renderToRgba(_kSize, _kSize, (ui.Canvas c) {
+            final Uint8List vMid = await _renderToRgba(_kSize, _kSize, (
+              ui.Canvas c,
+            ) {
               _fitViewBox(c, vanim.size, const ui.Size(256, 256));
               ren.paint(c, currentFrame: fMid);
             });
             expect(
               math.max(countOpaquePixels(v0), countOpaquePixels(vMid)),
               greaterThan(50),
-              reason: 'VANIM ${spec.name} rendered blank (${spec.canonicalBug})',
+              reason:
+                  'VANIM ${spec.name} rendered blank (${spec.canonicalBug})',
             );
             vanim.dispose();
 
@@ -1081,15 +1313,19 @@ void main() {
                 await FlutterGpuPipelineCache.load();
             final FlutterGpuAnimation gpuAnim =
                 await FlutterGpuAnimation.fromBytes(
-              File('assets/${spec.name}.vgpu').readAsBytesSync(),
-              pipelines: cache,
-            );
+                  File('assets/${spec.name}.vgpu').readAsBytesSync(),
+                  pipelines: cache,
+                );
             final FlutterGpuRenderer gpuRen = FlutterGpuRenderer(gpuAnim);
-            final ui.Image? gImg =
-                await gpuRen.renderFrameAsync(f0, _kSize, _kSize);
+            final ui.Image? gImg = await gpuRen.renderFrameAsync(
+              f0,
+              _kSize,
+              _kSize,
+            );
             expect(gImg, isNotNull);
-            final ByteData? gBd =
-                await gImg!.toByteData(format: ui.ImageByteFormat.rawRgba);
+            final ByteData? gBd = await gImg!.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
             expect(
               countOpaquePixels(gBd!.buffer.asUint8List()),
               greaterThan(20),
@@ -1098,13 +1334,15 @@ void main() {
 
             // 3. GLSL shader (if bundled) compiles and renders non-empty pixels
             if (spec.hasGlsl) {
-              final ui.FragmentProgram prog = await ui.FragmentProgram.fromAsset(
-                'shaders/${spec.name}.frag',
-              );
-              final Uint8List glslRgba =
-                  await _renderToRgba(_kSize, _kSize, (ui.Canvas c) {
-                VectorAnimationShaderPainter(program: prog, frame: f0)
-                    .paint(c, const ui.Size(256, 256));
+              final ui.FragmentProgram prog = await ui
+                  .FragmentProgram.fromAsset('shaders/${spec.name}.frag');
+              final Uint8List glslRgba = await _renderToRgba(_kSize, _kSize, (
+                ui.Canvas c,
+              ) {
+                VectorAnimationShaderPainter(
+                  program: prog,
+                  frame: f0,
+                ).paint(c, const ui.Size(256, 256));
               });
               expect(
                 countOpaquePixels(glslRgba),
@@ -1133,9 +1371,9 @@ void main() {
                 await FlutterGpuPipelineCache.load();
             final FlutterGpuAnimation gpuAnim =
                 await FlutterGpuAnimation.fromBytes(
-              File('assets/$name.vgpu').readAsBytesSync(),
-              pipelines: cache,
-            );
+                  File('assets/$name.vgpu').readAsBytesSync(),
+                  pipelines: cache,
+                );
             final FlutterGpuRenderer gpuRen = FlutterGpuRenderer(gpuAnim);
             final ui.Image? gImg = await gpuRen.renderFrameAsync(
               gpuAnim.inPoint,
@@ -1143,9 +1381,13 @@ void main() {
               _kSize,
             );
             expect(gImg, isNotNull);
-            final ByteData? gBd =
-                await gImg!.toByteData(format: ui.ImageByteFormat.rawRgba);
-            expect(countOpaquePixels(gBd!.buffer.asUint8List()), greaterThan(50));
+            final ByteData? gBd = await gImg!.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            expect(
+              countOpaquePixels(gBd!.buffer.asUint8List()),
+              greaterThan(50),
+            );
           });
         },
       );
@@ -1253,7 +1495,9 @@ Future<void> _saveComparisonPng(
     }
   }
 
-  final ui.ImmutableBuffer buf = await ui.ImmutableBuffer.fromUint8List(outRgba);
+  final ui.ImmutableBuffer buf = await ui.ImmutableBuffer.fromUint8List(
+    outRgba,
+  );
   final ui.ImageDescriptor desc = ui.ImageDescriptor.raw(
     buf,
     width: outW,
@@ -1262,8 +1506,9 @@ Future<void> _saveComparisonPng(
   );
   final ui.Codec codec = await desc.instantiateCodec();
   final ui.FrameInfo frame = await codec.getNextFrame();
-  final ByteData? png =
-      await frame.image.toByteData(format: ui.ImageByteFormat.png);
+  final ByteData? png = await frame.image.toByteData(
+    format: ui.ImageByteFormat.png,
+  );
   frame.image.dispose();
   codec.dispose();
   desc.dispose();

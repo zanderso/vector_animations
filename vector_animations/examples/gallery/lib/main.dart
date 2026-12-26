@@ -264,6 +264,7 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     ext: 'json',
     title: 'Lottie: Airbnb Logo 1 [Stress]',
     features: 'Real-world AE v4 export, 167 nodes, 89 tracks, zero-opacity parent MASTER',
+    glslShader: ('shaders/lottie_logo1.frag', 179.0, 5967),
   ),
   _CatalogItem(
     key: 'lottie_pin_jump',
@@ -325,6 +326,7 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     title: 'Lottie: Brain',
     features:
         '13 masked TrimPath stroke reveal layers with staggered keyframes',
+    glslShader: ('shaders/lottie_brain.frag', 26.0, 13000),
   ),
   _CatalogItem(
     key: 'lottie_ellipse_direction',
@@ -525,6 +527,7 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     title: 'SVG: Expanding Rings',
     features: 'SamHerbert SVG-Loader, animated circle radius, stroke-width & stroke-opacity',
     svgCycleSeconds: 6.0,
+    glslShader: ('shaders/svg_rings.frag', 360.0, 6000),
   ),
   _CatalogItem(
     key: 'svg_spinner_12dots',
@@ -1193,6 +1196,29 @@ const List<_CatalogItem> _allTestInputs = <_CatalogItem>[
     ext: 'svg',
     title: 'Qwen-SVG: Lilac & Tea Still Life',
     features: 'Nested <use> shared precompositions (clipToBounds: false), dense <pattern> fiber rows & linear gradients',
+  ),
+  // Wave 5 authored cross-backend parity fixtures (E-NEW-2, E-NEW-3, E-NEW-5)
+  _CatalogItem(
+    key: 'lottie_luma_inv_colormatrix',
+    format: _AssetFormat.lottie,
+    ext: 'json',
+    title: 'Lottie: Luma Inverted & ColorMatrix',
+    features: 'MatteMode.lumaInverted (tt=4) + Tritone (ty=24) & Pro Levels (ty=26) EffectKind.colorMatrix across VANIM & Flutter GPU',
+  ),
+  _CatalogItem(
+    key: 'rive_distance_scale_constraints',
+    format: _AssetFormat.rive,
+    ext: 'riv',
+    title: 'Rive: Distance & Scale Constraints',
+    features: 'DistanceConstraint (exact + limit modes) & clamped ScaleConstraint across VANIM, Flutter GPU & GLSL',
+    glslShader: ('shaders/rive_distance_scale_constraints.frag', 60.0, 1000),
+  ),
+  _CatalogItem(
+    key: 'lottie_anim_repeater_star',
+    format: _AssetFormat.lottie,
+    ext: 'json',
+    title: 'Lottie: Animated Repeater & Star Points',
+    features: 'AnimatedProperty.starPoints (pt.a=1) + AnimatedProperty.repeaterCopies (c.a=1) across VANIM & Flutter GPU',
   ),
 ];
 
