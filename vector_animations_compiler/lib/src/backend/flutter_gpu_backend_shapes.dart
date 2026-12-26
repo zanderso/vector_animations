@@ -581,19 +581,32 @@ extension _GpuEmitterShapes on _GpuEmitter {
     final int firstInst = _allocFillPaintInstances(ctx.gpuNodeIdx, mods, pass);
     _closeStaticBatch();
     if (pass.useProgBlendOffscreen) _emitCmd(VgpuCmdOp.beginOffscreen, 0);
-    _emitCmd(
-      VgpuCmdOp.drawFillStencilCover,
-      mi.fanIndexOff,
-      mi.fanIndexCnt,
-      mi.coverIndexOff,
-      mi.coverIndexCnt,
-      firstInst,
-      mods.maxCopies,
-      geom.fillRule.index,
-      pass.drawBlend.index,
-      pass.useProgBlendOffscreen ? 0 : _activeClipMask,
-      1, // isMorph
-    );
+    if (mi.isConvexDirect) {
+      _emitCmd(
+        VgpuCmdOp.drawFillDirect,
+        mi.fanIndexOff,
+        mi.fanIndexCnt,
+        firstInst,
+        mods.maxCopies,
+        pass.drawBlend.index,
+        pass.useProgBlendOffscreen ? 0 : _activeClipMask,
+        1, // isMorph
+      );
+    } else {
+      _emitCmd(
+        VgpuCmdOp.drawFillStencilCover,
+        mi.fanIndexOff,
+        mi.fanIndexCnt,
+        mi.coverIndexOff,
+        mi.coverIndexCnt,
+        firstInst,
+        mods.maxCopies,
+        geom.fillRule.index,
+        pass.drawBlend.index,
+        pass.useProgBlendOffscreen ? 0 : _activeClipMask,
+        1, // isMorph
+      );
+    }
     _emitProgBlendCompositeIfNeeded(pass);
   }
 

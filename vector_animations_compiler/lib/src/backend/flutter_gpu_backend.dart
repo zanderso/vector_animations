@@ -762,11 +762,13 @@ final class _MorphMeshInfo {
     required this.fanIndexCnt,
     required this.coverIndexOff,
     required this.coverIndexCnt,
+    this.isConvexDirect = false,
   });
   final int fanIndexOff;
   final int fanIndexCnt;
   final int coverIndexOff;
   final int coverIndexCnt;
+  final bool isConvexDirect;
 }
 
 typedef _NodeEmitCtx = ({
