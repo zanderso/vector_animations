@@ -43,7 +43,29 @@ void _compileTextLayer(
   if (textKeyframes.isEmpty) return;
 
   final _TextLayerSpec spec = _buildTextLayerSpec(textKeyframes, ctx);
+  final List<_TextAnimator> animators = _parseTextAnimators(layer);
+  if (animators.isNotEmpty && spec.text.isNotEmpty) {
+    _compileAnimatedTextLayer(
+      spec,
+      textKeyframes,
+      animators,
+      node,
+      compIdx,
+      ctx,
+    );
+    return;
+  }
 
+  _compileTextPayload(spec, textKeyframes, node, compIdx, ctx);
+}
+
+void _compileTextPayload(
+  _TextLayerSpec spec,
+  List<(double frame, Map<String, Object?> docMap)> textKeyframes,
+  IrNode node,
+  int compIdx,
+  _LottieContext ctx,
+) {
   // H-LOT-3: Expand embedded Lottie vector glyphs (`chars`) into compile-time
   // vector shapes for static text layers so all 3 backends render text!
   if (!spec.hasAnimatedKeyframes &&
@@ -60,33 +82,49 @@ void _compileTextLayer(
       _compileSystemFontText(spec, node, compIdx, ctx);
 
   if (spec.hasAnimatedKeyframes) {
-    for (final int tcId in emittedTextConfigIds) {
-      ctx.anim.tracks.add(
-        IrTrack(
-          targetKind: TrackTargetKind.textRun,
-          compositionIndex: compIdx,
-          targetId: tcId << 6,
-          property: AnimatedProperty.textValue,
-          valueType: KeyframeValueType.intVal,
-          keyframes: <IrKeyframe>[
-            for (final (double frame, Map<String, Object?> dm) in textKeyframes)
-              IrKeyframe(
-                frame: frame,
-                valueType: KeyframeValueType.intVal,
-                interpolation: InterpolationMode.hold,
-                stringValue: _normalizeLottieText((dm['t'] as String?) ?? ''),
-              ),
-          ],
-        ),
-      );
-    }
-    if (spec.fillPaintId != null) {
-      _emitTextHoldColorTrack(textKeyframes, 'fc', spec.fillPaintId!, ctx);
-    }
-    if (spec.strokePaintId != null) {
-      _emitTextHoldColorTrack(textKeyframes, 'sc', spec.strokePaintId!, ctx);
-      _emitTextHoldStrokeWidthTrack(textKeyframes, spec.strokePaintId!, ctx);
-    }
+    _emitTextDocumentTracks(
+      textKeyframes,
+      emittedTextConfigIds,
+      spec,
+      compIdx,
+      ctx,
+    );
+  }
+}
+
+void _emitTextDocumentTracks(
+  List<(double frame, Map<String, Object?> docMap)> textKeyframes,
+  List<int> emittedTextConfigIds,
+  _TextLayerSpec spec,
+  int compIdx,
+  _LottieContext ctx,
+) {
+  for (final int tcId in emittedTextConfigIds) {
+    ctx.anim.tracks.add(
+      IrTrack(
+        targetKind: TrackTargetKind.textRun,
+        compositionIndex: compIdx,
+        targetId: tcId << 6,
+        property: AnimatedProperty.textValue,
+        valueType: KeyframeValueType.intVal,
+        keyframes: <IrKeyframe>[
+          for (final (double frame, Map<String, Object?> dm) in textKeyframes)
+            IrKeyframe(
+              frame: frame,
+              valueType: KeyframeValueType.intVal,
+              interpolation: InterpolationMode.hold,
+              stringValue: _normalizeLottieText((dm['t'] as String?) ?? ''),
+            ),
+        ],
+      ),
+    );
+  }
+  if (spec.fillPaintId != null) {
+    _emitTextHoldColorTrack(textKeyframes, 'fc', spec.fillPaintId!, ctx);
+  }
+  if (spec.strokePaintId != null) {
+    _emitTextHoldColorTrack(textKeyframes, 'sc', spec.strokePaintId!, ctx);
+    _emitTextHoldStrokeWidthTrack(textKeyframes, spec.strokePaintId!, ctx);
   }
 }
 
@@ -188,12 +226,8 @@ _LottieGlyph? _lookupTextGlyph(
     ctx.glyphs[(spec.fontName ?? '', spec.fontStyle, ch)] ??
     ctx.glyphsByChar[ch];
 
-bool _tryCompileVectorGlyphText(
-  _TextLayerSpec spec,
-  IrNode node,
-  int compIdx,
-  _LottieContext ctx,
-) {
+bool _canCompileVectorGlyphs(_TextLayerSpec spec, _LottieContext ctx) {
+  if (ctx.glyphs.isEmpty || spec.text.isEmpty) return false;
   bool hasNonSpace = false;
   for (int i = 0; i < spec.text.length; i++) {
     final String ch = spec.text[i];
@@ -201,7 +235,16 @@ bool _tryCompileVectorGlyphText(
     hasNonSpace = true;
     if (_lookupTextGlyph(spec, ch, ctx) == null) return false;
   }
-  if (!hasNonSpace) return false;
+  return hasNonSpace;
+}
+
+bool _tryCompileVectorGlyphText(
+  _TextLayerSpec spec,
+  IrNode node,
+  int compIdx,
+  _LottieContext ctx,
+) {
+  if (!_canCompileVectorGlyphs(spec, ctx)) return false;
 
   node.kind = NodeKind.group;
   final List<int> textPaints = <int>[
@@ -225,6 +268,28 @@ bool _tryCompileVectorGlyphText(
   }
   return true;
 }
+
+double _glyphAdvancePx(
+  _LottieGlyph? g,
+  String ch,
+  double fontScale,
+  _TextLayerSpec spec, {
+  required double extraSpaceGap,
+  required double extraCharGap,
+}) {
+  final double adv =
+      (g != null ? g.width : (ch == ' ' ? 25.0 : 50.0)) * fontScale;
+  return adv +
+      spec.glyphTrackingPx +
+      (ch == ' ' ? extraSpaceGap : 0.0) +
+      extraCharGap;
+}
+
+(double, double) _systemFontTextOffset(_TextLayerSpec spec) => (
+      spec.boxX,
+      (spec.hasBox ? (spec.boxY + spec.lineHeightPx) : 0.0) -
+          spec.baselineShift,
+    );
 
 void _emitGlyphTextLine(
   String line, {
@@ -271,12 +336,14 @@ void _emitGlyphTextLine(
         frontPaints: textPaints,
       );
     }
-    final double adv =
-        (g != null ? g.width : (ch == ' ' ? 25.0 : 50.0)) * fontScale;
-    cursorX += adv +
-        spec.glyphTrackingPx +
-        (ch == ' ' ? extraSpaceGap : 0.0) +
-        extraCharGap;
+    cursorX += _glyphAdvancePx(
+      g,
+      ch,
+      fontScale,
+      spec,
+      extraSpaceGap: extraSpaceGap,
+      extraCharGap: extraCharGap,
+    );
   }
 }
 
@@ -376,9 +443,7 @@ List<int> _compileSystemFontText(
   int compIdx,
   _LottieContext ctx,
 ) {
-  final double offsetX = spec.boxX;
-  final double offsetY = (spec.hasBox ? (spec.boxY + spec.lineHeightPx) : 0.0) -
-      spec.baselineShift;
+  final (double offsetX, double offsetY) = _systemFontTextOffset(spec);
   final IrComposition comp = ctx.doc.compositions[compIdx];
 
   if (!spec.strokeOverFill &&
