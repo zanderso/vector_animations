@@ -663,7 +663,9 @@ float evalMorphPath(vec2 p, float f, int kfStart, int kfCount, int vBase, int nV
 
 vec4 grad_0(vec2 p) {
   vec2 c = vec2(256.0, 256.0);
-  float t = clamp(length(p - c) / max(281.6, 1e-4), 0.0, 1.0);
+  float rad = max(281.6, 1e-4);
+  float t = length(p - c) / rad;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.1176, 0.1608, 0.2314, 1.0);
   if (t >= 0.0) col = mix(vec4(0.1176, 0.1608, 0.2314, 1.0), vec4(0.0353, 0.051, 0.0863, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -757,7 +759,8 @@ vec4 grad_1(vec2 p) {
   vec2 b = vec2(416.0, 368.5);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.2196, 0.7412, 0.9725, 1.0);
   if (t >= 0.0) col = mix(vec4(0.2196, 0.7412, 0.9725, 1.0), vec4(0.5059, 0.549, 0.9725, 1.0), clamp((t - 0.0) / 0.5, 0.0, 1.0));
   if (t >= 0.5) col = mix(vec4(0.5059, 0.549, 0.9725, 1.0), vec4(0.9569, 0.4471, 0.7137, 1.0), clamp((t - 0.5) / 0.5, 0.0, 1.0));
@@ -772,7 +775,8 @@ vec4 grad_2(vec2 p) {
   vec2 b = vec2(448.0, 446.0);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.2196, 0.7412, 0.9725, 1.0);
   if (t >= 0.0) col = mix(vec4(0.2196, 0.7412, 0.9725, 1.0), vec4(0.5059, 0.549, 0.9725, 1.0), clamp((t - 0.0) / 0.5, 0.0, 1.0));
   if (t >= 0.5) col = mix(vec4(0.5059, 0.549, 0.9725, 1.0), vec4(0.9569, 0.4471, 0.7137, 1.0), clamp((t - 0.5) / 0.5, 0.0, 1.0));

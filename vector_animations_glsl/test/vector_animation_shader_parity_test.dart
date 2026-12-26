@@ -356,6 +356,22 @@ void main() {
       expect(gTint, lessThan(10));
       expect(bTint, lessThan(10));
 
+      final VectorAnimationShaderPainter halfTinted =
+          VectorAnimationShaderPainter(
+        program: prog,
+        frame: 0.0,
+        opacity: 0.5,
+        colorFilter: redFilter,
+      );
+      final Uint8List rgbaHalfTinted = await _renderPainterRgba(halfTinted);
+      halfTinted.dispose();
+      final (int rHalfTint, int gHalfTint, int bHalfTint, int aHalfTint) =
+          _px(rgbaHalfTinted, 16, 8, 8);
+      expect(aHalfTint, inInclusiveRange(115, 140));
+      expect(rHalfTint, inInclusiveRange(115, 140));
+      expect(gHalfTint, lessThan(10));
+      expect(bHalfTint, lessThan(10));
+
       // shouldRepaint detects colorFilter and opacity changes.
       final VectorAnimationShaderPainter base =
           VectorAnimationShaderPainter(program: prog, frame: 0.0);

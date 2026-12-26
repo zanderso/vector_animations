@@ -106,6 +106,7 @@ final class VectorAnimationShaderPainter extends CustomPainter {
   final double opacity;
 
   final Paint _paint = Paint();
+  final Paint _layerPaint = Paint();
   ui.FragmentShader? _ownedShader;
   bool _disposed = false;
 
@@ -139,13 +140,36 @@ final class VectorAnimationShaderPainter extends CustomPainter {
     _paint
       ..shader = s
       ..colorFilter = colorFilter
-      ..color = Color.fromARGB(
+      ..color = const Color(0xFFFFFFFF);
+
+    // Impeller ignores Paint.color alpha on FragmentShader draws, so wrap in a
+    // saveLayer when opacity < 1.0 to apply opacity consistently across both
+    // Impeller and Skia without double-multiplying.
+    final bool needsOpacityLayer = clampedOpacity < 1.0;
+    if (needsOpacityLayer) {
+      _layerPaint.color = Color.fromARGB(
         (clampedOpacity * 255.0).round().clamp(0, 255),
         255,
         255,
         255,
       );
+      canvas.saveLayer(Offset.zero & size, _layerPaint);
+    }
+    try {
+      _paintShader(canvas, size, s, currentFrame);
+    } finally {
+      if (needsOpacityLayer) {
+        canvas.restore();
+      }
+    }
+  }
 
+  void _paintShader(
+    Canvas canvas,
+    Size size,
+    ui.FragmentShader s,
+    double currentFrame,
+  ) {
     final bool defaultLayout = designSize == null &&
         fit == BoxFit.contain &&
         (alignment == Alignment.center ||

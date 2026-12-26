@@ -459,7 +459,9 @@ float evalFillSegs(vec2 p, int s, int e, bool evenOdd) {
 
 vec4 grad_0(vec2 p) {
   vec2 c = vec2(0.798, 1.032);
-  float t = clamp(length(p - c) / max(243.6882, 1e-4), 0.0, 1.0);
+  float rad = max(243.6882, 1e-4);
+  float t = length(p - c) / rad;
+  t = clamp(t, 0.0, 1.0);
   float gs0 = 0.072;
   vec4 gc0 = evalColor(uFrame, 0, 7);
   float gs1 = 0.536;

@@ -469,7 +469,9 @@ float evalStrokeSegs(vec2 p, int s, int e) {
 
 vec4 grad_0(vec2 p) {
   vec2 c = vec2(-0.3147, -29.2683);
-  float t = clamp(length(p - c) / max(129.6511, 1e-4), 0.0, 1.0);
+  float rad = max(129.6511, 1e-4);
+  float t = length(p - c) / rad;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.9412, 0.0784, 0.3451, 1.0);
   if (t >= 0.0) col = mix(vec4(0.9412, 0.0784, 0.3451, 1.0), vec4(0.5608, 0.0902, 0.549, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;

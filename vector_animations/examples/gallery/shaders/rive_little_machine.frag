@@ -1839,7 +1839,8 @@ vec4 grad_0(vec2 p) {
   vec2 b = vec2(1066.2539, 1582.0);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.9922, 0.9765, 0.7765, 1.0);
   if (t >= 0.0) col = mix(vec4(0.9922, 0.9765, 0.7765, 1.0), vec4(0.8745, 0.6784, 0.9922, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1849,7 +1850,8 @@ vec4 grad_1(vec2 p) {
   vec2 b = vec2(92.1709, -135.5797);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.4745, 0.0667, 0.2078, 1.0);
   if (t >= 0.0) col = mix(vec4(0.4745, 0.0667, 0.2078, 1.0), vec4(0.2784, 0.0353, 0.1216, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1859,14 +1861,17 @@ vec4 grad_2(vec2 p) {
   vec2 b = vec2(89.7866, -135.5795);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.4745, 0.0667, 0.2078, 1.0);
   if (t >= 0.0) col = mix(vec4(0.4745, 0.0667, 0.2078, 1.0), vec4(0.3059, 0.0392, 0.1333, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
 vec4 grad_3(vec2 p) {
   vec2 c = vec2(-0.0, -92.0603);
-  float t = clamp(length(p - c) / max(187.5322, 1e-4), 0.0, 1.0);
+  float rad = max(187.5322, 1e-4);
+  float t = length(p - c) / rad;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(1.0, 0.3608, 0.3608, 1.0);
   if (t >= 0.0063) col = mix(vec4(1.0, 0.3608, 0.3608, 1.0), vec4(0.8235, 0.0549, 0.1569, 1.0), clamp((t - 0.0063) / 0.5732, 0.0, 1.0));
   if (t >= 0.5795) col = mix(vec4(0.8235, 0.0549, 0.1569, 1.0), vec4(0.451, 0.0, 0.1216, 1.0), clamp((t - 0.5795) / 0.4205, 0.0, 1.0));
@@ -1877,7 +1882,8 @@ vec4 grad_4(vec2 p) {
   vec2 b = vec2(0.0005, 104.3524);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(1.0, 0.6431, 0.5804, 1.0);
   if (t >= 0.0) col = mix(vec4(1.0, 0.6431, 0.5804, 1.0), vec4(0.2863, 0.0431, 0.0431, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1887,14 +1893,17 @@ vec4 grad_5(vec2 p) {
   vec2 b = vec2(-15.9409, -6.7013);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.7686, 0.1216, 0.1216, 1.0);
   if (t >= 0.0) col = mix(vec4(0.7686, 0.1216, 0.1216, 1.0), vec4(0.3569, 0.0, 0.0, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
 }
 vec4 grad_6(vec2 p) {
   vec2 c = vec2(0.0141, -197.5345);
-  float t = clamp(length(p - c) / max(235.4538, 1e-4), 0.0, 1.0);
+  float rad = max(235.4538, 1e-4);
+  float t = length(p - c) / rad;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.8275, 0.8118, 0.8157, 1.0);
   if (t >= 0.0) col = mix(vec4(0.8275, 0.8118, 0.8157, 1.0), vec4(0.6549, 0.6235, 0.6314, 1.0), clamp((t - 0.0) / 0.421, 0.0, 1.0));
   if (t >= 0.421) col = mix(vec4(0.6549, 0.6235, 0.6314, 1.0), vec4(0.5333, 0.5255, 0.5255, 1.0), clamp((t - 0.421) / 0.2596, 0.0, 1.0));
@@ -1906,7 +1915,8 @@ vec4 grad_7(vec2 p) {
   vec2 b = vec2(60.9694, -79.9897);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.3176, 0.2902, 0.3137, 1.0);
   if (t >= 0.0) col = mix(vec4(0.3176, 0.2902, 0.3137, 1.0), vec4(0.4314, 0.4314, 0.4314, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1916,7 +1926,8 @@ vec4 grad_8(vec2 p) {
   vec2 b = vec2(-13.4389, 52.9194);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.3843, 0.3961, 0.4157, 1.0);
   if (t >= 0.0) col = mix(vec4(0.3843, 0.3961, 0.4157, 1.0), vec4(0.0, 0.0, 0.0, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1926,7 +1937,8 @@ vec4 grad_9(vec2 p) {
   vec2 b = vec2(8.3513, 35.4012);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(1.0, 1.0, 1.0, 0.6392);
   if (t >= 0.0) col = mix(vec4(1.0, 1.0, 1.0, 0.6392), vec4(1.0, 1.0, 1.0, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1936,7 +1948,8 @@ vec4 grad_10(vec2 p) {
   vec2 b = vec2(33.4941, 471.716);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(1.0, 0.7922, 0.0, 1.0);
   if (t >= 0.0) col = mix(vec4(1.0, 0.7922, 0.0, 1.0), vec4(0.4784, 0.0471, 0.2118, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1946,7 +1959,8 @@ vec4 grad_11(vec2 p) {
   vec2 b = vec2(33.4941, 471.7159);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(1.0, 0.9373, 0.5176, 1.0);
   if (t >= 0.0) col = mix(vec4(1.0, 0.9373, 0.5176, 1.0), vec4(1.0, 0.7255, 0.8157, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1956,7 +1970,8 @@ vec4 grad_12(vec2 p) {
   vec2 b = vec2(54.3661, 471.7161);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(1.0, 0.7255, 0.2745, 1.0);
   if (t >= 0.0) col = mix(vec4(1.0, 0.7255, 0.2745, 1.0), vec4(0.7294, 0.2784, 0.1333, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1966,7 +1981,8 @@ vec4 grad_13(vec2 p) {
   vec2 b = vec2(21.0974, 471.7161);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(1.0, 1.0, 1.0, 0.2235);
   if (t >= 0.0) col = mix(vec4(1.0, 1.0, 1.0, 0.2235), vec4(1.0, 1.0, 1.0, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1976,7 +1992,8 @@ vec4 grad_14(vec2 p) {
   vec2 b = vec2(25.3769, -31.3329);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.9843, 0.8353, 0.0078, 1.0);
   if (t >= 0.0) col = mix(vec4(0.9843, 0.8353, 0.0078, 1.0), vec4(0.4863, 0.0549, 0.2078, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1986,7 +2003,8 @@ vec4 grad_15(vec2 p) {
   vec2 b = vec2(25.3769, -31.3329);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.9529, 0.7882, 0.0196, 1.0);
   if (t >= 0.0) col = mix(vec4(0.9529, 0.7882, 0.0196, 1.0), vec4(0.4863, 0.0588, 0.2078, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -1996,7 +2014,8 @@ vec4 grad_16(vec2 p) {
   vec2 b = vec2(24.8503, -22.3831);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.9843, 0.7686, 0.0078, 1.0);
   if (t >= 0.0) col = mix(vec4(0.9843, 0.7686, 0.0078, 1.0), vec4(0.4824, 0.051, 0.2118, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -2006,7 +2025,8 @@ vec4 grad_17(vec2 p) {
   vec2 b = vec2(24.8503, -16.7408);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.9843, 0.7686, 0.0078, 1.0);
   if (t >= 0.0) col = mix(vec4(0.9843, 0.7686, 0.0078, 1.0), vec4(0.4824, 0.051, 0.2118, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -2016,7 +2036,8 @@ vec4 grad_19(vec2 p) {
   vec2 b = vec2(-24.4948, 307.416);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.0, 0.0, 0.0, 0.0);
   if (t >= 0.0) col = mix(vec4(0.0, 0.0, 0.0, 0.0), vec4(0.1373, 0.1373, 0.1373, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
@@ -2026,7 +2047,8 @@ vec4 grad_20(vec2 p) {
   vec2 b = vec2(-1.4062, 119.645);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(1.0, 1.0, 1.0, 0.5294);
   if (t >= 0.0) col = mix(vec4(1.0, 1.0, 1.0, 0.5294), vec4(1.0, 1.0, 1.0, 0.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;

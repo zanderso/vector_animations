@@ -2232,7 +2232,9 @@ float evalMorphStroke(vec2 p, float f, int kfStart, int kfCount, int vBase, int 
 
 vec4 grad_0(vec2 p) {
   vec2 c = vec2(0.0, 0.0);
-  float t = clamp(length(p - c) / max(280.0, 1e-4), 0.0, 1.0);
+  float rad = max(280.0, 1e-4);
+  float t = length(p - c) / rad;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.1216, 0.1608, 0.3608, 1.0);
   if (t >= 0.0) col = mix(vec4(0.1216, 0.1608, 0.3608, 1.0), vec4(0.0392, 0.051, 0.1216, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;
