@@ -43,8 +43,8 @@ void main() {
   }
 
   // Real-world web stress-test + adversarial + Task 1 expanded corpus assets
-  const Map<String, (String ext, InputAnimationFormat fmt)> webStressAssets =
-      <String, (String, InputAnimationFormat)>{
+  const Map<String, (String ext, InputAnimationFormat fmt)>
+  webStressAssets = <String, (String, InputAnimationFormat)>{
     'rive_adversarial_clips_vertices': ('riv', InputAnimationFormat.rive),
     'rive_centaur': ('riv', InputAnimationFormat.rive),
     'rive_skins_demo': ('riv', InputAnimationFormat.rive),
@@ -140,6 +140,10 @@ void main() {
     'svg_css_rotate_origin': ('svg', InputAnimationFormat.svg),
     'svg_css_easing_timing': ('svg', InputAnimationFormat.svg),
     'svg_css_direction_alternate': ('svg', InputAnimationFormat.svg),
+    // Wave 5 authored cross-backend showcase fixtures (E-NEW-2, E-NEW-3, E-NEW-5)
+    'lottie_luma_inv_colormatrix': ('json', InputAnimationFormat.lottieJson),
+    'rive_distance_scale_constraints': ('riv', InputAnimationFormat.rive),
+    'lottie_anim_repeater_star': ('json', InputAnimationFormat.lottieJson),
   };
   for (final MapEntry<String, (String, InputAnimationFormat)> e
       in webStressAssets.entries) {
@@ -151,20 +155,24 @@ void main() {
 
   // Also discover all Rive Marketplace showcase assets (`assets/rive_mp_*.riv`)
   // so running `tool/generate_assets.dart` refreshes 100% of catalog binaries.
-  final List<File> mpRivFiles = assetsDir
-      .listSync()
-      .whereType<File>()
-      .where(
-        (File f) =>
-            f.uri.pathSegments.last.startsWith('rive_mp_') &&
-            f.path.endsWith('.riv'),
-      )
-      .toList()
-    ..sort((File a, File b) => a.path.compareTo(b.path));
+  final List<File> mpRivFiles =
+      assetsDir
+          .listSync()
+          .whereType<File>()
+          .where(
+            (File f) =>
+                f.uri.pathSegments.last.startsWith('rive_mp_') &&
+                f.path.endsWith('.riv'),
+          )
+          .toList()
+        ..sort((File a, File b) => a.path.compareTo(b.path));
   for (final File f in mpRivFiles) {
     final String name = f.uri.pathSegments.last;
     final String key = name.substring(0, name.length - '.riv'.length);
-    inputs.putIfAbsent(key, () => (f.readAsBytesSync(), InputAnimationFormat.rive));
+    inputs.putIfAbsent(
+      key,
+      () => (f.readAsBytesSync(), InputAnimationFormat.rive),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -220,8 +228,11 @@ void main() {
     final (Uint8List raw, InputAnimationFormat fmt) = e.value;
     stdout.writeln('=== ${e.key} (${fmt.name}, raw=${raw.length} B) ===');
     for (final OptimizationGoal goal in OptimizationGoal.values) {
-      final CompilationResult res =
-          compiler.compileBytes(raw, format: fmt, goal: goal);
+      final CompilationResult res = compiler.compileBytes(
+        raw,
+        format: fmt,
+        goal: goal,
+      );
       final String outPath = '${assetsDir.path}/${e.key}_${goal.name}.vanim';
       File(outPath).writeAsBytesSync(res.bytes);
       if (goal == OptimizationGoal.balanced) {
@@ -240,7 +251,8 @@ void main() {
   // ---------------------------------------------------------------------------
   // Compile selected benchmark + real-world stress assets to Flutter GLSL (.frag)
   // ---------------------------------------------------------------------------
-  final Directory shadersDir = Directory('shaders')..createSync(recursive: true);
+  final Directory shadersDir = Directory('shaders')
+    ..createSync(recursive: true);
   const List<String> glslTargets = <String>[
     'complex_lottie',
     'complex_svga',
@@ -291,6 +303,12 @@ void main() {
     'lottie_fractional_fps',
     'lottie_star_skew',
     'svg_smil_events_and_calc',
+    // Remaining GLSL-eligible gallery assets (E-LOW-1) + E-NEW-3
+    // (svga_empty_state omitted: 90 KB / 585k SSA vars segfaults Metal compiler)
+    'lottie_logo1',
+    'lottie_brain',
+    'svg_rings',
+    'rive_distance_scale_constraints',
   ];
   stdout.writeln('\n=== Compiling GLSL Fragment Shaders (.frag) ===');
   for (final String key in glslTargets) {
@@ -301,7 +319,8 @@ void main() {
       format: entry.$2,
       goal: OptimizationGoal.balanced,
     );
-    File('${shadersDir.path}/$key.frag').writeAsStringSync(res.shader.glslSource);
+    File('${shadersDir.path}/$key.frag')
+        .writeAsStringSync(res.shader.glslSource);
     stdout.writeln(
       '  $key.frag: ${res.bytes.length} B '
       'out=${res.ir.outPoint} fps=${res.ir.fps} '
@@ -342,16 +361,31 @@ String _buildLottieOrbital() {
       'op': 120,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 90},
-        'p': <String, Object?>{'a': 0, 'k': <double>[256, 256]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[256, 256],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 1, 'k': rotKfs},
       },
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'el',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[diam, diam]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[diam, diam],
+          },
         },
         <String, Object?>{
           'ty': 'tm',
@@ -363,11 +397,23 @@ String _buildLottieOrbital() {
               <String, Object?>{
                 't': 0,
                 's': <double>[5.0 + i * 2],
-                'o': <String, Object?>{'x': <double>[0.42], 'y': <double>[0.0]},
-                'i': <String, Object?>{'x': <double>[0.58], 'y': <double>[1.0]},
+                'o': <String, Object?>{
+                  'x': <double>[0.42],
+                  'y': <double>[0.0],
+                },
+                'i': <String, Object?>{
+                  'x': <double>[0.58],
+                  'y': <double>[1.0],
+                },
               },
-              <String, Object?>{'t': 60, 's': <double>[35.0]},
-              <String, Object?>{'t': 120, 's': <double>[5.0 + i * 2]},
+              <String, Object?>{
+                't': 60,
+                's': <double>[35.0],
+              },
+              <String, Object?>{
+                't': 120,
+                's': <double>[5.0 + i * 2],
+              },
             ],
           },
           'e': <String, Object?>{
@@ -376,18 +422,33 @@ String _buildLottieOrbital() {
               <String, Object?>{
                 't': 0,
                 's': <double>[45.0],
-                'o': <String, Object?>{'x': <double>[0.42], 'y': <double>[0.0]},
-                'i': <String, Object?>{'x': <double>[0.58], 'y': <double>[1.0]},
+                'o': <String, Object?>{
+                  'x': <double>[0.42],
+                  'y': <double>[0.0],
+                },
+                'i': <String, Object?>{
+                  'x': <double>[0.58],
+                  'y': <double>[1.0],
+                },
               },
-              <String, Object?>{'t': 60, 's': <double>[95.0]},
-              <String, Object?>{'t': 120, 's': <double>[45.0]},
+              <String, Object?>{
+                't': 60,
+                's': <double>[95.0],
+              },
+              <String, Object?>{
+                't': 120,
+                's': <double>[45.0],
+              },
             ],
           },
           'o': <String, Object?>{'a': 0, 'k': i * 45.0},
         },
         <String, Object?>{
           'ty': 'st',
-          'c': <String, Object?>{'a': 0, 'k': <double>[col[0], col[1], col[2], 1.0]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[col[0], col[1], col[2], 1.0],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
           'w': <String, Object?>{'a': 0, 'k': 6.0 - i * 0.35},
           'lc': 2,
@@ -416,9 +477,18 @@ String _buildLottieOrbital() {
         'o': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 's': <double>[70]},
-            <String, Object?>{'t': 60, 's': <double>[100]},
-            <String, Object?>{'t': 120, 's': <double>[70]},
+            <String, Object?>{
+              't': 0,
+              's': <double>[70],
+            },
+            <String, Object?>{
+              't': 60,
+              's': <double>[100],
+            },
+            <String, Object?>{
+              't': 120,
+              's': <double>[70],
+            },
           ],
         },
         'p': <String, Object?>{
@@ -429,8 +499,14 @@ String _buildLottieOrbital() {
               's': <double>[x0, y0],
               'to': <double>[-math.sin(ang) * 90, math.cos(ang) * 90],
               'ti': <double>[math.sin(ang) * 90, -math.cos(ang) * 90],
-              'o': <String, Object?>{'x': <double>[0.4], 'y': <double>[0.0]},
-              'i': <String, Object?>{'x': <double>[0.6], 'y': <double>[1.0]},
+              'o': <String, Object?>{
+                'x': <double>[0.4],
+                'y': <double>[0.0],
+              },
+              'i': <String, Object?>{
+                'x': <double>[0.6],
+                'y': <double>[1.0],
+              },
             },
             <String, Object?>{
               't': 60,
@@ -438,23 +514,44 @@ String _buildLottieOrbital() {
               'to': <double>[math.sin(ang) * 90, -math.cos(ang) * 90],
               'ti': <double>[-math.sin(ang) * 90, math.cos(ang) * 90],
             },
-            <String, Object?>{'t': 120, 's': <double>[x0, y0]},
+            <String, Object?>{
+              't': 120,
+              's': <double>[x0, y0],
+            },
           ],
         },
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
         's': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 's': <double>[85, 85]},
-            <String, Object?>{'t': 60, 's': <double>[125, 125]},
-            <String, Object?>{'t': 120, 's': <double>[85, 85]},
+            <String, Object?>{
+              't': 0,
+              's': <double>[85, 85],
+            },
+            <String, Object?>{
+              't': 60,
+              's': <double>[125, 125],
+            },
+            <String, Object?>{
+              't': 120,
+              's': <double>[85, 85],
+            },
           ],
         },
         'r': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 's': <double>[0]},
-            <String, Object?>{'t': 120, 's': <double>[360]},
+            <String, Object?>{
+              't': 0,
+              's': <double>[0],
+            },
+            <String, Object?>{
+              't': 120,
+              's': <double>[360],
+            },
           ],
         },
       },
@@ -469,9 +566,24 @@ String _buildLottieOrbital() {
                 's': <Object?>[
                   <String, Object?>{
                     'c': true,
-                    'v': <Object?>[<double>[0, -16], <double>[16, 0], <double>[0, 16], <double>[-16, 0]],
-                    'i': <Object?>[<double>[-6, 0], <double>[0, -6], <double>[6, 0], <double>[0, 6]],
-                    'o': <Object?>[<double>[6, 0], <double>[0, 6], <double>[-6, 0], <double>[0, -6]],
+                    'v': <Object?>[
+                      <double>[0, -16],
+                      <double>[16, 0],
+                      <double>[0, 16],
+                      <double>[-16, 0],
+                    ],
+                    'i': <Object?>[
+                      <double>[-6, 0],
+                      <double>[0, -6],
+                      <double>[6, 0],
+                      <double>[0, 6],
+                    ],
+                    'o': <Object?>[
+                      <double>[6, 0],
+                      <double>[0, 6],
+                      <double>[-6, 0],
+                      <double>[0, -6],
+                    ],
                   },
                 ],
               },
@@ -480,9 +592,24 @@ String _buildLottieOrbital() {
                 's': <Object?>[
                   <String, Object?>{
                     'c': true,
-                    'v': <Object?>[<double>[0, -24], <double>[22, 6], <double>[0, 20], <double>[-22, 6]],
-                    'i': <Object?>[<double>[-10, 0], <double>[0, -10], <double>[10, 0], <double>[0, 10]],
-                    'o': <Object?>[<double>[10, 0], <double>[0, 10], <double>[-10, 0], <double>[0, -10]],
+                    'v': <Object?>[
+                      <double>[0, -24],
+                      <double>[22, 6],
+                      <double>[0, 20],
+                      <double>[-22, 6],
+                    ],
+                    'i': <Object?>[
+                      <double>[-10, 0],
+                      <double>[0, -10],
+                      <double>[10, 0],
+                      <double>[0, 10],
+                    ],
+                    'o': <Object?>[
+                      <double>[10, 0],
+                      <double>[0, 10],
+                      <double>[-10, 0],
+                      <double>[0, -10],
+                    ],
                   },
                 ],
               },
@@ -491,9 +618,24 @@ String _buildLottieOrbital() {
                 's': <Object?>[
                   <String, Object?>{
                     'c': true,
-                    'v': <Object?>[<double>[0, -16], <double>[16, 0], <double>[0, 16], <double>[-16, 0]],
-                    'i': <Object?>[<double>[-6, 0], <double>[0, -6], <double>[6, 0], <double>[0, 6]],
-                    'o': <Object?>[<double>[6, 0], <double>[0, 6], <double>[-6, 0], <double>[0, -6]],
+                    'v': <Object?>[
+                      <double>[0, -16],
+                      <double>[16, 0],
+                      <double>[0, 16],
+                      <double>[-16, 0],
+                    ],
+                    'i': <Object?>[
+                      <double>[-6, 0],
+                      <double>[0, -6],
+                      <double>[6, 0],
+                      <double>[0, 6],
+                    ],
+                    'o': <Object?>[
+                      <double>[6, 0],
+                      <double>[0, 6],
+                      <double>[-6, 0],
+                      <double>[0, -6],
+                    ],
                   },
                 ],
               },
@@ -502,12 +644,18 @@ String _buildLottieOrbital() {
         },
         <String, Object?>{
           'ty': 'fl',
-          'c': <String, Object?>{'a': 0, 'k': <double>[col[0], col[1], col[2], 1.0]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[col[0], col[1], col[2], 1.0],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
         <String, Object?>{
           'ty': 'st',
-          'c': <String, Object?>{'a': 0, 'k': <double>[1, 1, 1, 1]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[1, 1, 1, 1],
+          },
           'o': <String, Object?>{'a': 0, 'k': 85},
           'w': <String, Object?>{'a': 0, 'k': 2.5},
         },
@@ -523,27 +671,51 @@ String _buildLottieOrbital() {
     'op': 120,
     'ks': <String, Object?>{
       'o': <String, Object?>{'a': 0, 'k': 100},
-      'p': <String, Object?>{'a': 0, 'k': <double>[256, 256]},
-      'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-      's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+      'p': <String, Object?>{
+        'a': 0,
+        'k': <double>[256, 256],
+      },
+      'a': <String, Object?>{
+        'a': 0,
+        'k': <double>[0, 0],
+      },
+      's': <String, Object?>{
+        'a': 0,
+        'k': <double>[100, 100],
+      },
       'r': <String, Object?>{
         'a': 1,
         'k': <Object?>[
-          <String, Object?>{'t': 0, 's': <double>[0]},
-          <String, Object?>{'t': 120, 's': <double>[60]},
+          <String, Object?>{
+            't': 0,
+            's': <double>[0],
+          },
+          <String, Object?>{
+            't': 120,
+            's': <double>[60],
+          },
         ],
       },
     },
     'shapes': <Object?>[
       <String, Object?>{
         'ty': 'rc',
-        'p': <String, Object?>{'a': 0, 'k': <double>[0, -48]},
-        's': <String, Object?>{'a': 0, 'k': <double>[8, 22]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, -48],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[8, 22],
+        },
         'r': <String, Object?>{'a': 0, 'k': 4},
       },
       <String, Object?>{
         'ty': 'fl',
-        'c': <String, Object?>{'a': 0, 'k': <double>[1.0, 0.85, 0.25, 1.0]},
+        'c': <String, Object?>{
+          'a': 0,
+          'k': <double>[1.0, 0.85, 0.25, 1.0],
+        },
         'o': <String, Object?>{'a': 0, 'k': 100},
       },
       <String, Object?>{
@@ -554,9 +726,18 @@ String _buildLottieOrbital() {
         'm': 1,
         'tr': <String, Object?>{
           'ty': 'tr',
-          'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+          'a': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[100, 100],
+          },
           'r': <String, Object?>{'a': 0, 'k': 30},
           'so': <String, Object?>{'a': 0, 'k': 100},
           'eo': <String, Object?>{'a': 0, 'k': 50},
@@ -576,9 +757,18 @@ String _buildLottieOrbital() {
       'op': 120,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 45},
-        'p': <String, Object?>{'a': 0, 'k': <double>[x, y]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[x, y],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': i * 15.0},
       },
       'shapes': <Object?>[
@@ -587,7 +777,10 @@ String _buildLottieOrbital() {
           'nm': 'Star',
           'sy': 1,
           'pt': <String, Object?>{'a': 0, 'k': 6},
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
           'or': <String, Object?>{'a': 0, 'k': 22},
           'os': <String, Object?>{'a': 0, 'k': 0},
           'ir': <String, Object?>{'a': 0, 'k': 10},
@@ -596,7 +789,10 @@ String _buildLottieOrbital() {
         },
         <String, Object?>{
           'ty': 'fl',
-          'c': <String, Object?>{'a': 0, 'k': <double>[0.45, 0.55, 0.95, 1.0]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[0.45, 0.55, 0.95, 1.0],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
       ],
@@ -611,16 +807,31 @@ String _buildLottieOrbital() {
     'op': 120,
     'ks': <String, Object?>{
       'o': <String, Object?>{'a': 0, 'k': 100},
-      'p': <String, Object?>{'a': 0, 'k': <double>[256, 256]},
-      'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-      's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+      'p': <String, Object?>{
+        'a': 0,
+        'k': <double>[256, 256],
+      },
+      'a': <String, Object?>{
+        'a': 0,
+        'k': <double>[0, 0],
+      },
+      's': <String, Object?>{
+        'a': 0,
+        'k': <double>[100, 100],
+      },
       'r': <String, Object?>{'a': 0, 'k': 0},
     },
     'shapes': <Object?>[
       <String, Object?>{
         'ty': 'rc',
-        'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[496, 496]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[496, 496],
+        },
         'r': <String, Object?>{'a': 0, 'k': 44},
       },
       <String, Object?>{
@@ -628,8 +839,14 @@ String _buildLottieOrbital() {
         'nm': 'RadialFill',
         'r': 1,
         't': 2,
-        's': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        'e': <String, Object?>{'a': 0, 'k': <double>[280, 0]},
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        'e': <String, Object?>{
+          'a': 0,
+          'k': <double>[280, 0],
+        },
         'g': <String, Object?>{
           'p': 2,
           'k': <String, Object?>{
@@ -670,27 +887,51 @@ String _buildLottieMattesAndMasks() {
         'op': 60,
         'ks': <String, Object?>{
           'o': <String, Object?>{'a': 0, 'k': 100},
-          'p': <String, Object?>{'a': 0, 'k': <double>[64, 64]},
-          'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[64, 64],
+          },
+          'a': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[100, 100],
+          },
           'r': <String, Object?>{
             'a': 1,
             'k': <Object?>[
-              <String, Object?>{'t': 0, 's': <double>[0]},
-              <String, Object?>{'t': 60, 's': <double>[180]},
+              <String, Object?>{
+                't': 0,
+                's': <double>[0],
+              },
+              <String, Object?>{
+                't': 60,
+                's': <double>[180],
+              },
             ],
           },
         },
         'shapes': <Object?>[
           <String, Object?>{
             'ty': 'rc',
-            'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-            's': <String, Object?>{'a': 0, 'k': <double>[64, 64]},
+            'p': <String, Object?>{
+              'a': 0,
+              'k': <double>[0, 0],
+            },
+            's': <String, Object?>{
+              'a': 0,
+              'k': <double>[64, 64],
+            },
             'r': <String, Object?>{'a': 0, 'k': 12},
           },
           <String, Object?>{
             'ty': 'fl',
-            'c': <String, Object?>{'a': 0, 'k': <double>[0.2, 0.85, 0.65, 1.0]},
+            'c': <String, Object?>{
+              'a': 0,
+              'k': <double>[0.2, 0.85, 0.65, 1.0],
+            },
             'o': <String, Object?>{'a': 0, 'k': 100},
           },
         ],
@@ -712,9 +953,18 @@ String _buildLottieMattesAndMasks() {
       'st': 0,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[360, 120]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[64, 64]},
-        's': <String, Object?>{'a': 0, 'k': <double>[110, 110]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[360, 120],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[64, 64],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[110, 110],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
     },
@@ -728,20 +978,38 @@ String _buildLottieMattesAndMasks() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[65, 0]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[65, 0],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'el',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[34, 34]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[34, 34],
+          },
         },
         <String, Object?>{
           'ty': 'fl',
-          'c': <String, Object?>{'a': 0, 'k': <double>[1.0, 0.45, 0.35, 1.0]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[1.0, 0.45, 0.35, 1.0],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
       ],
@@ -754,27 +1022,51 @@ String _buildLottieMattesAndMasks() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[360, 360]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[360, 360],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 's': <double>[0]},
-            <String, Object?>{'t': 60, 's': <double>[360]},
+            <String, Object?>{
+              't': 0,
+              's': <double>[0],
+            },
+            <String, Object?>{
+              't': 60,
+              's': <double>[360],
+            },
           ],
         },
       },
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'rc',
-          'p': <String, Object?>{'a': 0, 'k': <double>[32, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[64, 10]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[32, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[64, 10],
+          },
           'r': <String, Object?>{'a': 0, 'k': 5},
         },
         <String, Object?>{
           'ty': 'fl',
-          'c': <String, Object?>{'a': 0, 'k': <double>[0.95, 0.85, 0.3, 1.0]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[0.95, 0.85, 0.3, 1.0],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
       ],
@@ -792,24 +1084,48 @@ String _buildLottieMattesAndMasks() {
         'p': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 's': <double>[110, 130]},
-            <String, Object?>{'t': 30, 's': <double>[175, 130]},
-            <String, Object?>{'t': 60, 's': <double>[110, 130]},
+            <String, Object?>{
+              't': 0,
+              's': <double>[110, 130],
+            },
+            <String, Object?>{
+              't': 30,
+              's': <double>[175, 130],
+            },
+            <String, Object?>{
+              't': 60,
+              's': <double>[110, 130],
+            },
           ],
         },
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'el',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[130, 130]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[130, 130],
+          },
         },
         <String, Object?>{
           'ty': 'fl',
-          'c': <String, Object?>{'a': 0, 'k': <double>[1, 1, 1, 1]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[1, 1, 1, 1],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
       ],
@@ -823,24 +1139,45 @@ String _buildLottieMattesAndMasks() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[140, 130]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[140, 130],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'rc',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[180, 180]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[180, 180],
+          },
           'r': <String, Object?>{'a': 0, 'k': 16},
         },
         <String, Object?>{
           'ty': 'gf',
           'r': 1,
           't': 1,
-          's': <String, Object?>{'a': 0, 'k': <double>[-90, -90]},
-          'e': <String, Object?>{'a': 0, 'k': <double>[90, 90]},
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[-90, -90],
+          },
+          'e': <String, Object?>{
+            'a': 0,
+            'k': <double>[90, 90],
+          },
           'g': <String, Object?>{
             'p': 2,
             'k': <String, Object?>{
@@ -874,8 +1211,18 @@ String _buildLottieMattesAndMasks() {
                 <double>[75, 75],
                 <double>[-75, 75],
               ],
-              'i': <Object?>[<double>[0, 0], <double>[0, 0], <double>[0, 0], <double>[0, 0]],
-              'o': <Object?>[<double>[0, 0], <double>[0, 0], <double>[0, 0], <double>[0, 0]],
+              'i': <Object?>[
+                <double>[0, 0],
+                <double>[0, 0],
+                <double>[0, 0],
+                <double>[0, 0],
+              ],
+              'o': <Object?>[
+                <double>[0, 0],
+                <double>[0, 0],
+                <double>[0, 0],
+                <double>[0, 0],
+              ],
             },
           },
           'o': <String, Object?>{'a': 0, 'k': 100},
@@ -893,8 +1240,18 @@ String _buildLottieMattesAndMasks() {
                 <double>[0, 36],
                 <double>[-36, 0],
               ],
-              'i': <Object?>[<double>[0, 0], <double>[0, 0], <double>[0, 0], <double>[0, 0]],
-              'o': <Object?>[<double>[0, 0], <double>[0, 0], <double>[0, 0], <double>[0, 0]],
+              'i': <Object?>[
+                <double>[0, 0],
+                <double>[0, 0],
+                <double>[0, 0],
+                <double>[0, 0],
+              ],
+              'o': <Object?>[
+                <double>[0, 0],
+                <double>[0, 0],
+                <double>[0, 0],
+                <double>[0, 0],
+              ],
             },
           },
           'o': <String, Object?>{'a': 0, 'k': 100},
@@ -902,28 +1259,55 @@ String _buildLottieMattesAndMasks() {
       ],
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[140, 360]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[140, 360],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 's': <double>[-12]},
-            <String, Object?>{'t': 30, 's': <double>[12]},
-            <String, Object?>{'t': 60, 's': <double>[-12]},
+            <String, Object?>{
+              't': 0,
+              's': <double>[-12],
+            },
+            <String, Object?>{
+              't': 30,
+              's': <double>[12],
+            },
+            <String, Object?>{
+              't': 60,
+              's': <double>[-12],
+            },
           ],
         },
       },
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'rc',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[160, 160]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[160, 160],
+          },
           'r': <String, Object?>{'a': 0, 'k': 20},
         },
         <String, Object?>{
           'ty': 'fl',
-          'c': <String, Object?>{'a': 0, 'k': <double>[0.35, 0.78, 1.0, 1.0]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[0.35, 0.78, 1.0, 1.0],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
       ],
@@ -940,9 +1324,18 @@ String _buildLottieMattesAndMasks() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
     },
@@ -976,22 +1369,43 @@ String _buildLottieStrokesAndDashes() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[256, 200]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[256, 200],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'el',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[260, 260]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[260, 260],
+          },
         },
         <String, Object?>{
           'ty': 'gs',
           't': 1,
-          's': <String, Object?>{'a': 0, 'k': <double>[-130, -130]},
-          'e': <String, Object?>{'a': 0, 'k': <double>[130, 130]},
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[-130, -130],
+          },
+          'e': <String, Object?>{
+            'a': 0,
+            'k': <double>[130, 130],
+          },
           'g': <String, Object?>{
             'p': 2,
             'k': <String, Object?>{
@@ -1003,23 +1417,44 @@ String _buildLottieStrokesAndDashes() {
           'w': <String, Object?>{
             'a': 1,
             'k': <Object?>[
-              <String, Object?>{'t': 0, 's': <double>[10]},
-              <String, Object?>{'t': 30, 's': <double>[20]},
-              <String, Object?>{'t': 60, 's': <double>[10]},
+              <String, Object?>{
+                't': 0,
+                's': <double>[10],
+              },
+              <String, Object?>{
+                't': 30,
+                's': <double>[20],
+              },
+              <String, Object?>{
+                't': 60,
+                's': <double>[10],
+              },
             ],
           },
           'lc': 2,
           'lj': 2,
           'd': <Object?>[
-            <String, Object?>{'n': 'd', 'v': <String, Object?>{'a': 0, 'k': 28}},
-            <String, Object?>{'n': 'g', 'v': <String, Object?>{'a': 0, 'k': 18}},
+            <String, Object?>{
+              'n': 'd',
+              'v': <String, Object?>{'a': 0, 'k': 28},
+            },
+            <String, Object?>{
+              'n': 'g',
+              'v': <String, Object?>{'a': 0, 'k': 18},
+            },
             <String, Object?>{
               'n': 'o',
               'v': <String, Object?>{
                 'a': 1,
                 'k': <Object?>[
-                  <String, Object?>{'t': 0, 's': <double>[0]},
-                  <String, Object?>{'t': 60, 's': <double>[92]},
+                  <String, Object?>{
+                    't': 0,
+                    's': <double>[0],
+                  },
+                  <String, Object?>{
+                    't': 60,
+                    's': <double>[92],
+                  },
                 ],
               },
             },
@@ -1041,31 +1476,70 @@ String _buildLottieStrokesAndDashes() {
           'x': <String, Object?>{
             'a': 1,
             'k': <Object?>[
-              <String, Object?>{'t': 0, 's': <double>[130]},
-              <String, Object?>{'t': 30, 's': <double>[382]},
-              <String, Object?>{'t': 60, 's': <double>[130]},
+              <String, Object?>{
+                't': 0,
+                's': <double>[130],
+              },
+              <String, Object?>{
+                't': 30,
+                's': <double>[382],
+              },
+              <String, Object?>{
+                't': 60,
+                's': <double>[130],
+              },
             ],
           },
           'y': <String, Object?>{
             'a': 1,
             'k': <Object?>[
-              <String, Object?>{'t': 0, 's': <double>[410]},
-              <String, Object?>{'t': 15, 's': <double>[375]},
-              <String, Object?>{'t': 30, 's': <double>[410]},
-              <String, Object?>{'t': 45, 's': <double>[445]},
-              <String, Object?>{'t': 60, 's': <double>[410]},
+              <String, Object?>{
+                't': 0,
+                's': <double>[410],
+              },
+              <String, Object?>{
+                't': 15,
+                's': <double>[375],
+              },
+              <String, Object?>{
+                't': 30,
+                's': <double>[410],
+              },
+              <String, Object?>{
+                't': 45,
+                's': <double>[445],
+              },
+              <String, Object?>{
+                't': 60,
+                's': <double>[410],
+              },
             ],
           },
         },
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
         'sk': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 's': <double>[-18]},
-            <String, Object?>{'t': 30, 's': <double>[18]},
-            <String, Object?>{'t': 60, 's': <double>[-18]},
+            <String, Object?>{
+              't': 0,
+              's': <double>[-18],
+            },
+            <String, Object?>{
+              't': 30,
+              's': <double>[18],
+            },
+            <String, Object?>{
+              't': 60,
+              's': <double>[-18],
+            },
           ],
         },
         'sa': <String, Object?>{'a': 0, 'k': 0},
@@ -1073,8 +1547,14 @@ String _buildLottieStrokesAndDashes() {
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'rc',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[120, 46]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[120, 46],
+          },
           'r': <String, Object?>{'a': 0, 'k': 14},
         },
         <String, Object?>{
@@ -1082,16 +1562,28 @@ String _buildLottieStrokesAndDashes() {
           'c': <String, Object?>{
             'a': 1,
             'k': <Object?>[
-              <String, Object?>{'t': 0, 's': <double>[0.18, 0.72, 0.98, 1.0]},
-              <String, Object?>{'t': 30, 's': <double>[0.98, 0.52, 0.18, 1.0]},
-              <String, Object?>{'t': 60, 's': <double>[0.18, 0.72, 0.98, 1.0]},
+              <String, Object?>{
+                't': 0,
+                's': <double>[0.18, 0.72, 0.98, 1.0],
+              },
+              <String, Object?>{
+                't': 30,
+                's': <double>[0.98, 0.52, 0.18, 1.0],
+              },
+              <String, Object?>{
+                't': 60,
+                's': <double>[0.18, 0.72, 0.98, 1.0],
+              },
             ],
           },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
         <String, Object?>{
           'ty': 'st',
-          'c': <String, Object?>{'a': 0, 'k': <double>[1, 1, 1, 1]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[1, 1, 1, 1],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
           'w': <String, Object?>{'a': 0, 'k': 5},
           'lc': 3,
@@ -1111,9 +1603,18 @@ String _buildLottieStrokesAndDashes() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
     },
@@ -1150,33 +1651,72 @@ String _buildLottiePrimitivesAndMorph() {
         'p': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 'h': 1, 's': <double>[110, 90]},
-            <String, Object?>{'t': 20, 'h': 1, 's': <double>[256, 90]},
-            <String, Object?>{'t': 40, 'h': 1, 's': <double>[402, 90]},
-            <String, Object?>{'t': 60, 's': <double>[402, 90]},
+            <String, Object?>{
+              't': 0,
+              'h': 1,
+              's': <double>[110, 90],
+            },
+            <String, Object?>{
+              't': 20,
+              'h': 1,
+              's': <double>[256, 90],
+            },
+            <String, Object?>{
+              't': 40,
+              'h': 1,
+              's': <double>[402, 90],
+            },
+            <String, Object?>{
+              't': 60,
+              's': <double>[402, 90],
+            },
           ],
         },
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'rc',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[72, 72]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[72, 72],
+          },
           'r': <String, Object?>{
             'a': 1,
             'k': <Object?>[
-              <String, Object?>{'t': 0, 's': <double>[4]},
-              <String, Object?>{'t': 30, 's': <double>[36]},
-              <String, Object?>{'t': 60, 's': <double>[4]},
+              <String, Object?>{
+                't': 0,
+                's': <double>[4],
+              },
+              <String, Object?>{
+                't': 30,
+                's': <double>[36],
+              },
+              <String, Object?>{
+                't': 60,
+                's': <double>[4],
+              },
             ],
           },
         },
         <String, Object?>{
           'ty': 'fl',
-          'c': <String, Object?>{'a': 0, 'k': <double>[0.98, 0.78, 0.2, 1.0]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[0.98, 0.78, 0.2, 1.0],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
       ],
@@ -1190,9 +1730,18 @@ String _buildLottiePrimitivesAndMorph() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[256, 310]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[256, 310],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
       'shapes': <Object?>[
@@ -1204,43 +1753,82 @@ String _buildLottiePrimitivesAndMorph() {
               'ty': 'sr',
               'sy': 1,
               'pt': <String, Object?>{'a': 0, 'k': 5},
-              'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
+              'p': <String, Object?>{
+                'a': 0,
+                'k': <double>[0, 0],
+              },
               'or': <String, Object?>{
                 'a': 1,
                 'k': <Object?>[
-                  <String, Object?>{'t': 0, 's': <double>[85]},
-                  <String, Object?>{'t': 30, 's': <double>[110]},
-                  <String, Object?>{'t': 60, 's': <double>[85]},
+                  <String, Object?>{
+                    't': 0,
+                    's': <double>[85],
+                  },
+                  <String, Object?>{
+                    't': 30,
+                    's': <double>[110],
+                  },
+                  <String, Object?>{
+                    't': 60,
+                    's': <double>[85],
+                  },
                 ],
               },
               'os': <String, Object?>{'a': 0, 'k': 0},
               'ir': <String, Object?>{
                 'a': 1,
                 'k': <Object?>[
-                  <String, Object?>{'t': 0, 's': <double>[36]},
-                  <String, Object?>{'t': 30, 's': <double>[58]},
-                  <String, Object?>{'t': 60, 's': <double>[36]},
+                  <String, Object?>{
+                    't': 0,
+                    's': <double>[36],
+                  },
+                  <String, Object?>{
+                    't': 30,
+                    's': <double>[58],
+                  },
+                  <String, Object?>{
+                    't': 60,
+                    's': <double>[36],
+                  },
                 ],
               },
               'is': <String, Object?>{'a': 0, 'k': 0},
               'r': <String, Object?>{
                 'a': 1,
                 'k': <Object?>[
-                  <String, Object?>{'t': 0, 's': <double>[0]},
-                  <String, Object?>{'t': 60, 's': <double>[72]},
+                  <String, Object?>{
+                    't': 0,
+                    's': <double>[0],
+                  },
+                  <String, Object?>{
+                    't': 60,
+                    's': <double>[72],
+                  },
                 ],
               },
             },
             <String, Object?>{
               'ty': 'fl',
-              'c': <String, Object?>{'a': 0, 'k': <double>[0.92, 0.3, 0.52, 1.0]},
+              'c': <String, Object?>{
+                'a': 0,
+                'k': <double>[0.92, 0.3, 0.52, 1.0],
+              },
               'o': <String, Object?>{'a': 0, 'k': 100},
             },
             <String, Object?>{
               'ty': 'tr',
-              'p': <String, Object?>{'a': 0, 'k': <double>[-105, 0]},
-              'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-              's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+              'p': <String, Object?>{
+                'a': 0,
+                'k': <double>[-105, 0],
+              },
+              'a': <String, Object?>{
+                'a': 0,
+                'k': <double>[0, 0],
+              },
+              's': <String, Object?>{
+                'a': 0,
+                'k': <double>[100, 100],
+              },
               'r': <String, Object?>{'a': 0, 'k': 0},
               'o': <String, Object?>{'a': 0, 'k': 100},
             },
@@ -1254,7 +1842,10 @@ String _buildLottiePrimitivesAndMorph() {
               'ty': 'sr',
               'sy': 2,
               'pt': <String, Object?>{'a': 0, 'k': 6},
-              'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
+              'p': <String, Object?>{
+                'a': 0,
+                'k': <double>[0, 0],
+              },
               'or': <String, Object?>{'a': 0, 'k': 82},
               'os': <String, Object?>{'a': 0, 'k': 0},
               'ir': <String, Object?>{'a': 0, 'k': 40},
@@ -1262,21 +1853,39 @@ String _buildLottiePrimitivesAndMorph() {
               'r': <String, Object?>{
                 'a': 1,
                 'k': <Object?>[
-                  <String, Object?>{'t': 0, 's': <double>[0]},
-                  <String, Object?>{'t': 60, 's': <double>[-120]},
+                  <String, Object?>{
+                    't': 0,
+                    's': <double>[0],
+                  },
+                  <String, Object?>{
+                    't': 60,
+                    's': <double>[-120],
+                  },
                 ],
               },
             },
             <String, Object?>{
               'ty': 'fl',
-              'c': <String, Object?>{'a': 0, 'k': <double>[0.24, 0.82, 0.68, 1.0]},
+              'c': <String, Object?>{
+                'a': 0,
+                'k': <double>[0.24, 0.82, 0.68, 1.0],
+              },
               'o': <String, Object?>{'a': 0, 'k': 100},
             },
             <String, Object?>{
               'ty': 'tr',
-              'p': <String, Object?>{'a': 0, 'k': <double>[105, 0]},
-              'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-              's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+              'p': <String, Object?>{
+                'a': 0,
+                'k': <double>[105, 0],
+              },
+              'a': <String, Object?>{
+                'a': 0,
+                'k': <double>[0, 0],
+              },
+              's': <String, Object?>{
+                'a': 0,
+                'k': <double>[100, 100],
+              },
               'r': <String, Object?>{'a': 0, 'k': 0},
               'o': <String, Object?>{'a': 0, 'k': 100},
             },
@@ -1294,14 +1903,29 @@ String _buildLottiePrimitivesAndMorph() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 80},
-        'p': <String, Object?>{'a': 0, 'k': <double>[256, 310]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[256, 310],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
         's': <String, Object?>{
           'a': 1,
           'k': <Object?>[
-            <String, Object?>{'t': 0, 's': <double>[80, 80]},
-            <String, Object?>{'t': 30, 's': <double>[120, 120]},
-            <String, Object?>{'t': 60, 's': <double>[80, 80]},
+            <String, Object?>{
+              't': 0,
+              's': <double>[80, 80],
+            },
+            <String, Object?>{
+              't': 30,
+              's': <double>[120, 120],
+            },
+            <String, Object?>{
+              't': 60,
+              's': <double>[80, 80],
+            },
           ],
         },
         'r': <String, Object?>{'a': 0, 'k': 0},
@@ -1309,12 +1933,21 @@ String _buildLottiePrimitivesAndMorph() {
       'shapes': <Object?>[
         <String, Object?>{
           'ty': 'el',
-          'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-          's': <String, Object?>{'a': 0, 'k': <double>[140, 140]},
+          'p': <String, Object?>{
+            'a': 0,
+            'k': <double>[0, 0],
+          },
+          's': <String, Object?>{
+            'a': 0,
+            'k': <double>[140, 140],
+          },
         },
         <String, Object?>{
           'ty': 'fl',
-          'c': <String, Object?>{'a': 0, 'k': <double>[0.25, 0.45, 0.95, 1.0]},
+          'c': <String, Object?>{
+            'a': 0,
+            'k': <double>[0.25, 0.45, 0.95, 1.0],
+          },
           'o': <String, Object?>{'a': 0, 'k': 100},
         },
       ],
@@ -1330,9 +1963,18 @@ String _buildLottiePrimitivesAndMorph() {
       'op': 60,
       'ks': <String, Object?>{
         'o': <String, Object?>{'a': 0, 'k': 100},
-        'p': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        'a': <String, Object?>{'a': 0, 'k': <double>[0, 0]},
-        's': <String, Object?>{'a': 0, 'k': <double>[100, 100]},
+        'p': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        'a': <String, Object?>{
+          'a': 0,
+          'k': <double>[0, 0],
+        },
+        's': <String, Object?>{
+          'a': 0,
+          'k': <double>[100, 100],
+        },
         'r': <String, Object?>{'a': 0, 'k': 0},
       },
     },
@@ -1386,7 +2028,8 @@ Uint8List _buildSvgaOrbital() {
 
   for (int i = 0; i < 23; i++) {
     final List<double> col = _hsvToRgb(i / 23.0, 0.85, 0.98);
-    final int argb = 0xFF000000 |
+    final int argb =
+        0xFF000000 |
         ((col[0] * 255).round() << 16) |
         ((col[1] * 255).round() << 8) |
         (col[2] * 255).round();
@@ -1402,7 +2045,8 @@ Uint8List _buildSvgaOrbital() {
       final double sc = 0.75 + 0.45 * math.sin(t * 2 * math.pi + i);
       final double cs = math.cos(a) * sc;
       final double sn = math.sin(a) * sc;
-      final double alpha = 0.45 + 0.55 * (0.5 + 0.5 * math.cos(t * 2 * math.pi + i));
+      final double alpha =
+          0.45 + 0.55 * (0.5 + 0.5 * math.cos(t * 2 * math.pi + i));
 
       final List<SvgaShapeSpec> shapes;
       if (f == 0) {
@@ -1430,14 +2074,7 @@ Uint8List _buildSvgaOrbital() {
           ];
         } else {
           shapes = <SvgaShapeSpec>[
-            SvgaShapeSpec(
-              type: 2,
-              x: 0,
-              y: 0,
-              rx: 15,
-              ry: 15,
-              fillArgb: argb,
-            ),
+            SvgaShapeSpec(type: 2, x: 0, y: 0, rx: 15, ry: 15, fillArgb: argb),
           ];
         }
       } else {
@@ -1481,7 +2118,14 @@ Uint8List _buildSvgaClipsAndDashes() {
         (_) => const SvgaFrameSpec(
           alpha: 1.0,
           shapes: <SvgaShapeSpec>[
-            SvgaShapeSpec(type: 1, x: 0, y: 0, w: 512, h: 512, fillArgb: 0xFF111827),
+            SvgaShapeSpec(
+              type: 1,
+              x: 0,
+              y: 0,
+              w: 512,
+              h: 512,
+              fillArgb: 0xFF111827,
+            ),
           ],
         ),
       ),
@@ -1593,7 +2237,14 @@ Uint8List _buildSvgaBitmapsMixed() {
         (_) => const SvgaFrameSpec(
           alpha: 1.0,
           shapes: <SvgaShapeSpec>[
-            SvgaShapeSpec(type: 1, x: 0, y: 0, w: 512, h: 512, fillArgb: 0xFF151929),
+            SvgaShapeSpec(
+              type: 1,
+              x: 0,
+              y: 0,
+              w: 512,
+              h: 512,
+              fillArgb: 0xFF151929,
+            ),
           ],
         ),
       ),
@@ -1686,7 +2337,14 @@ Uint8List _buildSvgaPathsKeep() {
         (_) => const SvgaFrameSpec(
           alpha: 1.0,
           shapes: <SvgaShapeSpec>[
-            SvgaShapeSpec(type: 1, x: 0, y: 0, w: 512, h: 512, fillArgb: 0xFF0F172A),
+            SvgaShapeSpec(
+              type: 1,
+              x: 0,
+              y: 0,
+              w: 512,
+              h: 512,
+              fillArgb: 0xFF0F172A,
+            ),
           ],
         ),
       ),
@@ -1708,7 +2366,8 @@ Uint8List _buildSvgaPathsKeep() {
               ? const <SvgaShapeSpec>[
                   SvgaShapeSpec(
                     type: 0,
-                    pathD: 'M 0 90 C -110 20 -130 -90 -55 -105 '
+                    pathD:
+                        'M 0 90 C -110 20 -130 -90 -55 -105 '
                         'C -15 -112 0 -75 0 -55 '
                         'C 0 -75 15 -112 55 -105 '
                         'C 130 -90 110 20 0 90 Z',
@@ -1768,28 +2427,42 @@ Uint8List _buildSvgaPathsKeep() {
 /// `rotate="auto"`, path morphing `d`, `<animateTransform>` rotate, static backdrop.
 String _buildSvgRadar() {
   final StringBuffer sb = StringBuffer()
-    ..writeln('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">')
+    ..writeln(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">',
+    )
     ..writeln('  <defs>')
     ..writeln('    <radialGradient id="bgGrad" cx="50%" cy="50%" r="55%">')
     ..writeln('      <stop offset="0%" stop-color="#1E293B"/>')
     ..writeln('      <stop offset="100%" stop-color="#090D16"/>')
     ..writeln('    </radialGradient>')
-    ..writeln('    <linearGradient id="sweepGrad" x1="0%" y1="0%" x2="100%" y2="100%">')
+    ..writeln(
+      '    <linearGradient id="sweepGrad" x1="0%" y1="0%" x2="100%" y2="100%">',
+    )
     ..writeln('      <stop offset="0%" stop-color="#38BDF8"/>')
     ..writeln('      <stop offset="50%" stop-color="#818CF8"/>')
     ..writeln('      <stop offset="100%" stop-color="#F472B6"/>')
     ..writeln('    </linearGradient>')
-    ..writeln('    <filter id="glow"><feGaussianBlur stdDeviation="4"/></filter>')
-    ..writeln('    <path id="flightPath" d="M 96 256 C 96 193.87 167.63 143.5 256 143.5 C 344.37 143.5 416 193.87 416 256 C 416 318.13 344.37 368.5 256 368.5 C 167.63 368.5 96 318.13 96 256 Z"/>')
+    ..writeln(
+      '    <filter id="glow"><feGaussianBlur stdDeviation="4"/></filter>',
+    )
+    ..writeln(
+      '    <path id="flightPath" d="M 96 256 C 96 193.87 167.63 143.5 256 143.5 C 344.37 143.5 416 193.87 416 256 C 416 318.13 344.37 368.5 256 368.5 C 167.63 368.5 96 318.13 96 256 Z"/>',
+    )
     ..writeln('  </defs>')
-    ..writeln('  <rect x="0" y="0" width="512" height="512" rx="36" fill="url(#bgGrad)"/>')
+    ..writeln(
+      '  <rect x="0" y="0" width="512" height="512" rx="36" fill="url(#bgGrad)"/>',
+    )
     ..writeln('  <g id="editorGuides" visibility="hidden">')
-    ..writeln('    <rect x="10" y="10" width="492" height="492" stroke="#FF00FF" fill="none"/>')
+    ..writeln(
+      '    <rect x="10" y="10" width="492" height="492" stroke="#FF00FF" fill="none"/>',
+    )
     ..writeln('  </g>')
     ..writeln('  <g id="staticRadarBackdrop">');
 
   for (int r = 56; r <= 224; r += 42) {
-    sb.writeln('    <circle cx="256" cy="256" r="$r" fill="none" stroke="#334155" stroke-width="1.5"/>');
+    sb.writeln(
+      '    <circle cx="256" cy="256" r="$r" fill="none" stroke="#334155" stroke-width="1.5"/>',
+    );
   }
   for (int i = 0; i < 12; i++) {
     final double a = i * math.pi / 6;
@@ -1802,33 +2475,59 @@ String _buildSvgRadar() {
   }
   sb
     ..writeln('  </g>')
-    ..writeln('  <path d="M 96 256 C 96 193.87 167.63 143.5 256 143.5 C 344.37 143.5 416 193.87 416 256 C 416 318.13 344.37 368.5 256 368.5 C 167.63 368.5 96 318.13 96 256 Z" '
-        'fill="none" stroke="url(#sweepGrad)" stroke-width="4" opacity="0.85"/>')
-    ..writeln('  <path d="M 64 446 L 448 446" fill="none" stroke="url(#sweepGrad)" stroke-width="4" stroke-dasharray="16 8">')
-    ..writeln('    <animate attributeName="stroke-dashoffset" from="0" to="96" dur="3s" repeatCount="indefinite"/>')
+    ..writeln(
+      '  <path d="M 96 256 C 96 193.87 167.63 143.5 256 143.5 C 344.37 143.5 416 193.87 416 256 C 416 318.13 344.37 368.5 256 368.5 C 167.63 368.5 96 318.13 96 256 Z" '
+      'fill="none" stroke="url(#sweepGrad)" stroke-width="4" opacity="0.85"/>',
+    )
+    ..writeln(
+      '  <path d="M 64 446 L 448 446" fill="none" stroke="url(#sweepGrad)" stroke-width="4" stroke-dasharray="16 8">',
+    )
+    ..writeln(
+      '    <animate attributeName="stroke-dashoffset" from="0" to="96" dur="3s" repeatCount="indefinite"/>',
+    )
     ..writeln('  </path>')
     ..writeln('  <g id="sweepArm">')
-    ..writeln('    <animateTransform attributeName="transform" type="rotate" from="0 256 256" to="360 256 256" dur="3s" repeatCount="indefinite"/>')
-    ..writeln('    <path d="M 256 256 L 256 44 A 212 212 0 0 1 362 72 Z" fill="#38BDF8" opacity="0.28"/>')
-    ..writeln('    <line x1="256" y1="256" x2="256" y2="44" stroke="#7DD3FC" stroke-width="3" stroke-linecap="round"/>')
+    ..writeln(
+      '    <animateTransform attributeName="transform" type="rotate" from="0 256 256" to="360 256 256" dur="3s" repeatCount="indefinite"/>',
+    )
+    ..writeln(
+      '    <path d="M 256 256 L 256 44 A 212 212 0 0 1 362 72 Z" fill="#38BDF8" opacity="0.28"/>',
+    )
+    ..writeln(
+      '    <line x1="256" y1="256" x2="256" y2="44" stroke="#7DD3FC" stroke-width="3" stroke-linecap="round"/>',
+    )
     ..writeln('  </g>')
-    ..writeln('  <path fill="#818CF8" opacity="0.88" d="M 256 186 L 316 256 L 256 326 L 196 256 Z">')
-    ..writeln('    <animate attributeName="d" dur="3s" repeatCount="indefinite" '
-        'values="M 256 186 L 316 256 L 256 326 L 196 256 Z;'
-        'M 256 166 L 346 256 L 256 346 L 166 256 Z;'
-        'M 256 186 L 316 256 L 256 326 L 196 256 Z" '
-        'keyTimes="0;0.5;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>')
-    ..writeln('    <animate attributeName="fill" dur="3s" repeatCount="indefinite" values="#818CF8;#F472B6;#38BDF8;#818CF8"/>')
+    ..writeln(
+      '  <path fill="#818CF8" opacity="0.88" d="M 256 186 L 316 256 L 256 326 L 196 256 Z">',
+    )
+    ..writeln(
+      '    <animate attributeName="d" dur="3s" repeatCount="indefinite" '
+      'values="M 256 186 L 316 256 L 256 326 L 196 256 Z;'
+      'M 256 166 L 346 256 L 256 346 L 166 256 Z;'
+      'M 256 186 L 316 256 L 256 326 L 196 256 Z" '
+      'keyTimes="0;0.5;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>',
+    )
+    ..writeln(
+      '    <animate attributeName="fill" dur="3s" repeatCount="indefinite" values="#818CF8;#F472B6;#38BDF8;#818CF8"/>',
+    )
     ..writeln('  </path>')
-    ..writeln('  <circle cx="256" cy="256" r="24" fill="#38BDF8" filter="url(#glow)">')
-    ..writeln('    <animate attributeName="r" values="20;36;20" dur="1.5s" repeatCount="indefinite" '
-        'keyTimes="0;0.5;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>')
+    ..writeln(
+      '  <circle cx="256" cy="256" r="24" fill="#38BDF8" filter="url(#glow)">',
+    )
+    ..writeln(
+      '    <animate attributeName="r" values="20;36;20" dur="1.5s" repeatCount="indefinite" '
+      'keyTimes="0;0.5;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1"/>',
+    )
     ..writeln('  </circle>')
     ..writeln('  <g>')
-    ..writeln('    <animateMotion dur="3s" repeatCount="indefinite" rotate="auto">')
+    ..writeln(
+      '    <animateMotion dur="3s" repeatCount="indefinite" rotate="auto">',
+    )
     ..writeln('      <mpath href="#flightPath"/>')
     ..writeln('    </animateMotion>')
-    ..writeln('    <polygon points="18,0 -12,-10 -6,0 -12,10" fill="#FDE047" stroke="#FFFFFF" stroke-width="1.5"/>')
+    ..writeln(
+      '    <polygon points="18,0 -12,-10 -6,0 -12,10" fill="#FDE047" stroke="#FFFFFF" stroke-width="1.5"/>',
+    )
     ..writeln('  </g>')
     ..writeln('</svg>');
   return sb.toString();
@@ -1989,7 +2688,8 @@ Uint8List _buildSimplePng(int width, int height) {
     b.add(typeBytes);
     b.add(data);
     final List<int> crcInput = <int>[...typeBytes, ...data];
-    final ByteData crc = ByteData(4)..setUint32(0, _crc32(crcInput), Endian.big);
+    final ByteData crc = ByteData(4)
+      ..setUint32(0, _crc32(crcInput), Endian.big);
     b.add(crc.buffer.asUint8List());
     return b.toBytes();
   }
