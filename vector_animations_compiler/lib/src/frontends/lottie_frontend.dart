@@ -33,6 +33,7 @@ part 'lottie_frontend_repeaters.dart';
 part 'lottie_frontend_shapes.dart';
 part 'lottie_frontend_state_machine.dart';
 part 'lottie_frontend_text.dart';
+part 'lottie_frontend_text_animators.dart';
 part 'lottie_frontend_themes.dart';
 
 /// Per-animation metadata parsed from a dotLottie `manifest.json` `animations[]`

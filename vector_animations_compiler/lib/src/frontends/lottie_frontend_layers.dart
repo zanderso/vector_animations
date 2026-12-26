@@ -729,21 +729,55 @@ void _compileSingleLayer(
     layerIndex: exprLayerIndex,
     inFrame: ip,
     outFrame: op,
-    body: () {
-      _applyLayerTransform(layer, node, compIdx, ctx);
-      _compileLayerMasks(
-        layer,
-        node,
-        rawMasks,
-        hasTranslucentMask: hasTranslucentMask,
-        compIdx: compIdx,
-        ctx: ctx,
-      );
-      _parseLayerEffects(_list(layer['ef']), node, ctx, compIdx: compIdx);
-      _parseLayerStyles(_list(layer['sy']), node, ctx);
-      _compileLayerPayload(ty, layer, node, compIdx, ctx);
-    },
+    body: () => _compileLayerBody(
+      ty,
+      layer,
+      node,
+      rawMasks,
+      hasTranslucentMask: hasTranslucentMask,
+      compIdx: compIdx,
+      ctx: ctx,
+    ),
   );
+}
+
+void _compileLayerBody(
+  int ty,
+  Map<String, Object?> layer,
+  IrNode node,
+  List<Map<String, Object?>> rawMasks, {
+  required bool hasTranslucentMask,
+  required int compIdx,
+  required _LottieContext ctx,
+}) {
+  _applyLayerTransform(layer, node, compIdx, ctx);
+  final List<Object?> layerEf = _list(layer['ef']);
+  final List<_StrokeEffectSpec> strokeEffects =
+      _extractStrokeEffects(layerEf, layer, ctx);
+  _parseLayerEffects(layerEf, node, ctx, compIdx: compIdx);
+  _parseLayerStyles(_list(layer['sy']), node, ctx);
+  if (strokeEffects.isNotEmpty) {
+    _compileLayerWithStrokeEffects(
+      ty,
+      layer,
+      node,
+      rawMasks,
+      strokeEffects,
+      hasTranslucentMask: hasTranslucentMask,
+      compIdx: compIdx,
+      ctx: ctx,
+    );
+    return;
+  }
+  _compileLayerMasks(
+    layer,
+    node,
+    rawMasks,
+    hasTranslucentMask: hasTranslucentMask,
+    compIdx: compIdx,
+    ctx: ctx,
+  );
+  _compileLayerPayload(ty, layer, node, compIdx, ctx);
 }
 
 void _compileLottieAudioLayer(
@@ -1042,14 +1076,29 @@ void _compileLayerMasks(
   required bool hasTranslucentMask,
   required int compIdx,
   required _LottieContext ctx,
+  bool applyLayerTransform = true,
 }) {
   if (rawMasks.isEmpty) return;
   if (hasTranslucentMask && rawMasks.length == 1) {
-    _compileSingleTranslucentMask(layer, node, rawMasks.first, compIdx, ctx);
+    _compileSingleTranslucentMask(
+      layer,
+      node,
+      rawMasks.first,
+      compIdx,
+      ctx,
+      applyLayerTransform: applyLayerTransform,
+    );
     return;
   }
   if (hasTranslucentMask) {
-    _compileMultiTranslucentMasks(layer, node, rawMasks, compIdx, ctx);
+    _compileMultiTranslucentMasks(
+      layer,
+      node,
+      rawMasks,
+      compIdx,
+      ctx,
+      applyLayerTransform: applyLayerTransform,
+    );
     return;
   }
   for (final Map<String, Object?> rawMask in rawMasks) {
@@ -1077,8 +1126,9 @@ void _compileSingleTranslucentMask(
   IrNode node,
   Map<String, Object?> rawMask,
   int compIdx,
-  _LottieContext ctx,
-) {
+  _LottieContext ctx, {
+  bool applyLayerTransform = true,
+}) {
   final int? maskGeomId = _compileMaskPathWithExpansion(rawMask, ctx);
   if (maskGeomId == null) return;
   final IrComposition comp = ctx.doc.compositions[compIdx];
@@ -1097,7 +1147,9 @@ void _compileSingleTranslucentMask(
   );
   _attachMaskFeatherEffect(rawMask['f'], mNode, ctx);
   comp.nodes.add(mNode);
-  _applyLayerTransform(layer, mNode, compIdx, ctx, includeOpacity: false);
+  if (applyLayerTransform) {
+    _applyLayerTransform(layer, mNode, compIdx, ctx, includeOpacity: false);
+  }
   final String modeStr = (rawMask['mode'] as String?) ?? 'a';
   final bool inv = (rawMask['inv'] == true) ^ (modeStr == 's');
   node.matteMode = inv ? MatteMode.alphaInverted : MatteMode.alpha;
@@ -1109,8 +1161,9 @@ void _compileMultiTranslucentMasks(
   IrNode node,
   List<Map<String, Object?>> rawMasks,
   int compIdx,
-  _LottieContext ctx,
-) {
+  _LottieContext ctx, {
+  bool applyLayerTransform = true,
+}) {
   final IrComposition comp = ctx.doc.compositions[compIdx];
   final int matteGroupId = comp.nodes.length;
   final IrNode matteGroup = IrNode(
@@ -1123,7 +1176,10 @@ void _compileMultiTranslucentMasks(
     transform: node.transform.clone(),
   );
   comp.nodes.add(matteGroup);
-  _applyLayerTransform(layer, matteGroup, compIdx, ctx, includeOpacity: false);
+  if (applyLayerTransform) {
+    _applyLayerTransform(layer, matteGroup, compIdx, ctx,
+        includeOpacity: false);
+  }
 
   bool hasAnyChild = false;
   final String firstMode = (rawMasks.first['mode'] as String?) ?? 'a';
