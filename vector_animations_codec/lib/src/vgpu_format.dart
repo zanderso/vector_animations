@@ -46,6 +46,11 @@ const int kVgpuFlagHalfMorphPoses = 1 << 5;
 /// zlib-compressed payload body.
 const int kVgpuFlagRawImageTrailer = 1 << 6;
 
+/// Flag indicating `fp16`-packed `morphPoses` (`kVgpuFlagHalfMorphPoses`) are
+/// frame-to-frame temporally delta-encoded per morph pose sequence using
+/// modular 16-bit lane subtraction before compression.
+const int kVgpuFlagDeltaMorphPoses = 1 << 7;
+
 /// Bitmask of all defined `.vgpu` header flags.
 const int kVgpuKnownFlags = kVgpuFlagCompressed |
     kVgpuFlagHasStateMachine |
@@ -53,7 +58,8 @@ const int kVgpuKnownFlags = kVgpuFlagCompressed |
     kVgpuFlagHasMultiClipMorphs |
     kVgpuFlagUnclipped |
     kVgpuFlagHalfMorphPoses |
-    kVgpuFlagRawImageTrailer;
+    kVgpuFlagRawImageTrailer |
+    kVgpuFlagDeltaMorphPoses;
 
 /// Upper bound on uncompressed `.vgpu` body size accepted by [VgpuCodec.decode]
 /// (256 MiB) to defend against malformed decompression bombs.
@@ -328,6 +334,7 @@ abstract final class VgpuCodec {
     bool maxCompression = false,
     bool halfMorphPoses = false,
     bool rawImageTrailer = true,
+    bool deltaMorphPoses = true,
   }) {
     final BytesBuilder body = BytesBuilder();
     final ByteData scratch = ByteData(4);
@@ -357,6 +364,18 @@ abstract final class VgpuCodec {
       halfMorphPoses: halfMorphPoses,
     );
     final bool useHalfMorph = packedHalfMorph != null;
+    final bool hasSm =
+        data.stateMachineBytes != null && data.stateMachineBytes!.isNotEmpty;
+    final Uint32List? deltaHalfMorph = _tryDeltaEncodeMorphPosesHalf(
+      packedHalf: packedHalfMorph,
+      enabled: deltaMorphPoses,
+      morphGroups: data.morphGroups,
+      trackHeaders: data.trackHeaders,
+      morphClipEntries:
+          data.morphClipEntries.isNotEmpty ? data.morphClipEntries : null,
+      clipCount: hasSm ? data.clipCount : 1,
+    );
+    final bool useDeltaMorph = deltaHalfMorph != null;
     final bool useRawImageTrailer = _shouldUseRawImageTrailer(
       data,
       compress: compress,
@@ -384,7 +403,7 @@ abstract final class VgpuCodec {
     writeTypedBytes(data.repeaterDefs);
     writeTypedBytes(data.morphGroups);
     writeTypedBytes(data.morphVertMap);
-    writeTypedBytes(packedHalfMorph ?? data.morphPoses);
+    writeTypedBytes(deltaHalfMorph ?? packedHalfMorph ?? data.morphPoses);
     writeTypedBytes(data.fillVertices);
     writeTypedBytes(data.fillIndices);
     writeTypedBytes(data.staticFillVertices);
@@ -403,8 +422,6 @@ abstract final class VgpuCodec {
       trailerBuilder: useRawImageTrailer ? trailerBuilder : null,
     );
 
-    final bool hasSm =
-        data.stateMachineBytes != null && data.stateMachineBytes!.isNotEmpty;
     if (hasSm) {
       writeU32(data.clipCount);
       writeU32(data.clipTrackStride);
@@ -435,6 +452,7 @@ abstract final class VgpuCodec {
       clipToBounds: data.clipToBounds,
       useHalfMorph: useHalfMorph,
       useRawImageTrailer: useRawImageTrailer,
+      useDeltaMorph: useDeltaMorph,
     );
 
     return _encodeVgpuEnvelope(
@@ -617,6 +635,16 @@ abstract final class VgpuCodec {
       skinVertMap: skinVertMap,
     );
 
+    if ((flags & kVgpuFlagDeltaMorphPoses) != 0) {
+      _decodeDeltaMorphPosesHalfInPlace(
+        morphPosesHalf: morphPosesHalf!,
+        morphGroups: morphGroups,
+        trackHeaders: trackHeaders,
+        morphClipEntries: morphClipEntries,
+        clipCount: clipCount,
+      );
+    }
+
     return VgpuData(
       width: width,
       height: height,
@@ -709,6 +737,7 @@ int _packVgpuHeaderFlags({
   required bool clipToBounds,
   required bool useHalfMorph,
   required bool useRawImageTrailer,
+  required bool useDeltaMorph,
 }) {
   int flags = 0;
   if (compress) flags |= kVgpuFlagCompressed;
@@ -718,6 +747,7 @@ int _packVgpuHeaderFlags({
   if (!clipToBounds) flags |= kVgpuFlagUnclipped;
   if (useHalfMorph) flags |= kVgpuFlagHalfMorphPoses;
   if (useRawImageTrailer) flags |= kVgpuFlagRawImageTrailer;
+  if (useDeltaMorph) flags |= kVgpuFlagDeltaMorphPoses;
   return flags;
 }
 
@@ -748,6 +778,258 @@ Uint32List? _tryPackHalfMorphPoses(
     packed[i] = lo | (hi << 16);
   }
   return packed;
+}
+
+typedef _MorphPoseSequence = ({int base, int vertCount, int poseCount});
+
+int _subHalf2x16(int cur, int prev) {
+  final int lo = ((cur & 0xFFFF) - (prev & 0xFFFF)) & 0xFFFF;
+  final int hi = (((cur >>> 16) - (prev >>> 16)) & 0xFFFF) << 16;
+  return lo | hi;
+}
+
+int _addHalf2x16(int prev, int delta) {
+  final int lo = ((prev & 0xFFFF) + (delta & 0xFFFF)) & 0xFFFF;
+  final int hi = (((prev >>> 16) + (delta >>> 16)) & 0xFFFF) << 16;
+  return lo | hi;
+}
+
+String? _validateMorphPoseRange({
+  required int base,
+  required int vertCount,
+  required int poseCount,
+  required int posesLen,
+}) {
+  if (base < 0 || base > posesLen) {
+    return 'VGPU morph pose base $base exceeds morphPosesHalf length '
+        '$posesLen.';
+  }
+  if (vertCount > 0 && poseCount > (posesLen - base) ~/ vertCount) {
+    return 'VGPU morph pose sequence ($poseCount poses x $vertCount verts at '
+        '$base) exceeds morphPosesHalf length $posesLen.';
+  }
+  return null;
+}
+
+String? _appendValidatedMorphSequence({
+  required int trackIdx,
+  required int poseBase,
+  required int poseVertCount,
+  required int trackCount,
+  required int posesLen,
+  required Uint32List trackHeaders,
+  required List<_MorphPoseSequence> out,
+}) {
+  if (trackIdx >= trackCount) {
+    return 'VGPU morph track index $trackIdx exceeds trackCount $trackCount.';
+  }
+  final int poseCount = trackHeaders[trackIdx * 4 + 1];
+  final String? err = _validateMorphPoseRange(
+    base: poseBase,
+    vertCount: poseVertCount,
+    poseCount: poseCount,
+    posesLen: posesLen,
+  );
+  if (err != null) return err;
+  if (poseCount > 1 && poseVertCount > 0) {
+    out.add((base: poseBase, vertCount: poseVertCount, poseCount: poseCount));
+  }
+  return null;
+}
+
+String? _collectMultiClipGroupSequences({
+  required int poseVertCount,
+  required int restPoseBase,
+  required int clipEntryBase,
+  required int clipCount,
+  required int trackCount,
+  required int posesLen,
+  required Uint32List trackHeaders,
+  required Uint32List? morphClipEntries,
+  required List<_MorphPoseSequence> out,
+}) {
+  final String? restErr = _validateMorphPoseRange(
+    base: restPoseBase,
+    vertCount: poseVertCount,
+    poseCount: 1,
+    posesLen: posesLen,
+  );
+  if (restErr != null) return restErr;
+  if (morphClipEntries == null) {
+    return 'VGPU multi-clip morph group requires morphClipEntries.';
+  }
+  final int entryCount = morphClipEntries.length ~/ 2;
+  if (clipCount < 0 ||
+      clipEntryBase > entryCount ||
+      clipCount > entryCount - clipEntryBase) {
+    return 'VGPU morphClipEntries range [$clipEntryBase, +$clipCount) exceeds '
+        'entry count $entryCount.';
+  }
+  for (int ci = 0; ci < clipCount; ci++) {
+    final int ceIdx = (clipEntryBase + ci) * 2;
+    final int ceTrack = morphClipEntries[ceIdx];
+    if (ceTrack == 0xFFFFFFFF) continue;
+    final String? err = _appendValidatedMorphSequence(
+      trackIdx: ceTrack,
+      poseBase: morphClipEntries[ceIdx + 1],
+      poseVertCount: poseVertCount,
+      trackCount: trackCount,
+      posesLen: posesLen,
+      trackHeaders: trackHeaders,
+      out: out,
+    );
+    if (err != null) return err;
+  }
+  return null;
+}
+
+bool _hasOverlappingMorphSequences(List<_MorphPoseSequence> sequences) {
+  if (sequences.length < 2) return false;
+  final List<_MorphPoseSequence> sorted = List<_MorphPoseSequence>.of(sequences)
+    ..sort(
+      (_MorphPoseSequence a, _MorphPoseSequence b) => a.base.compareTo(b.base),
+    );
+  int prevEnd = 0;
+  for (final _MorphPoseSequence seq in sorted) {
+    if (seq.base < prevEnd) return true;
+    prevEnd = seq.base + seq.poseCount * seq.vertCount;
+  }
+  return false;
+}
+
+({List<_MorphPoseSequence>? sequences, String? error})
+    _collectMorphPoseSequences({
+  required Uint32List morphGroups,
+  required Uint32List trackHeaders,
+  required Uint32List? morphClipEntries,
+  required int clipCount,
+  required int posesLen,
+}) {
+  if (morphGroups.length % 8 != 0 ||
+      trackHeaders.length % 4 != 0 ||
+      (morphClipEntries != null && morphClipEntries.length.isOdd)) {
+    return (
+      sequences: null,
+      error: 'VGPU morph metadata tables have invalid stride.',
+    );
+  }
+  final int groupCount = morphGroups.length ~/ 8;
+  final int trackCount = trackHeaders.length ~/ 4;
+  final List<_MorphPoseSequence> out = <_MorphPoseSequence>[];
+  for (int g = 0; g < groupCount; g++) {
+    final int gb = g * 8;
+    final int poseVertCount = morphGroups[gb + 1];
+    final int poseBase = morphGroups[gb + 2];
+    final int ownerClip = morphGroups[gb + 7];
+    final String? err = ownerClip == 0xFFFFFFFE
+        ? _collectMultiClipGroupSequences(
+            poseVertCount: poseVertCount,
+            restPoseBase: poseBase,
+            clipEntryBase: morphGroups[gb + 6],
+            clipCount: clipCount,
+            trackCount: trackCount,
+            posesLen: posesLen,
+            trackHeaders: trackHeaders,
+            morphClipEntries: morphClipEntries,
+            out: out,
+          )
+        : _appendValidatedMorphSequence(
+            trackIdx: morphGroups[gb + 0],
+            poseBase: poseBase,
+            poseVertCount: poseVertCount,
+            trackCount: trackCount,
+            posesLen: posesLen,
+            trackHeaders: trackHeaders,
+            out: out,
+          );
+    if (err != null) return (sequences: null, error: err);
+  }
+  if (_hasOverlappingMorphSequences(out)) {
+    return (
+      sequences: null,
+      error: 'VGPU morph pose sequences overlap.',
+    );
+  }
+  return (sequences: out, error: null);
+}
+
+void _applyMorphPoseDeltas({
+  required Uint32List src,
+  required Uint32List dst,
+  required List<_MorphPoseSequence> sequences,
+  required bool inverse,
+}) {
+  for (final _MorphPoseSequence seq in sequences) {
+    final int vc = seq.vertCount;
+    for (int p = 1; p < seq.poseCount; p++) {
+      final int prevOff = seq.base + (p - 1) * vc;
+      final int curOff = prevOff + vc;
+      for (int v = 0; v < vc; v++) {
+        final int prev = src[prevOff + v];
+        final int cur = src[curOff + v];
+        dst[curOff + v] =
+            inverse ? _addHalf2x16(prev, cur) : _subHalf2x16(cur, prev);
+      }
+    }
+  }
+}
+
+Uint32List? _tryDeltaEncodeMorphPosesHalf({
+  required Uint32List? packedHalf,
+  required bool enabled,
+  required Uint32List morphGroups,
+  required Uint32List trackHeaders,
+  required Uint32List? morphClipEntries,
+  required int clipCount,
+}) {
+  if (packedHalf == null || !enabled || morphGroups.isEmpty) {
+    return null;
+  }
+  final (:List<_MorphPoseSequence>? sequences, :String? error) =
+      _collectMorphPoseSequences(
+    morphGroups: morphGroups,
+    trackHeaders: trackHeaders,
+    morphClipEntries: morphClipEntries,
+    clipCount: clipCount,
+    posesLen: packedHalf.length,
+  );
+  if (error != null || sequences == null || sequences.isEmpty) {
+    return null;
+  }
+  final Uint32List encoded = Uint32List.fromList(packedHalf);
+  _applyMorphPoseDeltas(
+    src: packedHalf,
+    dst: encoded,
+    sequences: sequences,
+    inverse: false,
+  );
+  return encoded;
+}
+
+void _decodeDeltaMorphPosesHalfInPlace({
+  required Uint32List morphPosesHalf,
+  required Uint32List morphGroups,
+  required Uint32List trackHeaders,
+  required Uint32List? morphClipEntries,
+  required int clipCount,
+}) {
+  final (:List<_MorphPoseSequence>? sequences, :String? error) =
+      _collectMorphPoseSequences(
+    morphGroups: morphGroups,
+    trackHeaders: trackHeaders,
+    morphClipEntries: morphClipEntries,
+    clipCount: clipCount,
+    posesLen: morphPosesHalf.length,
+  );
+  if (error != null || sequences == null) {
+    throw FormatException(error ?? 'Invalid VGPU delta morph metadata.');
+  }
+  _applyMorphPoseDeltas(
+    src: morphPosesHalf,
+    dst: morphPosesHalf,
+    sequences: sequences,
+    inverse: true,
+  );
 }
 
 Uint8List _encodeVgpuEnvelope({
@@ -827,6 +1109,12 @@ Uint8List _encodeVgpuEnvelope({
   if ((flags & ~kVgpuKnownFlags) != 0) {
     throw FormatException(
       'Unknown VGPU header flags: 0x${flags.toRadixString(16)}',
+    );
+  }
+  if ((flags & kVgpuFlagDeltaMorphPoses) != 0 &&
+      (flags & kVgpuFlagHalfMorphPoses) == 0) {
+    throw const FormatException(
+      'VGPU kVgpuFlagDeltaMorphPoses requires kVgpuFlagHalfMorphPoses.',
     );
   }
   final int expectedRawBodyLen = hdr.getUint32(8, Endian.little);

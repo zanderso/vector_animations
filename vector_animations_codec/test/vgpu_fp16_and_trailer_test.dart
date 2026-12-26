@@ -2,14 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 VgpuData _buildMorphAndImageVgpu({
+  Uint32List? trackHeaders,
+  Uint32List? morphGroups,
+  Uint32List? morphVertMap,
   Float32List? morphPoses,
   Uint32List? morphPosesHalf,
+  Uint32List? morphClipEntries,
+  int clipCount = 1,
   List<VgpuImageAsset>? images,
   Uint8List? stateMachineBytes,
   int skinVertCount = 0,
@@ -30,7 +36,7 @@ VgpuData _buildMorphAndImageVgpu({
     repeaterCount: 0,
     morphVertCount: morphVertCount,
     gradLutRows: 1,
-    trackHeaders: Uint32List.fromList(<int>[0, 2, 0, 7]),
+    trackHeaders: trackHeaders ?? Uint32List.fromList(<int>[0, 2, 0, 7]),
     keyframeFloats: Float32List.fromList(<double>[
       0,
       1,
@@ -51,8 +57,10 @@ VgpuData _buildMorphAndImageVgpu({
     nodeStatics: Float32List(40),
     drawDefs: Float32List(72),
     repeaterDefs: Float32List(0),
-    morphGroups: Uint32List.fromList(<int>[0, 4, 0, 0, 0xFFFFFFFF, 0, 0, 0]),
-    morphVertMap: Uint32List.fromList(<int>[0, 0, 0, 1, 0, 2, 0, 3]),
+    morphGroups: morphGroups ??
+        Uint32List.fromList(<int>[0, 4, 0, 0, 0xFFFFFFFF, 0, 0, 0]),
+    morphVertMap:
+        morphVertMap ?? Uint32List.fromList(<int>[0, 0, 0, 1, 0, 2, 0, 3]),
     morphPoses: morphPoses ??
         Float32List.fromList(<double>[
           -12.5,
@@ -73,6 +81,8 @@ VgpuData _buildMorphAndImageVgpu({
           210.0,
         ]),
     morphPosesHalf: morphPosesHalf,
+    morphClipEntries: morphClipEntries,
+    clipCount: clipCount,
     fillVertices: Float32List.fromList(<double>[0, 0, 10, 0, 0, 10]),
     fillIndices: Uint32List.fromList(<int>[0, 1, 2]),
     staticFillVertices: Float32List(0),
@@ -484,6 +494,407 @@ void main() {
         expect(decoded.skinVertices, equals(src.skinVertices));
         expect(decoded.skinVertMap, equals(src.skinVertMap));
       }
+    });
+  });
+
+  group('VGPU fp16 temporal delta morphPoses', () {
+    int packPair(double x, double y) => floatToHalf(x) | (floatToHalf(y) << 16);
+
+    test(
+        'bit-exact round-trip across multi-group, owned-rest, and multi-clip morphs with edge-case fp16 bit patterns',
+        () {
+      // Tracks:
+      // 0: 3 poses, 1: 2 poses, 2: 1 pose, 3: 4 poses
+      final Uint32List trackHeaders = Uint32List.fromList(<int>[
+        0, 3, 0, 7, // track 0
+        0, 2, 0, 7, // track 1
+        0, 1, 0, 7, // track 2
+        0, 4, 0, 7, // track 3
+      ]);
+
+      // Group 0: single-clip (track 0 -> 3 poses x 3 verts = 9 words at [0, 9))
+      // Group 1: owned-rest (track 1 -> 2 poses x 2 verts at [9, 13), trailing rest pose at [13, 15))
+      // Group 2: multi-clip 0xFFFFFFFE (rest pose at [15, 17), clipCount=3:
+      //   clip 0 -> unkeyed 0xFFFFFFFF
+      //   clip 1 -> track 2 (1 pose x 2 verts at [17, 19))
+      //   clip 2 -> track 3 (4 poses x 2 verts at [19, 27)))
+      final Uint32List morphGroups = Uint32List.fromList(<int>[
+        0,
+        3,
+        0,
+        0,
+        0xFFFFFFFF,
+        0,
+        0,
+        0,
+        1,
+        2,
+        9,
+        3,
+        0xFFFFFFFF,
+        0,
+        2,
+        1,
+        0xFFFFFFFF,
+        2,
+        15,
+        5,
+        0xFFFFFFFF,
+        0,
+        0,
+        0xFFFFFFFE,
+      ]);
+      final Uint32List morphClipEntries = Uint32List.fromList(<int>[
+        0xFFFFFFFF, 0, // clip 0: unkeyed
+        2, 17, // clip 1: 1 pose
+        3, 19, // clip 2: 4 poses
+      ]);
+      final Uint32List morphVertMap = Uint32List.fromList(<int>[
+        0, 0, 0, 1, 0, 2, // group 0
+        1, 0, 1, 1, // group 1
+        2, 0, 2, 1, // group 2
+      ]);
+
+      final Uint32List expectedHalf = Uint32List.fromList(<int>[
+        // Group 0 pose 0: static vertex, small value, sign-flip start
+        packPair(100.0, -50.0),
+        packPair(0.0, -0.0),
+        0xFFFF8000, // edge-case bit pattern
+        // Group 0 pose 1: static vertex unchanged, small delta, wrap-around
+        packPair(100.0, -50.0),
+        packPair(-0.0, 0.0),
+        0x00007FFF,
+        // Group 0 pose 2: sign flip + extreme bit pattern
+        packPair(-100.0, 50.0),
+        packPair(0.125, -0.125),
+        0xFC007C00,
+        // Group 1 pose 0..1 (owned-rest)
+        packPair(10.5, 20.25),
+        0x00000000,
+        packPair(11.0, 20.5),
+        0xFFFFFFFF,
+        // Group 1 trailing rest pose (outside animated sequence -> untouched)
+        0x12345678,
+        0x9ABCDEF0,
+        // Group 2 multi-clip rest pose (untouched)
+        packPair(5.0, 5.0),
+        packPair(-5.0, -5.0),
+        // Group 2 clip 1 (1 pose -> untouched)
+        packPair(8.0, 9.0),
+        packPair(10.0, 11.0),
+        // Group 2 clip 2 (4 poses x 2 verts)
+        packPair(1.0, -1.0),
+        packPair(200.0, 300.0),
+        packPair(1.5, -0.5),
+        packPair(200.0, 300.0),
+        packPair(-1.5, 0.5),
+        packPair(201.0, 299.0),
+        packPair(0.0, 0.0),
+        0x80017FFE,
+      ]);
+      final Uint32List originalSnapshot = Uint32List.fromList(expectedHalf);
+
+      final VgpuData src = _buildMorphAndImageVgpu(
+        morphVertCount: 7,
+        trackHeaders: trackHeaders,
+        morphGroups: morphGroups,
+        morphVertMap: morphVertMap,
+        morphPoses: Float32List(0),
+        morphPosesHalf: expectedHalf,
+        morphClipEntries: morphClipEntries,
+        clipCount: 3,
+        stateMachineBytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+      );
+
+      for (final bool compress in <bool>[false, true]) {
+        final Uint8List encodedDelta = VgpuCodec.encode(
+          src,
+          compress: compress,
+          halfMorphPoses: true,
+          deltaMorphPoses: true,
+        );
+        // Encoding must not mutate caller's morphPosesHalf buffer.
+        expect(src.morphPosesHalf, equals(originalSnapshot));
+
+        final int flags = _readHeaderFlags(encodedDelta);
+        expect(
+            flags & kVgpuFlagHalfMorphPoses, equals(kVgpuFlagHalfMorphPoses));
+        expect(
+          flags & kVgpuFlagDeltaMorphPoses,
+          equals(kVgpuFlagDeltaMorphPoses),
+        );
+
+        final VgpuData decoded = VgpuCodec.decode(encodedDelta);
+        expect(decoded.morphPoses, isEmpty);
+        expect(decoded.morphPosesHalf, equals(originalSnapshot));
+
+        // Backwards compatibility: encoding without deltaMorphPoses clears
+        // kVgpuFlagDeltaMorphPoses and still decodes bit-exact identically.
+        final Uint8List encodedRawHalf = VgpuCodec.encode(
+          src,
+          compress: compress,
+          halfMorphPoses: true,
+          deltaMorphPoses: false,
+        );
+        final int rawFlags = _readHeaderFlags(encodedRawHalf);
+        expect(
+          rawFlags & kVgpuFlagHalfMorphPoses,
+          equals(kVgpuFlagHalfMorphPoses),
+        );
+        expect(rawFlags & kVgpuFlagDeltaMorphPoses, equals(0));
+        final VgpuData decodedRawHalf = VgpuCodec.decode(encodedRawHalf);
+        expect(decodedRawHalf.morphPosesHalf, equals(originalSnapshot));
+      }
+    });
+
+    test('omits kVgpuFlagDeltaMorphPoses when all morph groups are single-pose',
+        () {
+      final VgpuData singlePose = _buildMorphAndImageVgpu(
+        morphVertCount: 2,
+        trackHeaders: Uint32List.fromList(<int>[0, 1, 0, 7]),
+        morphGroups:
+            Uint32List.fromList(<int>[0, 2, 0, 0, 0xFFFFFFFF, 0, 0, 0]),
+        morphVertMap: Uint32List.fromList(<int>[0, 0, 0, 1]),
+        morphPoses: Float32List.fromList(<double>[1.0, 2.0, 3.0, 4.0]),
+      );
+      final Uint8List encoded = VgpuCodec.encode(
+        singlePose,
+        compress: true,
+        halfMorphPoses: true,
+      );
+      final int flags = _readHeaderFlags(encoded);
+      expect(flags & kVgpuFlagHalfMorphPoses, equals(kVgpuFlagHalfMorphPoses));
+      expect(flags & kVgpuFlagDeltaMorphPoses, equals(0));
+      final VgpuData decoded = VgpuCodec.decode(encoded);
+      expect(decoded.morphPosesHalf, hasLength(2));
+    });
+
+    test(
+        'achieves measurable zlib size reduction on realistic multi-pose morph dataset',
+        () {
+      const int poseCount = 24;
+      const int vertCount = 64;
+      final Float32List poses = Float32List(poseCount * vertCount * 2);
+      for (int p = 0; p < poseCount; p++) {
+        for (int v = 0; v < vertCount; v++) {
+          final double angle = (v / vertCount) * math.pi * 2.0;
+          // Half the vertices stay static; the rest deform smoothly frame-to-frame.
+          final double drift = v.isEven ? 0.0 : (p * 0.25);
+          final double x = 128.0 + math.cos(angle) * (60.0 + drift);
+          final double y = 128.0 + math.sin(angle) * (40.0 + drift * 0.5);
+          final int off = (p * vertCount + v) * 2;
+          poses[off] = x;
+          poses[off + 1] = y;
+        }
+      }
+      final Uint32List vmap = Uint32List(vertCount * 2);
+      for (int v = 0; v < vertCount; v++) {
+        vmap[v * 2] = 0;
+        vmap[v * 2 + 1] = v;
+      }
+      final VgpuData src = _buildMorphAndImageVgpu(
+        morphVertCount: vertCount,
+        trackHeaders: Uint32List.fromList(<int>[0, poseCount, 0, 7]),
+        morphGroups: Uint32List.fromList(
+          <int>[0, vertCount, 0, 0, 0xFFFFFFFF, 0, 0, 0],
+        ),
+        morphVertMap: vmap,
+        morphPoses: poses,
+      );
+
+      final Uint8List fp16NoDelta = VgpuCodec.encode(
+        src,
+        compress: true,
+        halfMorphPoses: true,
+        deltaMorphPoses: false,
+      );
+      final Uint8List fp16WithDelta = VgpuCodec.encode(
+        src,
+        compress: true,
+        halfMorphPoses: true,
+        deltaMorphPoses: true,
+      );
+
+      expect(
+        _readHeaderFlags(fp16NoDelta) & kVgpuFlagDeltaMorphPoses,
+        equals(0),
+      );
+      expect(
+        _readHeaderFlags(fp16WithDelta) & kVgpuFlagDeltaMorphPoses,
+        equals(kVgpuFlagDeltaMorphPoses),
+      );
+      // Smooth temporal morphs with static vertices should shrink significantly.
+      expect(
+          fp16WithDelta.length, lessThan((fp16NoDelta.length * 0.75).floor()));
+
+      final VgpuData decNoDelta = VgpuCodec.decode(fp16NoDelta);
+      final VgpuData decWithDelta = VgpuCodec.decode(fp16WithDelta);
+      expect(decWithDelta.morphPosesHalf, equals(decNoDelta.morphPosesHalf));
+    });
+  });
+
+  group('VGPU delta morphPoses malformed bounds validation', () {
+    Uint8List encodeWithForcedDeltaFlag(VgpuData data) {
+      final Uint8List raw = VgpuCodec.encode(
+        data,
+        compress: false,
+        halfMorphPoses: true,
+        deltaMorphPoses: false,
+      );
+      final Uint8List patched = Uint8List.fromList(raw);
+      final ByteData hdr = ByteData.sublistView(patched, 0, 12);
+      final int flags = hdr.getUint16(6, Endian.little);
+      hdr.setUint16(6, flags | kVgpuFlagDeltaMorphPoses, Endian.little);
+      return patched;
+    }
+
+    test('rejects kVgpuFlagDeltaMorphPoses without kVgpuFlagHalfMorphPoses',
+        () {
+      final Uint8List f32Bytes = VgpuCodec.encode(
+        _buildMorphAndImageVgpu(),
+        compress: false,
+        halfMorphPoses: false,
+      );
+      final Uint8List patched = Uint8List.fromList(f32Bytes);
+      final ByteData hdr = ByteData.sublistView(patched, 0, 12);
+      hdr.setUint16(
+        6,
+        hdr.getUint16(6, Endian.little) | kVgpuFlagDeltaMorphPoses,
+        Endian.little,
+      );
+      expect(
+        () => VgpuCodec.decode(patched),
+        throwsA(
+          isA<FormatException>().having(
+            (FormatException e) => e.message,
+            'message',
+            contains('requires kVgpuFlagHalfMorphPoses'),
+          ),
+        ),
+      );
+    });
+
+    test('rejects out-of-range trackIdx, poseBase, and poseCount * vertCount',
+        () {
+      // 1. trackIdx >= trackCount
+      final Uint8List badTrack = encodeWithForcedDeltaFlag(
+        _buildMorphAndImageVgpu(
+          morphGroups:
+              Uint32List.fromList(<int>[99, 4, 0, 0, 0xFFFFFFFF, 0, 0, 0]),
+        ),
+      );
+      expect(() => VgpuCodec.decode(badTrack), throwsFormatException);
+
+      // 2. poseBase > morphPosesHalf.length
+      final Uint8List badBase = encodeWithForcedDeltaFlag(
+        _buildMorphAndImageVgpu(
+          morphGroups:
+              Uint32List.fromList(<int>[0, 4, 100, 0, 0xFFFFFFFF, 0, 0, 0]),
+        ),
+      );
+      expect(() => VgpuCodec.decode(badBase), throwsFormatException);
+
+      // 3. poseCount * poseVertCount exceeds morphPosesHalf.length
+      final Uint8List badSpan = encodeWithForcedDeltaFlag(
+        _buildMorphAndImageVgpu(
+          trackHeaders: Uint32List.fromList(<int>[0, 10, 0, 7]),
+        ),
+      );
+      expect(() => VgpuCodec.decode(badSpan), throwsFormatException);
+
+      // 4. 64-bit multiplication overflow guard (0x7FFFFFFF * 0x7FFFFFFF)
+      final Uint8List overflowMul = encodeWithForcedDeltaFlag(
+        _buildMorphAndImageVgpu(
+          trackHeaders: Uint32List.fromList(<int>[0, 0x7FFFFFFF, 0, 7]),
+          morphGroups: Uint32List.fromList(
+            <int>[0, 0x7FFFFFFF, 0, 0, 0xFFFFFFFF, 0, 0, 0],
+          ),
+        ),
+      );
+      expect(() => VgpuCodec.decode(overflowMul), throwsFormatException);
+    });
+
+    test('rejects malformed multi-clip 0xFFFFFFFE morph group bounds', () {
+      // 1. Missing morphClipEntries (kVgpuFlagHasMultiClipMorphs not set)
+      final Uint8List missingClips = encodeWithForcedDeltaFlag(
+        _buildMorphAndImageVgpu(
+          morphGroups: Uint32List.fromList(
+            <int>[0xFFFFFFFF, 2, 0, 0, 0xFFFFFFFF, 0, 0, 0xFFFFFFFE],
+          ),
+        ),
+      );
+      expect(() => VgpuCodec.decode(missingClips), throwsFormatException);
+
+      // 2. clipEntryBase + clipCount exceeds morphClipEntries (and uint32 overflow)
+      final Uint8List oobClipBase = encodeWithForcedDeltaFlag(
+        _buildMorphAndImageVgpu(
+          morphGroups: Uint32List.fromList(
+            <int>[0xFFFFFFFF, 2, 0, 0, 0xFFFFFFFF, 0, 0xFFFFFFFF, 0xFFFFFFFE],
+          ),
+          morphClipEntries: Uint32List.fromList(<int>[0, 2]),
+          clipCount: 2,
+          stateMachineBytes: Uint8List.fromList(<int>[1, 2, 3, 4]),
+        ),
+      );
+      expect(() => VgpuCodec.decode(oobClipBase), throwsFormatException);
+
+      // 3. Invalid ceTrack in morphClipEntries
+      final Uint8List badClipTrack = encodeWithForcedDeltaFlag(
+        _buildMorphAndImageVgpu(
+          morphGroups: Uint32List.fromList(
+            <int>[0xFFFFFFFF, 2, 0, 0, 0xFFFFFFFF, 0, 0, 0xFFFFFFFE],
+          ),
+          morphClipEntries: Uint32List.fromList(<int>[42, 2]),
+        ),
+      );
+      expect(() => VgpuCodec.decode(badClipTrack), throwsFormatException);
+
+      // 4. Out-of-bounds restPoseBase on multi-clip group
+      final Uint8List badRestPose = encodeWithForcedDeltaFlag(
+        _buildMorphAndImageVgpu(
+          morphGroups: Uint32List.fromList(
+            <int>[0xFFFFFFFF, 4, 7, 0, 0xFFFFFFFF, 0, 0, 0xFFFFFFFE],
+          ),
+          morphClipEntries: Uint32List.fromList(<int>[0xFFFFFFFF, 0]),
+        ),
+      );
+      expect(() => VgpuCodec.decode(badRestPose), throwsFormatException);
+    });
+
+    test('skips overlapping sequences on encode and rejects them on decode',
+        () {
+      final VgpuData overlapping = _buildMorphAndImageVgpu(
+        morphGroups: Uint32List.fromList(<int>[
+          0, 4, 0, 0, 0xFFFFFFFF, 0, 0, 0, // [0, 8)
+          0, 4, 0, 0, 0xFFFFFFFF, 0, 0, 0, // [0, 8) overlaps!
+        ]),
+      );
+
+      // Encode detects overlap and falls back cleanly without setting delta flag.
+      final Uint8List safeEncoded = VgpuCodec.encode(
+        overlapping,
+        compress: false,
+        halfMorphPoses: true,
+        deltaMorphPoses: true,
+      );
+      expect(
+        _readHeaderFlags(safeEncoded) & kVgpuFlagDeltaMorphPoses,
+        equals(0),
+      );
+      expect(VgpuCodec.decode(safeEncoded).morphPosesHalf, hasLength(8));
+
+      // Forcing the delta flag on overlapping sequences throws FormatException.
+      final Uint8List forcedOverlap = encodeWithForcedDeltaFlag(overlapping);
+      expect(
+        () => VgpuCodec.decode(forcedOverlap),
+        throwsA(
+          isA<FormatException>().having(
+            (FormatException e) => e.message,
+            'message',
+            contains('overlap'),
+          ),
+        ),
+      );
     });
   });
 }
