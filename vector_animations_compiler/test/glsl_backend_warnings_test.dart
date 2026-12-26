@@ -257,9 +257,9 @@ void main() {
     });
 
     test(
-        'warns on ShaderKind.sweepGradient, non-clamp CodecTileMode, and radial focal offsets',
+        'emits zero warnings for supported sweepGradient, non-clamp tileMode, and radial point-focal offsets; warns on customGlsl',
         () {
-      final IrDocument doc = _baseDoc(
+      final IrDocument supportedDoc = _baseDoc(
         shaders: <IrShader>[
           IrShader(
             kind: ShaderKind.sweepGradient,
@@ -280,14 +280,33 @@ void main() {
             colors: <int>[0xFFFFFFFF, 0xFF000000],
             stops: <double>[0.0, 1.0],
           ),
+          IrShader(
+            kind: ShaderKind.linearGradient,
+            tileMode: CodecTileMode.decal,
+            startX: 0,
+            startY: 0,
+            endX: 100,
+            endY: 100,
+            colors: <int>[0xFFFF0000, 0xFF0000FF],
+            stops: <double>[0.0, 1.0],
+          ),
         ],
       );
-      final GlslShaderOutput out = const GlslShaderBackend().emit(doc);
-      expect(out.warnings, contains(contains('ShaderKind.sweepGradient')));
-      expect(out.warnings, contains(contains('Non-clamp shader tile modes')));
-      expect(out.warnings, contains(contains('mirror')));
-      expect(out.warnings, contains(contains('repeated')));
-      expect(out.warnings, contains(contains('Radial gradient focal offsets')));
+      final GlslShaderOutput supportedOut =
+          const GlslShaderBackend().emit(supportedDoc);
+      expect(supportedOut.warnings, isEmpty);
+
+      final IrDocument customDoc = _baseDoc(
+        shaders: <IrShader>[
+          IrShader(
+            kind: ShaderKind.customGlsl,
+            customShaderName: 'my_fx',
+          ),
+        ],
+      );
+      final GlslShaderOutput customOut =
+          const GlslShaderBackend().emit(customDoc);
+      expect(customOut.warnings, contains(contains('ShaderKind.customGlsl')));
     });
 
     test('warns on radial focalRadius > 0 even when focalX/Y match center', () {
@@ -307,10 +326,26 @@ void main() {
         ],
       );
       final GlslShaderOutput out = const GlslShaderBackend().emit(doc);
-      expect(out.warnings, contains(contains('Radial gradient focal offsets')));
+      expect(out.warnings, contains(contains('Radial gradient focal radius')));
     });
 
-    test('warns on unsupported EffectKinds', () {
+    test('warns on unsupported EffectKinds and animated roundCorners only', () {
+      final IrDocument staticRoundDoc = _baseDoc(
+        effects: <IrEffect>[
+          IrEffect(kind: EffectKind.roundCorners, params: <double>[6.0]),
+        ],
+        nodes: <IrNode>[
+          IrNode(
+            id: 0,
+            kind: NodeKind.shape,
+            geometryIds: <int>[0],
+            paintIds: <int>[0],
+            effectIds: <int>[0],
+          ),
+        ],
+      );
+      expect(const GlslShaderBackend().emit(staticRoundDoc).warnings, isEmpty);
+
       final IrDocument doc = _baseDoc(
         effects: <IrEffect>[
           IrEffect(kind: EffectKind.gaussianBlur, params: <double>[4.0, 4.0]),
@@ -322,6 +357,26 @@ void main() {
           IrEffect(kind: EffectKind.fillOverlay, params: <double>[1.0]),
           IrEffect(kind: EffectKind.roundCorners, params: <double>[6.0]),
         ],
+        tracks: <IrTrack>[
+          IrTrack(
+            targetKind: TrackTargetKind.effect,
+            targetId: 5,
+            property: AnimatedProperty.roundRadius,
+            valueType: KeyframeValueType.scalar,
+            keyframes: <IrKeyframe>[
+              IrKeyframe(
+                frame: 0,
+                valueType: KeyframeValueType.scalar,
+                scalarValue: 2.0,
+              ),
+              IrKeyframe(
+                frame: 30,
+                valueType: KeyframeValueType.scalar,
+                scalarValue: 12.0,
+              ),
+            ],
+          ),
+        ],
       );
       final GlslShaderOutput out = const GlslShaderBackend().emit(doc);
       final String fxWarn = out.warnings
@@ -332,7 +387,7 @@ void main() {
         'colorMatrix',
         'tint',
         'fillOverlay',
-        'roundCorners',
+        'animated roundCorners',
       ]) {
         expect(fxWarn, contains(name));
       }
@@ -399,7 +454,9 @@ void main() {
       );
     });
 
-    test('warns on dashArray > 2 (static and animated)', () {
+    test(
+        'emits zero warnings for multi-segment static/animated dashes <= 8 entries, warns on animated > 8',
+        () {
       final IrDocument staticDashDoc = _baseDoc(
         paints: <IrPaint>[
           IrPaint(
@@ -412,9 +469,9 @@ void main() {
       );
       final GlslShaderOutput staticOut =
           const GlslShaderBackend().emit(staticDashDoc);
-      expect(staticOut.warnings, contains(contains('dash arrays (> 2')));
+      expect(staticOut.warnings, isEmpty);
 
-      final IrDocument animDashDoc = _baseDoc(
+      final IrDocument animDash4Doc = _baseDoc(
         paints: <IrPaint>[
           IrPaint(
             style: CodecPaintStyle.stroke,
@@ -443,9 +500,67 @@ void main() {
           ),
         ],
       );
-      final GlslShaderOutput animOut =
-          const GlslShaderBackend().emit(animDashDoc);
-      expect(animOut.warnings, contains(contains('dash arrays (> 2')));
+      final GlslShaderOutput anim4Out =
+          const GlslShaderBackend().emit(animDash4Doc);
+      expect(anim4Out.warnings, isEmpty);
+
+      final IrDocument animDash10Doc = _baseDoc(
+        paints: <IrPaint>[
+          IrPaint(
+            style: CodecPaintStyle.stroke,
+            color: 0xFFFFFFFF,
+            strokeWidth: 2.0,
+          ),
+        ],
+        tracks: <IrTrack>[
+          IrTrack(
+            targetKind: TrackTargetKind.paint,
+            targetId: 0,
+            property: AnimatedProperty.dashArray,
+            valueType: KeyframeValueType.floatList,
+            keyframes: <IrKeyframe>[
+              IrKeyframe(
+                frame: 0,
+                valueType: KeyframeValueType.floatList,
+                floatListValue: <double>[
+                  6.0,
+                  2.0,
+                  4.0,
+                  2.0,
+                  3.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  1.0,
+                  2.0,
+                ],
+              ),
+              IrKeyframe(
+                frame: 30,
+                valueType: KeyframeValueType.floatList,
+                floatListValue: <double>[
+                  8.0,
+                  3.0,
+                  5.0,
+                  3.0,
+                  4.0,
+                  3.0,
+                  3.0,
+                  3.0,
+                  2.0,
+                  3.0,
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      final GlslShaderOutput anim10Out =
+          const GlslShaderBackend().emit(animDash10Doc);
+      expect(
+        anim10Out.warnings,
+        contains(contains('Animated dash arrays (> 8')),
+      );
     });
 
     test('warns on clipToBounds == false', () {

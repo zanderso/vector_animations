@@ -528,7 +528,8 @@ vec4 grad_0(vec2 p) {
   vec2 b = vec2(130.0, 130.0);
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.102, 0.902, 1.0, 1.0);
   if (t >= 0.0) col = mix(vec4(0.102, 0.902, 1.0, 1.0), vec4(1.0, 0.302, 0.651, 1.0), clamp((t - 0.0) / 1.0, 0.0, 1.0));
   return col;

@@ -127,6 +127,7 @@ void _emitGeometryConstTables(StringBuffer out, _EmitState st) {
   }
   _emitVec4Table(out, 'EASE', st.easeTable);
   _emitVec4Table(out, 'SPATIAL', st.spatialTable);
+  _emitVec2Table(out, 'DASH_SPANS', st.dashSpans);
 }
 
 void _emitKeyframeConstTables(StringBuffer out, _EmitState st) {
@@ -503,6 +504,8 @@ float evalDashSegsButt(vec2 p, int s, int e, int lBase, float dashLen, float per
 ''');
   }
 
+  _emitMultiDashEvaluators(out, st);
+
   if (st.needsEvalMorph) {
     out.writeln('''
 float evalMorphPath(vec2 p, float f, int kfStart, int kfCount, int vBase, int nVerts, bool evenOdd) {
@@ -603,6 +606,167 @@ float evalMorphStroke(vec2 p, float f, int kfStart, int kfCount, int vBase, int 
     if (cap != 1 && length(lastDir) > 0.5 && length(firstDir) > 0.5 && dot(lastDir, firstDir) > -0.95) {
       sd = min(sd, length(p - firstPt) - hw);
     }
+  }
+  return sd;
+}
+''');
+  }
+}
+
+void _emitMultiDashEvaluators(StringBuffer out, _EmitState st) {
+  if (st.needsEvalDashMultiSegs) {
+    out.writeln('''
+float dashMultiSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, int dStart, int dCount, float period, float offset) {
+  float segLen = max(l1 - l0, 1e-5);
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  float sProj = l0 + h * segLen;
+  float kBase = floor((sProj + offset) / period);
+  float best = 1e12;
+  for (int dk = -1; dk <= 1; dk++) {
+    float base = (kBase + float(dk)) * period - offset;
+    for (int di = 0; di < dCount; di++) {
+      vec2 sp = DASH_SPANS[dStart + di];
+      float c0 = max(l0, base + sp.x);
+      float c1 = min(l1, base + sp.y);
+      if (c1 > c0) {
+        vec2 qa = mix(a, b, (c0 - l0) / segLen);
+        vec2 qb = mix(a, b, (c1 - l0) / segLen);
+        best = min(best, segDist2(p, qa, qb));
+      }
+    }
+  }
+  return best;
+}
+float evalDashMultiSegs(vec2 p, int s, int e, int lBase, int dStart, int dCount, float period, float offset) {
+  float d2 = 1e12;
+  for (int i = s; i < e; i++) {
+    vec4 sg = SEGS[i];
+    vec2 ln = SEG_LENS[lBase + (i - s)];
+    d2 = min(d2, dashMultiSegDist2(p, sg.xy, sg.zw, ln.x, ln.y, dStart, dCount, period, offset));
+  }
+  return sqrt(d2);
+}
+''');
+  }
+
+  if (st.needsEvalDashMultiSegsButt) {
+    out.writeln('''
+float dashMultiSegSdButt(vec2 p, vec2 a, vec2 b, float l0, float l1, int dStart, int dCount, float period, float offset, float hw) {
+  float segLen = max(l1 - l0, 1e-5);
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  float sProj = l0 + h * segLen;
+  float kBase = floor((sProj + offset) / period);
+  float best = 1e5;
+  for (int dk = -1; dk <= 1; dk++) {
+    float base = (kBase + float(dk)) * period - offset;
+    for (int di = 0; di < dCount; di++) {
+      vec2 sp = DASH_SPANS[dStart + di];
+      float c0 = max(l0, base + sp.x);
+      float c1 = min(l1, base + sp.y);
+      if (c1 > c0) {
+        vec2 qa = mix(a, b, (c0 - l0) / segLen);
+        vec2 qb = mix(a, b, (c1 - l0) / segLen);
+        best = min(best, segCapSd(p, qa, qb, hw, 0));
+      }
+    }
+  }
+  return best;
+}
+float evalDashMultiSegsButt(vec2 p, int s, int e, int lBase, int dStart, int dCount, float period, float offset, float hw) {
+  float sd = 1e5;
+  for (int i = s; i < e; i++) {
+    vec4 sg = SEGS[i];
+    vec2 ln = SEG_LENS[lBase + (i - s)];
+    sd = min(sd, dashMultiSegSdButt(p, sg.xy, sg.zw, ln.x, ln.y, dStart, dCount, period, offset, hw));
+  }
+  return sd;
+}
+''');
+  }
+
+  if (st.needsEvalDashAnimSegs || st.needsEvalDashAnimSegsButt) {
+    out.writeln('''
+vec2 _animDashSpan(vec4 s01, vec4 s23, int idx) {
+  if (idx == 0) return s01.xy;
+  if (idx == 1) return s01.zw;
+  if (idx == 2) return s23.xy;
+  return s23.zw;
+}
+''');
+  }
+
+  if (st.needsEvalDashAnimSegs) {
+    out.writeln('''
+float dashAnimSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, vec4 s01, vec4 s23, int nSpans, float period, float offset) {
+  float segLen = max(l1 - l0, 1e-5);
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  float sProj = l0 + h * segLen;
+  float kBase = floor((sProj + offset) / period);
+  float best = 1e12;
+  for (int dk = -1; dk <= 1; dk++) {
+    float base = (kBase + float(dk)) * period - offset;
+    for (int di = 0; di < nSpans; di++) {
+      vec2 sp = _animDashSpan(s01, s23, di);
+      float c0 = max(l0, base + sp.x);
+      float c1 = min(l1, base + sp.y);
+      if (c1 > c0) {
+        vec2 qa = mix(a, b, (c0 - l0) / segLen);
+        vec2 qb = mix(a, b, (c1 - l0) / segLen);
+        best = min(best, segDist2(p, qa, qb));
+      }
+    }
+  }
+  return best;
+}
+float evalDashAnimSegs(vec2 p, int s, int e, int lBase, vec4 s01, vec4 s23, int nSpans, float period, float offset) {
+  float d2 = 1e12;
+  for (int i = s; i < e; i++) {
+    vec4 sg = SEGS[i];
+    vec2 ln = SEG_LENS[lBase + (i - s)];
+    d2 = min(d2, dashAnimSegDist2(p, sg.xy, sg.zw, ln.x, ln.y, s01, s23, nSpans, period, offset));
+  }
+  return sqrt(d2);
+}
+''');
+  }
+
+  if (st.needsEvalDashAnimSegsButt) {
+    out.writeln('''
+float dashAnimSegSdButt(vec2 p, vec2 a, vec2 b, float l0, float l1, vec4 s01, vec4 s23, int nSpans, float period, float offset, float hw) {
+  float segLen = max(l1 - l0, 1e-5);
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  float sProj = l0 + h * segLen;
+  float kBase = floor((sProj + offset) / period);
+  float best = 1e5;
+  for (int dk = -1; dk <= 1; dk++) {
+    float base = (kBase + float(dk)) * period - offset;
+    for (int di = 0; di < nSpans; di++) {
+      vec2 sp = _animDashSpan(s01, s23, di);
+      float c0 = max(l0, base + sp.x);
+      float c1 = min(l1, base + sp.y);
+      if (c1 > c0) {
+        vec2 qa = mix(a, b, (c0 - l0) / segLen);
+        vec2 qb = mix(a, b, (c1 - l0) / segLen);
+        best = min(best, segCapSd(p, qa, qb, hw, 0));
+      }
+    }
+  }
+  return best;
+}
+float evalDashAnimSegsButt(vec2 p, int s, int e, int lBase, vec4 s01, vec4 s23, int nSpans, float period, float offset, float hw) {
+  float sd = 1e5;
+  for (int i = s; i < e; i++) {
+    vec4 sg = SEGS[i];
+    vec2 ln = SEG_LENS[lBase + (i - s)];
+    sd = min(sd, dashAnimSegSdButt(p, sg.xy, sg.zw, ln.x, ln.y, s01, s23, nSpans, period, offset, hw));
   }
   return sd;
 }

@@ -482,6 +482,11 @@ void _emitTiledLoopHeader(
   if (st.usesEvalB) mainBody.writeln('    float evalB = 0.0;');
   if (st.usesEvalC) mainBody.writeln('    float evalC = 0.0;');
   if (st.usesEvalT) mainBody.writeln('    vec3 evalT = vec3(0.0);');
+  if (st.usesDashAnim) {
+    mainBody
+      ..writeln('    vec4 evalS01 = vec4(0.0);')
+      ..writeln('    vec4 evalS23 = vec4(0.0);');
+  }
   if (st.usedHoistedMask) {
     mainBody
       ..writeln('    int maskPathId = -1;')
@@ -623,19 +628,7 @@ void _emitTiledPathKinds(
       )
       ..writeln('    }');
   }
-  if (openKind(_EvalKind.dashSegs)) {
-    _emitTiledPathBBoxGuard(mainBody, withHalfWidth: true);
-    if (st.needsEvalDashSegsButt) {
-      mainBody.writeln(
-        '      cov = evalC < 0.5 ? covFill(evalDashSegsButt(evalP, pm.x, pm.y, pm.z, evalA.y, evalA.z, evalA.w, hw), evalAA) : covStroke(evalDashSegs(evalP, pm.x, pm.y, pm.z, evalA.y, evalA.z, evalA.w), hw, evalAA);',
-      );
-    } else {
-      mainBody.writeln(
-        '      cov = covStroke(evalDashSegs(evalP, pm.x, pm.y, pm.z, evalA.y, evalA.z, evalA.w), hw, evalAA);',
-      );
-    }
-    mainBody.writeln('    }');
-  }
+  _emitTiledDashKinds(mainBody, openKind, st);
   if (openKind(_EvalKind.morphFill)) {
     _emitTiledPathBBoxGuard(mainBody);
     mainBody
@@ -653,6 +646,60 @@ void _emitTiledPathKinds(
       )
       ..writeln('    }');
   }
+}
+
+void _emitTiledDashKinds(
+  StringBuffer mainBody,
+  bool Function(int kind) openKind,
+  _EmitState st,
+) {
+  if (openKind(_EvalKind.dashSegs)) {
+    _emitTiledDashKindBody(
+      mainBody,
+      hasButt: st.needsEvalDashSegsButt,
+      buttCall:
+          'evalDashSegsButt(evalP, pm.x, pm.y, pm.z, evalA.y, evalA.z, evalA.w, hw)',
+      roundCall:
+          'evalDashSegs(evalP, pm.x, pm.y, pm.z, evalA.y, evalA.z, evalA.w)',
+    );
+  }
+  if (openKind(_EvalKind.dashMultiSegs)) {
+    _emitTiledDashKindBody(
+      mainBody,
+      hasButt: st.needsEvalDashMultiSegsButt,
+      buttCall:
+          'evalDashMultiSegsButt(evalP, pm.x, pm.y, pm.z, int(evalA.y + 0.5), int(evalA.z + 0.5), evalA.w, evalB, hw)',
+      roundCall:
+          'evalDashMultiSegs(evalP, pm.x, pm.y, pm.z, int(evalA.y + 0.5), int(evalA.z + 0.5), evalA.w, evalB)',
+    );
+  }
+  if (openKind(_EvalKind.dashAnimSegs)) {
+    _emitTiledDashKindBody(
+      mainBody,
+      hasButt: st.needsEvalDashAnimSegsButt,
+      buttCall:
+          'evalDashAnimSegsButt(evalP, pm.x, pm.y, pm.z, evalS01, evalS23, int(evalA.y + 0.5), evalA.z, evalA.w, hw)',
+      roundCall:
+          'evalDashAnimSegs(evalP, pm.x, pm.y, pm.z, evalS01, evalS23, int(evalA.y + 0.5), evalA.z, evalA.w)',
+    );
+  }
+}
+
+void _emitTiledDashKindBody(
+  StringBuffer mainBody, {
+  required bool hasButt,
+  required String buttCall,
+  required String roundCall,
+}) {
+  _emitTiledPathBBoxGuard(mainBody, withHalfWidth: true);
+  if (hasButt) {
+    mainBody.writeln(
+      '      cov = evalC < 0.5 ? covFill($buttCall, evalAA) : covStroke($roundCall, hw, evalAA);',
+    );
+  } else {
+    mainBody.writeln('      cov = covStroke($roundCall, hw, evalAA);');
+  }
+  mainBody.writeln('    }');
 }
 
 void _emitTiledParametricKinds(
@@ -880,25 +927,13 @@ void _addGeometryAndNodeWarnings(
 }
 
 void _addShaderFeatureWarnings(IrDocument doc, List<String> warnings) {
-  int sweepCount = 0;
   int customShaderCount = 0;
-  final Set<String> nonClampTileModes = <String>{};
-  int radialFocalCount = 0;
+  int radialFocalRadiusCount = 0;
   for (final IrShader sh in doc.shaders) {
-    if (sh.kind == ShaderKind.sweepGradient) sweepCount++;
     if (sh.kind == ShaderKind.customGlsl) customShaderCount++;
-    if (sh.tileMode != CodecTileMode.clamp) {
-      nonClampTileModes.add(sh.tileMode.name);
+    if (sh.kind == ShaderKind.radialGradient && _hasRadialFocalRadius(sh)) {
+      radialFocalRadiusCount++;
     }
-    if (sh.kind == ShaderKind.radialGradient && _hasRadialFocalOffset(sh)) {
-      radialFocalCount++;
-    }
-  }
-  if (sweepCount > 0) {
-    warnings.add(
-      'Sweep gradients ($sweepCount ShaderKind.sweepGradient) are not '
-      'supported in GLSL mode and fall back to radial gradients.',
-    );
   }
   if (customShaderCount > 0) {
     warnings.add(
@@ -906,24 +941,23 @@ void _addShaderFeatureWarnings(IrDocument doc, List<String> warnings) {
       'not supported in GLSL mode and fall back to radial gradients.',
     );
   }
-  if (nonClampTileModes.isNotEmpty) {
+  if (radialFocalRadiusCount > 0) {
     warnings.add(
-      'Non-clamp shader tile modes (${nonClampTileModes.join(', ')}) are not '
-      'supported in GLSL mode; CodecTileMode.clamp is always used.',
-    );
-  }
-  if (radialFocalCount > 0) {
-    warnings.add(
-      'Radial gradient focal offsets ($radialFocalCount shader(s)) are '
-      'ignored in GLSL mode.',
+      'Radial gradient focal radius ($radialFocalRadiusCount shader(s) with '
+      'focalRadius > 0) is not supported in GLSL mode.',
     );
   }
 }
 
-bool _hasRadialFocalOffset(IrShader sh) =>
-    (sh.focalX != null && (sh.focalX! - sh.startX).abs() > 1e-4) ||
-    (sh.focalY != null && (sh.focalY! - sh.startY).abs() > 1e-4) ||
-    sh.focalRadius.abs() > 1e-4;
+bool _hasRadialFocalRadius(IrShader sh) => sh.focalRadius.abs() > 1e-4;
+
+bool _isEffectRoundAnimated(int fxId, List<IrTrack> tracks) => tracks.any(
+      (IrTrack t) =>
+          t.targetKind == TrackTargetKind.effect &&
+          t.targetId == fxId &&
+          t.property == AnimatedProperty.roundRadius &&
+          t.keyframes.length > 1,
+    );
 
 void _addEffectMatteAndDashWarnings(
   IrDocument doc,
@@ -934,11 +968,20 @@ void _addEffectMatteAndDashWarnings(
   }) ctx,
   List<String> warnings,
 ) {
-  final Set<String> unsupportedEffects = <String>{
-    for (final IrEffect fx in doc.effects)
-      if (fx.kind != EffectKind.trimPath && fx.kind != EffectKind.repeater)
-        fx.kind.name,
-  };
+  final Set<String> unsupportedEffects = <String>{};
+  for (int fxIdx = 0; fxIdx < doc.effects.length; fxIdx++) {
+    final IrEffect fx = doc.effects[fxIdx];
+    if (fx.kind == EffectKind.trimPath || fx.kind == EffectKind.repeater) {
+      continue;
+    }
+    if (fx.kind == EffectKind.roundCorners) {
+      if (_isEffectRoundAnimated(fxIdx, tracks)) {
+        unsupportedEffects.add('animated roundCorners');
+      }
+      continue;
+    }
+    unsupportedEffects.add(fx.kind.name);
+  }
   if (unsupportedEffects.isNotEmpty) {
     warnings.add(
       'Unsupported effects (${unsupportedEffects.join(', ')}) are omitted in '
@@ -957,24 +1000,25 @@ void _addEffectMatteAndDashWarnings(
       'mode.',
     );
   }
-  final int longDashCount = _countLongDashArrays(doc, tracks);
-  if (longDashCount > 0) {
+  final int longAnimDashCount = _countOverlongAnimatedDashArrays(tracks);
+  if (longAnimDashCount > 0) {
     warnings.add(
-      'Multi-segment dash arrays (> 2 entries, $longDashCount occurrence(s)) '
-      'are truncated to the first [dash, gap] pair in GLSL mode.',
+      'Animated dash arrays (> 8 normalized entries, $longAnimDashCount '
+      'occurrence(s)) are truncated to the first 4 [dash, gap] pairs in GLSL '
+      'mode.',
     );
   }
 }
 
-int _countLongDashArrays(IrDocument doc, List<IrTrack> tracks) {
+int _countOverlongAnimatedDashArrays(List<IrTrack> tracks) {
   int count = 0;
-  for (final IrPaint p in doc.paints) {
-    if (p.dashArray != null && p.dashArray!.length > 2) count++;
-  }
   for (final IrTrack tr in tracks) {
     if (tr.property == AnimatedProperty.dashArray &&
-        tr.keyframes
-            .any((IrKeyframe k) => (k.floatListValue?.length ?? 0) > 2)) {
+        tr.keyframes.any(
+          (IrKeyframe k) =>
+              _normalizeDashArray(k.floatListValue ?? const <double>[]).length >
+              8,
+        )) {
       count++;
     }
   }
@@ -1050,6 +1094,8 @@ abstract final class _EvalKind {
   static const int ellipseFill = 9;
   static const int ellipseStroke = 10;
   static const int trimCircle = 11;
+  static const int dashMultiSegs = 12;
+  static const int dashAnimSegs = 13;
 }
 
 final class _AncestorStep {
@@ -1147,6 +1193,8 @@ final class _EmitState {
   final List<(double, double, double, double)> motionSamples =
       <(double, double, double, double)>[];
   final Map<int, (int, int)> motionRangeByGid = <int, (int, int)>{};
+  final List<(double, double)> dashSpans = <(double, double)>[];
+  final Map<String, (int, int)> _dashSpanCache = <String, (int, int)>{};
 
   final Set<int> usedKinds = <int>{};
   bool usesPathTable = false;
@@ -1154,6 +1202,7 @@ final class _EmitState {
   bool usesEvalB = false;
   bool usesEvalC = false;
   bool usesEvalT = false;
+  bool usesDashAnim = false;
   bool usedNonOverBlend = false;
   bool usedAdvancedBlends = false;
   bool usedHoistedMask = false;
@@ -1172,6 +1221,10 @@ final class _EmitState {
   bool needsEvalTrimSegs = false;
   bool needsEvalDashSegs = false;
   bool needsEvalDashSegsButt = false;
+  bool needsEvalDashMultiSegs = false;
+  bool needsEvalDashMultiSegsButt = false;
+  bool needsEvalDashAnimSegs = false;
+  bool needsEvalDashAnimSegsButt = false;
   bool needsEvalMorph = false;
   bool needsEvalMorphStroke = false;
 
@@ -1183,6 +1236,18 @@ final class _EmitState {
 
   int? lookup(TrackTargetKind k, int compIdx, int id, AnimatedProperty p) =>
       trackLookup[(k, compIdx, id, p)];
+
+  (int, int) internDashSpans(List<(double, double)> spans) {
+    final String key = spans
+        .map(((double, double) s) =>
+            '${s.$1.toStringAsFixed(4)}:${s.$2.toStringAsFixed(4)}')
+        .join(',');
+    return _dashSpanCache.putIfAbsent(key, () {
+      final int start = dashSpans.length;
+      dashSpans.addAll(spans);
+      return (start, spans.length);
+    });
+  }
 
   int internEase(double x1, double y1, double x2, double y2) {
     final String key = '${x1.toStringAsFixed(4)},${y1.toStringAsFixed(4)},'

@@ -513,7 +513,8 @@ float evalFillSegs(vec2 p, int s, int e, bool evenOdd) {
 vec4 grad_0(vec2 p, vec2 a, vec2 b) {
   vec2 ab = b - a;
   float denom = max(dot(ab, ab), 1e-5);
-  float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+  float t = dot(p - a, ab) / denom;
+  t = clamp(t, 0.0, 1.0);
   vec4 col = vec4(0.102, 0.851, 0.949, 0.149);
   if (t >= 0.0) col = mix(vec4(0.102, 0.851, 0.949, 0.149), vec4(0.5216, 0.2784, 0.9804, 1.0), clamp((t - 0.0) / 0.5, 0.0, 1.0));
   if (t >= 0.5) col = mix(vec4(0.5216, 0.2784, 0.9804, 1.0), vec4(0.9804, 0.7216, 0.1216, 0.251), clamp((t - 0.5) / 0.5, 0.0, 1.0));
