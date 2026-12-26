@@ -634,4 +634,243 @@ void main() {
       expect(tiledStaticMulti.glslSource, contains('evalDashMultiSegsButt('));
     });
   });
+
+  group('GlslShaderBackend codegen compaction', () {
+    test(
+        'prunes unused core and W3C blend helpers while keeping transitive deps',
+        () {
+      final IrDocument simpleDoc = _doc(
+        geometries: <IrGeometry>[_squarePath()],
+        paints: <IrPaint>[
+          IrPaint(
+            style: CodecPaintStyle.fill,
+            color: 0xFF336699,
+            blendMode: CodecBlendMode.difference,
+          ),
+        ],
+      );
+      final GlslShaderOutput out = const GlslShaderBackend().emit(simpleDoc);
+      expect(out.glslSource, contains('void segFillStep('));
+      expect(out.glslSource, contains('float segDist2('));
+      expect(out.glslSource, contains('vec4 blendDifference('));
+      expect(out.glslSource, contains('vec4 _w3cComp('));
+      expect(out.glslSource, contains('vec3 _unpremul('));
+      // Unused helpers and unused blend modes are omitted.
+      expect(out.glslSource, isNot(contains('float solveCubicY(')));
+      expect(out.glslSource, isNot(contains('mat3 trsSkewMat(')));
+      expect(out.glslSource, isNot(contains('float sdPolystar(')));
+      expect(out.glslSource, isNot(contains('float dashSegDist2(')));
+      expect(out.glslSource, isNot(contains('vec4 blendLuminosity(')));
+      expect(out.glslSource, isNot(contains('float applyInterp(')));
+    });
+
+    test(
+        'deduplicates shared SEGS ranges, morph poses, and identical tile buckets',
+        () {
+      final IrGeometry morphTri = IrGeometry(
+        kind: GeometryKind.morphPath,
+        verbs: <int>[
+          PathVerb.moveTo,
+          PathVerb.lineTo,
+          PathVerb.lineTo,
+          PathVerb.close,
+        ],
+        coordinates: <double>[0, 0, 10, 0, 5, 10],
+      );
+      final IrTrack morphTrack = IrTrack(
+        targetKind: TrackTargetKind.geometry,
+        targetId: 1,
+        property: AnimatedProperty.pathVertices,
+        valueType: KeyframeValueType.floatList,
+        keyframes: <IrKeyframe>[
+          IrKeyframe(
+            frame: 0,
+            valueType: KeyframeValueType.floatList,
+            floatListValue: <double>[0, 0, 10, 0, 5, 10],
+          ),
+          IrKeyframe(
+            frame: 20,
+            valueType: KeyframeValueType.floatList,
+            floatListValue: <double>[0, 0, 12, 0, 6, 12],
+          ),
+          // Repeat pose 0 and pose 1 to verify pose deduplication.
+          IrKeyframe(
+            frame: 40,
+            valueType: KeyframeValueType.floatList,
+            floatListValue: <double>[0, 0, 10, 0, 5, 10],
+          ),
+          IrKeyframe(
+            frame: 60,
+            valueType: KeyframeValueType.floatList,
+            floatListValue: <double>[0, 0, 12, 0, 6, 12],
+          ),
+        ],
+      );
+      // 12 tiled nodes with both fill and stroke of the same closed square path
+      // plus repeated morph poses.
+      final IrDocument doc = _doc(
+        geometries: <IrGeometry>[_squarePath(x: 0, y: 0, s: 10), morphTri],
+        paints: <IrPaint>[
+          IrPaint(style: CodecPaintStyle.fill, color: 0xFFFF0000),
+          IrPaint(
+            style: CodecPaintStyle.stroke,
+            color: 0xFF0000FF,
+            strokeWidth: 2.0,
+          ),
+        ],
+        nodes: <IrNode>[
+          ..._tiledNodes(10, geometryIds: <int>[0], paintIds: <int>[0, 1]),
+          IrNode(
+            id: 10,
+            kind: NodeKind.shape,
+            geometryIds: <int>[1],
+            paintIds: <int>[0],
+          ),
+          IrNode(
+            id: 11,
+            kind: NodeKind.shape,
+            geometryIds: <int>[1],
+            paintIds: <int>[1],
+          ),
+        ],
+        tracks: <IrTrack>[morphTrack],
+      );
+      final GlslShaderOutput out = const GlslShaderBackend().emit(doc);
+      // Fill and stroke of the same closed square share one 4-segment SEGS slice.
+      expect(out.glslSource, contains('const vec4 SEGS[4]'));
+      // 4 morph keyframes with only 2 unique 4-vertex poses -> 8 vertices, not 16.
+      expect(out.glslSource, contains('const vec2 MORPH_V[8]'));
+      expect(out.glslSource, contains('int offA = int(a.w + 0.5);'));
+      // Identical tile buckets are deduplicated.
+      expect(out.glslSource, contains('const uint TILE_RANGE[64]'));
+    });
+
+    test(
+        'emits compact vec2/vec3 track tables, omits constant KF_VEC2_META, and upgrades 4-cubic static circles to analytic ellipseFill/Stroke',
+        () {
+      const double r = 4.0;
+      const double k = 0.55228475 * r;
+      final IrGeometry cubicCircle = IrGeometry(
+        kind: GeometryKind.staticPath,
+        verbs: <int>[
+          PathVerb.moveTo,
+          PathVerb.cubicTo,
+          PathVerb.cubicTo,
+          PathVerb.cubicTo,
+          PathVerb.cubicTo,
+          PathVerb.close,
+        ],
+        coordinates: <double>[
+          r, 0, // moveTo right
+          r, k, k, r, 0, r, // right -> bottom
+          -k, r, -r, k, -r, 0, // bottom -> left
+          -r, -k, -k, -r, 0, -r, // left -> top
+          k, -r, r, -k, r, 0, // top -> right
+        ],
+      );
+      final List<IrNode> nodes = _tiledNodes(
+        10,
+        geometryIds: <int>[0],
+        paintIds: <int>[0, 1],
+      );
+      final List<IrTrack> tracks = <IrTrack>[
+        IrTrack(
+          targetKind: TrackTargetKind.node,
+          targetId: 0,
+          property: AnimatedProperty.opacity,
+          valueType: KeyframeValueType.scalar,
+          keyframes: <IrKeyframe>[
+            IrKeyframe(
+                frame: 0,
+                valueType: KeyframeValueType.scalar,
+                scalarValue: 0.2),
+            IrKeyframe(
+                frame: 30,
+                valueType: KeyframeValueType.scalar,
+                scalarValue: 1.0),
+            IrKeyframe(
+                frame: 60,
+                valueType: KeyframeValueType.scalar,
+                scalarValue: 0.4),
+          ],
+        ),
+        IrTrack(
+          targetKind: TrackTargetKind.node,
+          targetId: 1,
+          property: AnimatedProperty.position,
+          valueType: KeyframeValueType.vec2,
+          keyframes: <IrKeyframe>[
+            IrKeyframe(
+              frame: 0,
+              valueType: KeyframeValueType.vec2,
+              vec2X: 10,
+              vec2Y: 10,
+            ),
+            IrKeyframe(
+              frame: 30,
+              valueType: KeyframeValueType.vec2,
+              vec2X: 50,
+              vec2Y: 50,
+            ),
+            IrKeyframe(
+              frame: 60,
+              valueType: KeyframeValueType.vec2,
+              vec2X: 20,
+              vec2Y: 80,
+            ),
+          ],
+        ),
+        IrTrack(
+          targetKind: TrackTargetKind.node,
+          targetId: 2,
+          property: AnimatedProperty.affineMatrix,
+          valueType: KeyframeValueType.floatList,
+          keyframes: <IrKeyframe>[
+            IrKeyframe(
+              frame: 0,
+              valueType: KeyframeValueType.floatList,
+              floatListValue: <double>[1, 0, 0, 1, 0, 0],
+            ),
+            IrKeyframe(
+              frame: 30,
+              valueType: KeyframeValueType.floatList,
+              floatListValue: <double>[1, 0, 0, 1, 40, 20],
+            ),
+            IrKeyframe(
+              frame: 60,
+              valueType: KeyframeValueType.floatList,
+              floatListValue: <double>[1, 0, 0, 1, 10, 60],
+            ),
+          ],
+        ),
+      ];
+      final IrDocument doc = _doc(
+        geometries: <IrGeometry>[cubicCircle],
+        paints: <IrPaint>[
+          IrPaint(style: CodecPaintStyle.fill, color: 0xFF00AAFF),
+          IrPaint(
+            style: CodecPaintStyle.stroke,
+            color: 0xFFFFFFFF,
+            strokeWidth: 4.0,
+          ),
+        ],
+        nodes: nodes,
+        tracks: tracks,
+      );
+      final GlslShaderOutput out = const GlslShaderBackend().emit(doc);
+      // 4-cubic circle lowers analytically with zero flattened SEGS.
+      expect(out.segmentCount, equals(0));
+      expect(out.glslSource, isNot(contains('const vec4 SEGS[')));
+      expect(out.glslSource, contains('kind = 9;'));
+      expect(out.glslSource, contains('kind = 10;'));
+      // Linear-only scalar/mat tables drop unused metadata channels; constant
+      // KF_VEC2_META is omitted completely.
+      expect(out.glslSource, contains('const vec2 KF_SCALAR['));
+      expect(out.glslSource, contains('const vec3 KF_MAT_B['));
+      expect(out.glslSource, isNot(contains('KF_VEC2_META')));
+      // Default `evalOp = 1.0;` is omitted in tiled cases (only the loop init
+      // `float evalOp = 1.0;` appears).
+      expect(out.glslSource, isNot(contains('\n  evalOp = 1.0;')));
+    });
+  });
 }

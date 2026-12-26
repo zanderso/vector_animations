@@ -410,25 +410,35 @@ int _binPassesIntoTiles(
 ) {
   final StringBuffer casesBuf = StringBuffer();
   for (int passIdx = 0; passIdx < grid.passes.length; passIdx++) {
-    casesBuf.writeln('      case $passIdx: {');
+    final StringBuffer passBuf = StringBuffer();
     _emitDrawPassCase(
       (compIdx: 0, comp: rootComp),
       grid.passes[passIdx],
-      casesBuf,
+      passBuf,
       st,
     );
+    final String compactBody = passBuf
+        .toString()
+        .replaceAll('\n        ', '\n  ')
+        .replaceFirst(RegExp(r'^        '), '  ');
     casesBuf
-      ..writeln('        break;')
-      ..writeln('      }');
+      ..writeln('case $passIdx:{')
+      ..write(compactBody)
+      ..writeln('  break;}');
   }
 
   final int totalTiles = grid.gridN * grid.gridN;
   final List<int> tileRanges = List<int>.filled(totalTiles, 0);
   final List<int> tileItems = <int>[];
+  final Map<String, int> bucketStartCache = <String, int>{};
   for (int t = 0; t < totalTiles; t++) {
-    final int start = tileItems.length;
     final List<int> b = grid.buckets[t];
-    tileItems.addAll(b);
+    if (b.isEmpty) continue;
+    final int start = bucketStartCache.putIfAbsent(b.join(','), () {
+      final int s = tileItems.length;
+      tileItems.addAll(b);
+      return s;
+    });
     tileRanges[t] = (start << 16) | (b.length & 0xFFFF);
   }
 
@@ -633,7 +643,7 @@ void _emitTiledPathKinds(
     _emitTiledPathBBoxGuard(mainBody);
     mainBody
       ..writeln(
-        '      cov = covFill(evalMorphPath(evalP, uFrame, pm.x, pm.y, pm.z, pm.w >> 2, (pm.w & 1) != 0), evalAA);',
+        '      cov = covFill(evalMorphPath(evalP, uFrame, pm.x, pm.y, pm.w >> 2, (pm.w & 1) != 0), evalAA);',
       )
       ..writeln('    }');
   }
@@ -642,7 +652,7 @@ void _emitTiledPathKinds(
     mainBody
       ..writeln('      int capMode = int(evalA.y + 0.5);')
       ..writeln(
-        '      cov = covFill(evalMorphStroke(evalP, uFrame, pm.x, pm.y, pm.z, pm.w >> 2, (pm.w & 2) != 0, hw, capMode), evalAA);',
+        '      cov = covFill(evalMorphStroke(evalP, uFrame, pm.x, pm.y, pm.w >> 2, (pm.w & 2) != 0, hw, capMode), evalAA);',
       )
       ..writeln('    }');
   }
@@ -752,17 +762,22 @@ void _emitTiledBlendFooter(StringBuffer mainBody, _EmitState st) {
       '    acc = blendByMode(acc, evalCol, cov * evalOp, evalBlend);',
     );
   } else {
-    mainBody
-      ..writeln(
-        '    if (evalBlend == 1) acc = blendMultiply(acc, evalCol, cov * evalOp);',
-      )
-      ..writeln(
-        '    else if (evalBlend == 2) acc = blendScreen(acc, evalCol, cov * evalOp);',
-      )
-      ..writeln(
-        '    else if (evalBlend == 3) acc = blendPlus(acc, evalCol, cov * evalOp);',
-      )
-      ..writeln('    else acc = blendOver(acc, evalCol, cov * evalOp);');
+    const List<(int, String)> basicBlends = <(int, String)>[
+      (1, 'blendMultiply'),
+      (2, 'blendScreen'),
+      (3, 'blendPlus'),
+    ];
+    bool first = true;
+    for (final (int code, String fn) in basicBlends) {
+      if (!st.usedBlendModes.contains(code)) continue;
+      final String kw = first ? 'if' : 'else if';
+      first = false;
+      mainBody.writeln(
+        '    $kw (evalBlend == $code) acc = $fn(acc, evalCol, cov * evalOp);',
+      );
+    }
+    final String fallback = first ? '    ' : '    else ';
+    mainBody.writeln('${fallback}acc = blendOver(acc, evalCol, cov * evalOp);');
   }
   mainBody.writeln('  }');
 }
@@ -810,10 +825,14 @@ String _assembleGlslSource(
     ..writeln();
 
   _emitConstTables(glsl, st, body.tileRanges, body.tileItems);
-  glsl.write(_kCoreHelpers);
-  if (st.usedAdvancedBlends) glsl.write(_kW3cBlendHelpers);
-  _emitDynamicEvaluators(glsl, st);
-  if (st.geomHelpers.isNotEmpty) glsl.write(st.geomHelpers);
+  final StringBuffer dynEvalBuf = StringBuffer();
+  _emitDynamicEvaluators(dynEvalBuf, st);
+  final String dynEvalStr = dynEvalBuf.toString();
+  final String geomHelperStr = st.geomHelpers.toString();
+  final String mainBodyStr = body.mainBody.toString();
+  _emitUsedCoreHelpers(glsl, '$dynEvalStr\n$geomHelperStr\n$mainBodyStr', st);
+  if (dynEvalStr.isNotEmpty) glsl.write(dynEvalStr);
+  if (geomHelperStr.isNotEmpty) glsl.write(geomHelperStr);
 
   glsl.writeln('void main() {');
   _emitPreambleLoop(
@@ -1159,6 +1178,9 @@ final class _EmitState {
       <(double, double, double, double)>[];
   final List<(int, int, int, int)> pathMeta = <(int, int, int, int)>[];
   final Map<String, int> packedPathIds = <String, int>{};
+  final Map<String, (int, int)> packedSegRanges = <String, (int, int)>{};
+  final Map<String, int> morphPoseOffsets = <String, int>{};
+  final Set<int> usedBlendModes = <int>{};
 
   final List<(double, double, double, double)> easeTable =
       <(double, double, double, double)>[];

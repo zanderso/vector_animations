@@ -12,74 +12,21 @@ uniform float uDpr;
 out vec4 fragColor;
 
 const vec4 SEGS[4] = vec4[4](
-  vec4(32.0,150.0,224.0,150.0),
-  vec4(224.0,150.0,224.0,174.0),
-  vec4(224.0,174.0,32.0,174.0),
-  vec4(32.0,174.0,32.0,150.0));
+vec4(32.0,150.0,224.0,150.0),vec4(224.0,150.0,224.0,174.0),vec4(224.0,174.0,32.0,174.0),
+vec4(32.0,174.0,32.0,150.0));
 
 const vec2 SEG_LENS[4] = vec2[4](
-  vec2(0.0,192.0),
-  vec2(192.0,216.0),
-  vec2(216.0,408.0),
-  vec2(408.0,432.0));
+vec2(0.0,192.0),vec2(192.0,216.0),vec2(216.0,408.0),vec2(408.0,432.0));
 
-const vec4 KF_SCALAR[16] = vec4[16](
-  vec4(0.0,20.0,1.0,-1.0),
-  vec4(72.0,20.0,0.0,-1.0),
-  vec4(95.3333,34.0,0.0,-1.0),
-  vec4(132.0,12.0,1.0,-1.0),
-  vec4(132.0001,32.0,0.0,-1.0),
-  vec4(155.3333,46.0,0.0,-1.0),
-  vec4(192.0,24.0,1.0,-1.0),
-  vec4(192.0,20.0,1.0,-1.0),
-  vec4(0.0,20.0,1.0,-1.0),
-  vec4(72.0,20.0,0.0,-1.0),
-  vec4(95.3333,34.0,0.0,-1.0),
-  vec4(132.0,12.0,1.0,-1.0),
-  vec4(132.0001,32.0,0.0,-1.0),
-  vec4(155.3333,46.0,0.0,-1.0),
-  vec4(192.0,24.0,1.0,-1.0),
-  vec4(192.0,20.0,1.0,-1.0));
+const vec3 KF_SCALAR[16] = vec3[16](
+vec3(0.0,20.0,1.0),vec3(72.0,20.0,0.0),vec3(95.333,34.0,0.0),vec3(132.0,12.0,1.0),
+vec3(132.0,32.0,0.0),vec3(155.33,46.0,0.0),vec3(192.0,24.0,1.0),vec3(192.0,20.0,1.0),
+vec3(0.0,20.0,1.0),vec3(72.0,20.0,0.0),vec3(95.333,34.0,0.0),vec3(132.0,12.0,1.0),
+vec3(132.0,32.0,0.0),vec3(155.33,46.0,0.0),vec3(192.0,24.0,1.0),vec3(192.0,20.0,1.0));
 
 const vec4 KF_VEC2[5] = vec4[5](
-  vec4(0.0,10.0,20.0,0.0),
-  vec4(60.0,40.0,45.0,0.0),
-  vec4(120.0,10.0,20.0,0.0),
-  vec4(180.0,40.0,45.0,0.0),
-  vec4(240.0,10.0,20.0,0.0));
-const vec2 KF_VEC2_META[5] = vec2[5](
-  vec2(-1.0,-1.0),
-  vec2(-1.0,-1.0),
-  vec2(-1.0,-1.0),
-  vec2(-1.0,-1.0),
-  vec2(-1.0,-1.0));
-
-// --- Core Math, Easing, SDF & Blending Helpers ---
-float solveCubicY(float x, float x1, float y1, float x2, float y2) {
-  if (x <= 0.0) return 0.0;
-  if (x >= 1.0) return 1.0;
-  float cx = 3.0 * x1;
-  float bx = 3.0 * (x2 - x1) - cx;
-  float ax = 1.0 - cx - bx;
-  float cy = 3.0 * y1;
-  float by = 3.0 * (y2 - y1) - cy;
-  float ay = 1.0 - cy - by;
-  float t = x;
-  for (int i = 0; i < 6; i++) {
-    float ex = ((ax * t + bx) * t + cx) * t - x;
-    float dx = (3.0 * ax * t + 2.0 * bx) * t + cx;
-    if (abs(dx) < 1e-5) break;
-    t = clamp(t - ex / dx, 0.0, 1.0);
-  }
-  return ((ay * t + by) * t + cy) * t;
-}
-
-vec2 evalSpatialCubic(vec2 p0, vec2 p3, vec2 outT, vec2 inT, float t) {
-  float u = 1.0 - t;
-  vec2 p1 = p0 + outT;
-  vec2 p2 = p3 + inT;
-  return u*u*u*p0 + 3.0*u*u*t*p1 + 3.0*u*t*t*p2 + t*t*t*p3;
-}
+vec4(0.0,10.0,20.0,0.0),vec4(60.0,40.0,45.0,0.0),vec4(120.0,10.0,20.0,0.0),
+vec4(180.0,40.0,45.0,0.0),vec4(240.0,10.0,20.0,0.0));
 
 mat3 trsMat(vec2 pos, vec2 anc, vec2 scl, float rot) {
   float c = cos(rot);
@@ -92,21 +39,6 @@ mat3 trsMat(vec2 pos, vec2 anc, vec2 scl, float rot) {
   float ty = pos.y - (b * anc.x + d * anc.y);
   return mat3(a, b, 0.0, c2, d, 0.0, tx, ty, 1.0);
 }
-
-mat3 trsSkewMat(vec2 pos, vec2 anc, vec2 scl, float rot, float sk, float skAxis) {
-  mat3 tPos = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, pos.x, pos.y, 1.0);
-  float cr = cos(rot), sr = sin(rot);
-  mat3 mRot = mat3(cr, sr, 0.0, -sr, cr, 0.0, 0.0, 0.0, 1.0);
-  float ang = skAxis;
-  float ca = cos(ang), sa = sin(ang);
-  mat3 rA = mat3(ca, sa, 0.0, -sa, ca, 0.0, 0.0, 0.0, 1.0);
-  mat3 rNegA = mat3(ca, -sa, 0.0, sa, ca, 0.0, 0.0, 0.0, 1.0);
-  mat3 mSk = mat3(1.0, 0.0, 0.0, tan(sk), 1.0, 0.0, 0.0, 0.0, 1.0);
-  mat3 mScl = mat3(scl.x, 0.0, 0.0, 0.0, scl.y, 0.0, 0.0, 0.0, 1.0);
-  mat3 tAnc = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -anc.x, -anc.y, 1.0);
-  return tPos * mRot * rA * mSk * rNegA * mScl * tAnc;
-}
-
 mat3 invAffine(mat3 m) {
   float a = m[0][0], b = m[0][1];
   float c = m[1][0], d = m[1][1];
@@ -120,12 +52,6 @@ mat3 invAffine(mat3 m) {
   float id = a * inv;
   return mat3(ia, ib, 0.0, ic, id, 0.0, -(ia * tx + ic * ty), -(ib * tx + id * ty), 1.0);
 }
-
-float sdRRect(vec2 p, vec2 ctr, vec2 hs, float r) {
-  vec2 q = abs(p - ctr) - hs + r;
-  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
-}
-
 float sdEllipse(vec2 p, vec2 ab) {
   vec2 s = max(abs(ab), vec2(1e-4));
   vec2 q = p / s;
@@ -133,50 +59,6 @@ float sdEllipse(vec2 p, vec2 ab) {
   float k1 = length(q / s);
   return k0 * (k0 - 1.0) / max(k1, 1e-5);
 }
-
-float sdPolystar(vec2 p, vec2 ctr, float pts, float outerR, float innerR, float rotRad, bool isStar) {
-  float n = max(3.0, floor(pts + 0.5));
-  vec2 d = p - ctr;
-  float cr = cos(-rotRad), sr = sin(-rotRad);
-  vec2 q = vec2(cr * d.x - sr * d.y, sr * d.x + cr * d.y);
-  float sector = 6.2831853 / n;
-  float halfSec = 0.5 * sector;
-  float a = abs(mod(atan(q.x, -q.y) + halfSec, sector) - halfSec);
-  vec2 fp = length(q) * vec2(sin(a), -cos(a));
-  vec2 v0 = vec2(0.0, -outerR);
-  float r1 = isStar ? innerR : (outerR * cos(halfSec));
-  vec2 v1 = vec2(r1 * sin(halfSec), -r1 * cos(halfSec));
-  vec2 e = v1 - v0;
-  vec2 w = fp - v0;
-  vec2 b = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-6), 0.0, 1.0);
-  float side = e.x * w.y - e.y * w.x;
-  return (side >= 0.0 ? -1.0 : 1.0) * length(b);
-}
-
-float sdTrimCircle(vec2 p, vec2 ctr, float r, float ts, float te, float toff) {
-  float lo = clamp(min(ts, te), 0.0, 1.0);
-  float hi = clamp(max(ts, te), 0.0, 1.0);
-  if (hi - lo < 1e-4) return 1e5;
-  vec2 q = p - ctr;
-  float radial = abs(length(q) - r);
-  if (hi - lo >= 0.999) return radial;
-  float ns = lo + toff;
-  float ne = hi + toff;
-  float shift = floor(ns);
-  ns -= shift;
-  ne -= shift;
-  float sw = ns;
-  float ew = (ne <= 1.00001) ? min(ne, 1.0) : (ne - 1.0);
-  float u = fract(atan(q.x, -q.y) / 6.2831853);
-  bool inside = sw <= ew ? (u >= sw && u <= ew) : (u >= sw || u <= ew);
-  if (inside) return radial;
-  float a0 = sw * 6.2831853;
-  float a1 = ew * 6.2831853;
-  vec2 p0 = r * vec2(sin(a0), -cos(a0));
-  vec2 p1 = r * vec2(sin(a1), -cos(a1));
-  return min(length(q - p0), length(q - p1));
-}
-
 float segDist2(vec2 p, vec2 a, vec2 b) {
   vec2 pa = p - a;
   vec2 ba = b - a;
@@ -184,7 +66,6 @@ float segDist2(vec2 p, vec2 a, vec2 b) {
   vec2 d = pa - ba * h;
   return dot(d, d);
 }
-
 float segCapSd(vec2 p, vec2 a, vec2 b, float hw, int cap) {
   if (cap == 1) return sqrt(segDist2(p, a, b)) - hw;
   vec2 ba = b - a;
@@ -198,74 +79,6 @@ float segCapSd(vec2 p, vec2 a, vec2 b, float hw, int cap) {
   vec2 q = abs(vec2(dot(rel, dir), dot(rel, vec2(-dir.y, dir.x)))) - vec2(0.5 * len + ext, hw);
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
 }
-
-void segFillStep(vec2 p, vec2 a, vec2 b, inout float d2, inout int wn) {
-  d2 = min(d2, segDist2(p, a, b));
-  if (a.y <= p.y) {
-    if (b.y > p.y && ((b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)) > 0.0) {
-      wn += 1;
-    }
-  } else {
-    if (b.y <= p.y && ((b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)) < 0.0) {
-      wn -= 1;
-    }
-  }
-}
-
-float trimSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float s, float e, bool full) {
-  if (full) return segDist2(p, a, b);
-  float span = max(l1 - l0, 1e-5);
-  float best = 1e12;
-  if (s <= e) {
-    float c0 = max(l0, s);
-    float c1 = min(l1, e);
-    if (c1 > c0) {
-      vec2 pa = mix(a, b, (c0 - l0) / span);
-      vec2 pb = mix(a, b, (c1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-  } else {
-    float c0 = max(l0, s);
-    float c1 = min(l1, 1.0);
-    if (c1 > c0) {
-      vec2 pa = mix(a, b, (c0 - l0) / span);
-      vec2 pb = mix(a, b, (c1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-    float d0 = max(l0, 0.0);
-    float d1 = min(l1, e);
-    if (d1 > d0) {
-      vec2 pa = mix(a, b, (d0 - l0) / span);
-      vec2 pb = mix(a, b, (d1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-  }
-  return best;
-}
-
-float dashSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, float period, float offset) {
-  float segLen = max(l1 - l0, 1e-5);
-  vec2 pa = p - a;
-  vec2 ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-  float sProj = l0 + h * segLen;
-  float kBase = floor((sProj + offset) / period);
-  float best = 1e12;
-  for (int dk = -1; dk <= 1; dk++) {
-    float k = kBase + float(dk);
-    float dStart = k * period - offset;
-    float dEnd = dStart + dashLen;
-    float c0 = max(l0, dStart);
-    float c1 = min(l1, dEnd);
-    if (c1 > c0) {
-      vec2 qa = mix(a, b, (c0 - l0) / segLen);
-      vec2 qb = mix(a, b, (c1 - l0) / segLen);
-      best = min(best, segDist2(p, qa, qb));
-    }
-  }
-  return best;
-}
-
 float dashSegSdButt(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, float period, float offset, float hw) {
   float segLen = max(l1 - l0, 1e-5);
   vec2 pa = p - a;
@@ -288,46 +101,15 @@ float dashSegSdButt(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, f
   }
   return best;
 }
-
 float covFill(float sd, float aa) {
   float r = 0.75 * aa;
   return smoothstep(r, -r, sd);
 }
-
-float covStroke(float dist, float hw, float aa) {
-  float r = 0.75 * aa;
-  return clamp(smoothstep(r, -r, dist - hw) - smoothstep(r, -r, dist + hw), 0.0, 1.0);
-}
-
 vec4 blendOver(vec4 dst, vec4 src, float cov) {
   float a = clamp(src.a * cov, 0.0, 1.0);
   vec3 sp = src.rgb * a;
   return vec4(sp + dst.rgb * (1.0 - a), a + dst.a * (1.0 - a));
 }
-
-vec4 blendMultiply(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  vec3 dstUnpremul = dst.a > 1e-4 ? dst.rgb / dst.a : vec3(0.0);
-  vec3 blended = src.rgb * dstUnpremul;
-  vec3 rgb = blended * a * dst.a + src.rgb * a * (1.0 - dst.a) + dst.rgb * (1.0 - a);
-  return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
-vec4 blendScreen(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  vec3 sp = src.rgb * a;
-  vec3 rgb = sp + dst.rgb - sp * dst.rgb;
-  return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
-vec4 blendPlus(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  return clamp(vec4(dst.rgb + src.rgb * a, dst.a + a), 0.0, 1.0);
-}
-float applyInterp(float rawT, int mode, int easeIdx) {
-  return mode == 1 ? 0.0 : rawT;
-}
-
 float evalScalar(float f, int start, int count) {
   int lo = start;
   int hi = start + count - 1;
@@ -336,14 +118,13 @@ float evalScalar(float f, int start, int count) {
     int mid = (lo + hi) >> 1;
     if (KF_SCALAR[mid].x <= f) lo = mid; else hi = mid;
   }
-  vec4 a = KF_SCALAR[lo];
-  vec4 b = KF_SCALAR[hi];
+  vec3 a = KF_SCALAR[lo];
+  vec3 b = KF_SCALAR[hi];
   float t = 0.0;
   if (f >= b.x) {
     t = 1.0;
   } else if (f > a.x) {
-    float rawT = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);
-    t = applyInterp(rawT, int(a.z + 0.5), int(floor(a.w + 0.5)));
+    t = a.z > 0.5 ? 0.0 : clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);
   }
   return mix(a.y, b.y, t);
 }
@@ -358,13 +139,11 @@ vec2 evalVec2(float f, int start, int count) {
   }
   vec4 a = KF_VEC2[lo];
   vec4 b = KF_VEC2[hi];
-  vec2 meta = KF_VEC2_META[lo];
   float t = 0.0;
   if (f >= b.x) {
     t = 1.0;
   } else if (f > a.x) {
-    float rawT = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);
-    t = applyInterp(rawT, int(a.w + 0.5), int(floor(meta.x + 0.5)));
+    t = a.w > 0.5 ? 0.0 : clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);
   }
   return mix(a.yz, b.yz, t);
 }
@@ -403,7 +182,7 @@ void main() {
     mat3 inv_0 = invAffine(m_0);
     vec2 p_0 = (inv_0 * vec3(pRoot, 1.0)).xy;
     float aa_0 = aaRoot * sqrt(0.5 * (dot(inv_0[0].xy, inv_0[0].xy) + dot(inv_0[1].xy, inv_0[1].xy)));
-    acc = blendOver(acc, vec4(0.298, 0.7882, 0.9412, 1.0), covFill(sdEllipse(p_0 - (vec2(0.0, 80.0)), vec2(evalScalar(uFrame, 0, 8), evalScalar(uFrame, 8, 8))), aa_0) * 1.0 * (op_0 * 1.0));
+    acc = blendOver(acc, vec4(0.298,0.7882,0.9412,1.0), covFill(sdEllipse(p_0 - (vec2(0.0, 80.0)), vec2(evalScalar(uFrame, 0, 8), evalScalar(uFrame, 8, 8))), aa_0) * 1.0 * (op_0 * 1.0));
     }
   }
   {
@@ -413,7 +192,7 @@ void main() {
     mat3 inv_1 = invAffine(m_1);
     vec2 p_1 = (inv_1 * vec3(pRoot, 1.0)).xy;
     float aa_1 = aaRoot * sqrt(0.5 * (dot(inv_1[0].xy, inv_1[0].xy) + dot(inv_1[1].xy, inv_1[1].xy)));
-    acc = blendOver(acc, vec4(0.9686, 0.1451, 0.5216, 1.0), covFill(dsPathButt_1(p_1, max((evalVec2(uFrame, 0, 5)).x, 0.5), max((evalVec2(uFrame, 0, 5)).y, 1.0), 0.0, (0.5 * (6.0)), (0.5 * (6.0)) + 1.5 * aa_1), aa_1) * 1.0 * (op_1 * 1.0));
+    acc = blendOver(acc, vec4(0.9686,0.1451,0.5216,1.0), covFill(dsPathButt_1(p_1, max((evalVec2(uFrame, 0, 5)).x, 0.5), max((evalVec2(uFrame, 0, 5)).y, 1.0), 0.0, (0.5 * (6.0)), (0.5 * (6.0)) + 1.5 * aa_1), aa_1) * 1.0 * (op_1 * 1.0));
     }
   }
   fragColor = clamp(acc, 0.0, 1.0);

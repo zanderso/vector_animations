@@ -30,23 +30,45 @@ void _appendClosedFillSubpaths(
   }
 }
 
+String _segListKey(List<(double, double, double, double)> segs) {
+  final StringBuffer sb = StringBuffer();
+  for (final (double ax, double ay, double bx, double by) in segs) {
+    sb
+      ..write(_f(ax))
+      ..write(',')
+      ..write(_f(ay))
+      ..write(',')
+      ..write(_f(bx))
+      ..write(',')
+      ..write(_f(by))
+      ..write(';');
+  }
+  return sb.toString();
+}
+
 int _packSimplePolylines(
   List<List<(double, double)>> subpaths,
   int metaZ,
   _EmitState st,
 ) {
-  final int segStart = st.segs.length;
+  final List<(double, double, double, double)> segList =
+      <(double, double, double, double)>[];
   for (final List<(double, double)> poly in subpaths) {
     for (int i = 0; i + 1 < poly.length; i++) {
       final (double ax, double ay) = poly[i];
       final (double bx, double by) = poly[i + 1];
       if ((ax - bx).abs() < 1e-4 && (ay - by).abs() < 1e-4) continue;
-      st.segs.add((ax, ay, bx, by));
-      st.totalSegments++;
+      segList.add((ax, ay, bx, by));
     }
   }
-  final int segEnd = st.segs.length;
-  if (segEnd == segStart) return -1;
+  if (segList.isEmpty) return -1;
+  final (int segStart, int segEnd) =
+      st.packedSegRanges.putIfAbsent(_segListKey(segList), () {
+    final int s = st.segs.length;
+    st.segs.addAll(segList);
+    st.totalSegments += segList.length;
+    return (s, st.segs.length);
+  });
   return _registerPackedPath(subpaths, (segStart, segEnd, metaZ, 0), st);
 }
 
@@ -274,6 +296,78 @@ IrGeometry _roundPolygonalPathGeometry(IrGeometry g, double radius) {
   );
 }
 
+bool _isFourCubicClosedPath(IrGeometry g) =>
+    g.kind == GeometryKind.staticPath &&
+    g.verbs.length == 6 &&
+    g.coordinates.length == 26 &&
+    g.verbs[0] == PathVerb.moveTo &&
+    g.verbs[1] == PathVerb.cubicTo &&
+    g.verbs[2] == PathVerb.cubicTo &&
+    g.verbs[3] == PathVerb.cubicTo &&
+    g.verbs[4] == PathVerb.cubicTo &&
+    g.verbs[5] == PathVerb.close;
+
+/// Detects whether [g] is a standard 4-cubic axis-aligned ellipse/circle
+/// `staticPath` (`[moveTo, cubicTo*4, close]`), returning `(cx, cy, rx, ry)`.
+(double cx, double cy, double rx, double ry)? _tryDetectStaticEllipse(
+  IrGeometry g,
+) {
+  if (!_isFourCubicClosedPath(g)) return null;
+  final List<double> c = g.coordinates;
+  if ((c[24] - c[0]).abs() > 1e-2 || (c[25] - c[1]).abs() > 1e-2) return null;
+  final List<(double, double)> pts = <(double, double)>[
+    (c[0], c[1]),
+    (c[6], c[7]),
+    (c[12], c[13]),
+    (c[18], c[19]),
+  ];
+  final double cx = 0.5 * (pts[0].$1 + pts[2].$1);
+  final double cy = 0.5 * (pts[0].$2 + pts[2].$2);
+  final double rx = math.max((pts[0].$1 - cx).abs(), (pts[1].$1 - cx).abs());
+  final double ry = math.max((pts[0].$2 - cy).abs(), (pts[1].$2 - cy).abs());
+  if (rx <= 1e-2 || ry <= 1e-2) return null;
+  final double tolX = math.max(0.05, 0.015 * rx);
+  final double tolY = math.max(0.05, 0.015 * ry);
+  if ((0.5 * (pts[1].$1 + pts[3].$1) - cx).abs() > tolX ||
+      (0.5 * (pts[1].$2 + pts[3].$2) - cy).abs() > tolY) {
+    return null;
+  }
+  final bool horizFirst =
+      (pts[0].$2 - cy).abs() <= tolY && (pts[1].$1 - cx).abs() <= tolX;
+  final bool vertFirst =
+      (pts[0].$1 - cx).abs() <= tolX && (pts[1].$2 - cy).abs() <= tolY;
+  if (!horizFirst && !vertFirst) return null;
+  if (!_matchEllipseCubicHandles(
+      c, pts, (cx: cx, cy: cy, tolX: tolX, tolY: tolY))) {
+    return null;
+  }
+  return (cx, cy, rx, ry);
+}
+
+bool _matchEllipseCubicHandles(
+  List<double> c,
+  List<(double, double)> pts,
+  ({double cx, double cy, double tolX, double tolY}) spec,
+) {
+  const double k = 0.55228475;
+  for (int seg = 0; seg < 4; seg++) {
+    final (double ax, double ay) = pts[seg];
+    final (double bx, double by) = pts[(seg + 1) & 3];
+    final int base = 2 + seg * 6;
+    final double expH1x = ax + (bx - spec.cx) * k;
+    final double expH1y = ay + (by - spec.cy) * k;
+    final double expH2x = bx + (ax - spec.cx) * k;
+    final double expH2y = by + (ay - spec.cy) * k;
+    if ((c[base] - expH1x).abs() > spec.tolX ||
+        (c[base + 1] - expH1y).abs() > spec.tolY ||
+        (c[base + 2] - expH2x).abs() > spec.tolX ||
+        (c[base + 3] - expH2y).abs() > spec.tolY) {
+      return false;
+    }
+  }
+  return true;
+}
+
 int _packFillPath(
   int gid,
   IrGeometry g,
@@ -445,23 +539,35 @@ int _packMorphPath(int gid, IrGeometry g, IrTrack track, _EmitState st) {
   if (nVerts < 2) return st.packedPathIds[key] = -1;
 
   final int kfStart = st.kfMorph.length;
-  final int vBase = st.morphVerts.length;
   for (int ki = 0; ki < kfs.length; ki++) {
     final IrKeyframe kf = kfs[ki];
+    final List<(double, double)> pose = kfPolys[ki];
+    final StringBuffer poseKey = StringBuffer();
+    for (final (double x, double y) in pose) {
+      poseKey
+        ..write(_f(x))
+        ..write(',')
+        ..write(_f(y))
+        ..write(';');
+    }
+    final int vOff = st.morphPoseOffsets.putIfAbsent(poseKey.toString(), () {
+      final int off = st.morphVerts.length;
+      st.morphVerts.addAll(pose);
+      return off;
+    });
     st.kfMorph.add((
       kf.frame,
       _interpCode(kf.interpolation).toDouble(),
       _internKfEase(kf, st).toDouble(),
-      0.0,
+      vOff.toDouble(),
     ));
-    st.morphVerts.addAll(kfPolys[ki]);
   }
   st.totalSegments += nVerts - 1;
   final int evenOddBit = g.fillRule == PathFillRule.evenOdd ? 1 : 0;
   final int closedBit = g.verbs.contains(PathVerb.close) ? 2 : 0;
   return st.packedPathIds[key] = _registerPackedPath(
     kfPolys,
-    (kfStart, kfs.length, vBase, (nVerts << 2) | closedBit | evenOddBit),
+    (kfStart, kfs.length, 0, (nVerts << 2) | closedBit | evenOddBit),
     st,
   );
 }

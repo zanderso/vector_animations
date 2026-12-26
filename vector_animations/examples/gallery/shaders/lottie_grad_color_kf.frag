@@ -12,172 +12,56 @@ uniform float uDpr;
 out vec4 fragColor;
 
 const vec4 SEGS[80] = vec4[80](
-  vec4(0.0,-271.311,-22.2517,-270.4116),
-  vec4(-22.2517,-270.4116,-44.0081,-267.76),
-  vec4(-44.0081,-267.76,-65.1992,-263.426),
-  vec4(-65.1992,-263.426,-85.7553,-257.4794),
-  vec4(-85.7553,-257.4794,-105.6065,-249.99),
-  vec4(-105.6065,-249.99,-124.6831,-241.0278),
-  vec4(-124.6831,-241.0278,-142.9151,-230.6624),
-  vec4(-142.9151,-230.6624,-160.2328,-218.9637),
-  vec4(-160.2328,-218.9637,-176.5663,-206.0016),
-  vec4(-176.5663,-206.0016,-191.8459,-191.8459),
-  vec4(-191.8459,-191.8459,-206.0016,-176.5663),
-  vec4(-206.0016,-176.5663,-218.9637,-160.2328),
-  vec4(-218.9637,-160.2328,-230.6624,-142.9151),
-  vec4(-230.6624,-142.9151,-241.0278,-124.6831),
-  vec4(-241.0278,-124.6831,-249.99,-105.6065),
-  vec4(-249.99,-105.6065,-257.4794,-85.7553),
-  vec4(-257.4794,-85.7553,-263.426,-65.1992),
-  vec4(-263.426,-65.1992,-267.76,-44.0081),
-  vec4(-267.76,-44.0081,-270.4116,-22.2517),
-  vec4(-270.4116,-22.2517,-271.311,0.0),
-  vec4(-271.311,0.0,-270.4116,22.2517),
-  vec4(-270.4116,22.2517,-267.76,44.0081),
-  vec4(-267.76,44.0081,-263.426,65.1992),
-  vec4(-263.426,65.1992,-257.4794,85.7553),
-  vec4(-257.4794,85.7553,-249.99,105.6065),
-  vec4(-249.99,105.6065,-241.0278,124.6831),
-  vec4(-241.0278,124.6831,-230.6624,142.9151),
-  vec4(-230.6624,142.9151,-218.9637,160.2328),
-  vec4(-218.9637,160.2328,-206.0016,176.5663),
-  vec4(-206.0016,176.5663,-191.8459,191.8459),
-  vec4(-191.8459,191.8459,-176.5663,206.0016),
-  vec4(-176.5663,206.0016,-160.2328,218.9637),
-  vec4(-160.2328,218.9637,-142.9151,230.6624),
-  vec4(-142.9151,230.6624,-124.6831,241.0278),
-  vec4(-124.6831,241.0278,-105.6065,249.99),
-  vec4(-105.6065,249.99,-85.7553,257.4794),
-  vec4(-85.7553,257.4794,-65.1992,263.426),
-  vec4(-65.1992,263.426,-44.0081,267.76),
-  vec4(-44.0081,267.76,-22.2517,270.4116),
-  vec4(-22.2517,270.4116,0.0,271.311),
-  vec4(0.0,271.311,22.2517,270.4116),
-  vec4(22.2517,270.4116,44.0081,267.76),
-  vec4(44.0081,267.76,65.1992,263.426),
-  vec4(65.1992,263.426,85.7553,257.4794),
-  vec4(85.7553,257.4794,105.6065,249.99),
-  vec4(105.6065,249.99,124.6831,241.0278),
-  vec4(124.6831,241.0278,142.9151,230.6624),
-  vec4(142.9151,230.6624,160.2328,218.9637),
-  vec4(160.2328,218.9637,176.5663,206.0016),
-  vec4(176.5663,206.0016,191.8459,191.8459),
-  vec4(191.8459,191.8459,206.0016,176.5663),
-  vec4(206.0016,176.5663,218.9637,160.2328),
-  vec4(218.9637,160.2328,230.6624,142.9151),
-  vec4(230.6624,142.9151,241.0278,124.6831),
-  vec4(241.0278,124.6831,249.99,105.6065),
-  vec4(249.99,105.6065,257.4794,85.7553),
-  vec4(257.4794,85.7553,263.426,65.1992),
-  vec4(263.426,65.1992,267.76,44.0081),
-  vec4(267.76,44.0081,270.4116,22.2517),
-  vec4(270.4116,22.2517,271.311,0.0),
-  vec4(271.311,0.0,270.4116,-22.2517),
-  vec4(270.4116,-22.2517,267.76,-44.0081),
-  vec4(267.76,-44.0081,263.426,-65.1992),
-  vec4(263.426,-65.1992,257.4794,-85.7553),
-  vec4(257.4794,-85.7553,249.99,-105.6065),
-  vec4(249.99,-105.6065,241.0278,-124.6831),
-  vec4(241.0278,-124.6831,230.6624,-142.9151),
-  vec4(230.6624,-142.9151,218.9637,-160.2328),
-  vec4(218.9637,-160.2328,206.0016,-176.5663),
-  vec4(206.0016,-176.5663,191.8459,-191.8459),
-  vec4(191.8459,-191.8459,176.5663,-206.0016),
-  vec4(176.5663,-206.0016,160.2328,-218.9637),
-  vec4(160.2328,-218.9637,142.9151,-230.6624),
-  vec4(142.9151,-230.6624,124.6831,-241.0278),
-  vec4(124.6831,-241.0278,105.6065,-249.99),
-  vec4(105.6065,-249.99,85.7553,-257.4794),
-  vec4(85.7553,-257.4794,65.1992,-263.426),
-  vec4(65.1992,-263.426,44.0081,-267.76),
-  vec4(44.0081,-267.76,22.2517,-270.4116),
-  vec4(22.2517,-270.4116,0.0,-271.311));
+vec4(0.0,-271.31,-22.252,-270.41),vec4(-22.252,-270.41,-44.008,-267.76),vec4(-44.008,-267.76,-65.199,-263.43),
+vec4(-65.199,-263.43,-85.755,-257.48),vec4(-85.755,-257.48,-105.61,-249.99),vec4(-105.61,-249.99,-124.68,-241.03),
+vec4(-124.68,-241.03,-142.92,-230.66),vec4(-142.92,-230.66,-160.23,-218.96),vec4(-160.23,-218.96,-176.57,-206.0),
+vec4(-176.57,-206.0,-191.85,-191.85),vec4(-191.85,-191.85,-206.0,-176.57),vec4(-206.0,-176.57,-218.96,-160.23),
+vec4(-218.96,-160.23,-230.66,-142.92),vec4(-230.66,-142.92,-241.03,-124.68),vec4(-241.03,-124.68,-249.99,-105.61),
+vec4(-249.99,-105.61,-257.48,-85.755),vec4(-257.48,-85.755,-263.43,-65.199),vec4(-263.43,-65.199,-267.76,-44.008),
+vec4(-267.76,-44.008,-270.41,-22.252),vec4(-270.41,-22.252,-271.31,0.0),vec4(-271.31,0.0,-270.41,22.252),
+vec4(-270.41,22.252,-267.76,44.008),vec4(-267.76,44.008,-263.43,65.199),vec4(-263.43,65.199,-257.48,85.755),
+vec4(-257.48,85.755,-249.99,105.61),vec4(-249.99,105.61,-241.03,124.68),vec4(-241.03,124.68,-230.66,142.92),
+vec4(-230.66,142.92,-218.96,160.23),vec4(-218.96,160.23,-206.0,176.57),vec4(-206.0,176.57,-191.85,191.85),
+vec4(-191.85,191.85,-176.57,206.0),vec4(-176.57,206.0,-160.23,218.96),vec4(-160.23,218.96,-142.92,230.66),
+vec4(-142.92,230.66,-124.68,241.03),vec4(-124.68,241.03,-105.61,249.99),vec4(-105.61,249.99,-85.755,257.48),
+vec4(-85.755,257.48,-65.199,263.43),vec4(-65.199,263.43,-44.008,267.76),vec4(-44.008,267.76,-22.252,270.41),
+vec4(-22.252,270.41,0.0,271.31),vec4(0.0,271.31,22.252,270.41),vec4(22.252,270.41,44.008,267.76),
+vec4(44.008,267.76,65.199,263.43),vec4(65.199,263.43,85.755,257.48),vec4(85.755,257.48,105.61,249.99),
+vec4(105.61,249.99,124.68,241.03),vec4(124.68,241.03,142.92,230.66),vec4(142.92,230.66,160.23,218.96),
+vec4(160.23,218.96,176.57,206.0),vec4(176.57,206.0,191.85,191.85),vec4(191.85,191.85,206.0,176.57),
+vec4(206.0,176.57,218.96,160.23),vec4(218.96,160.23,230.66,142.92),vec4(230.66,142.92,241.03,124.68),
+vec4(241.03,124.68,249.99,105.61),vec4(249.99,105.61,257.48,85.755),vec4(257.48,85.755,263.43,65.199),
+vec4(263.43,65.199,267.76,44.008),vec4(267.76,44.008,270.41,22.252),vec4(270.41,22.252,271.31,0.0),
+vec4(271.31,0.0,270.41,-22.252),vec4(270.41,-22.252,267.76,-44.008),vec4(267.76,-44.008,263.43,-65.199),
+vec4(263.43,-65.199,257.48,-85.755),vec4(257.48,-85.755,249.99,-105.61),vec4(249.99,-105.61,241.03,-124.68),
+vec4(241.03,-124.68,230.66,-142.92),vec4(230.66,-142.92,218.96,-160.23),vec4(218.96,-160.23,206.0,-176.57),
+vec4(206.0,-176.57,191.85,-191.85),vec4(191.85,-191.85,176.57,-206.0),vec4(176.57,-206.0,160.23,-218.96),
+vec4(160.23,-218.96,142.92,-230.66),vec4(142.92,-230.66,124.68,-241.03),vec4(124.68,-241.03,105.61,-249.99),
+vec4(105.61,-249.99,85.755,-257.48),vec4(85.755,-257.48,65.199,-263.43),vec4(65.199,-263.43,44.008,-267.76),
+vec4(44.008,-267.76,22.252,-270.41),vec4(22.252,-270.41,0.0,-271.31));
 
 const vec4 KF_COL_META[28] = vec4[28](
-  vec4(898.499,0.0,-1.0,0.0),
-  vec4(1112.312,0.0,-1.0,0.0),
-  vec4(1420.621,0.0,-1.0,0.0),
-  vec4(4054.455,0.0,-1.0,0.0),
-  vec4(4311.512,0.0,-1.0,0.0),
-  vec4(6439.239,0.0,-1.0,0.0),
-  vec4(6672.2725,0.0,-1.0,0.0),
-  vec4(898.499,0.0,-1.0,0.0),
-  vec4(1112.312,0.0,-1.0,0.0),
-  vec4(1420.621,0.0,-1.0,0.0),
-  vec4(4054.455,0.0,-1.0,0.0),
-  vec4(4311.512,0.0,-1.0,0.0),
-  vec4(6439.239,0.0,-1.0,0.0),
-  vec4(6672.2725,0.0,-1.0,0.0),
-  vec4(898.499,0.0,-1.0,0.0),
-  vec4(1112.312,0.0,-1.0,0.0),
-  vec4(1420.621,0.0,-1.0,0.0),
-  vec4(4054.455,0.0,-1.0,0.0),
-  vec4(4311.512,0.0,-1.0,0.0),
-  vec4(6439.239,0.0,-1.0,0.0),
-  vec4(6672.2725,0.0,-1.0,0.0),
-  vec4(898.499,0.0,-1.0,0.0),
-  vec4(1112.312,0.0,-1.0,0.0),
-  vec4(1420.621,0.0,-1.0,0.0),
-  vec4(4054.455,0.0,-1.0,0.0),
-  vec4(4311.512,0.0,-1.0,0.0),
-  vec4(6439.239,0.0,-1.0,0.0),
-  vec4(6672.2725,0.0,-1.0,0.0));
+vec4(898.5,0.0,-1.0,0.0),vec4(1112.31,0.0,-1.0,0.0),vec4(1420.62,0.0,-1.0,0.0),
+vec4(4054.45,0.0,-1.0,0.0),vec4(4311.51,0.0,-1.0,0.0),vec4(6439.24,0.0,-1.0,0.0),
+vec4(6672.27,0.0,-1.0,0.0),vec4(898.5,0.0,-1.0,0.0),vec4(1112.31,0.0,-1.0,0.0),
+vec4(1420.62,0.0,-1.0,0.0),vec4(4054.45,0.0,-1.0,0.0),vec4(4311.51,0.0,-1.0,0.0),
+vec4(6439.24,0.0,-1.0,0.0),vec4(6672.27,0.0,-1.0,0.0),vec4(898.5,0.0,-1.0,0.0),
+vec4(1112.31,0.0,-1.0,0.0),vec4(1420.62,0.0,-1.0,0.0),vec4(4054.45,0.0,-1.0,0.0),
+vec4(4311.51,0.0,-1.0,0.0),vec4(6439.24,0.0,-1.0,0.0),vec4(6672.27,0.0,-1.0,0.0),
+vec4(898.5,0.0,-1.0,0.0),vec4(1112.31,0.0,-1.0,0.0),vec4(1420.62,0.0,-1.0,0.0),
+vec4(4054.45,0.0,-1.0,0.0),vec4(4311.51,0.0,-1.0,0.0),vec4(6439.24,0.0,-1.0,0.0),
+vec4(6672.27,0.0,-1.0,0.0));
 const vec4 KF_COL_VAL[28] = vec4[28](
-  vec4(0.9882, 0.8745, 0.4353, 1.0),
-  vec4(0.9882, 0.8745, 0.4353, 1.0),
-  vec4(0.7608, 0.8471, 0.6039, 1.0),
-  vec4(0.7608, 0.8471, 0.6039, 1.0),
-  vec4(0.6745, 0.8588, 0.8941, 1.0),
-  vec4(0.6745, 0.8588, 0.8941, 1.0),
-  vec4(0.7098, 0.098, 0.3922, 1.0),
-  vec4(0.9882, 0.8745, 0.4353, 0.502),
-  vec4(0.9882, 0.8745, 0.4353, 0.502),
-  vec4(0.7608, 0.8471, 0.6039, 0.502),
-  vec4(0.7608, 0.8471, 0.6039, 0.502),
-  vec4(0.6745, 0.8588, 0.8941, 0.502),
-  vec4(0.6745, 0.8588, 0.8941, 0.502),
-  vec4(0.7098, 0.098, 0.3922, 0.502),
-  vec4(0.9882, 0.8745, 0.4353, 0.2157),
-  vec4(0.9882, 0.8745, 0.4353, 0.2157),
-  vec4(0.7608, 0.8471, 0.6039, 0.2157),
-  vec4(0.7608, 0.8471, 0.6039, 0.2157),
-  vec4(0.6745, 0.8588, 0.8941, 0.2157),
-  vec4(0.6745, 0.8588, 0.8941, 0.2157),
-  vec4(0.7098, 0.098, 0.3922, 0.2157),
-  vec4(0.9922, 0.9373, 0.7176, 0.1059),
-  vec4(0.9922, 0.9373, 0.7176, 0.1059),
-  vec4(0.8784, 0.9255, 0.8039, 0.1059),
-  vec4(0.8784, 0.9255, 0.8039, 0.1059),
-  vec4(0.8353, 0.9294, 0.9451, 0.1059),
-  vec4(0.8353, 0.9294, 0.9451, 0.1059),
-  vec4(0.8549, 0.549, 0.6941, 0.1059));
-
-// --- Core Math, Easing, SDF & Blending Helpers ---
-float solveCubicY(float x, float x1, float y1, float x2, float y2) {
-  if (x <= 0.0) return 0.0;
-  if (x >= 1.0) return 1.0;
-  float cx = 3.0 * x1;
-  float bx = 3.0 * (x2 - x1) - cx;
-  float ax = 1.0 - cx - bx;
-  float cy = 3.0 * y1;
-  float by = 3.0 * (y2 - y1) - cy;
-  float ay = 1.0 - cy - by;
-  float t = x;
-  for (int i = 0; i < 6; i++) {
-    float ex = ((ax * t + bx) * t + cx) * t - x;
-    float dx = (3.0 * ax * t + 2.0 * bx) * t + cx;
-    if (abs(dx) < 1e-5) break;
-    t = clamp(t - ex / dx, 0.0, 1.0);
-  }
-  return ((ay * t + by) * t + cy) * t;
-}
-
-vec2 evalSpatialCubic(vec2 p0, vec2 p3, vec2 outT, vec2 inT, float t) {
-  float u = 1.0 - t;
-  vec2 p1 = p0 + outT;
-  vec2 p2 = p3 + inT;
-  return u*u*u*p0 + 3.0*u*u*t*p1 + 3.0*u*t*t*p2 + t*t*t*p3;
-}
+vec4(0.9882,0.8745,0.4353,1.0),vec4(0.9882,0.8745,0.4353,1.0),vec4(0.7608,0.8471,0.6039,1.0),
+vec4(0.7608,0.8471,0.6039,1.0),vec4(0.6745,0.8588,0.8941,1.0),vec4(0.6745,0.8588,0.8941,1.0),
+vec4(0.7098,0.098,0.3922,1.0),vec4(0.9882,0.8745,0.4353,0.502),vec4(0.9882,0.8745,0.4353,0.502),
+vec4(0.7608,0.8471,0.6039,0.502),vec4(0.7608,0.8471,0.6039,0.502),vec4(0.6745,0.8588,0.8941,0.502),
+vec4(0.6745,0.8588,0.8941,0.502),vec4(0.7098,0.098,0.3922,0.502),vec4(0.9882,0.8745,0.4353,0.2157),
+vec4(0.9882,0.8745,0.4353,0.2157),vec4(0.7608,0.8471,0.6039,0.2157),vec4(0.7608,0.8471,0.6039,0.2157),
+vec4(0.6745,0.8588,0.8941,0.2157),vec4(0.6745,0.8588,0.8941,0.2157),vec4(0.7098,0.098,0.3922,0.2157),
+vec4(0.9922,0.9373,0.7176,0.1059),vec4(0.9922,0.9373,0.7176,0.1059),vec4(0.8784,0.9255,0.8039,0.1059),
+vec4(0.8784,0.9255,0.8039,0.1059),vec4(0.8353,0.9294,0.9451,0.1059),vec4(0.8353,0.9294,0.9451,0.1059),
+vec4(0.8549,0.549,0.6941,0.1059));
 
 mat3 trsMat(vec2 pos, vec2 anc, vec2 scl, float rot) {
   float c = cos(rot);
@@ -190,21 +74,6 @@ mat3 trsMat(vec2 pos, vec2 anc, vec2 scl, float rot) {
   float ty = pos.y - (b * anc.x + d * anc.y);
   return mat3(a, b, 0.0, c2, d, 0.0, tx, ty, 1.0);
 }
-
-mat3 trsSkewMat(vec2 pos, vec2 anc, vec2 scl, float rot, float sk, float skAxis) {
-  mat3 tPos = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, pos.x, pos.y, 1.0);
-  float cr = cos(rot), sr = sin(rot);
-  mat3 mRot = mat3(cr, sr, 0.0, -sr, cr, 0.0, 0.0, 0.0, 1.0);
-  float ang = skAxis;
-  float ca = cos(ang), sa = sin(ang);
-  mat3 rA = mat3(ca, sa, 0.0, -sa, ca, 0.0, 0.0, 0.0, 1.0);
-  mat3 rNegA = mat3(ca, -sa, 0.0, sa, ca, 0.0, 0.0, 0.0, 1.0);
-  mat3 mSk = mat3(1.0, 0.0, 0.0, tan(sk), 1.0, 0.0, 0.0, 0.0, 1.0);
-  mat3 mScl = mat3(scl.x, 0.0, 0.0, 0.0, scl.y, 0.0, 0.0, 0.0, 1.0);
-  mat3 tAnc = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -anc.x, -anc.y, 1.0);
-  return tPos * mRot * rA * mSk * rNegA * mScl * tAnc;
-}
-
 mat3 invAffine(mat3 m) {
   float a = m[0][0], b = m[0][1];
   float c = m[1][0], d = m[1][1];
@@ -218,63 +87,6 @@ mat3 invAffine(mat3 m) {
   float id = a * inv;
   return mat3(ia, ib, 0.0, ic, id, 0.0, -(ia * tx + ic * ty), -(ib * tx + id * ty), 1.0);
 }
-
-float sdRRect(vec2 p, vec2 ctr, vec2 hs, float r) {
-  vec2 q = abs(p - ctr) - hs + r;
-  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
-}
-
-float sdEllipse(vec2 p, vec2 ab) {
-  vec2 s = max(abs(ab), vec2(1e-4));
-  vec2 q = p / s;
-  float k0 = length(q);
-  float k1 = length(q / s);
-  return k0 * (k0 - 1.0) / max(k1, 1e-5);
-}
-
-float sdPolystar(vec2 p, vec2 ctr, float pts, float outerR, float innerR, float rotRad, bool isStar) {
-  float n = max(3.0, floor(pts + 0.5));
-  vec2 d = p - ctr;
-  float cr = cos(-rotRad), sr = sin(-rotRad);
-  vec2 q = vec2(cr * d.x - sr * d.y, sr * d.x + cr * d.y);
-  float sector = 6.2831853 / n;
-  float halfSec = 0.5 * sector;
-  float a = abs(mod(atan(q.x, -q.y) + halfSec, sector) - halfSec);
-  vec2 fp = length(q) * vec2(sin(a), -cos(a));
-  vec2 v0 = vec2(0.0, -outerR);
-  float r1 = isStar ? innerR : (outerR * cos(halfSec));
-  vec2 v1 = vec2(r1 * sin(halfSec), -r1 * cos(halfSec));
-  vec2 e = v1 - v0;
-  vec2 w = fp - v0;
-  vec2 b = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-6), 0.0, 1.0);
-  float side = e.x * w.y - e.y * w.x;
-  return (side >= 0.0 ? -1.0 : 1.0) * length(b);
-}
-
-float sdTrimCircle(vec2 p, vec2 ctr, float r, float ts, float te, float toff) {
-  float lo = clamp(min(ts, te), 0.0, 1.0);
-  float hi = clamp(max(ts, te), 0.0, 1.0);
-  if (hi - lo < 1e-4) return 1e5;
-  vec2 q = p - ctr;
-  float radial = abs(length(q) - r);
-  if (hi - lo >= 0.999) return radial;
-  float ns = lo + toff;
-  float ne = hi + toff;
-  float shift = floor(ns);
-  ns -= shift;
-  ne -= shift;
-  float sw = ns;
-  float ew = (ne <= 1.00001) ? min(ne, 1.0) : (ne - 1.0);
-  float u = fract(atan(q.x, -q.y) / 6.2831853);
-  bool inside = sw <= ew ? (u >= sw && u <= ew) : (u >= sw || u <= ew);
-  if (inside) return radial;
-  float a0 = sw * 6.2831853;
-  float a1 = ew * 6.2831853;
-  vec2 p0 = r * vec2(sin(a0), -cos(a0));
-  vec2 p1 = r * vec2(sin(a1), -cos(a1));
-  return min(length(q - p0), length(q - p1));
-}
-
 float segDist2(vec2 p, vec2 a, vec2 b) {
   vec2 pa = p - a;
   vec2 ba = b - a;
@@ -282,21 +94,6 @@ float segDist2(vec2 p, vec2 a, vec2 b) {
   vec2 d = pa - ba * h;
   return dot(d, d);
 }
-
-float segCapSd(vec2 p, vec2 a, vec2 b, float hw, int cap) {
-  if (cap == 1) return sqrt(segDist2(p, a, b)) - hw;
-  vec2 ba = b - a;
-  float len = length(ba);
-  if (len < 1e-5) {
-    return cap == 0 ? 1e5 : (max(abs(p.x - a.x), abs(p.y - a.y)) - hw);
-  }
-  vec2 dir = ba / len;
-  vec2 rel = p - 0.5 * (a + b);
-  float ext = cap == 2 ? hw : 0.0;
-  vec2 q = abs(vec2(dot(rel, dir), dot(rel, vec2(-dir.y, dir.x)))) - vec2(0.5 * len + ext, hw);
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-}
-
 void segFillStep(vec2 p, vec2 a, vec2 b, inout float d2, inout int wn) {
   d2 = min(d2, segDist2(p, a, b));
   if (a.y <= p.y) {
@@ -309,118 +106,14 @@ void segFillStep(vec2 p, vec2 a, vec2 b, inout float d2, inout int wn) {
     }
   }
 }
-
-float trimSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float s, float e, bool full) {
-  if (full) return segDist2(p, a, b);
-  float span = max(l1 - l0, 1e-5);
-  float best = 1e12;
-  if (s <= e) {
-    float c0 = max(l0, s);
-    float c1 = min(l1, e);
-    if (c1 > c0) {
-      vec2 pa = mix(a, b, (c0 - l0) / span);
-      vec2 pb = mix(a, b, (c1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-  } else {
-    float c0 = max(l0, s);
-    float c1 = min(l1, 1.0);
-    if (c1 > c0) {
-      vec2 pa = mix(a, b, (c0 - l0) / span);
-      vec2 pb = mix(a, b, (c1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-    float d0 = max(l0, 0.0);
-    float d1 = min(l1, e);
-    if (d1 > d0) {
-      vec2 pa = mix(a, b, (d0 - l0) / span);
-      vec2 pb = mix(a, b, (d1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-  }
-  return best;
-}
-
-float dashSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, float period, float offset) {
-  float segLen = max(l1 - l0, 1e-5);
-  vec2 pa = p - a;
-  vec2 ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-  float sProj = l0 + h * segLen;
-  float kBase = floor((sProj + offset) / period);
-  float best = 1e12;
-  for (int dk = -1; dk <= 1; dk++) {
-    float k = kBase + float(dk);
-    float dStart = k * period - offset;
-    float dEnd = dStart + dashLen;
-    float c0 = max(l0, dStart);
-    float c1 = min(l1, dEnd);
-    if (c1 > c0) {
-      vec2 qa = mix(a, b, (c0 - l0) / segLen);
-      vec2 qb = mix(a, b, (c1 - l0) / segLen);
-      best = min(best, segDist2(p, qa, qb));
-    }
-  }
-  return best;
-}
-
-float dashSegSdButt(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, float period, float offset, float hw) {
-  float segLen = max(l1 - l0, 1e-5);
-  vec2 pa = p - a;
-  vec2 ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-  float sProj = l0 + h * segLen;
-  float kBase = floor((sProj + offset) / period);
-  float best = 1e5;
-  for (int dk = -1; dk <= 1; dk++) {
-    float k = kBase + float(dk);
-    float dStart = k * period - offset;
-    float dEnd = dStart + dashLen;
-    float c0 = max(l0, dStart);
-    float c1 = min(l1, dEnd);
-    if (c1 > c0) {
-      vec2 qa = mix(a, b, (c0 - l0) / segLen);
-      vec2 qb = mix(a, b, (c1 - l0) / segLen);
-      best = min(best, segCapSd(p, qa, qb, hw, 0));
-    }
-  }
-  return best;
-}
-
 float covFill(float sd, float aa) {
   float r = 0.75 * aa;
   return smoothstep(r, -r, sd);
 }
-
-float covStroke(float dist, float hw, float aa) {
-  float r = 0.75 * aa;
-  return clamp(smoothstep(r, -r, dist - hw) - smoothstep(r, -r, dist + hw), 0.0, 1.0);
-}
-
 vec4 blendOver(vec4 dst, vec4 src, float cov) {
   float a = clamp(src.a * cov, 0.0, 1.0);
   vec3 sp = src.rgb * a;
   return vec4(sp + dst.rgb * (1.0 - a), a + dst.a * (1.0 - a));
-}
-
-vec4 blendMultiply(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  vec3 dstUnpremul = dst.a > 1e-4 ? dst.rgb / dst.a : vec3(0.0);
-  vec3 blended = src.rgb * dstUnpremul;
-  vec3 rgb = blended * a * dst.a + src.rgb * a * (1.0 - dst.a) + dst.rgb * (1.0 - a);
-  return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
-vec4 blendScreen(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  vec3 sp = src.rgb * a;
-  vec3 rgb = sp + dst.rgb - sp * dst.rgb;
-  return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
-vec4 blendPlus(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  return clamp(vec4(dst.rgb + src.rgb * a, dst.a + a), 0.0, 1.0);
 }
 float applyInterp(float rawT, int mode, int easeIdx) {
   return mode == 1 ? 0.0 : rawT;
@@ -459,7 +152,7 @@ float evalFillSegs(vec2 p, int s, int e, bool evenOdd) {
 
 vec4 grad_0(vec2 p) {
   vec2 c = vec2(0.798, 1.032);
-  float rad = max(243.6882, 1e-4);
+  float rad = max(243.69, 1e-4);
   float t = length(p - c) / rad;
   t = clamp(t, 0.0, 1.0);
   float gs0 = 0.072;
@@ -471,9 +164,9 @@ vec4 grad_0(vec2 p) {
   float gs3 = 0.9;
   vec4 gc3 = evalColor(uFrame, 21, 7);
   float gs4 = 1.0;
-  vec4 gc4 = vec4(1.0, 1.0, 1.0, 0.0);
+  vec4 gc4 = vec4(1.0,1.0,1.0,0.0);
   float gs5 = 1.0;
-  vec4 gc5 = vec4(1.0, 1.0, 1.0, 0.0);
+  vec4 gc5 = vec4(1.0,1.0,1.0,0.0);
   vec4 col = gc0;
   if (t >= gs0) col = mix(gc0, gc1, clamp((t - gs0) / max(1e-4, gs1 - gs0), 0.0, 1.0));
   if (t >= gs1) col = mix(gc1, gc2, clamp((t - gs1) / max(1e-4, gs2 - gs1), 0.0, 1.0));
@@ -483,7 +176,7 @@ vec4 grad_0(vec2 p) {
   return col;
 }
 float sdPath_0(vec2 p, float aa) {
-  if (p.x < -271.311 - 1.5 * aa || p.x > 271.311 + 1.5 * aa || p.y < -271.311 - 1.5 * aa || p.y > 271.311 + 1.5 * aa) return 1e5;
+  if (p.x < -271.31 - 1.5 * aa || p.x > 271.31 + 1.5 * aa || p.y < -271.31 - 1.5 * aa || p.y > 271.31 + 1.5 * aa) return 1e5;
   return evalFillSegs(p, 0, 80, false);
 }
 void main() {

@@ -808,5 +808,90 @@ void main() {
         anim.dispose();
       }
     });
+
+    test(
+        'Lottie box-text wraps multi-line text with negative tracking cleanly without dropping characters (lottie_job_cards spec)',
+        () async {
+      // Exact text & box metrics from `lottie_job_cards.json` Description layer.
+      // Unlike `package:lottie` 3.8.2 (`TextLayer._splitGlyphTextIntoLines`
+      // skips `++i` on space overflow and drops/corrupts characters), VANIM's
+      // SkParagraph layout wraps all 6 lines intact at exact 15px line height.
+      const String description =
+          'Preciso de um garçom para 3 dias em um evento. Precisa ter experiência e já ter participado de eventos';
+      const double fontSize = 11.3405;
+      const double letterSpacing = -20.0 * fontSize / 1000.0;
+      const double lineHeightRatio = 15.0 / fontSize;
+      const double boxWidth = 230.0;
+
+      final VectorAnimationData data = _textDoc(
+        width: 260,
+        height: 140,
+        strings: const <String>[description],
+        paints: <PaintData>[
+          PaintData(style: CodecPaintStyle.fill, color: 0xFF676261),
+        ],
+        textConfigs: <TextConfigData>[
+          TextConfigData(
+            textId: 0,
+            fontSize: fontSize,
+            letterSpacing: letterSpacing,
+            lineHeight: lineHeightRatio,
+            fillPaintId: 0,
+            boxWidth: boxWidth,
+            boxHeight: 60.0,
+            baselineMode: 0,
+          ),
+        ],
+        nodes: <NodeData>[
+          NodeData(
+            id: 0,
+            parentIndex: -1,
+            kind: NodeKind.text,
+            textConfigId: 0,
+            transform: const TransformData(posX: 10.0, posY: 25.0),
+          ),
+        ],
+      );
+
+      final CompiledAnimation anim = CompiledAnimation.fromBytesSync(
+        const VectorAnimationsCodec().encode(data),
+      );
+      final AnimationEvaluator eval = AnimationEvaluator(anim);
+      final AnimationRenderer renderer = AnimationRenderer(
+        animation: anim,
+        evaluator: eval,
+      );
+
+      final Uint8List rgba = await _renderFrame(
+        anim,
+        eval,
+        renderer,
+        width: 260,
+        height: 140,
+      );
+      // Verify all 6 wrapped lines render non-empty ink bands at ~15px spacing
+      // and stay within boxWidth (x in [10, 240]).
+      for (int line = 0; line < 6; line++) {
+        final int yBand = 14 + line * 15;
+        final int px = _countOpaquePixels(
+          rgba,
+          260,
+          x0: 10,
+          x1: 245,
+          y0: yBand,
+          y1: yBand + 12,
+        );
+        expect(
+          px,
+          greaterThan(200),
+          reason: 'Expected wrapped line $line to render visible ink',
+        );
+      }
+      // Verify zero ink spills past the right box boundary (x >= 242).
+      expect(_countOpaquePixels(rgba, 260, x0: 242, x1: 260), equals(0));
+
+      renderer.dispose();
+      anim.dispose();
+    });
   });
 }

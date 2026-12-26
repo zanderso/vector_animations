@@ -749,7 +749,8 @@ void main() {
       expect(res.shader.glslSource, contains('if (lo + 1 >= hi) break;'));
       expect(res.shader.glslSource, contains('const uint TILE_RANGE[64]'));
       expect(res.shader.glslSource, contains('dashSegDist2'));
-      expect(res.shader.glslSource, contains('trsSkewMat'));
+      // Unused core helpers are tree-shaken when the scene has no skew.
+      expect(res.shader.glslSource, isNot(contains('trsSkewMat')));
     });
 
     test(
@@ -1347,7 +1348,7 @@ void main() {
       // GLSL backend
       final GlslShaderOutput glsl = const GlslShaderBackend().emit(doc);
       expect(glsl.glslSource, contains('evalVec2'));
-      expect(glsl.glslSource, contains('dashSegDist2'));
+      expect(glsl.glslSource, contains('dashSegSdButt'));
 
       // Flutter GPU backend
       final FlutterGpuOutput gpu = const FlutterGpuBackend().emit(doc);

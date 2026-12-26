@@ -15,13 +15,18 @@ void _emitGlslArray<T>(
   List<T> rows,
   String Function(T row) formatRow, {
   bool trailingBlankLine = true,
+  int perLine = 1,
 }) {
   if (rows.isEmpty) return;
   out.writeln(
       'const $glslType $name[${rows.length}] = $glslType[${rows.length}](');
   for (int i = 0; i < rows.length; i++) {
-    out.write('  ${formatRow(rows[i])}');
-    out.writeln(i + 1 < rows.length ? ',' : ');');
+    out.write(formatRow(rows[i]));
+    if (i + 1 < rows.length) {
+      out.write((i + 1) % perLine == 0 ? ',\n' : ',');
+    } else {
+      out.writeln(');');
+    }
   }
   if (trailingBlankLine) out.writeln();
 }
@@ -33,6 +38,7 @@ void _emitIvec2Table(StringBuffer out, String name, List<(int, int)> rows) {
     name,
     rows,
     ((int, int) r) => 'ivec2(${r.$1},${r.$2})',
+    perLine: 4,
   );
 }
 
@@ -50,6 +56,24 @@ void _emitVec4Table(
     ((double, double, double, double) r) =>
         'vec4(${_f(r.$1)},${_f(r.$2)},${_f(r.$3)},${_f(r.$4)})',
     trailingBlankLine: trailingBlankLine,
+    perLine: 3,
+  );
+}
+
+void _emitVec3Table(
+  StringBuffer out,
+  String name,
+  List<(double, double, double)> rows, {
+  bool trailingBlankLine = true,
+}) {
+  _emitGlslArray<(double, double, double)>(
+    out,
+    'vec3',
+    name,
+    rows,
+    ((double, double, double) r) => 'vec3(${_f(r.$1)},${_f(r.$2)},${_f(r.$3)})',
+    trailingBlankLine: trailingBlankLine,
+    perLine: 4,
   );
 }
 
@@ -66,6 +90,7 @@ void _emitVec2Table(
     rows,
     ((double, double) r) => 'vec2(${_f(r.$1)},${_f(r.$2)})',
     trailingBlankLine: trailingBlankLine,
+    perLine: 4,
   );
 }
 
@@ -81,7 +106,7 @@ void _emitPackedIntTable(
   for (int i = 0; i < items.length; i++) {
     out.write('${items[i]}${spec.suffix}');
     if (i + 1 < items.length) {
-      out.write((i + 1) % spec.perLine == 0 ? ',\n  ' : ',');
+      out.write((i + 1) % spec.perLine == 0 ? ',\n' : ',');
     } else {
       out.writeln(');');
     }
@@ -112,6 +137,22 @@ void _emitConstTables(
   }
 }
 
+bool _isAllLinearScalar(_EmitState st) => st.kfScalar.every(
+      ((double, double, double, double) r) => r.$3 == 0.0 && r.$4 < 0.0,
+    );
+
+bool _isNoEaseScalar(_EmitState st) => st.kfScalar.every(
+      ((double, double, double, double) r) => r.$4 < 0.0,
+    );
+
+bool _hasVec2Meta(_EmitState st) => st.kfVec2Meta.any(
+      ((double, double) r) => r.$1 >= 0.0 || r.$2 >= 0.0,
+    );
+
+bool _isAllLinearMat(_EmitState st) => st.kfMatB.every(
+      ((double, double, double, double) r) => r.$4 == 0.0,
+    );
+
 void _emitGeometryConstTables(StringBuffer out, _EmitState st) {
   _emitVec4Table(out, 'SEGS', st.segs);
   _emitVec2Table(out, 'SEG_LENS', st.segLens);
@@ -123,6 +164,7 @@ void _emitGeometryConstTables(StringBuffer out, _EmitState st) {
       'PATH_META',
       st.pathMeta,
       ((int, int, int, int) r) => 'ivec4(${r.$1},${r.$2},${r.$3},${r.$4})',
+      perLine: 3,
     );
   }
   _emitVec4Table(out, 'EASE', st.easeTable);
@@ -131,26 +173,78 @@ void _emitGeometryConstTables(StringBuffer out, _EmitState st) {
 }
 
 void _emitKeyframeConstTables(StringBuffer out, _EmitState st) {
-  if (st.kfScalar.isNotEmpty) {
+  _emitScalarKeyframeTables(out, st);
+  _emitVec2AndColorKeyframeTables(out, st);
+  _emitMatAndMorphKeyframeTables(out, st);
+}
+
+void _emitScalarKeyframeTables(StringBuffer out, _EmitState st) {
+  if (st.kfScalar.isEmpty) return;
+  if (_isAllLinearScalar(st)) {
+    _emitVec2Table(
+      out,
+      'KF_SCALAR',
+      <(double, double)>[
+        for (final (double f, double v, double _, double _) in st.kfScalar)
+          (f, v),
+      ],
+    );
+  } else if (_isNoEaseScalar(st)) {
+    _emitVec3Table(
+      out,
+      'KF_SCALAR',
+      <(double, double, double)>[
+        for (final (double f, double v, double m, double _) in st.kfScalar)
+          (f, v, m),
+      ],
+    );
+  } else {
     _emitVec4Table(out, 'KF_SCALAR', st.kfScalar);
-    if (st.usedHoistedOpTr) {
-      _emitIvec2Table(out, 'TR_SCALAR', st.scalarTrackRanges);
-    }
-    _emitIvec2Table(out, 'TR_PRE_S', st.preambleScalarRanges);
   }
+  if (st.usedHoistedOpTr) {
+    _emitIvec2Table(out, 'TR_SCALAR', st.scalarTrackRanges);
+  }
+  _emitIvec2Table(out, 'TR_PRE_S', st.preambleScalarRanges);
+}
+
+void _emitVec2AndColorKeyframeTables(StringBuffer out, _EmitState st) {
   if (st.kfVec2.isNotEmpty) {
-    _emitVec4Table(out, 'KF_VEC2', st.kfVec2, trailingBlankLine: false);
-    _emitVec2Table(out, 'KF_VEC2_META', st.kfVec2Meta);
+    final bool hasMeta = _hasVec2Meta(st);
+    _emitVec4Table(out, 'KF_VEC2', st.kfVec2, trailingBlankLine: !hasMeta);
+    if (hasMeta) {
+      _emitVec2Table(out, 'KF_VEC2_META', st.kfVec2Meta);
+    }
     _emitIvec2Table(out, 'TR_PRE_V', st.preambleVec2Ranges);
   }
   if (st.kfColMeta.isNotEmpty) {
     _emitVec4Table(out, 'KF_COL_META', st.kfColMeta, trailingBlankLine: false);
-    _emitGlslArray<int>(out, 'vec4', 'KF_COL_VAL', st.kfColVal, _argbVec4);
+    _emitGlslArray<int>(
+      out,
+      'vec4',
+      'KF_COL_VAL',
+      st.kfColVal,
+      _argbVec4,
+      perLine: 3,
+    );
     _emitIvec2Table(out, 'TR_PRE_C', st.preambleColorRanges);
   }
+}
+
+void _emitMatAndMorphKeyframeTables(StringBuffer out, _EmitState st) {
   if (st.kfMatA.isNotEmpty) {
     _emitVec4Table(out, 'KF_MAT_A', st.kfMatA, trailingBlankLine: false);
-    _emitVec4Table(out, 'KF_MAT_B', st.kfMatB);
+    if (_isAllLinearMat(st)) {
+      _emitVec3Table(
+        out,
+        'KF_MAT_B',
+        <(double, double, double)>[
+          for (final (double d, double tx, double ty, double _) in st.kfMatB)
+            (d, tx, ty),
+        ],
+      );
+    } else {
+      _emitVec4Table(out, 'KF_MAT_B', st.kfMatB);
+    }
     if (st.usedHoistedMatTr) {
       _emitIvec2Table(out, 'TR_MAT', st.matTrackRanges);
     }
@@ -181,6 +275,26 @@ int _maxRangeLength(List<(int, int)> ranges, int fallbackLen) {
 }
 
 void _emitTrackEvaluators(StringBuffer out, _EmitState st) {
+  _emitApplyInterpEvaluator(out, st);
+  _emitScalarEvaluator(out, st);
+  _emitVec2Evaluator(out, st);
+  _emitColorEvaluator(out, st);
+  _emitMatEvaluator(out, st);
+  _emitMotionEvaluator(out, st);
+}
+
+void _emitApplyInterpEvaluator(StringBuffer out, _EmitState st) {
+  final bool scalarUsesInterp =
+      st.needsEvalScalar && !_isAllLinearScalar(st) && !_isNoEaseScalar(st);
+  final bool vec2UsesInterp = st.needsEvalVec2 && _hasVec2Meta(st);
+  final bool matUsesInterp = st.needsEvalMat && !_isAllLinearMat(st);
+  final bool needsApplyInterp = scalarUsesInterp ||
+      vec2UsesInterp ||
+      st.needsEvalColor ||
+      matUsesInterp ||
+      st.needsEvalMorph ||
+      st.needsEvalMorphStroke;
+  if (!needsApplyInterp) return;
   if (st.easeTable.isNotEmpty) {
     out.writeln('''
 float applyInterp(float rawT, int mode, int easeIdx) {
@@ -199,12 +313,23 @@ float applyInterp(float rawT, int mode, int easeIdx) {
 }
 ''');
   }
+}
 
-  if (st.needsEvalScalar) {
-    final int sIters = _bsearchIters(
-      _maxRangeLength(st.scalarTrackRanges, st.kfScalar.length),
-    );
-    out.writeln('''
+void _emitScalarEvaluator(StringBuffer out, _EmitState st) {
+  if (!st.needsEvalScalar) return;
+  final int sIters = _bsearchIters(
+    _maxRangeLength(st.scalarTrackRanges, st.kfScalar.length),
+  );
+  final bool allLinear = _isAllLinearScalar(st);
+  final bool noEase = _isNoEaseScalar(st);
+  final String rowType = allLinear ? 'vec2' : (noEase ? 'vec3' : 'vec4');
+  final String interpStep = allLinear
+      ? 't = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);'
+      : (noEase
+          ? 't = a.z > 0.5 ? 0.0 : clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);'
+          : 'float rawT = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);\n'
+              '    t = applyInterp(rawT, int(a.z + 0.5), int(floor(a.w + 0.5)));');
+  out.writeln('''
 float evalScalar(float f, int start, int count) {
   int lo = start;
   int hi = start + count - 1;
@@ -213,31 +338,37 @@ float evalScalar(float f, int start, int count) {
     int mid = (lo + hi) >> 1;
     if (KF_SCALAR[mid].x <= f) lo = mid; else hi = mid;
   }
-  vec4 a = KF_SCALAR[lo];
-  vec4 b = KF_SCALAR[hi];
+  $rowType a = KF_SCALAR[lo];
+  $rowType b = KF_SCALAR[hi];
   float t = 0.0;
   if (f >= b.x) {
     t = 1.0;
   } else if (f > a.x) {
-    float rawT = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);
-    t = applyInterp(rawT, int(a.z + 0.5), int(floor(a.w + 0.5)));
+    $interpStep
   }
   return mix(a.y, b.y, t);
 }
 ''');
-  }
+}
 
-  if (st.needsEvalVec2) {
-    final int vIters = _bsearchIters(st.kfVec2.length);
-    final String spatialBranch = st.spatialTable.isNotEmpty
-        ? '''
+void _emitVec2Evaluator(StringBuffer out, _EmitState st) {
+  if (!st.needsEvalVec2) return;
+  final int vIters = _bsearchIters(st.kfVec2.length);
+  final bool hasMeta = _hasVec2Meta(st);
+  final String metaDecl = hasMeta ? '\n  vec2 meta = KF_VEC2_META[lo];' : '';
+  final String vec2Interp = hasMeta
+      ? 'float rawT = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);\n'
+          '    t = applyInterp(rawT, int(a.w + 0.5), int(floor(meta.x + 0.5)));'
+      : 't = a.w > 0.5 ? 0.0 : clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);';
+  final String spatialBranch = hasMeta && st.spatialTable.isNotEmpty
+      ? '''
   int spIdx = int(floor(meta.y + 0.5));
   if (spIdx >= 0 && t > 0.0 && t < 1.0) {
     vec4 sp = SPATIAL[spIdx];
     return evalSpatialCubic(a.yz, b.yz, sp.xy, sp.zw, t);
   }'''
-        : '';
-    out.writeln('''
+      : '';
+  out.writeln('''
 vec2 evalVec2(float f, int start, int count) {
   int lo = start;
   int hi = start + count - 1;
@@ -247,23 +378,22 @@ vec2 evalVec2(float f, int start, int count) {
     if (KF_VEC2[mid].x <= f) lo = mid; else hi = mid;
   }
   vec4 a = KF_VEC2[lo];
-  vec4 b = KF_VEC2[hi];
-  vec2 meta = KF_VEC2_META[lo];
+  vec4 b = KF_VEC2[hi];$metaDecl
   float t = 0.0;
   if (f >= b.x) {
     t = 1.0;
   } else if (f > a.x) {
-    float rawT = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);
-    t = applyInterp(rawT, int(a.w + 0.5), int(floor(meta.x + 0.5)));
+    $vec2Interp
   }$spatialBranch
   return mix(a.yz, b.yz, t);
 }
 ''');
-  }
+}
 
-  if (st.needsEvalColor) {
-    final int cIters = _bsearchIters(st.kfColMeta.length);
-    out.writeln('''
+void _emitColorEvaluator(StringBuffer out, _EmitState st) {
+  if (!st.needsEvalColor) return;
+  final int cIters = _bsearchIters(st.kfColMeta.length);
+  out.writeln('''
 vec4 evalColor(float f, int start, int count) {
   int lo = start;
   int hi = start + count - 1;
@@ -284,13 +414,23 @@ vec4 evalColor(float f, int start, int count) {
   return mix(KF_COL_VAL[lo], KF_COL_VAL[hi], t);
 }
 ''');
-  }
+}
 
-  if (st.needsEvalMat) {
-    final int mIters = _bsearchIters(
-      _maxRangeLength(st.matTrackRanges, st.kfMatA.length),
-    );
-    out.writeln('''
+void _emitMatEvaluator(StringBuffer out, _EmitState st) {
+  if (!st.needsEvalMat) return;
+  final int mIters = _bsearchIters(
+    _maxRangeLength(st.matTrackRanges, st.kfMatA.length),
+  );
+  final bool allLinear = _isAllLinearMat(st);
+  final String matBType = allLinear ? 'vec3' : 'vec4';
+  final String matInterp = allLinear
+      ? 't = clamp((f - aa.x) / max(ba.x - aa.x, 1e-5), 0.0, 1.0);'
+      : 'int packed = int(floor(ab.w + 0.5));\n'
+          '    int mode = packed & 3;\n'
+          '    int easeIdx = (packed >> 2) - 1;\n'
+          '    float rawT = clamp((f - aa.x) / max(ba.x - aa.x, 1e-5), 0.0, 1.0);\n'
+          '    t = applyInterp(rawT, mode, easeIdx);';
+  out.writeln('''
 mat3 toMat3(vec4 a, vec2 tr) {
   return mat3(a.x, a.y, 0.0, a.z, a.w, 0.0, tr.x, tr.y, 1.0);
 }
@@ -303,18 +443,14 @@ void evalMatOut(float f, int start, int count, out vec4 outA, out vec2 outB) {
     if (KF_MAT_A[mid].x <= f) lo = mid; else hi = mid;
   }
   vec4 aa = KF_MAT_A[lo];
-  vec4 ab = KF_MAT_B[lo];
+  $matBType ab = KF_MAT_B[lo];
   vec4 ba = KF_MAT_A[hi];
-  vec4 bb = KF_MAT_B[hi];
+  $matBType bb = KF_MAT_B[hi];
   float t = 0.0;
   if (f >= ba.x) {
     t = 1.0;
   } else if (f > aa.x) {
-    int packed = int(floor(ab.w + 0.5));
-    int mode = packed & 3;
-    int easeIdx = (packed >> 2) - 1;
-    float rawT = clamp((f - aa.x) / max(ba.x - aa.x, 1e-5), 0.0, 1.0);
-    t = applyInterp(rawT, mode, easeIdx);
+    $matInterp
   }
   outA = mix(vec4(aa.y, aa.z, aa.w, ab.x), vec4(ba.y, ba.z, ba.w, bb.x), t);
   outB = mix(ab.yz, bb.yz, t);
@@ -326,10 +462,11 @@ mat3 evalMat(float f, int start, int count) {
   return toMat3(a, b);
 }
 ''');
-  }
+}
 
-  if (st.needsEvalMotion) {
-    out.writeln('''
+void _emitMotionEvaluator(StringBuffer out, _EmitState st) {
+  if (!st.needsEvalMotion) return;
+  out.writeln('''
 mat3 evalMotionMat(float progress, int start, int kSamples, bool autoOrient) {
   float s = clamp(progress, 0.0, 1.0) * float(kSamples);
   int idx = clamp(int(floor(s)), 0, kSamples - 1);
@@ -345,7 +482,6 @@ mat3 evalMotionMat(float progress, int start, int kSamples, bool autoOrient) {
   return mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, pos.x, pos.y, 1.0);
 }
 ''');
-  }
 }
 
 void _emitPathEvaluators(StringBuffer out, _EmitState st) {
@@ -508,7 +644,7 @@ float evalDashSegsButt(vec2 p, int s, int e, int lBase, float dashLen, float per
 
   if (st.needsEvalMorph) {
     out.writeln('''
-float evalMorphPath(vec2 p, float f, int kfStart, int kfCount, int vBase, int nVerts, bool evenOdd) {
+float evalMorphPath(vec2 p, float f, int kfStart, int kfCount, int nVerts, bool evenOdd) {
   int lo = kfStart;
   int hi = kfStart + kfCount - 1;
   while (lo + 1 < hi) {
@@ -524,8 +660,8 @@ float evalMorphPath(vec2 p, float f, int kfStart, int kfCount, int vBase, int nV
     float rawT = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);
     t = applyInterp(rawT, int(a.y + 0.5), int(floor(a.z + 0.5)));
   }
-  int offA = vBase + (lo - kfStart) * nVerts;
-  int offB = vBase + (hi - kfStart) * nVerts;
+  int offA = int(a.w + 0.5);
+  int offB = int(b.w + 0.5);
   float d2 = 1e12;
   int wn = 0;
   vec2 firstPt = mix(MORPH_V[offA], MORPH_V[offB], t);
@@ -546,7 +682,7 @@ float evalMorphPath(vec2 p, float f, int kfStart, int kfCount, int vBase, int nV
 
   if (st.needsEvalMorphStroke) {
     out.writeln('''
-float evalMorphStroke(vec2 p, float f, int kfStart, int kfCount, int vBase, int nVerts, bool closed, float hw, int cap) {
+float evalMorphStroke(vec2 p, float f, int kfStart, int kfCount, int nVerts, bool closed, float hw, int cap) {
   int lo = kfStart;
   int hi = kfStart + kfCount - 1;
   while (lo + 1 < hi) {
@@ -562,8 +698,8 @@ float evalMorphStroke(vec2 p, float f, int kfStart, int kfCount, int vBase, int 
     float rawT = clamp((f - a.x) / max(b.x - a.x, 1e-5), 0.0, 1.0);
     t = applyInterp(rawT, int(a.y + 0.5), int(floor(a.z + 0.5)));
   }
-  int offA = vBase + (lo - kfStart) * nVerts;
-  int offB = vBase + (hi - kfStart) * nVerts;
+  int offA = int(a.w + 0.5);
+  int offB = int(b.w + 0.5);
   float sd = 1e5;
   vec2 firstPt = mix(MORPH_V[offA], MORPH_V[offB], t);
   vec2 prev = firstPt;
@@ -774,8 +910,93 @@ float evalDashAnimSegsButt(vec2 p, int s, int e, int lBase, vec4 s01, vec4 s23, 
   }
 }
 
-const String _kCoreHelpers = r'''
-// --- Core Math, Easing, SDF & Blending Helpers ---
+typedef _GlslHelperDef = ({String name, List<String> deps, String code});
+
+const Map<int, String> _kBlendCodeToFn = <int, String>{
+  1: 'blendMultiply',
+  2: 'blendScreen',
+  3: 'blendPlus',
+  4: 'blendOverlay',
+  5: 'blendDarken',
+  6: 'blendLighten',
+  7: 'blendColorDodge',
+  8: 'blendColorBurn',
+  9: 'blendHardLight',
+  10: 'blendSoftLight',
+  11: 'blendDifference',
+  12: 'blendExclusion',
+  13: 'blendHue',
+  14: 'blendSaturation',
+  15: 'blendColor',
+  16: 'blendLuminosity',
+};
+
+final RegExp _kGlslIdentRe = RegExp(r'\b[A-Za-z_]\w*\b');
+
+String _buildBlendByModeGlsl(_EmitState st) {
+  final List<int> codes = st.usedBlendModes.toList()..sort();
+  final StringBuffer sb = StringBuffer()
+    ..writeln('vec4 blendByMode(vec4 dst, vec4 src, float cov, int m) {');
+  for (final int code in codes) {
+    final String? fn = _kBlendCodeToFn[code];
+    if (fn != null) {
+      sb.writeln('  if (m == $code) return $fn(dst, src, cov);');
+    }
+  }
+  sb
+    ..writeln('  return blendOver(dst, src, cov);')
+    ..writeln('}');
+  return sb.toString();
+}
+
+void _expandActiveHelperDeps(Set<String> active) {
+  bool changed = true;
+  while (changed) {
+    changed = false;
+    for (final _GlslHelperDef h in _kGlslHelperDefs) {
+      if (!active.contains(h.name)) continue;
+      for (final String dep in h.deps) {
+        if (active.add(dep)) changed = true;
+      }
+    }
+  }
+}
+
+void _emitUsedCoreHelpers(
+  StringBuffer out,
+  String usedCode,
+  _EmitState st,
+) {
+  final bool emitBlendDispatch =
+      st.usedAdvancedBlends && usedCode.contains('blendByMode(');
+  final String blendByModeCode =
+      emitBlendDispatch ? _buildBlendByModeGlsl(st) : '';
+  final String scanSrc =
+      emitBlendDispatch ? '$usedCode\n$blendByModeCode' : usedCode;
+  final Set<String> active = <String>{
+    for (final RegExpMatch m in _kGlslIdentRe.allMatches(scanSrc)) m.group(0)!,
+  };
+  _expandActiveHelperDeps(active);
+
+  for (final _GlslHelperDef h in _kGlslHelperDefs) {
+    if (active.contains(h.name)) {
+      out
+        ..write(h.code)
+        ..writeln();
+    }
+  }
+  if (emitBlendDispatch) {
+    out
+      ..write(blendByModeCode)
+      ..writeln();
+  }
+}
+
+const List<_GlslHelperDef> _kGlslHelperDefs = <_GlslHelperDef>[
+  (
+    name: 'solveCubicY',
+    deps: <String>[],
+    code: r'''
 float solveCubicY(float x, float x1, float y1, float x2, float y2) {
   if (x <= 0.0) return 0.0;
   if (x >= 1.0) return 1.0;
@@ -793,15 +1014,23 @@ float solveCubicY(float x, float x1, float y1, float x2, float y2) {
     t = clamp(t - ex / dx, 0.0, 1.0);
   }
   return ((ay * t + by) * t + cy) * t;
-}
-
+}''',
+  ),
+  (
+    name: 'evalSpatialCubic',
+    deps: <String>[],
+    code: r'''
 vec2 evalSpatialCubic(vec2 p0, vec2 p3, vec2 outT, vec2 inT, float t) {
   float u = 1.0 - t;
   vec2 p1 = p0 + outT;
   vec2 p2 = p3 + inT;
   return u*u*u*p0 + 3.0*u*u*t*p1 + 3.0*u*t*t*p2 + t*t*t*p3;
-}
-
+}''',
+  ),
+  (
+    name: 'trsMat',
+    deps: <String>[],
+    code: r'''
 mat3 trsMat(vec2 pos, vec2 anc, vec2 scl, float rot) {
   float c = cos(rot);
   float s = sin(rot);
@@ -812,8 +1041,12 @@ mat3 trsMat(vec2 pos, vec2 anc, vec2 scl, float rot) {
   float tx = pos.x - (a * anc.x + c2 * anc.y);
   float ty = pos.y - (b * anc.x + d * anc.y);
   return mat3(a, b, 0.0, c2, d, 0.0, tx, ty, 1.0);
-}
-
+}''',
+  ),
+  (
+    name: 'trsSkewMat',
+    deps: <String>[],
+    code: r'''
 mat3 trsSkewMat(vec2 pos, vec2 anc, vec2 scl, float rot, float sk, float skAxis) {
   mat3 tPos = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, pos.x, pos.y, 1.0);
   float cr = cos(rot), sr = sin(rot);
@@ -826,8 +1059,12 @@ mat3 trsSkewMat(vec2 pos, vec2 anc, vec2 scl, float rot, float sk, float skAxis)
   mat3 mScl = mat3(scl.x, 0.0, 0.0, 0.0, scl.y, 0.0, 0.0, 0.0, 1.0);
   mat3 tAnc = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -anc.x, -anc.y, 1.0);
   return tPos * mRot * rA * mSk * rNegA * mScl * tAnc;
-}
-
+}''',
+  ),
+  (
+    name: 'invAffine',
+    deps: <String>[],
+    code: r'''
 mat3 invAffine(mat3 m) {
   float a = m[0][0], b = m[0][1];
   float c = m[1][0], d = m[1][1];
@@ -840,21 +1077,33 @@ mat3 invAffine(mat3 m) {
   float ic = -c * inv;
   float id = a * inv;
   return mat3(ia, ib, 0.0, ic, id, 0.0, -(ia * tx + ic * ty), -(ib * tx + id * ty), 1.0);
-}
-
+}''',
+  ),
+  (
+    name: 'sdRRect',
+    deps: <String>[],
+    code: r'''
 float sdRRect(vec2 p, vec2 ctr, vec2 hs, float r) {
   vec2 q = abs(p - ctr) - hs + r;
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
-}
-
+}''',
+  ),
+  (
+    name: 'sdEllipse',
+    deps: <String>[],
+    code: r'''
 float sdEllipse(vec2 p, vec2 ab) {
   vec2 s = max(abs(ab), vec2(1e-4));
   vec2 q = p / s;
   float k0 = length(q);
   float k1 = length(q / s);
   return k0 * (k0 - 1.0) / max(k1, 1e-5);
-}
-
+}''',
+  ),
+  (
+    name: 'sdPolystar',
+    deps: <String>[],
+    code: r'''
 float sdPolystar(vec2 p, vec2 ctr, float pts, float outerR, float innerR, float rotRad, bool isStar) {
   float n = max(3.0, floor(pts + 0.5));
   vec2 d = p - ctr;
@@ -872,8 +1121,12 @@ float sdPolystar(vec2 p, vec2 ctr, float pts, float outerR, float innerR, float 
   vec2 b = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-6), 0.0, 1.0);
   float side = e.x * w.y - e.y * w.x;
   return (side >= 0.0 ? -1.0 : 1.0) * length(b);
-}
-
+}''',
+  ),
+  (
+    name: 'sdTrimCircle',
+    deps: <String>[],
+    code: r'''
 float sdTrimCircle(vec2 p, vec2 ctr, float r, float ts, float te, float toff) {
   float lo = clamp(min(ts, te), 0.0, 1.0);
   float hi = clamp(max(ts, te), 0.0, 1.0);
@@ -896,16 +1149,24 @@ float sdTrimCircle(vec2 p, vec2 ctr, float r, float ts, float te, float toff) {
   vec2 p0 = r * vec2(sin(a0), -cos(a0));
   vec2 p1 = r * vec2(sin(a1), -cos(a1));
   return min(length(q - p0), length(q - p1));
-}
-
+}''',
+  ),
+  (
+    name: 'segDist2',
+    deps: <String>[],
+    code: r'''
 float segDist2(vec2 p, vec2 a, vec2 b) {
   vec2 pa = p - a;
   vec2 ba = b - a;
   float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
   vec2 d = pa - ba * h;
   return dot(d, d);
-}
-
+}''',
+  ),
+  (
+    name: 'segCapSd',
+    deps: <String>['segDist2'],
+    code: r'''
 float segCapSd(vec2 p, vec2 a, vec2 b, float hw, int cap) {
   if (cap == 1) return sqrt(segDist2(p, a, b)) - hw;
   vec2 ba = b - a;
@@ -918,8 +1179,12 @@ float segCapSd(vec2 p, vec2 a, vec2 b, float hw, int cap) {
   float ext = cap == 2 ? hw : 0.0;
   vec2 q = abs(vec2(dot(rel, dir), dot(rel, vec2(-dir.y, dir.x)))) - vec2(0.5 * len + ext, hw);
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-}
-
+}''',
+  ),
+  (
+    name: 'segFillStep',
+    deps: <String>['segDist2'],
+    code: r'''
 void segFillStep(vec2 p, vec2 a, vec2 b, inout float d2, inout int wn) {
   d2 = min(d2, segDist2(p, a, b));
   if (a.y <= p.y) {
@@ -931,8 +1196,12 @@ void segFillStep(vec2 p, vec2 a, vec2 b, inout float d2, inout int wn) {
       wn -= 1;
     }
   }
-}
-
+}''',
+  ),
+  (
+    name: 'trimSegDist2',
+    deps: <String>['segDist2'],
+    code: r'''
 float trimSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float s, float e, bool full) {
   if (full) return segDist2(p, a, b);
   float span = max(l1 - l0, 1e-5);
@@ -962,8 +1231,12 @@ float trimSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float s, float e,
     }
   }
   return best;
-}
-
+}''',
+  ),
+  (
+    name: 'dashSegDist2',
+    deps: <String>['segDist2'],
+    code: r'''
 float dashSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, float period, float offset) {
   float segLen = max(l1 - l0, 1e-5);
   vec2 pa = p - a;
@@ -985,8 +1258,12 @@ float dashSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, fl
     }
   }
   return best;
-}
-
+}''',
+  ),
+  (
+    name: 'dashSegSdButt',
+    deps: <String>['segCapSd'],
+    code: r'''
 float dashSegSdButt(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, float period, float offset, float hw) {
   float segLen = max(l1 - l0, 1e-5);
   vec2 pa = p - a;
@@ -1008,85 +1285,141 @@ float dashSegSdButt(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, f
     }
   }
   return best;
-}
-
+}''',
+  ),
+  (
+    name: 'covFill',
+    deps: <String>[],
+    code: r'''
 float covFill(float sd, float aa) {
   float r = 0.75 * aa;
   return smoothstep(r, -r, sd);
-}
-
+}''',
+  ),
+  (
+    name: 'covStroke',
+    deps: <String>[],
+    code: r'''
 float covStroke(float dist, float hw, float aa) {
   float r = 0.75 * aa;
   return clamp(smoothstep(r, -r, dist - hw) - smoothstep(r, -r, dist + hw), 0.0, 1.0);
-}
-
+}''',
+  ),
+  (
+    name: 'blendOver',
+    deps: <String>[],
+    code: r'''
 vec4 blendOver(vec4 dst, vec4 src, float cov) {
   float a = clamp(src.a * cov, 0.0, 1.0);
   vec3 sp = src.rgb * a;
   return vec4(sp + dst.rgb * (1.0 - a), a + dst.a * (1.0 - a));
-}
-
+}''',
+  ),
+  (
+    name: 'blendMultiply',
+    deps: <String>[],
+    code: r'''
 vec4 blendMultiply(vec4 dst, vec4 src, float cov) {
   float a = clamp(src.a * cov, 0.0, 1.0);
   vec3 dstUnpremul = dst.a > 1e-4 ? dst.rgb / dst.a : vec3(0.0);
   vec3 blended = src.rgb * dstUnpremul;
   vec3 rgb = blended * a * dst.a + src.rgb * a * (1.0 - dst.a) + dst.rgb * (1.0 - a);
   return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
+}''',
+  ),
+  (
+    name: 'blendScreen',
+    deps: <String>[],
+    code: r'''
 vec4 blendScreen(vec4 dst, vec4 src, float cov) {
   float a = clamp(src.a * cov, 0.0, 1.0);
   vec3 sp = src.rgb * a;
   vec3 rgb = sp + dst.rgb - sp * dst.rgb;
   return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
+}''',
+  ),
+  (
+    name: 'blendPlus',
+    deps: <String>[],
+    code: r'''
 vec4 blendPlus(vec4 dst, vec4 src, float cov) {
   float a = clamp(src.a * cov, 0.0, 1.0);
   return clamp(vec4(dst.rgb + src.rgb * a, dst.a + a), 0.0, 1.0);
-}
-''';
-
-/// Complete W3C Compositing & Blending Level 1 helper formulas emitted on
-/// demand when any layer/paint uses an advanced blend mode (`H-GLSL-1`).
-const String _kW3cBlendHelpers = r'''
+}''',
+  ),
+  (
+    name: '_w3cComp',
+    deps: <String>[],
+    code: r'''
 vec4 _w3cComp(vec4 dst, vec4 src, float cov, vec3 b) {
   float a = clamp(src.a * cov, 0.0, 1.0);
   vec3 rgb = b * a * dst.a + src.rgb * a * (1.0 - dst.a) + dst.rgb * (1.0 - a);
   return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
+}''',
+  ),
+  (
+    name: '_unpremul',
+    deps: <String>[],
+    code: r'''
 vec3 _unpremul(vec4 c) {
   return c.a > 1e-4 ? clamp(c.rgb / c.a, 0.0, 1.0) : vec3(0.0);
-}
-
+}''',
+  ),
+  (
+    name: '_blendHardLightCh',
+    deps: <String>[],
+    code: r'''
 float _blendHardLightCh(float cb, float cs) {
   return cs <= 0.5 ? (cb * 2.0 * cs) : (1.0 - 2.0 * (1.0 - cb) * (1.0 - cs));
-}
-
+}''',
+  ),
+  (
+    name: '_blendColorDodgeCh',
+    deps: <String>[],
+    code: r'''
 float _blendColorDodgeCh(float cb, float cs) {
   if (cb <= 0.0) return 0.0;
   if (cs >= 1.0) return 1.0;
   return min(1.0, cb / max(1.0 - cs, 1e-5));
-}
-
+}''',
+  ),
+  (
+    name: '_blendColorBurnCh',
+    deps: <String>[],
+    code: r'''
 float _blendColorBurnCh(float cb, float cs) {
   if (cb >= 1.0) return 1.0;
   if (cs <= 0.0) return 0.0;
   return 1.0 - min(1.0, (1.0 - cb) / max(cs, 1e-5));
-}
-
+}''',
+  ),
+  (
+    name: '_blendSoftLightCh',
+    deps: <String>[],
+    code: r'''
 float _blendSoftLightCh(float cb, float cs) {
   if (cs <= 0.5) {
     return cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb);
   }
   float d = cb <= 0.25 ? (((16.0 * cb - 12.0) * cb + 4.0) * cb) : sqrt(cb);
   return cb + (2.0 * cs - 1.0) * (d - cb);
-}
-
-float _w3cLum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
-float _w3cSat(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
-
+}''',
+  ),
+  (
+    name: '_w3cLum',
+    deps: <String>[],
+    code: 'float _w3cLum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }',
+  ),
+  (
+    name: '_w3cSat',
+    deps: <String>[],
+    code:
+        'float _w3cSat(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }',
+  ),
+  (
+    name: '_w3cClipColor',
+    deps: <String>['_w3cLum'],
+    code: r'''
 vec3 _w3cClipColor(vec3 c) {
   float l = _w3cLum(c);
   float n = min(c.r, min(c.g, c.b));
@@ -1094,106 +1427,161 @@ vec3 _w3cClipColor(vec3 c) {
   if (n < 0.0) c = l + ((c - l) * l) / max(l - n, 1e-5);
   if (x > 1.0) c = l + ((c - l) * (1.0 - l)) / max(x - l, 1e-5);
   return clamp(c, 0.0, 1.0);
-}
-
+}''',
+  ),
+  (
+    name: '_w3cSetLum',
+    deps: <String>['_w3cLum', '_w3cClipColor'],
+    code: r'''
 vec3 _w3cSetLum(vec3 c, float l) {
   float d = l - _w3cLum(c);
   return _w3cClipColor(c + vec3(d));
-}
-
+}''',
+  ),
+  (
+    name: '_w3cSetSat',
+    deps: <String>[],
+    code: r'''
 vec3 _w3cSetSat(vec3 c, float s) {
   float mn = min(c.r, min(c.g, c.b));
   float mx = max(c.r, max(c.g, c.b));
   float delta = mx - mn;
   if (delta <= 1e-5) return vec3(0.0);
   return (c - vec3(mn)) * (s / delta);
-}
-
+}''',
+  ),
+  (
+    name: 'blendOverlay',
+    deps: <String>['_unpremul', '_blendHardLightCh', '_w3cComp'],
+    code: r'''
 vec4 blendOverlay(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   vec3 cs = src.rgb;
   vec3 b = vec3(_blendHardLightCh(cs.r, cb.r), _blendHardLightCh(cs.g, cb.g), _blendHardLightCh(cs.b, cb.b));
   return _w3cComp(dst, src, cov, b);
-}
-
+}''',
+  ),
+  (
+    name: 'blendDarken',
+    deps: <String>['_w3cComp', '_unpremul'],
+    code: r'''
 vec4 blendDarken(vec4 dst, vec4 src, float cov) {
   return _w3cComp(dst, src, cov, min(_unpremul(dst), src.rgb));
-}
-
+}''',
+  ),
+  (
+    name: 'blendLighten',
+    deps: <String>['_w3cComp', '_unpremul'],
+    code: r'''
 vec4 blendLighten(vec4 dst, vec4 src, float cov) {
   return _w3cComp(dst, src, cov, max(_unpremul(dst), src.rgb));
-}
-
+}''',
+  ),
+  (
+    name: 'blendColorDodge',
+    deps: <String>['_unpremul', '_w3cComp', '_blendColorDodgeCh'],
+    code: r'''
 vec4 blendColorDodge(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   vec3 cs = src.rgb;
   return _w3cComp(dst, src, cov, vec3(_blendColorDodgeCh(cb.r, cs.r), _blendColorDodgeCh(cb.g, cs.g), _blendColorDodgeCh(cb.b, cs.b)));
-}
-
+}''',
+  ),
+  (
+    name: 'blendColorBurn',
+    deps: <String>['_unpremul', '_w3cComp', '_blendColorBurnCh'],
+    code: r'''
 vec4 blendColorBurn(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   vec3 cs = src.rgb;
   return _w3cComp(dst, src, cov, vec3(_blendColorBurnCh(cb.r, cs.r), _blendColorBurnCh(cb.g, cs.g), _blendColorBurnCh(cb.b, cs.b)));
-}
-
+}''',
+  ),
+  (
+    name: 'blendHardLight',
+    deps: <String>['_unpremul', '_w3cComp', '_blendHardLightCh'],
+    code: r'''
 vec4 blendHardLight(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   vec3 cs = src.rgb;
   return _w3cComp(dst, src, cov, vec3(_blendHardLightCh(cb.r, cs.r), _blendHardLightCh(cb.g, cs.g), _blendHardLightCh(cb.b, cs.b)));
-}
-
+}''',
+  ),
+  (
+    name: 'blendSoftLight',
+    deps: <String>['_unpremul', '_w3cComp', '_blendSoftLightCh'],
+    code: r'''
 vec4 blendSoftLight(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   vec3 cs = src.rgb;
   return _w3cComp(dst, src, cov, vec3(_blendSoftLightCh(cb.r, cs.r), _blendSoftLightCh(cb.g, cs.g), _blendSoftLightCh(cb.b, cs.b)));
-}
-
+}''',
+  ),
+  (
+    name: 'blendDifference',
+    deps: <String>['_w3cComp', '_unpremul'],
+    code: r'''
 vec4 blendDifference(vec4 dst, vec4 src, float cov) {
   return _w3cComp(dst, src, cov, abs(_unpremul(dst) - src.rgb));
-}
-
+}''',
+  ),
+  (
+    name: 'blendExclusion',
+    deps: <String>['_unpremul', '_w3cComp'],
+    code: r'''
 vec4 blendExclusion(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   return _w3cComp(dst, src, cov, cb + src.rgb - 2.0 * cb * src.rgb);
-}
-
+}''',
+  ),
+  (
+    name: 'blendHue',
+    deps: <String>[
+      '_unpremul',
+      '_w3cComp',
+      '_w3cSetLum',
+      '_w3cSetSat',
+      '_w3cSat',
+      '_w3cLum',
+    ],
+    code: r'''
 vec4 blendHue(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   return _w3cComp(dst, src, cov, _w3cSetLum(_w3cSetSat(src.rgb, _w3cSat(cb)), _w3cLum(cb)));
-}
-
+}''',
+  ),
+  (
+    name: 'blendSaturation',
+    deps: <String>[
+      '_unpremul',
+      '_w3cComp',
+      '_w3cSetLum',
+      '_w3cSetSat',
+      '_w3cSat',
+      '_w3cLum',
+    ],
+    code: r'''
 vec4 blendSaturation(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   return _w3cComp(dst, src, cov, _w3cSetLum(_w3cSetSat(cb, _w3cSat(src.rgb)), _w3cLum(cb)));
-}
-
+}''',
+  ),
+  (
+    name: 'blendColor',
+    deps: <String>['_unpremul', '_w3cComp', '_w3cSetLum', '_w3cLum'],
+    code: r'''
 vec4 blendColor(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   return _w3cComp(dst, src, cov, _w3cSetLum(src.rgb, _w3cLum(cb)));
-}
-
+}''',
+  ),
+  (
+    name: 'blendLuminosity',
+    deps: <String>['_unpremul', '_w3cComp', '_w3cSetLum', '_w3cLum'],
+    code: r'''
 vec4 blendLuminosity(vec4 dst, vec4 src, float cov) {
   vec3 cb = _unpremul(dst);
   return _w3cComp(dst, src, cov, _w3cSetLum(cb, _w3cLum(src.rgb)));
-}
-
-vec4 blendByMode(vec4 dst, vec4 src, float cov, int m) {
-  if (m == 1) return blendMultiply(dst, src, cov);
-  if (m == 2) return blendScreen(dst, src, cov);
-  if (m == 3) return blendPlus(dst, src, cov);
-  if (m == 4) return blendOverlay(dst, src, cov);
-  if (m == 5) return blendDarken(dst, src, cov);
-  if (m == 6) return blendLighten(dst, src, cov);
-  if (m == 7) return blendColorDodge(dst, src, cov);
-  if (m == 8) return blendColorBurn(dst, src, cov);
-  if (m == 9) return blendHardLight(dst, src, cov);
-  if (m == 10) return blendSoftLight(dst, src, cov);
-  if (m == 11) return blendDifference(dst, src, cov);
-  if (m == 12) return blendExclusion(dst, src, cov);
-  if (m == 13) return blendHue(dst, src, cov);
-  if (m == 14) return blendSaturation(dst, src, cov);
-  if (m == 15) return blendColor(dst, src, cov);
-  if (m == 16) return blendLuminosity(dst, src, cov);
-  return blendOver(dst, src, cov);
-}
-''';
+}''',
+  ),
+];

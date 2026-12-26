@@ -327,22 +327,35 @@ bool _emitPassOpacity(
     final int slot = _packScalarTrackSlot(dynOpTracks.first, st);
     st.usedHoistedOpTr = true;
     st.needsEvalScalar = true;
-    buf
-      ..writeln('${ind}evalOp = ${_f(staticOpMul)};')
-      ..writeln('${ind}opTr = $slot;');
+    _emitStaticOpacityIfNonUnit(staticOpMul, buf);
+    buf.writeln('${ind}opTr = $slot;');
   } else if (dynOpTracks.isEmpty) {
-    buf.writeln('${ind}evalOp = ${_f(staticOpMul)};');
+    _emitStaticOpacityIfNonUnit(staticOpMul, buf);
   } else {
-    final List<String> parts = <String>[
-      if ((staticOpMul - 1.0).abs() > 1e-4) _f(staticOpMul),
-      for (final int tr in dynOpTracks)
-        'clamp(${_trackExpr(tr, st)}, 0.0, 1.0)',
-    ];
-    buf
-      ..writeln('${ind}evalOp = ${parts.join(' * ')};')
-      ..writeln('${ind}if (evalOp <= 0.002) break;');
+    _emitDynamicOpacityExpr(staticOpMul, dynOpTracks, buf, st);
   }
   return true;
+}
+
+void _emitStaticOpacityIfNonUnit(double staticOpMul, StringBuffer buf) {
+  if ((staticOpMul - 1.0).abs() > 1e-4) {
+    buf.writeln('        evalOp = ${_f(staticOpMul)};');
+  }
+}
+
+void _emitDynamicOpacityExpr(
+  double staticOpMul,
+  List<int> dynOpTracks,
+  StringBuffer buf,
+  _EmitState st,
+) {
+  final List<String> parts = <String>[
+    if ((staticOpMul - 1.0).abs() > 1e-4) _f(staticOpMul),
+    for (final int tr in dynOpTracks) 'clamp(${_trackExpr(tr, st)}, 0.0, 1.0)',
+  ];
+  buf
+    ..writeln('        evalOp = ${parts.join(' * ')};')
+    ..writeln('        if (evalOp <= 0.002) break;');
 }
 
 _HoistedMaskPlan _planHoistedMask(
@@ -912,6 +925,7 @@ void _emitTiledPassSetup(
   final int blendCode = _blendModeCode(blend);
   if (blendCode != 0) {
     st.usedNonOverBlend = true;
+    st.usedBlendModes.add(blendCode);
     if (blendCode >= 4) st.usedAdvancedBlends = true;
     buf.writeln('${ind}evalBlend = $blendCode;');
   }
@@ -978,10 +992,11 @@ void _emitTiledStrokePathAssign(
     st.needsEvalStrokeSegs = true;
     if (capCode != 1) st.needsEvalStrokeSegsCap = true;
   }
-  buf
-    ..writeln('${ind}evalA.x = ${cfg.hwExpr};')
-    ..writeln('${ind}evalA.y = ${_f(capCode.toDouble())};')
-    ..writeln('${ind}kind = $evalKind; pathId = $pid;');
+  buf.writeln('${ind}evalA.x = ${cfg.hwExpr};');
+  if (capCode != 0) {
+    buf.writeln('${ind}evalA.y = ${_f(capCode.toDouble())};');
+  }
+  buf.writeln('${ind}kind = $evalKind; pathId = $pid;');
 }
 
 void _emitTiledGeomCase(
@@ -1003,7 +1018,26 @@ void _emitTiledGeomCase(
         roundRadius: roundRadius,
       );
     case GeometryKind.polystar || GeometryKind.staticPath:
-      if (strokeCfg != null) {
+      final (double cx, double cy, double rx, double ry)? ellipse =
+          roundRadius <= 0.05 ? _tryDetectStaticEllipse(g) : null;
+      final bool useAnalyticEllipse = ellipse != null &&
+          (strokeCfg == null ||
+              (ellipse.$3 - ellipse.$4).abs() <=
+                  0.01 * math.max(ellipse.$3, ellipse.$4));
+      if (useAnalyticEllipse) {
+        final int k =
+            strokeCfg != null ? _EvalKind.ellipseStroke : _EvalKind.ellipseFill;
+        st.usedKinds.add(k);
+        st.usesEvalA = true;
+        buf.writeln(
+          '        evalA = vec4(${_f(ellipse.$1)},${_f(ellipse.$2)},${_f(ellipse.$3)},${_f(ellipse.$4)});',
+        );
+        if (strokeCfg != null) {
+          st.usesEvalC = true;
+          buf.writeln('        evalC = ${strokeCfg.hwExpr};');
+        }
+        buf.writeln('        kind = $k;');
+      } else if (strokeCfg != null) {
         _emitTiledStrokePathAssign(
           _packStrokePath(gid, g, st, roundRadius: roundRadius),
           _EvalKind.strokeSegs,
@@ -1126,8 +1160,9 @@ void _emitTiledStrokeCase(
     AnimatedProperty.strokeWidth,
   );
   if (swTr == null && paint.strokeWidth <= 1e-4) return;
-  final String hwExpr =
-      '0.5 * (${_paintScalarExpr(paintId, AnimatedProperty.strokeWidth, paint.strokeWidth, st)})';
+  final String hwExpr = swTr == null
+      ? _f(0.5 * paint.strokeWidth)
+      : '0.5 * (${_paintScalarExpr(paintId, AnimatedProperty.strokeWidth, paint.strokeWidth, st)})';
   final IrGeometry g = st.doc.geometries[target.gid];
 
   final _DashPlan dash = _resolvePaintDash(paintId, paint, st);

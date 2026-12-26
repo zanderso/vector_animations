@@ -1198,12 +1198,14 @@ String _argbVec4(int argb) {
   final double r = ((argb >>> 16) & 0xFF) / 255.0;
   final double g = ((argb >>> 8) & 0xFF) / 255.0;
   final double b = (argb & 0xFF) / 255.0;
-  return 'vec4(${_f(r)}, ${_f(g)}, ${_f(b)}, ${_f(a)})';
+  return 'vec4(${_f(r)},${_f(g)},${_f(b)},${_f(a)})';
 }
 
 String _f(double v) {
   if (!v.isFinite || v.abs() < 1e-6) return '0.0';
-  final String s = v.toStringAsFixed(4);
+  final double av = v.abs();
+  final int decimals = av >= 100.0 ? 2 : (av >= 10.0 ? 3 : 4);
+  final String s = v.toStringAsFixed(decimals);
   if (!s.contains('.')) return '$s.0';
   int end = s.length;
   while (end > 2 && s[end - 1] == '0' && s[end - 2] != '.') {
