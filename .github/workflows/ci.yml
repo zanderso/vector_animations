@@ -308,6 +308,16 @@ jobs:
               --mode=${{ matrix.mode }} \
               --runs=1
 
+      - name: Check Linux Benchmark Bundle Sizes (${{ matrix.mode }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          dart run tool/check_benchmark_bundle_sizes.dart \
+            --results-dir vector_animations/benchmarks/results_linux \
+            --baseline tool/benchmark_bundle_size_baseline.json \
+            --mode "${{ matrix.mode }}" \
+            --max-regression-pct 5 | tee -a "$GITHUB_STEP_SUMMARY"
+
   android-build-gallery:
     name: Build Android Gallery APK
     runs-on: ubuntu-latest

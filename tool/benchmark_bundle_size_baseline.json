@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "platform": "linux",
+  "notes": "Linux CI release bundle size thresholds for benchmarks-linux. Because exact ubuntu-latest x64 byte measurements are not yet committed for all 26 apps, each app starts with a calibrated generous absolute ceiling (maxRawBytes / maxZipBytes) so the first Linux CI run catches real bundle bloat without false positives. Run `dart run tool/check_benchmark_bundle_sizes.dart --results-dir vector_animations/benchmarks/results_linux --baseline tool/benchmark_bundle_size_baseline.json --write-baseline` on Linux CI output to record exact rawBytes/zipBytes baselines and activate the 5% relative regression gate. When canonical and vanim_size apps are measured together, comparePairs also enforces vanim_size <= canonical.",
+  "defaults": {
+    "maxRawBytes": 110000000,
+    "maxZipBytes": 48000000
+  },
+  "comparePairs": [
+    {
+      "candidate": "lottie_vanim_size",
+      "reference": "lottie_canonical",
+      "maxRatio": 1.0
+    },
+    {
+      "candidate": "dotlottie_vanim_size",
+      "reference": "dotlottie_canonical",
+      "maxRatio": 1.0
+    },
+    {
+      "candidate": "rive_vanim_size",
+      "reference": "rive_canonical_rive",
+      "maxRatio": 1.0
+    },
+    {
+      "candidate": "rive_vanim_size",
+      "reference": "rive_canonical_flutter",
+      "maxRatio": 1.0
+    },
+    {
+      "candidate": "svga_vanim_size",
+      "reference": "svga_canonical",
+      "maxRatio": 1.0
+    },
+    {
+      "candidate": "svg_vanim_size",
+      "reference": "svg_canonical",
+      "maxRatio": 1.0
+    }
+  ],
+  "apps": {
+    "dotlottie_canonical": {
+      "maxRawBytes": 110000000,
+      "maxZipBytes": 48000000
+    },
+    "dotlottie_glsl": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "dotlottie_vanim_size": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "dotlottie_vanim_speed": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "dotlottie_vgpu": {
+      "maxRawBytes": 95000000,
+      "maxZipBytes": 42000000
+    },
+    "lottie_canonical": {
+      "maxRawBytes": 110000000,
+      "maxZipBytes": 48000000
+    },
+    "lottie_glsl": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "lottie_vanim_size": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "lottie_vanim_speed": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "lottie_vgpu": {
+      "maxRawBytes": 95000000,
+      "maxZipBytes": 42000000
+    },
+    "rive_canonical_flutter": {
+      "maxRawBytes": 110000000,
+      "maxZipBytes": 48000000
+    },
+    "rive_canonical_rive": {
+      "maxRawBytes": 110000000,
+      "maxZipBytes": 48000000
+    },
+    "rive_glsl": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "rive_vanim_size": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "rive_vanim_speed": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "rive_vgpu": {
+      "maxRawBytes": 95000000,
+      "maxZipBytes": 42000000
+    },
+    "svg_canonical": {
+      "maxRawBytes": 95000000,
+      "maxZipBytes": 42000000
+    },
+    "svg_glsl": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "svg_vanim_size": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "svg_vanim_speed": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "svg_vgpu": {
+      "maxRawBytes": 95000000,
+      "maxZipBytes": 42000000
+    },
+    "svga_canonical": {
+      "maxRawBytes": 95000000,
+      "maxZipBytes": 42000000
+    },
+    "svga_glsl": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "svga_vanim_size": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "svga_vanim_speed": {
+      "maxRawBytes": 85000000,
+      "maxZipBytes": 38000000
+    },
+    "svga_vgpu": {
+      "maxRawBytes": 95000000,
+      "maxZipBytes": 42000000
+    }
+  }
+}
