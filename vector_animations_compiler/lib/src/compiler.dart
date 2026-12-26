@@ -210,6 +210,13 @@ final class AutoCompilationResult {
       const <String>[];
 }
 
+typedef _PreparedIr = ({
+  InputAnimationFormat format,
+  OptimizationConfig config,
+  IrDocument ir,
+  OptimizationReport report,
+});
+
 /// Compiles Animated SVG, SVGA, Lottie/dotLottie/TGS, and Rive files into
 /// optimized VANIM binary streams (`package:vector_animations`), Flutter GLSL
 /// fragment shaders (`package:vector_animations_glsl`), or Flutter GPU `.vgpu`
@@ -477,6 +484,7 @@ final class VectorAnimationCompiler {
     bool pruneUnusedArtboards = false,
     bool enableNativeSkins = true,
     bool includeAudio = true,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) =>
       switch (fmt) {
         InputAnimationFormat.svg => svgFrontend.compile(_decodeUtf8(bytes)),
@@ -500,12 +508,17 @@ final class VectorAnimationCompiler {
             artboardName: artboardName,
             pruneUnusedArtboards: pruneUnusedArtboards,
             includeAudio: includeAudio,
+            externalAssetResolver: externalAssetResolver,
           ),
       };
 
   /// Parses input [bytes] directly into an unoptimized [IrDocument] without
   /// running optimization passes or binary encoding (useful for fast metadata
   /// inspection such as listing artboards, animations, and state machines).
+  ///
+  /// When [externalAssetResolver] is provided for Rive inputs, out-of-band
+  /// `ImageAsset` and `FontAsset` entries lacking embedded bytes are resolved
+  /// via [RiveFrontend.compile].
   ({InputAnimationFormat format, IrDocument ir}) inspectIr(
     Uint8List bytes, {
     InputAnimationFormat? format,
@@ -513,6 +526,7 @@ final class VectorAnimationCompiler {
     String? dotLottieAnimationId,
     String? dotLottieThemeId,
     String? artboardName,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) {
     final InputAnimationFormat fmt =
         format ?? detectFormat(bytes, filenameHint: filenameHint);
@@ -523,6 +537,7 @@ final class VectorAnimationCompiler {
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
       includeAudio: false,
+      externalAssetResolver: externalAssetResolver,
     );
     return (format: fmt, ir: ir);
   }
@@ -698,12 +713,7 @@ final class VectorAnimationCompiler {
     }
   }
 
-  ({
-    InputAnimationFormat format,
-    OptimizationConfig config,
-    IrDocument ir,
-    OptimizationReport report,
-  }) _prepareOptimizedIr(
+  _PreparedIr _prepareOptimizedIr(
     Uint8List bytes, {
     required OptimizationConfig baseConfig,
     required bool enableNativeSkins,
@@ -714,6 +724,7 @@ final class VectorAnimationCompiler {
     String? dotLottieThemeId,
     String? artboardName,
     bool? pruneUnusedArtboards,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) {
     final InputAnimationFormat fmt =
         format ?? detectFormat(bytes, filenameHint: filenameHint);
@@ -729,6 +740,7 @@ final class VectorAnimationCompiler {
       pruneUnusedArtboards: cfg.pruneUnusedArtboards,
       enableNativeSkins: enableNativeSkins,
       includeAudio: includeAudio,
+      externalAssetResolver: externalAssetResolver,
     );
     final OptimizationReport report = IrOptimizer(cfg).optimize(ir);
     return (format: fmt, config: cfg, ir: ir, report: report);
@@ -758,6 +770,10 @@ final class VectorAnimationCompiler {
   /// Compiles raw input [bytes] into an optimized VANIM binary stream (or a
   /// UTF-8 GLSL fragment shader / `.vgpu` binary when [outputFormat] is
   /// [OutputFormat.glslShader] / [OutputFormat.flutterGpu]).
+  ///
+  /// When [externalAssetResolver] is provided for Rive inputs, out-of-band
+  /// `ImageAsset`, `FontAsset`, and `AudioAsset` entries lacking embedded bytes
+  /// are resolved at compile time via [RiveFrontend.compile].
   CompilationResult compileBytes(
     Uint8List bytes, {
     InputAnimationFormat? format,
@@ -772,13 +788,9 @@ final class VectorAnimationCompiler {
     OutputFormat outputFormat = OutputFormat.vanim,
     GlslShaderOptions? glslOptions,
     FlutterGpuOptions? flutterGpuOptions,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) {
-    final (
-      format: InputAnimationFormat resolvedFormat,
-      config: OptimizationConfig cfg,
-      :IrDocument ir,
-      :OptimizationReport report,
-    ) = _prepareOptimizedIr(
+    final _PreparedIr prepared = _prepareOptimizedIr(
       bytes,
       baseConfig: optimization ?? resolveTargetConfig(goal, outputFormat),
       enableNativeSkins: outputFormat != OutputFormat.glslShader,
@@ -789,7 +801,12 @@ final class VectorAnimationCompiler {
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
       pruneUnusedArtboards: pruneUnusedArtboards,
+      externalAssetResolver: externalAssetResolver,
     );
+    final InputAnimationFormat resolvedFormat = prepared.format;
+    final OptimizationConfig cfg = prepared.config;
+    final IrDocument ir = prepared.ir;
+    final OptimizationReport report = prepared.report;
 
     final List<String> warnings = _collectFrontendDiagnostics(
       resolvedFormat,
@@ -835,6 +852,10 @@ final class VectorAnimationCompiler {
   /// Compiles raw input [bytes] into a pre-tessellated Flutter GPU `.vgpu`
   /// binary (`package:vector_animations_gpu`) along with draw-call and buffer
   /// metadata.
+  ///
+  /// When [externalAssetResolver] is provided for Rive inputs, out-of-band
+  /// `ImageAsset` and `FontAsset` entries lacking embedded bytes are resolved
+  /// at compile time via [RiveFrontend.compile].
   FlutterGpuCompilationResult compileBytesToFlutterGpu(
     Uint8List bytes, {
     InputAnimationFormat? format,
@@ -846,13 +867,9 @@ final class VectorAnimationCompiler {
     OptimizationConfig? optimization,
     OptimizationGoal goal = OptimizationGoal.balanced,
     FlutterGpuOptions? flutterGpuOptions,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) {
-    final (
-      format: InputAnimationFormat resolvedFormat,
-      config: OptimizationConfig cfg,
-      :IrDocument ir,
-      :OptimizationReport report,
-    ) = _prepareOptimizedIr(
+    final _PreparedIr prepared = _prepareOptimizedIr(
       bytes,
       baseConfig:
           optimization ?? resolveTargetConfig(goal, OutputFormat.flutterGpu),
@@ -864,21 +881,23 @@ final class VectorAnimationCompiler {
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
       pruneUnusedArtboards: pruneUnusedArtboards,
+      externalAssetResolver: externalAssetResolver,
     );
-    final FlutterGpuOutput gpu = _emitFlutterGpu(ir, cfg, flutterGpuOptions);
+    final FlutterGpuOutput gpu =
+        _emitFlutterGpu(prepared.ir, prepared.config, flutterGpuOptions);
     gpu.warnings.addAll(
       _collectFrontendDiagnostics(
-        resolvedFormat,
+        prepared.format,
         bytes,
-        ir,
+        prepared.ir,
         dotLottieAnimationId: dotLottieAnimationId,
       ),
     );
 
     return FlutterGpuCompilationResult(
-      format: resolvedFormat,
-      ir: ir,
-      report: report,
+      format: prepared.format,
+      ir: prepared.ir,
+      report: prepared.report,
       gpu: gpu,
       inputByteLength: bytes.length,
     );
@@ -887,6 +906,10 @@ final class VectorAnimationCompiler {
   /// Compiles raw input [bytes] into a Flutter `FragmentProgram`-compatible
   /// GLSL fragment shader (`package:vector_animations_glsl`) along with shader
   /// complexity metadata and warnings.
+  ///
+  /// When [externalAssetResolver] is provided for Rive inputs, out-of-band
+  /// `ImageAsset` and `FontAsset` entries lacking embedded bytes are resolved
+  /// at compile time via [RiveFrontend.compile].
   GlslCompilationResult compileBytesToGlsl(
     Uint8List bytes, {
     InputAnimationFormat? format,
@@ -898,13 +921,9 @@ final class VectorAnimationCompiler {
     OptimizationConfig? optimization,
     OptimizationGoal goal = OptimizationGoal.balanced,
     GlslShaderOptions? glslOptions,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) {
-    final (
-      format: InputAnimationFormat resolvedFormat,
-      :IrDocument ir,
-      :OptimizationReport report,
-      config: _,
-    ) = _prepareOptimizedIr(
+    final _PreparedIr prepared = _prepareOptimizedIr(
       bytes,
       baseConfig:
           optimization ?? resolveTargetConfig(goal, OutputFormat.glslShader),
@@ -916,24 +935,26 @@ final class VectorAnimationCompiler {
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
       pruneUnusedArtboards: pruneUnusedArtboards,
+      externalAssetResolver: externalAssetResolver,
     );
 
     // GLSL shaders are pure-procedural and never embed raster images; skip
     // WebP re-encoding even if requested in [optimization].
-    final GlslShaderOutput shader = _resolveGlslBackend(glslOptions).emit(ir);
+    final GlslShaderOutput shader =
+        _resolveGlslBackend(glslOptions).emit(prepared.ir);
     shader.warnings.addAll(
       _collectFrontendDiagnostics(
-        resolvedFormat,
+        prepared.format,
         bytes,
-        ir,
+        prepared.ir,
         dotLottieAnimationId: dotLottieAnimationId,
       ),
     );
 
     return GlslCompilationResult(
-      format: resolvedFormat,
-      ir: ir,
-      report: report,
+      format: prepared.format,
+      ir: prepared.ir,
+      report: prepared.report,
       shader: shader,
       inputByteLength: bytes.length,
     );
@@ -1017,6 +1038,10 @@ final class VectorAnimationCompiler {
       );
 
   /// Compiles a Rive `.riv` binary payload directly.
+  ///
+  /// When [externalAssetResolver] is provided, out-of-band `ImageAsset`,
+  /// `FontAsset`, and `AudioAsset` entries lacking embedded bytes are resolved
+  /// at compile time via [RiveFrontend.compile].
   CompilationResult compileRive(
     Uint8List rivBytes, {
     String? artboardName,
@@ -1024,6 +1049,7 @@ final class VectorAnimationCompiler {
     bool includeAudio = true,
     OptimizationGoal goal = OptimizationGoal.balanced,
     OptimizationConfig? optimization,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) =>
       compileBytes(
         rivBytes,
@@ -1033,6 +1059,7 @@ final class VectorAnimationCompiler {
         includeAudio: includeAudio,
         goal: goal,
         optimization: optimization,
+        externalAssetResolver: externalAssetResolver,
       );
 
   OptimizationConfig _resolvePreSelectionConfig({
@@ -1053,12 +1080,7 @@ final class VectorAnimationCompiler {
         : neutral.copyWith(pruneUnusedArtboards: pruneUnusedArtboards);
   }
 
-  ({
-    InputAnimationFormat format,
-    OptimizationConfig config,
-    IrDocument ir,
-    OptimizationReport report,
-  }) _preparePreSelectionIr(
+  _PreparedIr _preparePreSelectionIr(
     Uint8List inputBytes, {
     required OptimizationGoal goal,
     OptimizationConfig? optimization,
@@ -1069,6 +1091,7 @@ final class VectorAnimationCompiler {
     String? dotLottieThemeId,
     String? artboardName,
     bool includeAudio = true,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) =>
       _prepareOptimizedIr(
         inputBytes,
@@ -1084,6 +1107,7 @@ final class VectorAnimationCompiler {
         dotLottieAnimationId: dotLottieAnimationId,
         dotLottieThemeId: dotLottieThemeId,
         artboardName: artboardName,
+        externalAssetResolver: externalAssetResolver,
       );
 
   /// Analyzes [inputBytes] on post-optimization IR and recommends the optimal
@@ -1100,25 +1124,31 @@ final class VectorAnimationCompiler {
     OptimizationGoal goal = OptimizationGoal.balanced,
     SelectionContext context = const SelectionContext(),
     BackendSelector selector = const BackendSelector(),
-  }) {
-    final (:IrDocument ir, format: _, config: _, report: _) =
+    RiveExternalAssetResolver? externalAssetResolver,
+  }) =>
+      selector.select(
         _preparePreSelectionIr(
-      inputBytes,
-      goal: goal,
-      optimization: optimization,
-      pruneUnusedArtboards: pruneUnusedArtboards,
-      format: format,
-      filenameHint: filenameHint,
-      dotLottieAnimationId: dotLottieAnimationId,
-      dotLottieThemeId: dotLottieThemeId,
-      artboardName: artboardName,
-    );
-    return selector.select(ir, context: context);
-  }
+          inputBytes,
+          goal: goal,
+          optimization: optimization,
+          pruneUnusedArtboards: pruneUnusedArtboards,
+          format: format,
+          filenameHint: filenameHint,
+          dotLottieAnimationId: dotLottieAnimationId,
+          dotLottieThemeId: dotLottieThemeId,
+          artboardName: artboardName,
+          externalAssetResolver: externalAssetResolver,
+        ).ir,
+        context: context,
+      );
 
   /// Parses [inputBytes] once, optimizes the IR, automatically selects the best
   /// target backend via [BackendSelector] on the post-optimization IR, and
   /// emits `.vanim`, `.frag`, or `.vgpu` (`H-AUTO-1`).
+  ///
+  /// When [externalAssetResolver] is provided for Rive inputs, out-of-band
+  /// `ImageAsset`, `FontAsset`, and `AudioAsset` entries lacking embedded bytes
+  /// are resolved at compile time via [RiveFrontend.compile].
   AutoCompilationResult compileBytesAuto(
     Uint8List inputBytes, {
     InputAnimationFormat? format,
@@ -1134,14 +1164,10 @@ final class VectorAnimationCompiler {
     BackendSelector selector = const BackendSelector(),
     GlslShaderOptions? glslOptions,
     FlutterGpuOptions? flutterGpuOptions,
+    RiveExternalAssetResolver? externalAssetResolver,
   }) {
     // Single parse + backend-neutral IR optimization before backend selection.
-    final (
-      format: InputAnimationFormat resolved,
-      config: OptimizationConfig preCfg,
-      :IrDocument ir,
-      report: OptimizationReport initialReport,
-    ) = _preparePreSelectionIr(
+    final _PreparedIr prepared = _preparePreSelectionIr(
       inputBytes,
       goal: goal,
       optimization: optimization,
@@ -1152,8 +1178,12 @@ final class VectorAnimationCompiler {
       dotLottieThemeId: dotLottieThemeId,
       artboardName: artboardName,
       includeAudio: includeAudio,
+      externalAssetResolver: externalAssetResolver,
     );
-    OptimizationReport report = initialReport;
+    final InputAnimationFormat resolved = prepared.format;
+    final OptimizationConfig preCfg = prepared.config;
+    final IrDocument ir = prepared.ir;
+    OptimizationReport report = prepared.report;
 
     final BackendSelectionResult selection = selector.select(
       ir,
