@@ -1082,7 +1082,7 @@ String _ensureMorphPathFn(
       () => _packMorphPath(gid, g, track, st),
       ((int, int, int, int) m) {
         st.needsEvalMorph = true;
-        return 'evalMorphPath(p, f, ${m.$1}, ${m.$2}, ${m.$3}, ${m.$4 >> 2}, ${(m.$4 & 1) != 0})';
+        return 'evalMorphPath(p, f, ${m.$1}, ${m.$2}, ${m.$4 >> 2}, ${(m.$4 & 1) != 0})';
       },
       st,
     );

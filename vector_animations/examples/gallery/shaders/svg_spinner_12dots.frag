@@ -12,171 +12,58 @@ uniform float uDpr;
 out vec4 fragColor;
 
 const vec4 EASE[2] = vec4[2](
-  vec4(0.27,0.42,0.37,0.99),
-  vec4(0.53,0.0,0.61,0.73));
+vec4(0.27,0.42,0.37,0.99),vec4(0.53,0.0,0.61,0.73));
 
 const vec4 KF_SCALAR[94] = vec4[94](
-  vec4(0.0,1.0,2.0,0.0),
-  vec4(18.0,2.0,2.0,1.0),
-  vec4(36.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,2.0,0.0),
-  vec4(18.0,2.0,2.0,1.0),
-  vec4(36.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(6.0,1.0,2.0,0.0),
-  vec4(24.0,2.0,2.0,1.0),
-  vec4(42.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(6.0,1.0,2.0,0.0),
-  vec4(24.0,2.0,2.0,1.0),
-  vec4(42.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(66.0,1.0,2.0,0.0),
-  vec4(84.0,2.0,2.0,1.0),
-  vec4(102.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(66.0,1.0,2.0,0.0),
-  vec4(84.0,2.0,2.0,1.0),
-  vec4(102.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(12.0,1.0,2.0,0.0),
-  vec4(30.0,2.0,2.0,1.0),
-  vec4(48.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(12.0,1.0,2.0,0.0),
-  vec4(30.0,2.0,2.0,1.0),
-  vec4(48.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(60.0,1.0,2.0,0.0),
-  vec4(78.0,2.0,2.0,1.0),
-  vec4(96.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(60.0,1.0,2.0,0.0),
-  vec4(78.0,2.0,2.0,1.0),
-  vec4(96.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(18.0,1.0,2.0,0.0),
-  vec4(36.0,2.0,2.0,1.0),
-  vec4(54.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(18.0,1.0,2.0,0.0),
-  vec4(36.0,2.0,2.0,1.0),
-  vec4(54.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(54.0,1.0,2.0,0.0),
-  vec4(72.0,2.0,2.0,1.0),
-  vec4(90.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(54.0,1.0,2.0,0.0),
-  vec4(72.0,2.0,2.0,1.0),
-  vec4(90.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(24.0,1.0,2.0,0.0),
-  vec4(42.0,2.0,2.0,1.0),
-  vec4(60.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(24.0,1.0,2.0,0.0),
-  vec4(42.0,2.0,2.0,1.0),
-  vec4(60.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(48.0,1.0,2.0,0.0),
-  vec4(66.0,2.0,2.0,1.0),
-  vec4(84.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(48.0,1.0,2.0,0.0),
-  vec4(66.0,2.0,2.0,1.0),
-  vec4(84.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(30.0,1.0,2.0,0.0),
-  vec4(48.0,2.0,2.0,1.0),
-  vec4(66.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(30.0,1.0,2.0,0.0),
-  vec4(48.0,2.0,2.0,1.0),
-  vec4(66.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(42.0,1.0,2.0,0.0),
-  vec4(60.0,2.0,2.0,1.0),
-  vec4(78.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(42.0,1.0,2.0,0.0),
-  vec4(60.0,2.0,2.0,1.0),
-  vec4(78.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(36.0,1.0,2.0,0.0),
-  vec4(54.0,2.0,2.0,1.0),
-  vec4(72.0,1.0,1.0,-1.0),
-  vec4(0.0,1.0,1.0,-1.0),
-  vec4(36.0,1.0,2.0,0.0),
-  vec4(54.0,2.0,2.0,1.0),
-  vec4(72.0,1.0,1.0,-1.0));
+vec4(0.0,1.0,2.0,0.0),vec4(18.0,2.0,2.0,1.0),vec4(36.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,2.0,0.0),vec4(18.0,2.0,2.0,1.0),vec4(36.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,1.0,-1.0),vec4(6.0,1.0,2.0,0.0),vec4(24.0,2.0,2.0,1.0),
+vec4(42.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),vec4(6.0,1.0,2.0,0.0),
+vec4(24.0,2.0,2.0,1.0),vec4(42.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),
+vec4(66.0,1.0,2.0,0.0),vec4(84.0,2.0,2.0,1.0),vec4(102.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,1.0,-1.0),vec4(66.0,1.0,2.0,0.0),vec4(84.0,2.0,2.0,1.0),
+vec4(102.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),vec4(12.0,1.0,2.0,0.0),
+vec4(30.0,2.0,2.0,1.0),vec4(48.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),
+vec4(12.0,1.0,2.0,0.0),vec4(30.0,2.0,2.0,1.0),vec4(48.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,1.0,-1.0),vec4(60.0,1.0,2.0,0.0),vec4(78.0,2.0,2.0,1.0),
+vec4(96.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),vec4(60.0,1.0,2.0,0.0),
+vec4(78.0,2.0,2.0,1.0),vec4(96.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),
+vec4(18.0,1.0,2.0,0.0),vec4(36.0,2.0,2.0,1.0),vec4(54.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,1.0,-1.0),vec4(18.0,1.0,2.0,0.0),vec4(36.0,2.0,2.0,1.0),
+vec4(54.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),vec4(54.0,1.0,2.0,0.0),
+vec4(72.0,2.0,2.0,1.0),vec4(90.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),
+vec4(54.0,1.0,2.0,0.0),vec4(72.0,2.0,2.0,1.0),vec4(90.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,1.0,-1.0),vec4(24.0,1.0,2.0,0.0),vec4(42.0,2.0,2.0,1.0),
+vec4(60.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),vec4(24.0,1.0,2.0,0.0),
+vec4(42.0,2.0,2.0,1.0),vec4(60.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),
+vec4(48.0,1.0,2.0,0.0),vec4(66.0,2.0,2.0,1.0),vec4(84.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,1.0,-1.0),vec4(48.0,1.0,2.0,0.0),vec4(66.0,2.0,2.0,1.0),
+vec4(84.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),vec4(30.0,1.0,2.0,0.0),
+vec4(48.0,2.0,2.0,1.0),vec4(66.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),
+vec4(30.0,1.0,2.0,0.0),vec4(48.0,2.0,2.0,1.0),vec4(66.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,1.0,-1.0),vec4(42.0,1.0,2.0,0.0),vec4(60.0,2.0,2.0,1.0),
+vec4(78.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),vec4(42.0,1.0,2.0,0.0),
+vec4(60.0,2.0,2.0,1.0),vec4(78.0,1.0,1.0,-1.0),vec4(0.0,1.0,1.0,-1.0),
+vec4(36.0,1.0,2.0,0.0),vec4(54.0,2.0,2.0,1.0),vec4(72.0,1.0,1.0,-1.0),
+vec4(0.0,1.0,1.0,-1.0),vec4(36.0,1.0,2.0,0.0),vec4(54.0,2.0,2.0,1.0),
+vec4(72.0,1.0,1.0,-1.0));
 
 const ivec2 TR_PRE_S[24] = ivec2[24](
-  ivec2(0,3),
-  ivec2(3,3),
-  ivec2(6,4),
-  ivec2(10,4),
-  ivec2(14,4),
-  ivec2(18,4),
-  ivec2(22,4),
-  ivec2(26,4),
-  ivec2(30,4),
-  ivec2(34,4),
-  ivec2(38,4),
-  ivec2(42,4),
-  ivec2(46,4),
-  ivec2(50,4),
-  ivec2(54,4),
-  ivec2(58,4),
-  ivec2(62,4),
-  ivec2(66,4),
-  ivec2(70,4),
-  ivec2(74,4),
-  ivec2(78,4),
-  ivec2(82,4),
-  ivec2(86,4),
-  ivec2(90,4));
+ivec2(0,3),ivec2(3,3),ivec2(6,4),ivec2(10,4),
+ivec2(14,4),ivec2(18,4),ivec2(22,4),ivec2(26,4),
+ivec2(30,4),ivec2(34,4),ivec2(38,4),ivec2(42,4),
+ivec2(46,4),ivec2(50,4),ivec2(54,4),ivec2(58,4),
+ivec2(62,4),ivec2(66,4),ivec2(70,4),ivec2(74,4),
+ivec2(78,4),ivec2(82,4),ivec2(86,4),ivec2(90,4));
 
 const uint TILE_RANGE[64] = uint[64](
-12u,786444u,1572876u,2359308u,3145740u,3932172u,4718604u,5505036u,6291468u,7077900u,7864332u,8650764u,9437196u,10223628u,11010060u,11796492u,
-  12582924u,13369356u,14155788u,14942220u,15728652u,16515084u,17301516u,18087948u,18874380u,19660812u,20447244u,21233676u,22020108u,22806540u,23592972u,24379404u,
-  25165836u,25952268u,26738700u,27525132u,28311564u,29097996u,29884428u,30670860u,31457292u,32243724u,33030156u,33816588u,34603020u,35389452u,36175884u,36962316u,
-  37748748u,38535180u,39321612u,40108044u,40894476u,41680908u,42467340u,43253772u,44040204u,44826636u,45613068u,46399500u,47185932u,47972364u,48758796u,49545228u);
-const int TILE_ITEMS[768] = int[768](
-0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,
-  0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11);
+12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
+12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
+12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
+12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u);
+const int TILE_ITEMS[12] = int[12](
+0,1,2,3,4,5,6,7,8,9,10,11);
 
-// --- Core Math, Easing, SDF & Blending Helpers ---
 float solveCubicY(float x, float x1, float y1, float x2, float y2) {
   if (x <= 0.0) return 0.0;
   if (x >= 1.0) return 1.0;
@@ -195,14 +82,6 @@ float solveCubicY(float x, float x1, float y1, float x2, float y2) {
   }
   return ((ay * t + by) * t + cy) * t;
 }
-
-vec2 evalSpatialCubic(vec2 p0, vec2 p3, vec2 outT, vec2 inT, float t) {
-  float u = 1.0 - t;
-  vec2 p1 = p0 + outT;
-  vec2 p2 = p3 + inT;
-  return u*u*u*p0 + 3.0*u*u*t*p1 + 3.0*u*t*t*p2 + t*t*t*p3;
-}
-
 mat3 trsMat(vec2 pos, vec2 anc, vec2 scl, float rot) {
   float c = cos(rot);
   float s = sin(rot);
@@ -214,21 +93,6 @@ mat3 trsMat(vec2 pos, vec2 anc, vec2 scl, float rot) {
   float ty = pos.y - (b * anc.x + d * anc.y);
   return mat3(a, b, 0.0, c2, d, 0.0, tx, ty, 1.0);
 }
-
-mat3 trsSkewMat(vec2 pos, vec2 anc, vec2 scl, float rot, float sk, float skAxis) {
-  mat3 tPos = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, pos.x, pos.y, 1.0);
-  float cr = cos(rot), sr = sin(rot);
-  mat3 mRot = mat3(cr, sr, 0.0, -sr, cr, 0.0, 0.0, 0.0, 1.0);
-  float ang = skAxis;
-  float ca = cos(ang), sa = sin(ang);
-  mat3 rA = mat3(ca, sa, 0.0, -sa, ca, 0.0, 0.0, 0.0, 1.0);
-  mat3 rNegA = mat3(ca, -sa, 0.0, sa, ca, 0.0, 0.0, 0.0, 1.0);
-  mat3 mSk = mat3(1.0, 0.0, 0.0, tan(sk), 1.0, 0.0, 0.0, 0.0, 1.0);
-  mat3 mScl = mat3(scl.x, 0.0, 0.0, 0.0, scl.y, 0.0, 0.0, 0.0, 1.0);
-  mat3 tAnc = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -anc.x, -anc.y, 1.0);
-  return tPos * mRot * rA * mSk * rNegA * mScl * tAnc;
-}
-
 mat3 invAffine(mat3 m) {
   float a = m[0][0], b = m[0][1];
   float c = m[1][0], d = m[1][1];
@@ -242,12 +106,6 @@ mat3 invAffine(mat3 m) {
   float id = a * inv;
   return mat3(ia, ib, 0.0, ic, id, 0.0, -(ia * tx + ic * ty), -(ib * tx + id * ty), 1.0);
 }
-
-float sdRRect(vec2 p, vec2 ctr, vec2 hs, float r) {
-  vec2 q = abs(p - ctr) - hs + r;
-  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
-}
-
 float sdEllipse(vec2 p, vec2 ab) {
   vec2 s = max(abs(ab), vec2(1e-4));
   vec2 q = p / s;
@@ -255,196 +113,14 @@ float sdEllipse(vec2 p, vec2 ab) {
   float k1 = length(q / s);
   return k0 * (k0 - 1.0) / max(k1, 1e-5);
 }
-
-float sdPolystar(vec2 p, vec2 ctr, float pts, float outerR, float innerR, float rotRad, bool isStar) {
-  float n = max(3.0, floor(pts + 0.5));
-  vec2 d = p - ctr;
-  float cr = cos(-rotRad), sr = sin(-rotRad);
-  vec2 q = vec2(cr * d.x - sr * d.y, sr * d.x + cr * d.y);
-  float sector = 6.2831853 / n;
-  float halfSec = 0.5 * sector;
-  float a = abs(mod(atan(q.x, -q.y) + halfSec, sector) - halfSec);
-  vec2 fp = length(q) * vec2(sin(a), -cos(a));
-  vec2 v0 = vec2(0.0, -outerR);
-  float r1 = isStar ? innerR : (outerR * cos(halfSec));
-  vec2 v1 = vec2(r1 * sin(halfSec), -r1 * cos(halfSec));
-  vec2 e = v1 - v0;
-  vec2 w = fp - v0;
-  vec2 b = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-6), 0.0, 1.0);
-  float side = e.x * w.y - e.y * w.x;
-  return (side >= 0.0 ? -1.0 : 1.0) * length(b);
-}
-
-float sdTrimCircle(vec2 p, vec2 ctr, float r, float ts, float te, float toff) {
-  float lo = clamp(min(ts, te), 0.0, 1.0);
-  float hi = clamp(max(ts, te), 0.0, 1.0);
-  if (hi - lo < 1e-4) return 1e5;
-  vec2 q = p - ctr;
-  float radial = abs(length(q) - r);
-  if (hi - lo >= 0.999) return radial;
-  float ns = lo + toff;
-  float ne = hi + toff;
-  float shift = floor(ns);
-  ns -= shift;
-  ne -= shift;
-  float sw = ns;
-  float ew = (ne <= 1.00001) ? min(ne, 1.0) : (ne - 1.0);
-  float u = fract(atan(q.x, -q.y) / 6.2831853);
-  bool inside = sw <= ew ? (u >= sw && u <= ew) : (u >= sw || u <= ew);
-  if (inside) return radial;
-  float a0 = sw * 6.2831853;
-  float a1 = ew * 6.2831853;
-  vec2 p0 = r * vec2(sin(a0), -cos(a0));
-  vec2 p1 = r * vec2(sin(a1), -cos(a1));
-  return min(length(q - p0), length(q - p1));
-}
-
-float segDist2(vec2 p, vec2 a, vec2 b) {
-  vec2 pa = p - a;
-  vec2 ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-  vec2 d = pa - ba * h;
-  return dot(d, d);
-}
-
-float segCapSd(vec2 p, vec2 a, vec2 b, float hw, int cap) {
-  if (cap == 1) return sqrt(segDist2(p, a, b)) - hw;
-  vec2 ba = b - a;
-  float len = length(ba);
-  if (len < 1e-5) {
-    return cap == 0 ? 1e5 : (max(abs(p.x - a.x), abs(p.y - a.y)) - hw);
-  }
-  vec2 dir = ba / len;
-  vec2 rel = p - 0.5 * (a + b);
-  float ext = cap == 2 ? hw : 0.0;
-  vec2 q = abs(vec2(dot(rel, dir), dot(rel, vec2(-dir.y, dir.x)))) - vec2(0.5 * len + ext, hw);
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-}
-
-void segFillStep(vec2 p, vec2 a, vec2 b, inout float d2, inout int wn) {
-  d2 = min(d2, segDist2(p, a, b));
-  if (a.y <= p.y) {
-    if (b.y > p.y && ((b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)) > 0.0) {
-      wn += 1;
-    }
-  } else {
-    if (b.y <= p.y && ((b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)) < 0.0) {
-      wn -= 1;
-    }
-  }
-}
-
-float trimSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float s, float e, bool full) {
-  if (full) return segDist2(p, a, b);
-  float span = max(l1 - l0, 1e-5);
-  float best = 1e12;
-  if (s <= e) {
-    float c0 = max(l0, s);
-    float c1 = min(l1, e);
-    if (c1 > c0) {
-      vec2 pa = mix(a, b, (c0 - l0) / span);
-      vec2 pb = mix(a, b, (c1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-  } else {
-    float c0 = max(l0, s);
-    float c1 = min(l1, 1.0);
-    if (c1 > c0) {
-      vec2 pa = mix(a, b, (c0 - l0) / span);
-      vec2 pb = mix(a, b, (c1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-    float d0 = max(l0, 0.0);
-    float d1 = min(l1, e);
-    if (d1 > d0) {
-      vec2 pa = mix(a, b, (d0 - l0) / span);
-      vec2 pb = mix(a, b, (d1 - l0) / span);
-      best = min(best, segDist2(p, pa, pb));
-    }
-  }
-  return best;
-}
-
-float dashSegDist2(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, float period, float offset) {
-  float segLen = max(l1 - l0, 1e-5);
-  vec2 pa = p - a;
-  vec2 ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-  float sProj = l0 + h * segLen;
-  float kBase = floor((sProj + offset) / period);
-  float best = 1e12;
-  for (int dk = -1; dk <= 1; dk++) {
-    float k = kBase + float(dk);
-    float dStart = k * period - offset;
-    float dEnd = dStart + dashLen;
-    float c0 = max(l0, dStart);
-    float c1 = min(l1, dEnd);
-    if (c1 > c0) {
-      vec2 qa = mix(a, b, (c0 - l0) / segLen);
-      vec2 qb = mix(a, b, (c1 - l0) / segLen);
-      best = min(best, segDist2(p, qa, qb));
-    }
-  }
-  return best;
-}
-
-float dashSegSdButt(vec2 p, vec2 a, vec2 b, float l0, float l1, float dashLen, float period, float offset, float hw) {
-  float segLen = max(l1 - l0, 1e-5);
-  vec2 pa = p - a;
-  vec2 ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-  float sProj = l0 + h * segLen;
-  float kBase = floor((sProj + offset) / period);
-  float best = 1e5;
-  for (int dk = -1; dk <= 1; dk++) {
-    float k = kBase + float(dk);
-    float dStart = k * period - offset;
-    float dEnd = dStart + dashLen;
-    float c0 = max(l0, dStart);
-    float c1 = min(l1, dEnd);
-    if (c1 > c0) {
-      vec2 qa = mix(a, b, (c0 - l0) / segLen);
-      vec2 qb = mix(a, b, (c1 - l0) / segLen);
-      best = min(best, segCapSd(p, qa, qb, hw, 0));
-    }
-  }
-  return best;
-}
-
 float covFill(float sd, float aa) {
   float r = 0.75 * aa;
   return smoothstep(r, -r, sd);
 }
-
-float covStroke(float dist, float hw, float aa) {
-  float r = 0.75 * aa;
-  return clamp(smoothstep(r, -r, dist - hw) - smoothstep(r, -r, dist + hw), 0.0, 1.0);
-}
-
 vec4 blendOver(vec4 dst, vec4 src, float cov) {
   float a = clamp(src.a * cov, 0.0, 1.0);
   vec3 sp = src.rgb * a;
   return vec4(sp + dst.rgb * (1.0 - a), a + dst.a * (1.0 - a));
-}
-
-vec4 blendMultiply(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  vec3 dstUnpremul = dst.a > 1e-4 ? dst.rgb / dst.a : vec3(0.0);
-  vec3 blended = src.rgb * dstUnpremul;
-  vec3 rgb = blended * a * dst.a + src.rgb * a * (1.0 - dst.a) + dst.rgb * (1.0 - a);
-  return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
-vec4 blendScreen(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  vec3 sp = src.rgb * a;
-  vec3 rgb = sp + dst.rgb - sp * dst.rgb;
-  return vec4(rgb, a + dst.a * (1.0 - a));
-}
-
-vec4 blendPlus(vec4 dst, vec4 src, float cov) {
-  float a = clamp(src.a * cov, 0.0, 1.0);
-  return clamp(vec4(dst.rgb + src.rgb * a, dst.a + a), 0.0, 1.0);
 }
 float applyInterp(float rawT, int mode, int easeIdx) {
   if (mode == 1) return 0.0;
@@ -506,138 +182,114 @@ void main() {
     float evalOp = 1.0;
     vec4 evalA = vec4(0.0);
     switch (id) {
-      case 0: {
-        evalOp = 1.0;
-        mat3 m_0 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_0 = invAffine(m_0);
-        evalP = (inv_0 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_0[0].xy, inv_0[0].xy) + dot(inv_0[1].xy, inv_0[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(12.0, 3.0), trS[0], trS[1]);
-        kind = 9;
-        break;
-      }
-      case 1: {
-        evalOp = 1.0;
-        mat3 m_1 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_1 = invAffine(m_1);
-        evalP = (inv_1 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_1[0].xy, inv_1[0].xy) + dot(inv_1[1].xy, inv_1[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(16.5, 4.21), trS[2], trS[3]);
-        kind = 9;
-        break;
-      }
-      case 2: {
-        evalOp = 1.0;
-        mat3 m_2 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_2 = invAffine(m_2);
-        evalP = (inv_2 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_2[0].xy, inv_2[0].xy) + dot(inv_2[1].xy, inv_2[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(7.5, 4.21), trS[4], trS[5]);
-        kind = 9;
-        break;
-      }
-      case 3: {
-        evalOp = 1.0;
-        mat3 m_3 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_3 = invAffine(m_3);
-        evalP = (inv_3 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_3[0].xy, inv_3[0].xy) + dot(inv_3[1].xy, inv_3[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(19.79, 7.5), trS[6], trS[7]);
-        kind = 9;
-        break;
-      }
-      case 4: {
-        evalOp = 1.0;
-        mat3 m_4 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_4 = invAffine(m_4);
-        evalP = (inv_4 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_4[0].xy, inv_4[0].xy) + dot(inv_4[1].xy, inv_4[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(4.21, 7.5), trS[8], trS[9]);
-        kind = 9;
-        break;
-      }
-      case 5: {
-        evalOp = 1.0;
-        mat3 m_5 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_5 = invAffine(m_5);
-        evalP = (inv_5 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_5[0].xy, inv_5[0].xy) + dot(inv_5[1].xy, inv_5[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(21.0, 12.0), trS[10], trS[11]);
-        kind = 9;
-        break;
-      }
-      case 6: {
-        evalOp = 1.0;
-        mat3 m_6 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_6 = invAffine(m_6);
-        evalP = (inv_6 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_6[0].xy, inv_6[0].xy) + dot(inv_6[1].xy, inv_6[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(3.0, 12.0), trS[12], trS[13]);
-        kind = 9;
-        break;
-      }
-      case 7: {
-        evalOp = 1.0;
-        mat3 m_7 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_7 = invAffine(m_7);
-        evalP = (inv_7 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_7[0].xy, inv_7[0].xy) + dot(inv_7[1].xy, inv_7[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(19.79, 16.5), trS[14], trS[15]);
-        kind = 9;
-        break;
-      }
-      case 8: {
-        evalOp = 1.0;
-        mat3 m_8 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_8 = invAffine(m_8);
-        evalP = (inv_8 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_8[0].xy, inv_8[0].xy) + dot(inv_8[1].xy, inv_8[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(4.21, 16.5), trS[16], trS[17]);
-        kind = 9;
-        break;
-      }
-      case 9: {
-        evalOp = 1.0;
-        mat3 m_9 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_9 = invAffine(m_9);
-        evalP = (inv_9 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_9[0].xy, inv_9[0].xy) + dot(inv_9[1].xy, inv_9[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(16.5, 19.79), trS[18], trS[19]);
-        kind = 9;
-        break;
-      }
-      case 10: {
-        evalOp = 1.0;
-        mat3 m_10 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_10 = invAffine(m_10);
-        evalP = (inv_10 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_10[0].xy, inv_10[0].xy) + dot(inv_10[1].xy, inv_10[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(7.5, 19.79), trS[20], trS[21]);
-        kind = 9;
-        break;
-      }
-      case 11: {
-        evalOp = 1.0;
-        mat3 m_11 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
-        mat3 inv_11 = invAffine(m_11);
-        evalP = (inv_11 * vec3(pRoot, 1.0)).xy;
-        evalAA = aaRoot * sqrt(0.5 * (dot(inv_11[0].xy, inv_11[0].xy) + dot(inv_11[1].xy, inv_11[1].xy)));
-        evalCol = vec4(0.0, 0.0, 0.0, 1.0);
-        evalA = vec4(vec2(12.0, 21.0), trS[22], trS[23]);
-        kind = 9;
-        break;
-      }
+case 0:{
+  mat3 m_0 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_0 = invAffine(m_0);
+  evalP = (inv_0 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_0[0].xy, inv_0[0].xy) + dot(inv_0[1].xy, inv_0[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(12.0, 3.0), trS[0], trS[1]);
+  kind = 9;
+  break;}
+case 1:{
+  mat3 m_1 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_1 = invAffine(m_1);
+  evalP = (inv_1 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_1[0].xy, inv_1[0].xy) + dot(inv_1[1].xy, inv_1[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(16.5, 4.21), trS[2], trS[3]);
+  kind = 9;
+  break;}
+case 2:{
+  mat3 m_2 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_2 = invAffine(m_2);
+  evalP = (inv_2 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_2[0].xy, inv_2[0].xy) + dot(inv_2[1].xy, inv_2[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(7.5, 4.21), trS[4], trS[5]);
+  kind = 9;
+  break;}
+case 3:{
+  mat3 m_3 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_3 = invAffine(m_3);
+  evalP = (inv_3 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_3[0].xy, inv_3[0].xy) + dot(inv_3[1].xy, inv_3[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(19.79, 7.5), trS[6], trS[7]);
+  kind = 9;
+  break;}
+case 4:{
+  mat3 m_4 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_4 = invAffine(m_4);
+  evalP = (inv_4 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_4[0].xy, inv_4[0].xy) + dot(inv_4[1].xy, inv_4[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(4.21, 7.5), trS[8], trS[9]);
+  kind = 9;
+  break;}
+case 5:{
+  mat3 m_5 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_5 = invAffine(m_5);
+  evalP = (inv_5 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_5[0].xy, inv_5[0].xy) + dot(inv_5[1].xy, inv_5[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(21.0, 12.0), trS[10], trS[11]);
+  kind = 9;
+  break;}
+case 6:{
+  mat3 m_6 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_6 = invAffine(m_6);
+  evalP = (inv_6 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_6[0].xy, inv_6[0].xy) + dot(inv_6[1].xy, inv_6[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(3.0, 12.0), trS[12], trS[13]);
+  kind = 9;
+  break;}
+case 7:{
+  mat3 m_7 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_7 = invAffine(m_7);
+  evalP = (inv_7 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_7[0].xy, inv_7[0].xy) + dot(inv_7[1].xy, inv_7[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(19.79, 16.5), trS[14], trS[15]);
+  kind = 9;
+  break;}
+case 8:{
+  mat3 m_8 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_8 = invAffine(m_8);
+  evalP = (inv_8 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_8[0].xy, inv_8[0].xy) + dot(inv_8[1].xy, inv_8[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(4.21, 16.5), trS[16], trS[17]);
+  kind = 9;
+  break;}
+case 9:{
+  mat3 m_9 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_9 = invAffine(m_9);
+  evalP = (inv_9 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_9[0].xy, inv_9[0].xy) + dot(inv_9[1].xy, inv_9[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(16.5, 19.79), trS[18], trS[19]);
+  kind = 9;
+  break;}
+case 10:{
+  mat3 m_10 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_10 = invAffine(m_10);
+  evalP = (inv_10 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_10[0].xy, inv_10[0].xy) + dot(inv_10[1].xy, inv_10[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(7.5, 19.79), trS[20], trS[21]);
+  kind = 9;
+  break;}
+case 11:{
+  mat3 m_11 = trsMat(vec2(12.0, 12.0), vec2(12.0, 12.0), vec2(1.0, 1.0), mix(6.2832, 0.0, clamp((uFrame - 0.0) / 360.0, 0.0, 1.0)));
+  mat3 inv_11 = invAffine(m_11);
+  evalP = (inv_11 * vec3(pRoot, 1.0)).xy;
+  evalAA = aaRoot * sqrt(0.5 * (dot(inv_11[0].xy, inv_11[0].xy) + dot(inv_11[1].xy, inv_11[1].xy)));
+  evalCol = vec4(0.0,0.0,0.0,1.0);
+  evalA = vec4(vec2(12.0, 21.0), trS[22], trS[23]);
+  kind = 9;
+  break;}
     }
     if (kind == 0 || evalOp <= 0.002) continue;
     float cov = 0.0;

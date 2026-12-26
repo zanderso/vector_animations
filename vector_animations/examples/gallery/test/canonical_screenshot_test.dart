@@ -47,8 +47,15 @@ double _vanimToleranceFor(String name) => switch (name) {
   'rive_off_road_car' => 0.026,
   // 3-fps fractional frame midpoint sub-pixel AA delta (0.46% pixels).
   'lottie_fractional_fps' => 0.020,
-  // System-font (`Ahem`) box-text line wrapping diff vs `package:lottie`'s
-  // per-character `TextPainter` tracking loop + `GammaEvaluator` color delta.
+  // Verified upstream `package:lottie` 3.8.2 bug in
+  // `TextLayer._splitGlyphTextIntoLines` (`text_layer.dart:574-608`): when
+  // a space lands at `currentLineWidth >= boxWidth`, `if (c == ' ') continue;`
+  // skips `++i`, desynchronizing word-wrap slice indices and dropping/shifting
+  // characters on every wrapped line under `Ahem` (`s=11.3405, tr=-20,
+  // boxW=230`), plus per-character `TextPainter` tracking/subpixel snapping.
+  // Measured VANIM RMS vs buggy `package:lottie`: t0=0.0475, t25=0.0424,
+  // t50=0.0484, t75=0.0403 (VANIM wraps all 6 lines intact, verified in
+  // `animation_renderer_text_test.dart`).
   'lottie_job_cards' => 0.050,
   // `package:lottie` uses non-AE `GammaEvaluator` for animated color tracks
   // (exact After Effects linear sRGB verified in `lottie_conformance_test.dart`).
@@ -1130,9 +1137,13 @@ void main() {
         tags: <String>['glsl-canonical'],
         // Mesa Lavapipe (software Vulkan on Linux) overflows Flutter's fixed
         // 2 MB raster/worker thread stack when LLVM-compiling monolithic
-        // >70 KB GLSL shaders with >1000-element const arrays. Those animations
-        // are still verified against Canonical via VANIM & Flutter GPU on Linux
-        // and via GLSL on macOS.
+        // >70 KB GLSL shaders with >1000-element const arrays. With GLSL
+        // codegen compaction (dead-helper tree-shaking, morph pose & SEGS/tile
+        // deduplication, compact track tables, and analytic 4-cubic ellipse
+        // lowering), all 33 shipped `glsl-canonical` shaders (and all 47
+        // gallery `.frag` shaders) are <= 66 KB with <= 709-element const
+        // arrays, so 0 shaders are skipped on Linux CI; keep the 70 KB guard
+        // as a safety net for future large shaders.
         skip: Platform.isLinux && fragBytes > 70000,
       );
     }
