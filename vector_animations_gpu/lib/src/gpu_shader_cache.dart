@@ -44,6 +44,8 @@ final class FlutterGpuPipelineCache {
     required gpu.UniformSlot blitParamsSlot,
     required gpu.UniformSlot blitSrcTexSlot,
     required gpu.UniformSlot blitMatteTexSlot,
+    required gpu.UniformSlot strokeParamsSlot,
+    required gpu.BufferView defaultStrokeParamsView,
     required gpu.BufferView fullscreenQuadView,
   })  : _library = library,
         _nodeEvalPipeline = nodeEvalPipeline,
@@ -69,6 +71,8 @@ final class FlutterGpuPipelineCache {
         _blitParamsSlot = blitParamsSlot,
         _blitSrcTexSlot = blitSrcTexSlot,
         _blitMatteTexSlot = blitMatteTexSlot,
+        _strokeParamsSlot = strokeParamsSlot,
+        _defaultStrokeParamsView = defaultStrokeParamsView,
         _fullscreenQuadView = fullscreenQuadView;
 
   static FlutterGpuPipelineCache? _shared;
@@ -114,6 +118,8 @@ final class FlutterGpuPipelineCache {
   gpu.UniformSlot? _blitParamsSlot;
   gpu.UniformSlot? _blitSrcTexSlot;
   gpu.UniformSlot? _blitMatteTexSlot;
+  gpu.UniformSlot? _strokeParamsSlot;
+  gpu.BufferView? _defaultStrokeParamsView;
   gpu.BufferView? _fullscreenQuadView;
 
   /// Loaded shared `.shaderbundle`.
@@ -203,6 +209,14 @@ final class FlutterGpuPipelineCache {
   /// Cached `matte_tex` texture slot for `BlitFrag`.
   gpu.UniformSlot get blitMatteTexSlot => _require(_blitMatteTexSlot);
 
+  /// Cached `StrokeParams` uniform slot for `StrokeFrag`.
+  gpu.UniformSlot get strokeParamsSlot => _require(_strokeParamsSlot);
+
+  /// Reusable zero-initialized 48-byte `StrokeParams` view used when a stroke
+  /// has no multi-segment dash descriptor (legacy 2-segment or solid stroke).
+  gpu.BufferView get defaultStrokeParamsView =>
+      _require(_defaultStrokeParamsView);
+
   /// Cached full-buffer view for [fullscreenQuadVertices].
   gpu.BufferView get fullscreenQuadView => _require(_fullscreenQuadView);
 
@@ -211,6 +225,16 @@ final class FlutterGpuPipelineCache {
     minFilter: gpu.MinMagFilter.linear,
     magFilter: gpu.MinMagFilter.linear,
     mipFilter: gpu.MipFilter.nearest,
+    widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
+    heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
+  );
+
+  /// Trilinear-clamped sampler used for embedded raster textures with
+  /// precomputed mipmap chains (`L-ENG-3`).
+  static final gpu.SamplerOptions trilinearClampSampler = gpu.SamplerOptions(
+    minFilter: gpu.MinMagFilter.linear,
+    magFilter: gpu.MinMagFilter.linear,
+    mipFilter: gpu.MipFilter.linear,
     widthAddressMode: gpu.SamplerAddressMode.clampToEdge,
     heightAddressMode: gpu.SamplerAddressMode.clampToEdge,
   );
@@ -247,6 +271,8 @@ final class FlutterGpuPipelineCache {
     _blitParamsSlot = null;
     _blitSrcTexSlot = null;
     _blitMatteTexSlot = null;
+    _strokeParamsSlot = null;
+    _defaultStrokeParamsView = null;
     _fullscreenQuadView = null;
   }
 
@@ -569,6 +595,8 @@ final class FlutterGpuPipelineCache {
 
     final gpu.DeviceBuffer dummySsbo =
         ctx.createDeviceBufferWithCopy(ByteData(256));
+    final gpu.DeviceBuffer defaultStrokeParamsBuf =
+        ctx.createDeviceBufferWithCopy(ByteData(48));
 
     final gpu.BindingSet dummyFillLutSet = ctx.createBindingSet(
       textures: <gpu.UniformSlot, gpu.TextureBinding>{
@@ -610,6 +638,13 @@ final class FlutterGpuPipelineCache {
       blitParamsSlot: blitPipeline.fragmentShader.getUniformSlot('BlitParams'),
       blitSrcTexSlot: blitPipeline.fragmentShader.getUniformSlot('src_tex'),
       blitMatteTexSlot: blitPipeline.fragmentShader.getUniformSlot('matte_tex'),
+      strokeParamsSlot:
+          strokePipeline.fragmentShader.getUniformSlot('StrokeParams'),
+      defaultStrokeParamsView: gpu.BufferView(
+        defaultStrokeParamsBuf,
+        offsetInBytes: 0,
+        lengthInBytes: defaultStrokeParamsBuf.sizeInBytes,
+      ),
       fullscreenQuadView: gpu.BufferView(
         fullscreenQuad,
         offsetInBytes: 0,

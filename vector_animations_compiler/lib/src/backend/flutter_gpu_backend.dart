@@ -14,6 +14,7 @@ library;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
 import 'package:vector_animations_codec/vector_animations_codec.dart';
 
 import '../ir/ir.dart';
@@ -21,6 +22,7 @@ import '../ir/path_math.dart';
 import 'codec_emitter.dart';
 
 part 'flutter_gpu_backend_geometry.dart';
+part 'flutter_gpu_backend_mipmaps.dart';
 part 'flutter_gpu_backend_morph.dart';
 part 'flutter_gpu_backend_parametric.dart';
 part 'flutter_gpu_backend_scene.dart';
@@ -44,6 +46,7 @@ final class FlutterGpuOptions {
     this.halfMorphPoses,
     this.maxCompression,
     this.rawImageTrailer = true,
+    this.generateImageMipmaps = false,
   });
 
   /// Maximum chord error in design units when flattening Bézier curves.
@@ -97,6 +100,14 @@ final class FlutterGpuOptions {
   /// bypass zlib and are stored verbatim in a `.vgpu` trailing section
   /// (`kVgpuFlagRawImageTrailer`).
   final bool rawImageTrailer;
+
+  /// Whether to generate compile-time Lanczos-3 mipmap pyramids for embedded
+  /// raster images (`kVgpuFlagHasImageMipmaps`, `L-ENG-3`).
+  ///
+  /// Defaults to `false` to avoid `+33%` asset-size overhead when sprites are
+  /// drawn near 1:1 scale. Enable for SVGA or bitmap-heavy assets containing
+  /// high-frequency textures that are heavily downscaled at runtime.
+  final bool generateImageMipmaps;
 }
 
 /// Output produced by [FlutterGpuBackend.emit].
@@ -351,16 +362,10 @@ final class _GpuEmitter {
     }
     _pruneDeadNodes();
 
-    final List<VgpuImageAsset> gpuImages = doc.images
-        .map(
-          (IrImageAsset img) => VgpuImageAsset(
-            format: img.format,
-            width: img.width,
-            height: img.height,
-            bytes: img.bytes,
-          ),
-        )
-        .toList(growable: false);
+    final List<VgpuImageAsset> gpuImages = _buildVgpuImages(
+      doc.images,
+      generateMipmaps: options.generateImageMipmaps,
+    );
 
     final VgpuData data = VgpuData(
       width: width,

@@ -408,6 +408,81 @@ typedef _DecodedEmbeddedImage = ({
   StackTrace? stackTrace,
 });
 
+Future<({ByteData rgba, int width, int height})?> _decodeVgpuImageAssetRgba(
+  VgpuImageAsset asset,
+) async {
+  if (asset.format == CodecImageFormat.rgba8888 &&
+      asset.width > 0 &&
+      asset.height > 0 &&
+      asset.bytes.length >= asset.width * asset.height * 4) {
+    return (
+      rgba: ByteData.sublistView(
+        asset.bytes,
+        0,
+        asset.width * asset.height * 4,
+      ),
+      width: asset.width,
+      height: asset.height,
+    );
+  }
+  if (asset.bytes.isEmpty) return null;
+  final ui.Codec codec = await ui.instantiateImageCodec(asset.bytes);
+  try {
+    final ui.FrameInfo frameInfo = await codec.getNextFrame();
+    final ui.Image uiImg = frameInfo.image;
+    try {
+      final ByteData? rgba =
+          await uiImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (rgba == null) return null;
+      return (rgba: rgba, width: uiImg.width, height: uiImg.height);
+    } finally {
+      uiImg.dispose();
+    }
+  } finally {
+    codec.dispose();
+  }
+}
+
+Future<List<ByteData>> _decodeContiguousValidMipLevels(
+  List<VgpuImageAsset> mipLevels,
+  int baseWidth,
+  int baseHeight,
+) async {
+  final int maxMips = gpu.Texture.fullMipCount(baseWidth, baseHeight);
+  final int targetCount = math.min(mipLevels.length, maxMips - 1);
+  if (targetCount <= 0) return const <ByteData>[];
+
+  final List<({ByteData rgba, int width, int height})?> decoded =
+      await Future.wait(
+    List<Future<({ByteData rgba, int width, int height})?>>.generate(
+      targetCount,
+      (int i) async {
+        try {
+          return await _decodeVgpuImageAssetRgba(mipLevels[i]);
+        } catch (_) {
+          return null;
+        }
+      },
+    ),
+  );
+
+  final List<ByteData> valid = <ByteData>[];
+  for (int i = 0; i < decoded.length; i++) {
+    final ({ByteData rgba, int width, int height})? item = decoded[i];
+    final int level = i + 1;
+    final int expW = math.max(1, baseWidth >> level);
+    final int expH = math.max(1, baseHeight >> level);
+    if (item == null ||
+        item.width != expW ||
+        item.height != expH ||
+        item.rgba.lengthInBytes != expW * expH * 4) {
+      break;
+    }
+    valid.add(item.rgba);
+  }
+  return valid;
+}
+
 Future<_DecodedEmbeddedImage> _decodeSingleEmbeddedImage(
   int imgIdx,
   VgpuImageAsset asset,
@@ -416,57 +491,43 @@ Future<_DecodedEmbeddedImage> _decodeSingleEmbeddedImage(
   gpu.UniformSlot imgSlot,
 ) async {
   gpu.Texture tex = pipelines.dummyTexture;
+  int uploadedMipCount = 1;
   String? warning;
   Object? capturedError;
   StackTrace? capturedStack;
   try {
-    if (asset.format == CodecImageFormat.rgba8888 &&
-        asset.width > 0 &&
-        asset.height > 0 &&
-        asset.bytes.length >= asset.width * asset.height * 4) {
+    final ({ByteData rgba, int width, int height})? base =
+        await _decodeVgpuImageAssetRgba(asset);
+    if (base != null) {
+      final List<ByteData> mips =
+          asset.mipLevels.isNotEmpty && ctx.doesSupportManuallyMippedTextures
+              ? await _decodeContiguousValidMipLevels(
+                  asset.mipLevels,
+                  base.width,
+                  base.height,
+                )
+              : const <ByteData>[];
+      uploadedMipCount = 1 + mips.length;
       tex = ctx.createTexture(
         gpu.StorageMode.hostVisible,
-        asset.width,
-        asset.height,
+        base.width,
+        base.height,
         format: gpu.PixelFormat.r8g8b8a8UNormInt,
         enableShaderReadUsage: true,
-      )..overwrite(
-          ByteData.sublistView(
-            asset.bytes,
-            0,
-            asset.width * asset.height * 4,
-          ),
-        );
-    } else if (asset.bytes.isNotEmpty) {
-      final ui.Codec codec = await ui.instantiateImageCodec(asset.bytes);
-      try {
-        final ui.FrameInfo frameInfo = await codec.getNextFrame();
-        final ui.Image uiImg = frameInfo.image;
-        try {
-          final ByteData? rgba =
-              await uiImg.toByteData(format: ui.ImageByteFormat.rawRgba);
-          if (rgba != null) {
-            tex = ctx.createTexture(
-              gpu.StorageMode.hostVisible,
-              uiImg.width,
-              uiImg.height,
-              format: gpu.PixelFormat.r8g8b8a8UNormInt,
-              enableShaderReadUsage: true,
-            )..overwrite(rgba);
-          } else {
-            final StateError err = StateError(
-              'Embedded VGPU image #$imgIdx produced null rawRgba ByteData.',
-            );
-            warning = err.message;
-            capturedError = err;
-            capturedStack = StackTrace.current;
-          }
-        } finally {
-          uiImg.dispose();
-        }
-      } finally {
-        codec.dispose();
+        mipLevelCount: uploadedMipCount,
+      );
+      tex.overwrite(base.rgba, mipLevel: 0);
+      for (int i = 0; i < mips.length; i++) {
+        tex.overwrite(mips[i], mipLevel: i + 1);
       }
+    } else if (asset.bytes.isNotEmpty &&
+        asset.format != CodecImageFormat.rgba8888) {
+      final StateError err = StateError(
+        'Embedded VGPU image #$imgIdx produced null rawRgba ByteData.',
+      );
+      warning = err.message;
+      capturedError = err;
+      capturedStack = StackTrace.current;
     }
   } catch (error, stackTrace) {
     warning =
@@ -474,13 +535,16 @@ Future<_DecodedEmbeddedImage> _decodeSingleEmbeddedImage(
     capturedError = error;
     capturedStack = stackTrace;
     tex = pipelines.dummyTexture;
+    uploadedMipCount = 1;
   }
 
   final gpu.BindingSet bindingSet = ctx.createBindingSet(
     textures: <gpu.UniformSlot, gpu.TextureBinding>{
       imgSlot: gpu.TextureBinding(
         tex,
-        sampler: FlutterGpuPipelineCache.linearClampSampler,
+        sampler: uploadedMipCount > 1
+            ? FlutterGpuPipelineCache.trilinearClampSampler
+            : FlutterGpuPipelineCache.linearClampSampler,
       ),
     },
   );
@@ -974,6 +1038,8 @@ final class FlutterGpuRenderer {
   }
 
   final Float32List _blitUniformScratch = Float32List(24);
+  final Float32List _strokeUniformScratch = Float32List(12);
+  final Float32List _dashClipScratch = Float32List(8);
   final Map<int, gpu.BindingSet> _imageOverrideSets = <int, gpu.BindingSet>{};
   final Set<int> _hiddenImageIndices = <int>{};
 
