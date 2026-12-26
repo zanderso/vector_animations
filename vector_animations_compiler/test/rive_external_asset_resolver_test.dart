@@ -154,6 +154,68 @@ Uint8List _minimalM4a() => Uint8List.fromList(<int>[
       0x4D, 0x34, 0x41, 0x20,
     ]);
 
+Uint8List _syntheticMultiAssetOobRiv() {
+  final RiveBinaryWriter w = RiveBinaryWriter()
+    ..addObject(RiveTypeKey.backboard, <int, Object>{})
+    ..addObject(RiveTypeKey.imageAsset, <int, Object>{
+      RivePropKey.fileAssetId: 10,
+      RivePropKey.fileAssetName: 'hero.png',
+    })
+    ..addObject(RiveTypeKey.fontAsset, <int, Object>{
+      RivePropKey.fileAssetId: 20,
+      RivePropKey.fileAssetName: 'Display.ttf',
+    })
+    ..addObject(RiveTypeKey.audioAsset, <int, Object>{
+      RivePropKey.fileAssetId: 30,
+      RivePropKey.fileAssetName: 'chime.mp3',
+    })
+    ..addObject(RiveTypeKey.artboard, <int, Object>{
+      RivePropKey.name: 'MultiAssetAB',
+      RivePropKey.width: 200.0,
+      RivePropKey.height: 120.0,
+    })
+    // 1: Image node referencing out-of-band image asset 10
+    ..addObject(RiveTypeKey.image, <int, Object>{
+      RivePropKey.name: 'HeroImage',
+      RivePropKey.parentId: 0,
+      RivePropKey.imageAssetId: 10,
+    })
+    // 2: Text referencing out-of-band font asset 20
+    ..addObject(RiveTypeKey.text, <int, Object>{
+      RivePropKey.name: 'HeadlineText',
+      RivePropKey.parentId: 0,
+    })
+    // 3: TextStyle
+    ..addObject(RiveTypeKey.textStyle, <int, Object>{
+      RivePropKey.parentId: 2,
+      RivePropKey.textStyleFontSize: 24.0,
+      RivePropKey.textStyleFontAssetId: 20,
+    })
+    // 4: Fill
+    ..addObject(RiveTypeKey.fill, <int, Object>{
+      RivePropKey.parentId: 3,
+      RivePropKey.paintIsVisible: 1,
+    })
+    // 5: SolidColor
+    ..addObject(RiveTypeKey.solidColor, <int, Object>{
+      RivePropKey.parentId: 4,
+      RivePropKey.colorValue: const RiveColor(0xFFFFFFFF),
+    })
+    // 6: TextValueRun
+    ..addObject(RiveTypeKey.textValueRun, <int, Object>{
+      RivePropKey.parentId: 2,
+      RivePropKey.textRunText: 'AB',
+      RivePropKey.textRunStyleId: 3,
+    })
+    // 7: AudioEvent referencing out-of-band audio asset 30
+    ..addObject(RiveTypeKey.audioEvent, <int, Object>{
+      RivePropKey.name: 'PlayChime',
+      RivePropKey.parentId: 0,
+      RivePropKey.audioEventAssetId: 30,
+    });
+  return w.toBytes();
+}
+
 void main() {
   const RiveFrontend frontend = RiveFrontend();
   const CodecEmitter emitter = CodecEmitter();
@@ -613,6 +675,377 @@ void main() {
           expect(a.isExternal, isFalse);
           expect(a.bytes, isNotNull);
         }
+      },
+    );
+  });
+
+  group('VectorAnimationCompiler externalAssetResolver', () {
+    const VectorAnimationCompiler compiler = VectorAnimationCompiler();
+    const VectorAnimationsCodec vanimCodec = VectorAnimationsCodec();
+
+    test(
+      'forwards externalAssetResolver across compileBytes, compileRive, compileBytesToFlutterGpu, compileBytesToGlsl, inspectIr, selectBackend, and compileBytesAuto on real rf_image_out_of_band.riv',
+      () {
+        final File fixture = File(
+          _repoPath('test_corpus/rive/rf_image_out_of_band.riv'),
+        );
+        expect(fixture.existsSync(), isTrue);
+        final Uint8List rivBytes = fixture.readAsBytesSync();
+        final Uint8List png = _minimalPng(64, 32);
+
+        // Baseline without resolver: emits 1x1 placeholder and out-of-band warning.
+        final CompilationResult baselineVanim = compiler.compileBytes(rivBytes);
+        expect(baselineVanim.ir.images, hasLength(1));
+        expect(baselineVanim.ir.images.first.bytes.length, 4);
+        expect(
+          baselineVanim.warnings.any((String w) => w.contains('out-of-band')),
+          isTrue,
+        );
+        final VectorAnimationData baselineDecoded =
+            vanimCodec.decode(baselineVanim.bytes);
+        expect(baselineDecoded.images, hasLength(1));
+        expect(baselineDecoded.images.first.width, 1);
+        expect(baselineDecoded.images.first.height, 1);
+
+        final FlutterGpuCompilationResult baselineGpu =
+            compiler.compileBytesToFlutterGpu(rivBytes);
+        expect(
+          baselineGpu.gpu.warnings.any((String w) => w.contains('out-of-band')),
+          isTrue,
+        );
+
+        final GlslCompilationResult baselineGlsl =
+            compiler.compileBytesToGlsl(rivBytes);
+        expect(
+          baselineGlsl.shader.warnings
+              .any((String w) => w.contains('out-of-band')),
+          isTrue,
+        );
+
+        List<RiveExternalAssetRequest> captured = <RiveExternalAssetRequest>[];
+        Uint8List? resolveImage(RiveExternalAssetRequest req) {
+          captured.add(req);
+          return png;
+        }
+
+        // 1. compileBytes (default VANIM output)
+        final CompilationResult vanimRes = compiler.compileBytes(
+          rivBytes,
+          externalAssetResolver: resolveImage,
+        );
+        expect(captured, hasLength(1));
+        expect(captured.first.kind, RiveExternalAssetKind.image);
+        expect(captured.first.name, '133-500x500.jpg');
+        expect(captured.first.fileExtension, 'jpg');
+        expect(vanimRes.ir.images, hasLength(1));
+        expect(vanimRes.ir.images.first.format, CodecImageFormat.png);
+        expect(vanimRes.ir.images.first.width, 64);
+        expect(vanimRes.ir.images.first.height, 32);
+        expect(vanimRes.ir.images.first.bytes, orderedEquals(png));
+        expect(
+          vanimRes.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+        final VectorAnimationData decodedVanim =
+            vanimCodec.decode(vanimRes.bytes);
+        expect(decodedVanim.images, hasLength(1));
+        expect(decodedVanim.images.first.format, CodecImageFormat.png);
+        expect(decodedVanim.images.first.width, 64);
+        expect(decodedVanim.images.first.height, 32);
+        expect(decodedVanim.images.first.bytes, orderedEquals(png));
+
+        // 2. compileBytes with OutputFormat.flutterGpu and OutputFormat.glslShader
+        captured = <RiveExternalAssetRequest>[];
+        final CompilationResult bytesGpuRes = compiler.compileBytes(
+          rivBytes,
+          outputFormat: OutputFormat.flutterGpu,
+          externalAssetResolver: resolveImage,
+        );
+        expect(captured, hasLength(1));
+        expect(bytesGpuRes.ir.images.first.width, 64);
+        expect(
+          bytesGpuRes.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+        final VgpuData decodedBytesGpu = VgpuCodec.decode(bytesGpuRes.bytes);
+        expect(decodedBytesGpu.images, hasLength(1));
+        expect(decodedBytesGpu.images.first.width, 64);
+        expect(decodedBytesGpu.images.first.height, 32);
+
+        captured = <RiveExternalAssetRequest>[];
+        final CompilationResult bytesGlslRes = compiler.compileBytes(
+          rivBytes,
+          outputFormat: OutputFormat.glslShader,
+          externalAssetResolver: resolveImage,
+        );
+        expect(captured, hasLength(1));
+        expect(bytesGlslRes.ir.images.first.width, 64);
+        expect(
+          bytesGlslRes.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+
+        // 3. compileRive
+        captured = <RiveExternalAssetRequest>[];
+        final CompilationResult riveRes = compiler.compileRive(
+          rivBytes,
+          externalAssetResolver: resolveImage,
+        );
+        expect(captured, hasLength(1));
+        expect(riveRes.ir.images.first.format, CodecImageFormat.png);
+        expect(riveRes.ir.images.first.width, 64);
+        expect(riveRes.ir.images.first.height, 32);
+        expect(
+          riveRes.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+        final VectorAnimationData decodedRive =
+            vanimCodec.decode(riveRes.bytes);
+        expect(decodedRive.images.first.bytes, orderedEquals(png));
+
+        // 4. compileBytesToFlutterGpu
+        captured = <RiveExternalAssetRequest>[];
+        final FlutterGpuCompilationResult gpuRes =
+            compiler.compileBytesToFlutterGpu(
+          rivBytes,
+          externalAssetResolver: resolveImage,
+        );
+        expect(captured, hasLength(1));
+        expect(gpuRes.ir.images.first.format, CodecImageFormat.png);
+        expect(gpuRes.ir.images.first.width, 64);
+        expect(gpuRes.ir.images.first.height, 32);
+        expect(
+          gpuRes.gpu.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+        final VgpuData decodedGpu = VgpuCodec.decode(gpuRes.bytes);
+        expect(decodedGpu.images, hasLength(1));
+        expect(decodedGpu.images.first.format, CodecImageFormat.png);
+        expect(decodedGpu.images.first.width, 64);
+        expect(decodedGpu.images.first.height, 32);
+        expect(decodedGpu.images.first.bytes, orderedEquals(png));
+
+        // 5. compileBytesToGlsl
+        captured = <RiveExternalAssetRequest>[];
+        final GlslCompilationResult glslRes = compiler.compileBytesToGlsl(
+          rivBytes,
+          externalAssetResolver: resolveImage,
+        );
+        expect(captured, hasLength(1));
+        expect(glslRes.ir.images.first.format, CodecImageFormat.png);
+        expect(glslRes.ir.images.first.width, 64);
+        expect(glslRes.ir.images.first.height, 32);
+        expect(
+          glslRes.shader.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+
+        // 6. inspectIr
+        captured = <RiveExternalAssetRequest>[];
+        final ({InputAnimationFormat format, IrDocument ir}) inspected =
+            compiler.inspectIr(
+          rivBytes,
+          externalAssetResolver: resolveImage,
+        );
+        expect(inspected.format, InputAnimationFormat.rive);
+        expect(captured, hasLength(1));
+        expect(inspected.ir.images.first.width, 64);
+        expect(inspected.ir.images.first.height, 32);
+
+        // 7. selectBackend
+        captured = <RiveExternalAssetRequest>[];
+        final BackendSelectionResult selection = compiler.selectBackend(
+          rivBytes,
+          externalAssetResolver: resolveImage,
+        );
+        expect(captured, hasLength(1));
+        expect(selection.selected, isNotNull);
+
+        // 8. compileBytesAuto
+        captured = <RiveExternalAssetRequest>[];
+        final AutoCompilationResult autoRes = compiler.compileBytesAuto(
+          rivBytes,
+          externalAssetResolver: resolveImage,
+        );
+        expect(captured, hasLength(1));
+        expect(autoRes.ir.images.first.width, 64);
+        expect(autoRes.ir.images.first.height, 32);
+        expect(
+          autoRes.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'forwards externalAssetResolver for synthetic out-of-band image, font, and audio assets across all Rive compiler entrypoints',
+      () {
+        final Uint8List rivBytes = _syntheticMultiAssetOobRiv();
+        final Uint8List png = _minimalPng(32, 24);
+        final Uint8List ttf = _minimalTtf(
+          unitsPerEm: 1000,
+          codePointToAdvance: const <int, int>{
+            0x41: 800,
+            0x42: 700,
+          },
+        );
+        final Uint8List mp3 = _minimalMp3();
+
+        Uint8List? resolveAll(
+          RiveExternalAssetRequest req,
+          List<RiveExternalAssetRequest> log,
+        ) {
+          log.add(req);
+          return switch (req.kind) {
+            RiveExternalAssetKind.image => png,
+            RiveExternalAssetKind.font => ttf,
+            RiveExternalAssetKind.audio => mp3,
+          };
+        }
+
+        // compileBytes (VANIM): resolves image, font, and audio.
+        final List<RiveExternalAssetRequest> bytesLog =
+            <RiveExternalAssetRequest>[];
+        final CompilationResult bytesRes = compiler.compileBytes(
+          rivBytes,
+          externalAssetResolver: (RiveExternalAssetRequest req) =>
+              resolveAll(req, bytesLog),
+        );
+        expect(
+          bytesLog.map((RiveExternalAssetRequest r) => r.kind),
+          orderedEquals(const <RiveExternalAssetKind>[
+            RiveExternalAssetKind.image,
+            RiveExternalAssetKind.font,
+            RiveExternalAssetKind.audio,
+          ]),
+        );
+        expect(
+          bytesRes.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+        final VectorAnimationData bytesModel =
+            vanimCodec.decode(bytesRes.bytes);
+        expect(bytesModel.images, hasLength(1));
+        expect(bytesModel.images.first.format, CodecImageFormat.png);
+        expect(bytesModel.images.first.width, 32);
+        expect(bytesModel.images.first.height, 24);
+        expect(bytesModel.images.first.bytes, orderedEquals(png));
+        expect(bytesModel.fonts, hasLength(1));
+        expect(
+            bytesModel.strings[bytesModel.fonts.first.nameId], 'Display.ttf');
+        expect(bytesModel.fonts.first.bytes, orderedEquals(ttf));
+        expect(bytesModel.textConfigs, hasLength(1));
+        expect(bytesModel.strings[bytesModel.textConfigs.first.textId], 'AB');
+        expect(bytesModel.audioAssets, hasLength(1));
+        expect(bytesModel.audioAssets.first.isExternal, isFalse);
+        expect(bytesModel.audioAssets.first.format, CodecAudioFormat.mp3);
+        expect(bytesModel.audioAssets.first.bytes, orderedEquals(mp3));
+
+        // compileRive with includeAudio: true vs false, and null resolver fallback.
+        final List<RiveExternalAssetRequest> riveLog =
+            <RiveExternalAssetRequest>[];
+        final CompilationResult riveRes = compiler.compileRive(
+          rivBytes,
+          externalAssetResolver: (RiveExternalAssetRequest req) =>
+              resolveAll(req, riveLog),
+        );
+        expect(riveLog, hasLength(3));
+        final VectorAnimationData riveModel = vanimCodec.decode(riveRes.bytes);
+        expect(riveModel.images.first.bytes, orderedEquals(png));
+        expect(riveModel.fonts.first.bytes, orderedEquals(ttf));
+        expect(riveModel.audioAssets.first.bytes, orderedEquals(mp3));
+
+        final List<RiveExternalAssetRequest> riveNoAudioLog =
+            <RiveExternalAssetRequest>[];
+        final CompilationResult riveNoAudioRes = compiler.compileRive(
+          rivBytes,
+          includeAudio: false,
+          externalAssetResolver: (RiveExternalAssetRequest req) =>
+              resolveAll(req, riveNoAudioLog),
+        );
+        expect(
+          riveNoAudioLog.map((RiveExternalAssetRequest r) => r.kind),
+          orderedEquals(const <RiveExternalAssetKind>[
+            RiveExternalAssetKind.image,
+            RiveExternalAssetKind.font,
+          ]),
+        );
+        final VectorAnimationData riveNoAudioModel =
+            vanimCodec.decode(riveNoAudioRes.bytes);
+        expect(riveNoAudioModel.audioAssets, isEmpty);
+        expect(riveNoAudioModel.images.first.width, 32);
+        expect(riveNoAudioModel.fonts, hasLength(1));
+
+        final CompilationResult nullRes = compiler.compileRive(
+          rivBytes,
+          externalAssetResolver: (_) => null,
+        );
+        expect(nullRes.ir.images.first.bytes.length, 4);
+        expect(nullRes.ir.fonts, isEmpty);
+        expect(nullRes.ir.textConfigs, isEmpty);
+        expect(
+          vanimCodec.decode(nullRes.bytes).audioAssets.first.isExternal,
+          isTrue,
+        );
+
+        // compileBytesToFlutterGpu: resolves image & font; skips audio (includeAudio: false).
+        final List<RiveExternalAssetRequest> gpuLog =
+            <RiveExternalAssetRequest>[];
+        final FlutterGpuCompilationResult gpuRes =
+            compiler.compileBytesToFlutterGpu(
+          rivBytes,
+          externalAssetResolver: (RiveExternalAssetRequest req) =>
+              resolveAll(req, gpuLog),
+        );
+        expect(
+          gpuLog.map((RiveExternalAssetRequest r) => r.kind),
+          orderedEquals(const <RiveExternalAssetKind>[
+            RiveExternalAssetKind.image,
+            RiveExternalAssetKind.font,
+          ]),
+        );
+        expect(gpuRes.ir.images.first.format, CodecImageFormat.png);
+        expect(gpuRes.ir.images.first.width, 32);
+        expect(gpuRes.ir.images.first.height, 24);
+        expect(gpuRes.ir.fonts, hasLength(1));
+        expect(gpuRes.ir.fonts.first.bytes, orderedEquals(ttf));
+        expect(gpuRes.ir.textConfigs, hasLength(1));
+        expect(
+          gpuRes.gpu.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
+        final VgpuData decodedGpu = VgpuCodec.decode(gpuRes.bytes);
+        expect(decodedGpu.images, hasLength(1));
+        expect(decodedGpu.images.first.format, CodecImageFormat.png);
+        expect(decodedGpu.images.first.width, 32);
+        expect(decodedGpu.images.first.height, 24);
+        expect(decodedGpu.images.first.bytes, orderedEquals(png));
+
+        // compileBytesToGlsl: resolves image & font; skips audio (includeAudio: false).
+        final List<RiveExternalAssetRequest> glslLog =
+            <RiveExternalAssetRequest>[];
+        final GlslCompilationResult glslRes = compiler.compileBytesToGlsl(
+          rivBytes,
+          externalAssetResolver: (RiveExternalAssetRequest req) =>
+              resolveAll(req, glslLog),
+        );
+        expect(
+          glslLog.map((RiveExternalAssetRequest r) => r.kind),
+          orderedEquals(const <RiveExternalAssetKind>[
+            RiveExternalAssetKind.image,
+            RiveExternalAssetKind.font,
+          ]),
+        );
+        expect(glslRes.ir.images.first.format, CodecImageFormat.png);
+        expect(glslRes.ir.images.first.width, 32);
+        expect(glslRes.ir.images.first.height, 24);
+        expect(glslRes.ir.fonts, hasLength(1));
+        expect(glslRes.ir.fonts.first.bytes, orderedEquals(ttf));
+        expect(glslRes.ir.textConfigs, hasLength(1));
+        expect(
+          glslRes.shader.warnings.any((String w) => w.contains('out-of-band')),
+          isFalse,
+        );
       },
     );
   });
