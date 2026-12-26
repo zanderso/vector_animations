@@ -210,7 +210,7 @@ extension _GpuEmitterStaticBatch on _GpuEmitter {
       int off,
       int cnt
     )? spec = switch (op) {
-      VgpuCmdOp.drawFillDirect when r[4] == 1 && r[6] == 0 => (
+      VgpuCmdOp.drawFillDirect when r[4] == 1 && r[6] == 0 && r[7] == 0 => (
           r[3],
           fillIndices,
           fillVerts,

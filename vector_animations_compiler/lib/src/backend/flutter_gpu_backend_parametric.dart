@@ -270,6 +270,7 @@ extension _GpuEmitterParametric on _GpuEmitter {
       restPose: restPose,
       timeRemapGpuTrack: timeRemapGpuTrack,
       timeSlot: timeSlot,
+      allowDirectConvex: restPose == null && g.kind != GeometryKind.staticPath,
     );
     _morphMeshCache[cacheKey] = info;
     return info;

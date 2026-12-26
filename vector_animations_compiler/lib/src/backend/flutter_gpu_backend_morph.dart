@@ -101,7 +101,8 @@ extension _GpuEmitterMorph on _GpuEmitter {
   }
 
   /// Finalizes a morph group header, vertex map, triangle fan indices, and
-  /// conservative cover quad. Shared across single-morph, multi-morph,
+  /// conservative cover quad (omitted when [isConvexDirect] upgrades the morph
+  /// to single-pass `drawFillDirect`). Shared across single-morph, multi-morph,
   /// multi-clip, and animated parametric shapes.
   _MorphMeshInfo _finalizeMorphGroup({
     required int gpuTrackIdx,
@@ -115,6 +116,7 @@ extension _GpuEmitterMorph on _GpuEmitter {
     required int extraWord1,
     required Iterable<int> fanPolyLengths,
     required _Bounds2D bounds,
+    bool isConvexDirect = false,
   }) {
     morphGroups
       ..add(gpuTrackIdx)
@@ -136,17 +138,20 @@ extension _GpuEmitterMorph on _GpuEmitter {
     final int fanIdxOff = fillIndices.length;
     _appendFanIndices(outVertOffset, fanPolyLengths);
     final int fanIdxCnt = fillIndices.length - fanIdxOff;
-    final (int coverOff, int coverCnt) = _emitCoverQuad(
-      bounds.minX - 2.0,
-      bounds.minY - 2.0,
-      bounds.maxX + 2.0,
-      bounds.maxY + 2.0,
-    );
+    final (int coverOff, int coverCnt) = isConvexDirect
+        ? (0, 0)
+        : _emitCoverQuad(
+            bounds.minX - 2.0,
+            bounds.minY - 2.0,
+            bounds.maxX + 2.0,
+            bounds.maxY + 2.0,
+          );
     return _MorphMeshInfo(
       fanIndexOff: fanIdxOff,
       fanIndexCnt: fanIdxCnt,
       coverIndexOff: coverOff,
       coverIndexCnt: coverCnt,
+      isConvexDirect: isConvexDirect,
     );
   }
 
@@ -297,12 +302,16 @@ extension _GpuEmitterMorph on _GpuEmitter {
   }) {
     final List<List<(double, double)>> posePolys = <List<(double, double)>>[];
     int maxVerts = 0;
+    bool allSingleClosed = true;
     for (final IrKeyframe kf in tr.keyframes) {
       final List<double>? coords = kf.floatListValue;
       final List<_Contour> cs =
           coords != null && coords.length == expectedCoords
               ? _flattenPathVerbs(geom.verbs, coords)
               : _flattenGeometry(geom);
+      if (cs.length != 1 || !cs.first.closed) {
+        allSingleClosed = false;
+      }
       final List<(double, double)> flat = <(double, double)>[
         for (final _Contour c in cs) ...c.points,
       ];
@@ -325,6 +334,8 @@ extension _GpuEmitterMorph on _GpuEmitter {
           .toList(),
       timeRemapGpuTrack: timeRemapGpuTrack,
       timeSlot: timeSlot,
+      allowDirectConvex: allSingleClosed,
+      keyframes: tr.keyframes,
     );
   }
 
@@ -352,6 +363,12 @@ extension _GpuEmitterMorph on _GpuEmitter {
     final int poseVertCount = _countContoursVerts(refContours);
     if (poseVertCount < 3) return _emptyMorphMesh;
 
+    final bool isConvexDirect = _areSingleContourMorphPosesConvex(
+      posesContours,
+      poseVertCount: poseVertCount,
+      keyframes: tr.keyframes,
+    );
+
     final int outVertOffset = morphVertCount;
     final int groupIdx = morphGroups.length ~/ 8;
     final int poseBase = morphPoses.length ~/ 2;
@@ -371,6 +388,7 @@ extension _GpuEmitterMorph on _GpuEmitter {
       extraWord1: 0,
       fanPolyLengths: refContours.map((_Contour c) => c.points.length),
       bounds: bounds,
+      isConvexDirect: isConvexDirect,
     );
   }
 
@@ -502,6 +520,8 @@ extension _GpuEmitterMorph on _GpuEmitter {
     List<(double, double)>? restPose,
     int timeRemapGpuTrack = -1,
     double timeSlot = 0.0,
+    bool allowDirectConvex = false,
+    List<IrKeyframe>? keyframes,
   }) {
     if (poses.isEmpty || poses.first.length < 3) return _emptyMorphMesh;
     final int poseVertCount = poses.first.length;
@@ -519,6 +539,10 @@ extension _GpuEmitterMorph on _GpuEmitter {
       _writePaddedMorphPoly(restPose, poseVertCount, bounds);
     }
 
+    final bool isConvexDirect = allowDirectConvex &&
+        restPoseIdx == 0 &&
+        _areMorphPosesStrictlyConvex(poses, keyframes: keyframes);
+
     return _finalizeMorphGroup(
       gpuTrackIdx: gpuTrackIdx,
       poseVertCount: poseVertCount,
@@ -531,6 +555,7 @@ extension _GpuEmitterMorph on _GpuEmitter {
       extraWord1: 0,
       fanPolyLengths: <int>[poseVertCount],
       bounds: bounds,
+      isConvexDirect: isConvexDirect,
     );
   }
 
@@ -568,6 +593,9 @@ extension _GpuEmitterMorph on _GpuEmitter {
       return _emptyMorphMesh;
     }
 
+    final bool allSingleClosed = posesContours.every(
+      (List<_Contour> cs) => cs.length == 1 && cs.first.closed,
+    );
     final List<_Contour> refContours = posesContours.first;
     final List<List<(double, double)>> refPolys = <List<(double, double)>>[
       for (final _Contour c in refContours) c.points,
@@ -584,6 +612,7 @@ extension _GpuEmitterMorph on _GpuEmitter {
       timeRemapGpuTrack: timeRemapGpuTrack,
       timeSlot: timeSlot,
       bounds: bounds,
+      allowDirectConvex: allSingleClosed,
     );
   }
 
@@ -979,6 +1008,7 @@ extension _GpuEmitterMorph on _GpuEmitter {
     required int timeRemapGpuTrack,
     required double timeSlot,
     required _Bounds2D bounds,
+    bool allowDirectConvex = false,
   }) {
     int poseVertCount = 0;
     for (final List<(double, double)> poly in refPolys) {
@@ -988,6 +1018,9 @@ extension _GpuEmitterMorph on _GpuEmitter {
     final int outVertOffset = morphVertCount;
     final int groupIdx = morphGroups.length ~/ 8;
     final int poseBase = morphPoses.length ~/ 2;
+    final bool trackSingle = allowDirectConvex && refPolys.length == 1;
+    final List<List<(double, double)>>? singleMatched =
+        trackSingle ? <List<(double, double)>>[] : null;
 
     for (final List<List<(double, double)>> polys in posePolys) {
       final List<List<(double, double)>> matched = <List<(double, double)>>[];
@@ -999,8 +1032,12 @@ extension _GpuEmitterMorph on _GpuEmitter {
           src.length == targetLen ? src : _resampleClosed(src, targetLen),
         );
       }
+      singleMatched?.add(matched.first);
       _writePolysPose(matched, poseVertCount);
     }
+
+    final bool isConvexDirect =
+        singleMatched != null && _areMorphPosesStrictlyConvex(singleMatched);
 
     return _finalizeMorphGroup(
       gpuTrackIdx: gpuTrack,
@@ -1014,6 +1051,7 @@ extension _GpuEmitterMorph on _GpuEmitter {
       extraWord1: 0,
       fanPolyLengths: refPolys.map((List<(double, double)> p) => p.length),
       bounds: bounds,
+      isConvexDirect: isConvexDirect,
     );
   }
 }
@@ -1092,4 +1130,262 @@ List<double> _subdivideDenseMorphFrames(List<double> sorted) {
     poseVertCount += vc;
   }
   return (slotVertCounts: slotVertCounts, poseVertCount: poseVertCount);
+}
+
+// -----------------------------------------------------------------------------
+// COMPILE-TIME CONVEXITY VERIFICATION FOR SINGLE-CONTOUR MORPH FILLS (`L-ENG-6`)
+// -----------------------------------------------------------------------------
+
+const double _kConvexSinEps = 1e-6;
+const List<double> _kMorphConvexSampleTs = <double>[0.25, 0.5, 0.75];
+
+bool _areSingleContourMorphPosesConvex(
+  List<List<_Contour>> posesContours, {
+  required int poseVertCount,
+  List<IrKeyframe>? keyframes,
+}) {
+  if (posesContours.isEmpty) return false;
+  final List<List<(double, double)>> polys = <List<(double, double)>>[];
+  for (final List<_Contour> cs in posesContours) {
+    if (cs.length != 1 ||
+        !cs.first.closed ||
+        cs.first.points.length != poseVertCount) {
+      return false;
+    }
+    polys.add(cs.first.points);
+  }
+  return _areMorphPosesStrictlyConvex(polys, keyframes: keyframes);
+}
+
+/// Verifies in `O(poses * verts)` time that every sampled morph pose AND every
+/// linearly interpolated transition between consecutive non-hold poses forms a
+/// simple, non-degenerate convex polygon with consistent non-zero winding
+/// orientation so fan triangulation `(v0, v_i, v_{i+1})` can safely bypass
+/// 2-pass stencil-then-cover via `VgpuCmdOp.drawFillDirect`.
+bool _areMorphPosesStrictlyConvex(
+  List<List<(double, double)>> poses, {
+  List<IrKeyframe>? keyframes,
+}) {
+  if (poses.isEmpty || poses.first.length < 3) return false;
+  final int vertCount = poses.first.length;
+  final int orient = _convexPolygonOrientation(poses.first);
+  if (orient == 0) return false;
+  if (poses.length == 1) return true;
+
+  final List<(double, double)> scratch =
+      List<(double, double)>.filled(vertCount, (0.0, 0.0));
+  for (int i = 1; i < poses.length; i++) {
+    final IrKeyframe? prevKf = (keyframes != null && i - 1 < keyframes.length)
+        ? keyframes[i - 1]
+        : null;
+    if (!_isMorphStepStrictlyConvex(
+      poses[i - 1],
+      poses[i],
+      prevKf,
+      orient,
+      scratch,
+    )) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _hasOvershootingCubicEase(IrKeyframe kf) =>
+    kf.interpolation == InterpolationMode.cubicBezier &&
+    (kf.easingY1 < 0.0 ||
+        kf.easingY1 > 1.0 ||
+        kf.easingY2 < 0.0 ||
+        kf.easingY2 > 1.0);
+
+bool _isMorphStepStrictlyConvex(
+  List<(double, double)> a,
+  List<(double, double)> b,
+  IrKeyframe? prevKf,
+  int orient,
+  List<(double, double)> scratch,
+) {
+  if (b.length != a.length || _convexPolygonOrientation(b) != orient) {
+    return false;
+  }
+  if (prevKf != null && prevKf.interpolation == InterpolationMode.hold) {
+    return true;
+  }
+  if (prevKf != null && _hasOvershootingCubicEase(prevKf)) {
+    return false;
+  }
+  for (final double t in _kMorphConvexSampleTs) {
+    _lerpMorphPoly(a, b, t, scratch);
+    if (_convexPolygonOrientation(scratch) != orient) {
+      return false;
+    }
+  }
+  return !_hasQuadraticConcaveDip(a, b, orient);
+}
+
+void _lerpMorphPoly(
+  List<(double, double)> a,
+  List<(double, double)> b,
+  double t,
+  List<(double, double)> out,
+) {
+  for (int i = 0; i < a.length; i++) {
+    final (double ax, double ay) = a[i];
+    final (double bx, double by) = b[i];
+    out[i] = (ax + (bx - ax) * t, ay + (by - ay) * t);
+  }
+}
+
+bool _pointsNear((double, double) a, (double, double) b, double epsSq) {
+  final double dx = a.$1 - b.$1;
+  final double dy = a.$2 - b.$2;
+  return dx * dx + dy * dy <= epsSq;
+}
+
+double? _finitePolygonDiag(List<(double, double)> pts) {
+  final _Bounds2D bounds = _Bounds2D();
+  for (final (double x, double y) in pts) {
+    if (!x.isFinite || !y.isFinite) return null;
+    bounds.include(x, y);
+  }
+  final double diag =
+      math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
+  return diag > 1e-4 ? diag : null;
+}
+
+({List<(double, double)> clean, double diag})? _cleanFinitePolygon(
+  List<(double, double)> pts,
+) {
+  final double? diag = _finitePolygonDiag(pts);
+  if (diag == null) return null;
+
+  final double dupEps = math.max(1e-5, diag * 1e-6);
+  final double dupEpsSq = dupEps * dupEps;
+  final List<(double, double)> clean = <(double, double)>[pts.first];
+  for (int i = 1; i < pts.length; i++) {
+    if (!_pointsNear(clean.last, pts[i], dupEpsSq)) {
+      clean.add(pts[i]);
+    }
+  }
+  while (clean.length > 1 && _pointsNear(clean.last, clean.first, dupEpsSq)) {
+    clean.removeLast();
+  }
+  return clean.length >= 3 ? (clean: clean, diag: diag) : null;
+}
+
+/// Returns `+1` or `-1` if [pts] is a simple non-degenerate convex polygon with
+/// consistent winding orientation and total exterior turning angle `±2π`, or
+/// `0` otherwise.
+int _convexPolygonOrientation(List<(double, double)> pts) {
+  if (pts.length < 3) return 0;
+  final ({List<(double, double)> clean, double diag})? cleaned =
+      _cleanFinitePolygon(pts);
+  if (cleaned == null) return 0;
+
+  final List<(double, double)> poly = cleaned.clean;
+  final double diag = cleaned.diag;
+  final double signedArea = _polygonSignedArea(poly);
+  final double minArea = math.max(1e-4, diag * diag * 1e-6);
+  if (signedArea.abs() < minArea) return 0;
+
+  final int orient = signedArea > 0.0 ? 1 : -1;
+  if (!_hasConsistentConvexTurning(poly, orient)) return 0;
+  if (!_areFanTrianglesOriented(pts, orient, diag * diag * 1e-7)) return 0;
+  return orient;
+}
+
+bool _hasConsistentConvexTurning(List<(double, double)> poly, int orient) {
+  final int m = poly.length;
+  int strictCorners = 0;
+  double totalAngle = 0.0;
+  for (int i = 0; i < m; i++) {
+    final (double px, double py) = poly[(i - 1 + m) % m];
+    final (double cx, double cy) = poly[i];
+    final (double nx, double ny) = poly[(i + 1) % m];
+    final double ux = cx - px;
+    final double uy = cy - py;
+    final double vx = nx - cx;
+    final double vy = ny - cy;
+    final double denom = math.sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy));
+    if (denom <= 1e-12) return false;
+    final double cross = ux * vy - uy * vx;
+    final double dot = ux * vx + uy * vy;
+    final double sinTheta = cross / denom;
+    if (sinTheta * orient < -_kConvexSinEps) return false;
+    if (sinTheta.abs() <= _kConvexSinEps) {
+      if (dot <= 0.0) return false;
+      continue;
+    }
+    strictCorners++;
+    totalAngle += math.atan2(cross, dot);
+  }
+  return strictCorners >= 3 &&
+      (totalAngle - orient * 2.0 * math.pi).abs() <= 1e-2;
+}
+
+bool _areFanTrianglesOriented(
+  List<(double, double)> pts,
+  int orient,
+  double eps,
+) {
+  final (double x0, double y0) = pts.first;
+  for (int i = 1; i + 1 < pts.length; i++) {
+    final (double x1, double y1) = pts[i];
+    final (double x2, double y2) = pts[i + 1];
+    final double area2 = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+    if (area2 * orient < -eps) return false;
+  }
+  return true;
+}
+
+bool _hasQuadraticConcaveDip(
+  List<(double, double)> a,
+  List<(double, double)> b,
+  int orient,
+) {
+  final int n = a.length;
+  final int nEff = n > 3 &&
+          _pointsNear(a.first, a.last, 1e-10) &&
+          _pointsNear(b.first, b.last, 1e-10)
+      ? n - 1
+      : n;
+  for (int i = 0; i < nEff; i++) {
+    if (_vertexHasQuadraticConcaveDip(a, b, i, nEff, orient)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool _vertexHasQuadraticConcaveDip(
+  List<(double, double)> a,
+  List<(double, double)> b,
+  int i,
+  int n,
+  int orient,
+) {
+  final int prev = (i - 1 + n) % n;
+  final int next = (i + 1) % n;
+  final double u0x = a[i].$1 - a[prev].$1;
+  final double u0y = a[i].$2 - a[prev].$2;
+  final double v0x = a[next].$1 - a[i].$1;
+  final double v0y = a[next].$2 - a[i].$2;
+  final double dux = (b[i].$1 - b[prev].$1) - u0x;
+  final double duy = (b[i].$2 - b[prev].$2) - u0y;
+  final double dvx = (b[next].$1 - b[i].$1) - v0x;
+  final double dvy = (b[next].$2 - b[i].$2) - v0y;
+
+  final double aq = dux * dvy - duy * dvx;
+  if (aq * orient <= 1e-12) return false;
+  final double bq = (u0x * dvy - u0y * dvx) + (dux * v0y - duy * v0x);
+  final double tStar = -bq / (2.0 * aq);
+  if (tStar <= 0.0 || tStar >= 1.0) return false;
+
+  final double ux = u0x + tStar * dux;
+  final double uy = u0y + tStar * duy;
+  final double vx = v0x + tStar * dvx;
+  final double vy = v0y + tStar * dvy;
+  final double denom = math.sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy));
+  return denom > 1e-12 &&
+      ((ux * vy - uy * vx) / denom) * orient < -_kConvexSinEps;
 }
