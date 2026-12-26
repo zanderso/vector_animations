@@ -4,6 +4,13 @@
 
 part of 'lottie_frontend.dart';
 
+typedef _StrokeEffectSpec = ({
+  List<int> geomIds,
+  int paintId,
+  int? trimFxId,
+  int paintStyle,
+});
+
 typedef _DropShadowSpec = ({
   double dx,
   double dy,
@@ -79,7 +86,6 @@ void _emitFillOverlayEffect(
   required Map<String, Object?>? opProp,
   required int fallbackColor,
   required double fallbackOp,
-  bool animate = true,
 }) {
   final int color = _staticColor(colorProp, fallbackColor);
   final double rawOp = _staticScalar(opProp, fallbackOp);
@@ -94,7 +100,6 @@ void _emitFillOverlayEffect(
       intParams: <int>[color],
     ),
   );
-  if (!animate) return;
   if (colorProp != null && _isAnimatedProp(colorProp)) {
     _parseColorProperty(colorProp, TrackTargetKind.effect, fxId, ctx);
   }
@@ -135,16 +140,6 @@ void _parseLayerEffects(
           fallbackColor: 0xFFFF0000,
           fallbackOp: 1.0,
         );
-      case 22: // Stroke layer effect (H-LOT-8: color tint fallback when present)
-        _emitFillOverlayEffect(
-          node,
-          ctx,
-          colorProp: _effectPropAt(values, 3),
-          opProp: _effectPropAt(values, 5),
-          fallbackColor: 0xFFFFFFFF,
-          fallbackOp: 100.0,
-          animate: false,
-        );
       case 24: // Tritone -> 4x5 linear luminance ColorMatrix
         _lowerTritoneEffect(values, node, ctx);
       case 26: // Pro Levels / Levels -> 4x5 linear ColorMatrix
@@ -152,6 +147,307 @@ void _parseLayerEffects(
       case 25: // Drop shadow (H-LOT-8: opacity, direction, distance, softness, shadowOnly)
         _lowerDropShadowEffect(values, node, compIdx, ctx);
     }
+  }
+}
+
+/// Extracts enabled `ef` Stroke (`ty: 22`, `ADBE Stroke`) layer effects that
+/// resolve to one or more mask paths on [layer].
+List<_StrokeEffectSpec> _extractStrokeEffects(
+  List<Object?> effects,
+  Map<String, Object?> layer,
+  _LottieContext ctx,
+) {
+  final List<Map<String, Object?>> allMasks = _list(layer['masksProperties'])
+      .whereType<Map<String, Object?>>()
+      .toList();
+  if (allMasks.isEmpty) return const <_StrokeEffectSpec>[];
+
+  final List<_StrokeEffectSpec> out = <_StrokeEffectSpec>[];
+  for (final Object? raw in effects) {
+    if (raw is! Map<String, Object?> ||
+        _int(raw['en'], 1) == 0 ||
+        _int(raw['ty'], -1) != 22) {
+      continue;
+    }
+    final _StrokeEffectSpec? spec =
+        _compileSingleStrokeEffect(_list(raw['ef']), allMasks, ctx);
+    if (spec != null) out.add(spec);
+  }
+  return out;
+}
+
+_StrokeEffectSpec? _compileSingleStrokeEffect(
+  List<Object?> values,
+  List<Map<String, Object?>> allMasks,
+  _LottieContext ctx,
+) {
+  final Map<String, Object?>? pathProp =
+      _findEffectPropByMnOrName(values, '-0001', 'path') ??
+          _effectPropAt(values, 0);
+  final Map<String, Object?>? allMasksProp =
+      _findEffectPropByMnOrName(values, '-0010', 'all masks') ??
+          _effectPropAt(values, 1);
+  final Map<String, Object?>? seqProp =
+      _findEffectPropByMnOrName(values, '-0011', 'sequentially') ??
+          _effectPropAt(values, 2);
+  final Map<String, Object?>? colorProp =
+      _findEffectPropByMnOrName(values, '-0002', 'color') ??
+          _effectPropAt(values, 3);
+  final Map<String, Object?>? sizeProp =
+      _findEffectPropByMnOrName(values, '-0003', 'brush size') ??
+          _effectPropAt(values, 4);
+  final Map<String, Object?>? opProp =
+      _findEffectPropByMnOrName(values, '-0005', 'opacity') ??
+          _effectPropAt(values, 6);
+  final Map<String, Object?>? startProp =
+      _findEffectPropByMnOrName(values, '-0008', 'start') ??
+          _effectPropAt(values, 7);
+  final Map<String, Object?>? endProp =
+      _findEffectPropByMnOrName(values, '-0009', 'end') ??
+          _effectPropAt(values, 8);
+  final Map<String, Object?>? styleProp =
+      _findEffectPropByMnOrName(values, '-0007', 'paint style') ??
+          _effectPropAt(values, 10);
+
+  final List<int> geomIds =
+      _compileStrokeEffectMaskGeoms(allMasks, pathProp, allMasksProp, ctx);
+  if (geomIds.isEmpty) return null;
+
+  final int paintId =
+      _createStrokeEffectPaint(colorProp, sizeProp, opProp, ctx);
+  final int? trimFxId =
+      _maybeCreateStrokeEffectTrim(startProp, endProp, seqProp, ctx);
+  final int paintStyle = _staticScalar(styleProp, 1.0).round().clamp(1, 3);
+  return (
+    geomIds: geomIds,
+    paintId: paintId,
+    trimFxId: trimFxId,
+    paintStyle: paintStyle,
+  );
+}
+
+List<int> _compileStrokeEffectMaskGeoms(
+  List<Map<String, Object?>> allMasks,
+  Map<String, Object?>? pathProp,
+  Map<String, Object?>? allMasksProp,
+  _LottieContext ctx,
+) {
+  final bool useAll = _staticScalar(allMasksProp, 0.0).round() != 0;
+  final int pathIdx = _staticScalar(pathProp, 0.0).round();
+  final List<Map<String, Object?>> selected;
+  if (useAll) {
+    selected = allMasks;
+  } else if (pathIdx >= 1 && pathIdx <= allMasks.length) {
+    selected = <Map<String, Object?>>[allMasks[pathIdx - 1]];
+  } else {
+    return const <int>[];
+  }
+  final List<int> geomIds = <int>[];
+  for (final Map<String, Object?> m in selected) {
+    final int? gid = _compileMaskPathWithExpansion(m, ctx);
+    if (gid != null) geomIds.add(gid);
+  }
+  return geomIds;
+}
+
+int _createStrokeEffectPaint(
+  Map<String, Object?>? colorProp,
+  Map<String, Object?>? sizeProp,
+  Map<String, Object?>? opProp,
+  _LottieContext ctx,
+) {
+  final int color = _staticColor(colorProp, 0xFFFFFFFF);
+  final double rawOp = _staticScalar(opProp, 100.0);
+  final double normOp =
+      rawOp > 1.0 ? (rawOp / 100.0).clamp(0.0, 1.0) : rawOp.clamp(0.0, 1.0);
+  // Per After Effects / lottie-web (`SVGStrokeEffect`), `ADBE Stroke` Brush
+  // Size specifies half-width (radius), so canvas strokeWidth = size * 2.
+  final double staticWidth = math.max(0.0, _staticScalar(sizeProp, 2.0) * 2.0);
+  final int paintId = ctx.doc.paints.length;
+  ctx.doc.paints.add(
+    IrPaint(
+      style: CodecPaintStyle.stroke,
+      color: color,
+      opacity: normOp,
+      strokeWidth: staticWidth,
+      strokeCap: CodecStrokeCap.round,
+      strokeJoin: CodecStrokeJoin.round,
+    ),
+  );
+  if (colorProp != null && _isAnimatedProp(colorProp)) {
+    _parseColorProperty(colorProp, TrackTargetKind.paint, paintId, ctx);
+  }
+  if (opProp != null && _isAnimatedProp(opProp)) {
+    final double maxOp = _maxScalarKeyframe(opProp, rawOp);
+    _parseScalarProperty(
+      opProp,
+      TrackTargetKind.paint,
+      paintId,
+      AnimatedProperty.opacity,
+      scale: maxOp > 1.0 ? 0.01 : 1.0,
+      ctx: ctx,
+    );
+  }
+  if (sizeProp != null && _isAnimatedProp(sizeProp)) {
+    _parseScalarProperty(
+      sizeProp,
+      TrackTargetKind.paint,
+      paintId,
+      AnimatedProperty.strokeWidth,
+      scale: 2.0,
+      ctx: ctx,
+    );
+  }
+  return paintId;
+}
+
+int? _maybeCreateStrokeEffectTrim(
+  Map<String, Object?>? startProp,
+  Map<String, Object?>? endProp,
+  Map<String, Object?>? seqProp,
+  _LottieContext ctx,
+) {
+  final double startNorm =
+      (_staticScalar(startProp, 0.0) / 100.0).clamp(0.0, 1.0);
+  final double endNorm =
+      (_staticScalar(endProp, 100.0) / 100.0).clamp(0.0, 1.0);
+  final bool startAnim = startProp != null && _isAnimatedProp(startProp);
+  final bool endAnim = endProp != null && _isAnimatedProp(endProp);
+  if (!startAnim && !endAnim && startNorm <= 1e-4 && endNorm >= 1.0 - 1e-4) {
+    return null;
+  }
+  final bool sequential = _staticScalar(seqProp, 1.0).round() != 0;
+  final int trimFxId = ctx.doc.effects.length;
+  ctx.doc.effects.add(
+    IrEffect(
+      kind: EffectKind.trimPath,
+      params: <double>[startNorm, endNorm, 0.0],
+      intParams: <int>[
+        sequential
+            ? TrimPathMode.individually.index
+            : TrimPathMode.simultaneously.index,
+      ],
+    ),
+  );
+  _parseScalarProperty(
+    startProp,
+    TrackTargetKind.effect,
+    trimFxId,
+    AnimatedProperty.trimStart,
+    scale: 0.01,
+    ctx: ctx,
+  );
+  _parseScalarProperty(
+    endProp,
+    TrackTargetKind.effect,
+    trimFxId,
+    AnimatedProperty.trimEnd,
+    scale: 0.01,
+    ctx: ctx,
+  );
+  return trimFxId;
+}
+
+int _emitStrokeEffectShapeNode(
+  IrComposition comp,
+  int parentId,
+  _StrokeEffectSpec spec, {
+  bool isMatteSource = false,
+}) {
+  final int id = comp.nodes.length;
+  comp.nodes.add(
+    IrNode(
+      id: id,
+      kind: NodeKind.shape,
+      parentId: parentId,
+      inFrame: -1e9,
+      outFrame: 1e9,
+      isMatteSource: isMatteSource,
+      geometryIds: spec.geomIds,
+      paintIds: <int>[spec.paintId],
+      effectIds: <int>[if (spec.trimFxId != null) spec.trimFxId!],
+    ),
+  );
+  return id;
+}
+
+void _compileLayerWithStrokeEffects(
+  int ty,
+  Map<String, Object?> layer,
+  IrNode node,
+  List<Map<String, Object?>> rawMasks,
+  List<_StrokeEffectSpec> strokeEffects, {
+  required bool hasTranslucentMask,
+  required int compIdx,
+  required _LottieContext ctx,
+}) {
+  final IrComposition comp = ctx.doc.compositions[compIdx];
+  final NodeKind origKind = node.kind;
+  node.kind = NodeKind.group;
+
+  _StrokeEffectSpec? revealStroke;
+  bool onTransparent = false;
+  for (final _StrokeEffectSpec s in strokeEffects) {
+    if (s.paintStyle == 3) {
+      revealStroke = s;
+    } else if (s.paintStyle == 2) {
+      onTransparent = true;
+    }
+  }
+
+  if (revealStroke != null) {
+    final int matteId = _emitStrokeEffectShapeNode(
+      comp,
+      node.id,
+      revealStroke,
+      isMatteSource: true,
+    );
+    final IrNode contentNode = IrNode(
+      id: comp.nodes.length,
+      kind: origKind,
+      parentId: node.id,
+      inFrame: -1e9,
+      outFrame: 1e9,
+      matteMode: MatteMode.alpha,
+      matteSourceNodeId: matteId,
+    );
+    comp.nodes.add(contentNode);
+    _compileLayerPayload(ty, layer, contentNode, compIdx, ctx);
+    for (final _StrokeEffectSpec s in strokeEffects) {
+      if (s.paintStyle == 1) _emitStrokeEffectShapeNode(comp, node.id, s);
+    }
+    return;
+  }
+
+  if (onTransparent) {
+    for (final _StrokeEffectSpec s in strokeEffects) {
+      _emitStrokeEffectShapeNode(comp, node.id, s);
+    }
+    return;
+  }
+
+  // Paint Style 1 (On Original Image): render original layer content (with any
+  // layer masks) beneath the stroked mask path(s).
+  final IrNode contentNode = IrNode(
+    id: comp.nodes.length,
+    kind: origKind,
+    parentId: node.id,
+    inFrame: -1e9,
+    outFrame: 1e9,
+  );
+  comp.nodes.add(contentNode);
+  _compileLayerMasks(
+    layer,
+    contentNode,
+    rawMasks,
+    hasTranslucentMask: hasTranslucentMask,
+    compIdx: compIdx,
+    ctx: ctx,
+    applyLayerTransform: false,
+  );
+  _compileLayerPayload(ty, layer, contentNode, compIdx, ctx);
+  for (final _StrokeEffectSpec s in strokeEffects) {
+    _emitStrokeEffectShapeNode(comp, node.id, s);
   }
 }
 
