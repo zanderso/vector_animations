@@ -68,6 +68,7 @@ final class _CliRequest {
     required this.subsetFonts,
     required this.fontSubsetCharset,
     required this.flattenTolerance,
+    required this.gpuImageMipmaps,
     required this.renderedWidth,
     required this.renderedHeight,
     required this.dpr,
@@ -92,6 +93,7 @@ final class _CliRequest {
   final bool? subsetFonts;
   final String? fontSubsetCharset;
   final double? flattenTolerance;
+  final bool gpuImageMipmaps;
   final double renderedWidth;
   final double renderedHeight;
   final double dpr;
@@ -107,12 +109,15 @@ final class _CliRequest {
       subsetFonts != null ||
       fontSubsetCharset != null;
 
-  FlutterGpuOptions? get flutterGpuOptions => flattenTolerance != null
-      ? FlutterGpuOptions(
-          flattenTolerance: flattenTolerance!,
-          compress: goal != OptimizationGoal.speed,
-        )
-      : null;
+  FlutterGpuOptions? get flutterGpuOptions =>
+      (flattenTolerance != null || gpuImageMipmaps)
+          ? FlutterGpuOptions(
+              flattenTolerance: flattenTolerance ??
+                  (goal == OptimizationGoal.size ? 0.30 : 0.12),
+              compress: goal != OptimizationGoal.speed,
+              generateImageMipmaps: gpuImageMipmaps,
+            )
+          : null;
 
   OptimizationConfig applyOverrides(OptimizationConfig base) => base.copyWith(
         embeddedImageFormat: imageFormat,
@@ -315,6 +320,13 @@ ArgParser _buildArgParser() => ArgParser()
         'Chord error tolerance in design units for Flutter GPU curve flattening (default: 0.12; 0.30 for --optimize=size).',
   )
   ..addFlag(
+    'gpu-image-mipmaps',
+    negatable: true,
+    defaultsTo: false,
+    help:
+        'Generate compile-time Lanczos-3 mipmap chains for embedded raster images in .vgpu output (opt-in; adds ~33% image size).',
+  )
+  ..addFlag(
     'dump-ir',
     negatable: false,
     help: 'Print optimized IR summary to stdout.',
@@ -455,6 +467,7 @@ _CliRequest? _resolveCliRequest(ArgParser parser, ArgResults args) {
         args.wasParsed('subset-fonts') ? args.flag('subset-fonts') : null,
     fontSubsetCharset: optOpts.fontSubsetCharset,
     flattenTolerance: optOpts.flattenTolerance,
+    gpuImageMipmaps: args.flag('gpu-image-mipmaps'),
     renderedWidth: renderedWidth,
     renderedHeight: renderedHeight,
     dpr: dpr,

@@ -741,8 +741,11 @@ extension _GpuEmitterShapes on _GpuEmitter {
       return;
     }
 
-    final ({List<_Contour> contours, IrPaint effectivePaint}) strokePrep =
-        _prepareStaticStrokeDash(ctx.node, geom.combinedContours, mods, pass);
+    final ({
+      List<_Contour> contours,
+      IrPaint effectivePaint,
+      int multiDashArg
+    }) strokePrep = _prepareStrokeDash(ctx, geom.combinedContours, mods, pass);
     final _StrokeMeshInfo sm = _emitStrokeMesh(
       strokePrep.contours,
       baseWidth: baseWidth,
@@ -769,7 +772,7 @@ extension _GpuEmitterShapes on _GpuEmitter {
       trPaintOp: pass.trPaintOp,
       trStrokeW: pass.trStrokeW,
       trDashOff: pass.trDashOff,
-      trDashArray: pass.trDashArray,
+      trDashArray: strokePrep.multiDashArg != 0 ? -1 : pass.trDashArray,
       trGradStart: pass.trGradStart,
       trGradEnd: pass.trGradEnd,
       trGradRowV: pass.trGradRowV,
@@ -793,6 +796,7 @@ extension _GpuEmitterShapes on _GpuEmitter {
       needsStencilGuard ? 1 : 0,
       sm.coverIndexOff,
       sm.coverIndexCnt,
+      strokePrep.multiDashArg,
     );
     _emitProgBlendCompositeIfNeeded(pass);
   }
@@ -916,49 +920,138 @@ extension _GpuEmitterShapes on _GpuEmitter {
     );
   }
 
-  ({List<_Contour> contours, IrPaint effectivePaint}) _prepareStaticStrokeDash(
-    IrNode node,
+  bool _paintHasMultiSegmentDashTrack(int compIdx, int paintId) {
+    if (_clipTrackLookups.isNotEmpty) {
+      for (int ci = 0; ci < _clipTrackLookups.length; ci++) {
+        final IrTrack? tr = _lookupTrackInClip(
+          ci,
+          TrackTargetKind.paint,
+          compIdx,
+          paintId,
+          AnimatedProperty.dashArray,
+        );
+        if (tr != null && _dashTrackNeedsMultiSegment(tr)) return true;
+      }
+      return false;
+    }
+    final int? irIdx = _lookupIrTrack(
+      TrackTargetKind.paint,
+      compIdx,
+      paintId,
+      AnimatedProperty.dashArray,
+    );
+    return irIdx != null && _dashTrackNeedsMultiSegment(_irTracks[irIdx]);
+  }
+
+  IrPaint _copyPaintWithoutDashArray(IrPaint src, {required bool keepOffset}) =>
+      IrPaint(
+        style: src.style,
+        color: src.color,
+        opacity: src.opacity,
+        strokeWidth: src.strokeWidth,
+        strokeCap: src.strokeCap,
+        strokeJoin: src.strokeJoin,
+        miterLimit: src.miterLimit,
+        dashOffset: keepOffset ? src.dashOffset : 0.0,
+        shaderId: src.shaderId,
+        blendMode: src.blendMode,
+      );
+
+  int _encodeMultiSegmentDashDescriptor(
+    _NodeEmitCtx ctx,
+    _ResolvedPaintPass pass,
+    List<double> baseSegs,
+  ) {
+    if (pass.trDashArray < 0) {
+      final int descOff = kfFloats.length;
+      kfFloats.add(baseSegs.length.toDouble());
+      for (int i = 0; i < _kMaxGpuDashSegments; i++) {
+        kfFloats.add(i < baseSegs.length ? baseSegs[i] : 0.0);
+      }
+      return descOff + 1;
+    }
+    final double timeSlot =
+        ctx.timeRemapGpuTrack >= 0 ? ctx.timeRemapFps : ctx.timeOffset;
+    final int metaOff = kfFloats.length;
+    kfFloats
+      ..add(pass.trDashArray.toDouble())
+      ..add(ctx.timeRemapGpuTrack.toDouble())
+      ..add(timeSlot)
+      ..add(baseSegs.length.toDouble());
+    for (int i = 0; i < _kMaxGpuDashSegments; i++) {
+      kfFloats.add(i < baseSegs.length ? baseSegs[i] : 0.0);
+    }
+    return -1 - metaOff;
+  }
+
+  List<_Contour> _expandStaticDashContours(
+    List<_Contour> contours,
+    List<double> rawDash,
+    double dashOffset,
+  ) =>
+      <_Contour>[
+        for (final _Contour c in contours)
+          for (final List<(double, double)> dPts
+              in _dashPolyline(c.points, c.closed, rawDash, dashOffset))
+            if (dPts.length >= 2) _Contour(dPts, closed: false),
+      ];
+
+  ({List<_Contour> contours, IrPaint effectivePaint, int multiDashArg})
+      _prepareStrokeDash(
+    _NodeEmitCtx ctx,
     List<_Contour> combinedContours,
     _ShapeModifiers mods,
     _ResolvedPaintPass pass,
   ) {
-    final List<double>? dashArray = pass.paint.dashArray;
-    if (dashArray == null || dashArray.length <= 2) {
-      return (contours: combinedContours, effectivePaint: pass.paint);
-    }
-    final bool canExpand =
-        pass.trDashArray < 0 && pass.trDashOff < 0 && !mods.hasTrim;
-    if (!canExpand) {
-      warnings.add(
-        'Multi-segment dashArray (${dashArray.length} segments) on '
-        'node "${node.name ?? node.id}" cannot be statically expanded '
-        '(animated dash/trim) and will be truncated to 2 segments in VGPU.',
+    final List<double> rawDash = pass.paint.dashArray ?? const <double>[];
+    final ({List<double> segs, bool truncated, int rawNormalizedLen}) norm =
+        _normalizeDashPattern(rawDash);
+    final bool trackMulti = _paintHasMultiSegmentDashTrack(
+      ctx.compIdx,
+      pass.paintId,
+    );
+    if (norm.rawNormalizedLen <= 2 && !trackMulti) {
+      return (
+        contours: combinedContours,
+        effectivePaint: pass.paint,
+        multiDashArg: 0,
       );
-      return (contours: combinedContours, effectivePaint: pass.paint);
     }
 
-    final List<_Contour> dashed = <_Contour>[];
-    for (final _Contour c in combinedContours) {
-      for (final List<(double, double)> dPts in _dashPolyline(
-        c.points,
-        c.closed,
-        dashArray,
-        pass.paint.dashOffset,
-      )) {
-        if (dPts.length >= 2) dashed.add(_Contour(dPts, closed: false));
+    // Patterns > 8 segments: statically expand when non-animated, otherwise
+    // warn and truncate to 8 segments on GPU.
+    if (norm.truncated) {
+      final bool canExpand =
+          pass.trDashArray < 0 && pass.trDashOff < 0 && !mods.hasTrim;
+      if (canExpand) {
+        return (
+          contours: _expandStaticDashContours(
+            combinedContours,
+            rawDash,
+            pass.paint.dashOffset,
+          ),
+          effectivePaint:
+              _copyPaintWithoutDashArray(pass.paint, keepOffset: false),
+          multiDashArg: 0,
+        );
       }
+      warnings.add(
+        'Multi-segment dashArray (${norm.rawNormalizedLen} normalized '
+        'segments) on node "${ctx.node.name ?? ctx.node.id}" exceeds the '
+        'VGPU $_kMaxGpuDashSegments-segment limit and will be truncated to '
+        '$_kMaxGpuDashSegments segments.',
+      );
     }
-    final IrPaint strippedPaint = IrPaint(
-      style: pass.paint.style,
-      color: pass.paint.color,
-      opacity: pass.paint.opacity,
-      strokeWidth: pass.paint.strokeWidth,
-      strokeCap: pass.paint.strokeCap,
-      strokeJoin: pass.paint.strokeJoin,
-      miterLimit: pass.paint.miterLimit,
-      shaderId: pass.paint.shaderId,
-      blendMode: pass.paint.blendMode,
+
+    final int multiDashArg = _encodeMultiSegmentDashDescriptor(
+      ctx,
+      pass,
+      norm.segs,
     );
-    return (contours: dashed, effectivePaint: strippedPaint);
+    return (
+      contours: combinedContours,
+      effectivePaint: _copyPaintWithoutDashArray(pass.paint, keepOffset: true),
+      multiDashArg: multiDashArg,
+    );
   }
 }

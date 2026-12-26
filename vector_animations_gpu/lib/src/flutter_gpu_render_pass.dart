@@ -609,7 +609,67 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
     }
   }
 
-  void _encodeDrawStroke(gpu.RenderPass rp, int ci, int off) {
+  gpu.BufferView _resolveStrokeParamsView(_FrameRenderCtx rc, int off) {
+    final FlutterGpuPipelineCache p = animation.pipelines;
+    final VgpuData d = animation.data;
+    final int dashArg = d.commands[off + 10];
+    if (dashArg == 0) return p.defaultStrokeParamsView;
+
+    final Float32List kf = d.keyframeFloats;
+    int segCount = 0;
+    if (dashArg > 0) {
+      final int descOff = dashArg - 1;
+      if (descOff < 0 || descOff + 9 > kf.length) {
+        return p.defaultStrokeParamsView;
+      }
+      segCount = kf[descOff].round().clamp(0, 8);
+      for (int i = 0; i < 8; i++) {
+        _strokeUniformScratch[i] = math.max(0.0, kf[descOff + 1 + i]);
+      }
+    } else {
+      final int metaOff = -1 - dashArg;
+      if (metaOff < 0 || metaOff + 12 > kf.length) {
+        return p.defaultStrokeParamsView;
+      }
+      final int trDash = kf[metaOff].round();
+      final int trRemap = kf[metaOff + 1].round();
+      final double timeSlot = kf[metaOff + 2];
+      final int baseSegCount = kf[metaOff + 3].round().clamp(0, 8);
+      for (int i = 0; i < 8; i++) {
+        _strokeUniformScratch[i] = math.max(0.0, kf[metaOff + 4 + i]);
+      }
+      final double effFrame = _resolveTimeRemapFrame(
+        d,
+        rc.frame,
+        trRemap,
+        timeSlot,
+      );
+      segCount = _evalMultiClipDashPatternTrack(
+        d,
+        trDash,
+        effFrame,
+        _strokeUniformScratch,
+        baseSegCount,
+      );
+    }
+
+    double period = 0.0;
+    for (int i = 0; i < segCount; i++) {
+      period += _strokeUniformScratch[i];
+    }
+    _strokeUniformScratch[8] = segCount.toDouble();
+    _strokeUniformScratch[9] = period;
+    _strokeUniformScratch[10] = 0.0;
+    _strokeUniformScratch[11] = 0.0;
+    return _hostBuffer!.emplace(_strokeUniformScratch.buffer.asByteData());
+  }
+
+  void _encodeDrawStroke(
+    gpu.RenderPass rp,
+    _FrameRenderCtx rc,
+    int ci,
+    int off,
+  ) {
     final Int32List cmds = animation.data.commands;
     final int idxCnt = cmds[off + 2];
     final int instOff = cmds[off + 3];
@@ -617,9 +677,13 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
     final int blendIdx = cmds[off + 5];
     final int clipMask = cmds[off + 6];
     final bool needsGuard = cmds[off + 7] != 0;
+    final gpu.BufferView strokeParamsView = _resolveStrokeParamsView(rc, off);
+    final gpu.UniformSlot strokeParamsSlot =
+        animation.pipelines.strokeParamsSlot;
 
     if (!needsGuard) {
       _ensurePipeline(rp, 4, desiredTexTag: 2);
+      rp.bindUniform(strokeParamsSlot, strokeParamsView);
       _bindSlot0(rp, 4, _strokeVertsView!);
       rp.bindVertexBuffer(_cmdInstView[ci]!, slot: 1);
       _finishIndexedDraw(rp, ci, (idxCnt, instCnt), (blendIdx, clipMask));
@@ -632,6 +696,7 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
     for (int k = 0; k < instCnt; k++) {
       final gpu.BufferView curInst = _cmdInstanceAt(ci, instOff, k);
       _ensurePipeline(rp, 4, desiredTexTag: 2);
+      rp.bindUniform(strokeParamsSlot, strokeParamsView);
       _bindSlot0(rp, 4, _strokeVertsView!);
       rp.bindVertexBuffer(curInst, slot: 1);
       rp.bindIndexBuffer(stIdxView, gpu.IndexType.int32);
@@ -846,7 +911,7 @@ extension _FlutterGpuRenderPassExt on FlutterGpuRenderer {
         case VgpuCmdOp.drawFillStencilCover:
           _encodeDrawFillStencilCover(rp, ci, off);
         case VgpuCmdOp.drawStroke:
-          _encodeDrawStroke(rp, ci, off);
+          _encodeDrawStroke(rp, rc, ci, off);
         case VgpuCmdOp.drawImage:
           _encodeDrawImage(rp, ci, off);
         case VgpuCmdOp.pushClip:

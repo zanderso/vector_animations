@@ -51,6 +51,10 @@ const int kVgpuFlagRawImageTrailer = 1 << 6;
 /// modular 16-bit lane subtraction before compression.
 const int kVgpuFlagDeltaMorphPoses = 1 << 7;
 
+/// Flag indicating trailing precomputed mipmap levels (`level 1..N-1`) for
+/// embedded raster images (`L-ENG-3`).
+const int kVgpuFlagHasImageMipmaps = 1 << 8;
+
 /// Bitmask of all defined `.vgpu` header flags.
 const int kVgpuKnownFlags = kVgpuFlagCompressed |
     kVgpuFlagHasStateMachine |
@@ -59,7 +63,8 @@ const int kVgpuKnownFlags = kVgpuFlagCompressed |
     kVgpuFlagUnclipped |
     kVgpuFlagHalfMorphPoses |
     kVgpuFlagRawImageTrailer |
-    kVgpuFlagDeltaMorphPoses;
+    kVgpuFlagDeltaMorphPoses |
+    kVgpuFlagHasImageMipmaps;
 
 /// Upper bound on uncompressed `.vgpu` body size accepted by [VgpuCodec.decode]
 /// (256 MiB) to defend against malformed decompression bombs.
@@ -83,7 +88,14 @@ abstract final class VgpuCmdOp {
   static const int drawFillStencilCover = 3;
 
   /// Draw a pre-tessellated stroke ribbon using `StrokePipeline`.
-  /// Args: `[op, indexOffset, indexCount, instanceOffset, instanceCount, blendMode, clipMask, needsStencilGuard, coverIndexOff, coverIndexCnt, 0, 0]`
+  /// Args: `[op, indexOffset, indexCount, instanceOffset, instanceCount, blendMode, clipMask, needsStencilGuard, coverIndexOff, coverIndexCnt, multiDashArg, 0]`
+  ///
+  /// When `multiDashArg == 0`, legacy 2-segment dashing (`v_trim.w`, `v_meta.z`)
+  /// is used. When `multiDashArg > 0`, `keyframeFloats[multiDashArg - 1 ..]`
+  /// holds a static 9-float multi-segment dash descriptor `[segCount, s0..s7]`.
+  /// When `multiDashArg < 0`, `keyframeFloats[-1 - multiDashArg ..]` holds a
+  /// 12-float animated multi-segment dash descriptor
+  /// `[trDashArray, trTimeRemap, timeSlot, baseSegCount, baseS0..baseS7]`.
   static const int drawStroke = 4;
 
   /// Draw an embedded raster bitmap quad or deformable UV mesh using
@@ -116,6 +128,7 @@ final class VgpuImageAsset {
     required this.width,
     required this.height,
     required this.bytes,
+    this.mipLevels = const <VgpuImageAsset>[],
   });
 
   /// Image encoding format.
@@ -129,6 +142,10 @@ final class VgpuImageAsset {
 
   /// Raw or encoded image bytes.
   final Uint8List bytes;
+
+  /// Optional precomputed mipmap levels (`level 1`, `level 2`, ...) generated
+  /// at compile time when mipmap generation is explicitly enabled (`L-ENG-3`).
+  final List<VgpuImageAsset> mipLevels;
 }
 
 /// Immutable decoded `.vgpu` animation ready for direct GPU upload.
@@ -443,6 +460,17 @@ abstract final class VgpuCodec {
       writeTypedBytes(data.morphClipEntries);
     }
 
+    final bool hasImageMipmaps =
+        data.images.any((VgpuImageAsset img) => img.mipLevels.isNotEmpty);
+    if (hasImageMipmaps) {
+      _writeVgpuImageMipmaps(
+        data.images,
+        writeU32: writeU32,
+        body: body,
+        trailerBuilder: useRawImageTrailer ? trailerBuilder : null,
+      );
+    }
+
     final Uint8List rawBody = body.takeBytes();
     final int flags = _packVgpuHeaderFlags(
       compress: compress,
@@ -453,6 +481,7 @@ abstract final class VgpuCodec {
       useHalfMorph: useHalfMorph,
       useRawImageTrailer: useRawImageTrailer,
       useDeltaMorph: useDeltaMorph,
+      hasImageMipmaps: hasImageMipmaps,
     );
 
     return _encodeVgpuEnvelope(
@@ -583,13 +612,18 @@ abstract final class VgpuCodec {
       commands: commands,
     );
 
-    final (:List<VgpuImageAsset> images, :int nextOff) = _readVgpuImages(
+    final (
+      :List<VgpuImageAsset> images,
+      :int nextOff,
+      :int nextTrailerOff,
+    ) = _readVgpuImages(
       bodyBytes: bodyBytes,
       bd: bd,
       startOff: off,
       trailerBytes: trailerBytes,
     );
     off = nextOff;
+    final int trailerOff = nextTrailerOff;
 
     int clipCount = 1;
     int clipTrackStride = 0;
@@ -620,6 +654,21 @@ abstract final class VgpuCodec {
     Uint32List? morphClipEntries;
     if ((flags & kVgpuFlagHasMultiClipMorphs) != 0) {
       morphClipEntries = readU32List();
+    }
+
+    List<VgpuImageAsset> resolvedImages = images;
+    if ((flags & kVgpuFlagHasImageMipmaps) != 0) {
+      final (:List<VgpuImageAsset> withMips, :int nextOff) =
+          _readVgpuImageMipmaps(
+        baseImages: images,
+        bodyBytes: bodyBytes,
+        bd: bd,
+        startOff: off,
+        trailerBytes: trailerBytes,
+        startTrailerOff: trailerOff,
+      );
+      resolvedImages = withMips;
+      off = nextOff;
     }
 
     _validateVgpuDynamicSections(
@@ -676,7 +725,7 @@ abstract final class VgpuCodec {
       imageIndices: imageIndices,
       gradLutRgba: gradLutRgba,
       commands: commands,
-      images: images,
+      images: resolvedImages,
       clipCount: clipCount,
       clipTrackStride: clipTrackStride,
       stateMachineBytes: stateMachineBytes,
@@ -696,6 +745,9 @@ bool _isPrecompressedVgpuImageFormat(CodecImageFormat format) =>
     format == CodecImageFormat.jpeg ||
     format == CodecImageFormat.webp;
 
+bool _isLargePrecompressedImage(VgpuImageAsset img) =>
+    _isPrecompressedVgpuImageFormat(img.format) && img.bytes.length >= 256;
+
 bool _shouldUseRawImageTrailer(
   VgpuData data, {
   required bool compress,
@@ -705,9 +757,26 @@ bool _shouldUseRawImageTrailer(
     rawImageTrailer &&
     data.images.any(
       (VgpuImageAsset img) =>
-          _isPrecompressedVgpuImageFormat(img.format) &&
-          img.bytes.length >= 256,
+          _isLargePrecompressedImage(img) ||
+          img.mipLevels.any(_isLargePrecompressedImage),
     );
+
+void _writeSingleVgpuImage(
+  VgpuImageAsset img, {
+  required void Function(int) writeU32,
+  required BytesBuilder body,
+  required BytesBuilder? trailerBuilder,
+}) {
+  writeU32(img.format.index);
+  writeU32(img.width);
+  writeU32(img.height);
+  writeU32(img.bytes.length);
+  if (trailerBuilder != null && _isPrecompressedVgpuImageFormat(img.format)) {
+    trailerBuilder.add(img.bytes);
+  } else {
+    body.add(img.bytes);
+  }
+}
 
 void _writeVgpuImages(
   List<VgpuImageAsset> images, {
@@ -717,14 +786,30 @@ void _writeVgpuImages(
 }) {
   writeU32(images.length);
   for (final VgpuImageAsset img in images) {
-    writeU32(img.format.index);
-    writeU32(img.width);
-    writeU32(img.height);
-    writeU32(img.bytes.length);
-    if (trailerBuilder != null && _isPrecompressedVgpuImageFormat(img.format)) {
-      trailerBuilder.add(img.bytes);
-    } else {
-      body.add(img.bytes);
+    _writeSingleVgpuImage(
+      img,
+      writeU32: writeU32,
+      body: body,
+      trailerBuilder: trailerBuilder,
+    );
+  }
+}
+
+void _writeVgpuImageMipmaps(
+  List<VgpuImageAsset> images, {
+  required void Function(int) writeU32,
+  required BytesBuilder body,
+  required BytesBuilder? trailerBuilder,
+}) {
+  for (final VgpuImageAsset img in images) {
+    writeU32(img.mipLevels.length);
+    for (final VgpuImageAsset mip in img.mipLevels) {
+      _writeSingleVgpuImage(
+        mip,
+        writeU32: writeU32,
+        body: body,
+        trailerBuilder: trailerBuilder,
+      );
     }
   }
 }
@@ -738,6 +823,7 @@ int _packVgpuHeaderFlags({
   required bool useHalfMorph,
   required bool useRawImageTrailer,
   required bool useDeltaMorph,
+  required bool hasImageMipmaps,
 }) {
   int flags = 0;
   if (compress) flags |= kVgpuFlagCompressed;
@@ -748,6 +834,7 @@ int _packVgpuHeaderFlags({
   if (useHalfMorph) flags |= kVgpuFlagHalfMorphPoses;
   if (useRawImageTrailer) flags |= kVgpuFlagRawImageTrailer;
   if (useDeltaMorph) flags |= kVgpuFlagDeltaMorphPoses;
+  if (hasImageMipmaps) flags |= kVgpuFlagHasImageMipmaps;
   return flags;
 }
 
@@ -1194,7 +1281,8 @@ int _readVgpuU32(ByteData bd, int off, int totalLen) {
   );
 }
 
-({List<VgpuImageAsset> images, int nextOff}) _readVgpuImages({
+({List<VgpuImageAsset> images, int nextOff, int nextTrailerOff})
+    _readVgpuImages({
   required Uint8List bodyBytes,
   required ByteData bd,
   required int startOff,
@@ -1226,7 +1314,63 @@ int _readVgpuU32(ByteData bd, int off, int totalLen) {
     },
     growable: false,
   );
-  return (images: images, nextOff: off);
+  return (images: images, nextOff: off, nextTrailerOff: trailerOff);
+}
+
+const int _kMaxVgpuMipLevelsPerImage = 16;
+
+({List<VgpuImageAsset> withMips, int nextOff}) _readVgpuImageMipmaps({
+  required List<VgpuImageAsset> baseImages,
+  required Uint8List bodyBytes,
+  required ByteData bd,
+  required int startOff,
+  required Uint8List? trailerBytes,
+  required int startTrailerOff,
+}) {
+  final int totalLen = bodyBytes.length;
+  int off = startOff;
+  int trailerOff = startTrailerOff;
+  final List<VgpuImageAsset> out = List<VgpuImageAsset>.generate(
+    baseImages.length,
+    (int i) {
+      final VgpuImageAsset base = baseImages[i];
+      final int mipCount = _readVgpuU32(bd, off, totalLen);
+      off += 4;
+      if (mipCount > _kMaxVgpuMipLevelsPerImage ||
+          mipCount > (totalLen - off) ~/ 16) {
+        throw FormatException(
+          'VGPU mipCount $mipCount for image #$i exceeds bounds.',
+        );
+      }
+      if (mipCount == 0) return base;
+      final List<VgpuImageAsset> mips = List<VgpuImageAsset>.generate(
+        mipCount,
+        (_) {
+          final (:VgpuImageAsset asset, :int nextOff, :int nextTrailerOff) =
+              _readSingleVgpuImage(
+            bodyBytes: bodyBytes,
+            bd: bd,
+            startOff: off,
+            trailerBytes: trailerBytes,
+            trailerOff: trailerOff,
+          );
+          off = nextOff;
+          trailerOff = nextTrailerOff;
+          return asset;
+        },
+        growable: false,
+      );
+      return VgpuImageAsset(
+        format: base.format,
+        width: base.width,
+        height: base.height,
+        bytes: base.bytes,
+        mipLevels: mips,
+      );
+    },
+    growable: false,
+  );
+  return (withMips: out, nextOff: off);
 }
 
 void _requireExactLength(int actual, int expected, String name) {

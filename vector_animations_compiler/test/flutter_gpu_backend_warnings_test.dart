@@ -527,8 +527,11 @@ void main() {
       );
     });
 
-    test('warns on multi-segment dynamic dashArray truncation', () {
-      final IrDocument doc = _baseDoc(
+    test(
+        'supports up to 8-segment dynamic dashArray cleanly and warns above 8 segments',
+        () {
+      // 4-segment dash-dot animated dashArray: supported natively, zero warnings.
+      final IrDocument supportedDoc = _baseDoc(
         paints: <IrPaint>[
           IrPaint(
             style: CodecPaintStyle.stroke,
@@ -566,16 +569,58 @@ void main() {
           ),
         ],
       );
+      expect(const FlutterGpuBackend().emit(supportedDoc).warnings, isEmpty);
 
-      final FlutterGpuOutput out = const FlutterGpuBackend().emit(doc);
+      // 10-segment dynamic dashArray exceeds the 8-segment GPU limit and warns.
+      final IrDocument overflowDoc = _baseDoc(
+        paints: <IrPaint>[
+          IrPaint(
+            style: CodecPaintStyle.stroke,
+            color: 0xFFFFFFFF,
+            strokeWidth: 4.0,
+            dashArray: <double>[10, 4, 2, 4, 2, 4, 2, 4, 2, 4],
+          ),
+        ],
+        animations: <IrAnimation>[
+          IrAnimation(
+            name: 'default',
+            fps: 30,
+            inPoint: 0,
+            outPoint: 30,
+            tracks: <IrTrack>[
+              IrTrack(
+                targetKind: TrackTargetKind.paint,
+                targetId: 0,
+                property: AnimatedProperty.dashArray,
+                valueType: KeyframeValueType.floatList,
+                keyframes: <IrKeyframe>[
+                  IrKeyframe(
+                    frame: 0,
+                    valueType: KeyframeValueType.floatList,
+                    floatListValue: <double>[10, 4, 2, 4, 2, 4, 2, 4, 2, 4],
+                  ),
+                  IrKeyframe(
+                    frame: 30,
+                    valueType: KeyframeValueType.floatList,
+                    floatListValue: <double>[12, 6, 3, 6, 3, 6, 3, 6, 3, 6],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final FlutterGpuOutput out = const FlutterGpuBackend().emit(overflowDoc);
       expect(
         out.warnings,
         contains(
-            contains('Animated dashArray track on paint #0 has 4 segments')),
+          contains('Animated dashArray track on paint #0 normalizes to 10'),
+        ),
       );
       expect(
         out.warnings,
-        contains(contains('Multi-segment dashArray (4 segments)')),
+        contains(contains('Multi-segment dashArray (10 normalized segments)')),
       );
     });
 

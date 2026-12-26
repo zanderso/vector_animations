@@ -1018,6 +1018,86 @@ extension _FlutterGpuCpuEvalExt on FlutterGpuRenderer {
     return (vx, vy);
   }
 
+  int _evalDashPatternSingle(
+    VgpuData d,
+    int trackIdx,
+    double frame,
+    Float32List dst,
+    int baseSegCount,
+  ) {
+    if (trackIdx < 0 || trackIdx * 4 + 3 >= d.trackHeaders.length) {
+      return baseSegCount;
+    }
+    final int vtype = d.trackHeaders[trackIdx * 4 + 2];
+    if (vtype == 1) {
+      final (double dashOn, double dashPer) = _evalVec2Track(
+        d,
+        trackIdx,
+        frame,
+        dst[0],
+        dst[0] + dst[1],
+      );
+      dst.fillRange(0, 8, 0.0);
+      dst[0] = math.max(0.0, dashOn);
+      dst[1] = math.max(0.0, dashPer - dashOn);
+      return 2;
+    }
+    if (vtype != 7) return baseSegCount;
+    final (int k0, int k1, double u)? span =
+        _resolveTrackKeySpan(d, trackIdx, frame, 14);
+    if (span == null) return baseSegCount;
+    final (int k0, int k1, double u) = span;
+    final Float32List kf = d.keyframeFloats;
+    final int cnt0 = kf[k0 + 6].round().clamp(0, 8);
+    final int cnt1 = kf[k1 + 6].round().clamp(0, 8);
+    dst.fillRange(0, 8, 0.0);
+    if (u == 0.0 || cnt0 != cnt1) {
+      for (int i = 0; i < cnt0; i++) {
+        dst[i] = math.max(0.0, kf[k0 + 7 + i]);
+      }
+      return cnt0;
+    }
+    for (int i = 0; i < cnt0; i++) {
+      final double a = kf[k0 + 7 + i];
+      final double b = kf[k1 + 7 + i];
+      dst[i] = math.max(0.0, a + (b - a) * u);
+    }
+    return cnt0;
+  }
+
+  int _evalMultiClipDashPatternTrack(
+    VgpuData d,
+    int trackIdx,
+    double frame,
+    Float32List dst,
+    int baseSegCount,
+  ) {
+    if (trackIdx < 0) return baseSegCount;
+    if (!_hasMultiClipTrack(d, trackIdx)) {
+      return _evalDashPatternSingle(d, trackIdx, frame, dst, baseSegCount);
+    }
+    int segCount = baseSegCount;
+    _forEachClipTrack(d, trackIdx, (int ti, double cFrame, double w) {
+      _dashClipScratch.setRange(0, 8, dst);
+      final int cCount = _evalDashPatternSingle(
+        d,
+        ti,
+        cFrame,
+        _dashClipScratch,
+        segCount,
+      );
+      if (w >= 0.9999 || segCount != cCount) {
+        dst.setRange(0, 8, _dashClipScratch);
+        segCount = cCount;
+        return;
+      }
+      for (int i = 0; i < segCount; i++) {
+        dst[i] = math.max(0.0, dst[i] + (_dashClipScratch[i] - dst[i]) * w);
+      }
+    });
+    return segCount;
+  }
+
   int _evalMultiClipColorTrack(
     VgpuData d,
     int trackIdx,

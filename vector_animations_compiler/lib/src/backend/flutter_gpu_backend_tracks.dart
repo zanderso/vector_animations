@@ -173,6 +173,12 @@ extension _GpuEmitterTracks on _GpuEmitter {
       case 6:
         // Timing-only header for morph tracks; pose coords live in morphPoses
         break;
+      case 7:
+        return _appendMultiSegmentDashKeyframe(
+          tr,
+          kf,
+          warnedMultiSegmentDash: warnedMultiSegmentDash,
+        );
     }
     return warnedMultiSegmentDash;
   }
@@ -191,20 +197,34 @@ extension _GpuEmitterTracks on _GpuEmitter {
     required bool warnedMultiSegmentDash,
   }) {
     final List<double> da = kf.floatListValue ?? const <double>[];
-    bool warned = warnedMultiSegmentDash;
-    if (da.length > 2 && !warned) {
-      warned = true;
-      warnings.add(
-        'Animated dashArray track on paint #${tr.targetId} has '
-        '${da.length} segments; VGPU truncates dynamic dashArray to '
-        '2 segments (on, off).',
-      );
-    }
     final double dashOn = da.isNotEmpty ? da[0].abs() : 0.0;
     final double dashOffLen = da.length > 1 ? da[1].abs() : dashOn;
     kfFloats
       ..add(dashOn)
       ..add(dashOn + dashOffLen);
+    return warnedMultiSegmentDash;
+  }
+
+  bool _appendMultiSegmentDashKeyframe(
+    IrTrack tr,
+    IrKeyframe kf, {
+    required bool warnedMultiSegmentDash,
+  }) {
+    final ({List<double> segs, bool truncated, int rawNormalizedLen}) norm =
+        _normalizeDashPattern(kf.floatListValue ?? const <double>[]);
+    bool warned = warnedMultiSegmentDash;
+    if (norm.truncated && !warned) {
+      warned = true;
+      warnings.add(
+        'Animated dashArray track on paint #${tr.targetId} normalizes to '
+        '${norm.rawNormalizedLen} segments; VGPU truncates dynamic dashArray '
+        'to $_kMaxGpuDashSegments segments.',
+      );
+    }
+    kfFloats.add(norm.segs.length.toDouble());
+    for (int i = 0; i < _kMaxGpuDashSegments; i++) {
+      kfFloats.add(i < norm.segs.length ? norm.segs[i] : 0.0);
+    }
     return warned;
   }
 
@@ -538,6 +558,38 @@ double _interpolationModeFloat(InterpolationMode mode) => switch (mode) {
       InterpolationMode.cubicBezier => 2.0,
     };
 
+const int _kMaxGpuDashSegments = 8;
+
+/// Normalizes a raw `dashArray` to an even number of non-negative segment
+/// lengths (repeating odd-length arrays once per SVG/Canvas2D spec) and caps
+/// at [_kMaxGpuDashSegments] (4 dash-gap pairs) for `StrokeParams`.
+({List<double> segs, bool truncated, int rawNormalizedLen})
+    _normalizeDashPattern(List<double> raw) {
+  if (raw.isEmpty) {
+    return (segs: const <double>[], truncated: false, rawNormalizedLen: 0);
+  }
+  final int baseLen = raw.length;
+  final int normLen = baseLen.isOdd ? baseLen * 2 : baseLen;
+  final bool truncated = normLen > _kMaxGpuDashSegments;
+  final int cappedLen = truncated ? _kMaxGpuDashSegments : normLen;
+  final List<double> out = List<double>.generate(
+    cappedLen,
+    (int i) => raw[i % baseLen].abs(),
+    growable: false,
+  );
+  return (segs: out, truncated: truncated, rawNormalizedLen: normLen);
+}
+
+bool _dashTrackNeedsMultiSegment(IrTrack tr) {
+  for (final IrKeyframe kf in tr.keyframes) {
+    final List<double>? da = kf.floatListValue;
+    if (da == null || da.isEmpty) continue;
+    final int normLen = da.length.isOdd ? da.length * 2 : da.length;
+    if (normLen > 2) return true;
+  }
+  return false;
+}
+
 ({int vtype, int stride}) _resolveTrackLayout(IrTrack tr) {
   switch (tr.valueType) {
     case KeyframeValueType.scalar:
@@ -553,7 +605,9 @@ double _interpolationModeFloat(InterpolationMode mode) => switch (mode) {
         return (vtype: 3, stride: 12);
       }
       if (tr.property == AnimatedProperty.dashArray) {
-        return (vtype: 1, stride: 8);
+        return _dashTrackNeedsMultiSegment(tr)
+            ? (vtype: 7, stride: 15)
+            : (vtype: 1, stride: 8);
       }
       return (vtype: 6, stride: 6);
     case KeyframeValueType.boolVal:
